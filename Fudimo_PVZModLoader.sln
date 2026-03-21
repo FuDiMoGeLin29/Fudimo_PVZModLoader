@@ -1,0 +1,31 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.14.37012.4
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Fudimo_PVZModLoader", "Fudimo_PVZModLoader\Fudimo_PVZModLoader.vcxproj", "{7D3F8248-26EB-48BD-84CE-8EA532A62944}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "ModTemplete", "Mod\Mod.vcxproj", "{F69B28DD-9E09-4288-BF0B-61172A0BFC2E}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|x86 = Debug|x86
+		Release|x86 = Release|x86
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{7D3F8248-26EB-48BD-84CE-8EA532A62944}.Debug|x86.ActiveCfg = Debug|Win32
+		{7D3F8248-26EB-48BD-84CE-8EA532A62944}.Debug|x86.Build.0 = Debug|Win32
+		{7D3F8248-26EB-48BD-84CE-8EA532A62944}.Release|x86.ActiveCfg = Release|Win32
+		{7D3F8248-26EB-48BD-84CE-8EA532A62944}.Release|x86.Build.0 = Release|Win32
+		{F69B28DD-9E09-4288-BF0B-61172A0BFC2E}.Debug|x86.ActiveCfg = Debug|Win32
+		{F69B28DD-9E09-4288-BF0B-61172A0BFC2E}.Debug|x86.Build.0 = Debug|Win32
+		{F69B28DD-9E09-4288-BF0B-61172A0BFC2E}.Release|x86.ActiveCfg = Release|Win32
+		{F69B28DD-9E09-4288-BF0B-61172A0BFC2E}.Release|x86.Build.0 = Release|Win32
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {A023173F-70B3-4D0C-9218-F2547CAB332A}
+	EndGlobalSection
+EndGlobal

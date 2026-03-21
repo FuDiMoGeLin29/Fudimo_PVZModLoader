@@ -1,0 +1,2 @@
+#define MOD_API __declspec(dllexport)
+#define MOD_API __declspec(dllimport)

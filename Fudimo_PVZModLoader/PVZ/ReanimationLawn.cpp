@@ -1,0 +1,33 @@
+#include "ReanimationLawn.h"
+#include "../HookAsm/HookAsm.h"
+#include <stdint.h>
+
+void ReanimatorCache::DrawReanimatorFrame(Sexy::Graphics* g, float thePosX, float thePosY, ReanimationType theReanimationType, const char* theTrackName, DrawVariation theDrawVariation)
+{
+	uintptr_t func = 0x46F100;
+
+	FXSAVE_Area fxsave_area = Asm_Fxsave();
+	_asm
+	{
+		push theDrawVariation;
+		mov ecx, theTrackName;
+		mov edx, theReanimationType;
+		push thePosY;
+		push thePosX;
+		push g;
+		call func;
+	}
+	Asm_Fxrstor(fxsave_area);
+}
+
+Sexy::MemoryImage* ReanimatorCache::MakeBlankMemoryImage(int theWidth, int theHeight)
+{
+	uintptr_t func = 0x46F280;
+
+	_asm
+	{
+		mov ebx, theHeight;
+		mov ecx, theWidth;
+		call func;
+	}
+}
