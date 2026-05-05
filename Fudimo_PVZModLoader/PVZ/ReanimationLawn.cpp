@@ -1,12 +1,12 @@
 #include "ReanimationLawn.h"
-#include "../HookAsm/HookAsm.h"
+#include "../ModInterface/Internal/IAsmFunc.h"
 #include <stdint.h>
 
 void ReanimatorCache::DrawReanimatorFrame(Sexy::Graphics* g, float thePosX, float thePosY, ReanimationType theReanimationType, const char* theTrackName, DrawVariation theDrawVariation)
 {
 	uintptr_t func = 0x46F100;
 
-	FXSAVE_Area fxsave_area = Asm_Fxsave();
+	IFXSAVE_Area fxsave_area = IAsm_Fxsave();
 	_asm
 	{
 		push theDrawVariation;
@@ -17,7 +17,7 @@ void ReanimatorCache::DrawReanimatorFrame(Sexy::Graphics* g, float thePosX, floa
 		push g;
 		call func;
 	}
-	Asm_Fxrstor(fxsave_area);
+	IAsm_Fxrstor(fxsave_area);
 }
 
 Sexy::MemoryImage* ReanimatorCache::MakeBlankMemoryImage(int theWidth, int theHeight)

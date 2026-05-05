@@ -27,7 +27,7 @@ struct ModIds
 	int count;
 };
 
-class ObjectRegistry;
+class IObjectRegistry;
 
 extern "C" MOD_API const char* ModId();
 extern "C" MOD_API const char* ModName();
@@ -35,4 +35,4 @@ extern "C" MOD_API const char* ModDescription();
 extern "C" MOD_API const char* ModAuthor();
 extern "C" MOD_API const char* ModVersion();
 extern "C" MOD_API void DependModIds(const char*** outIds,int* outCount);
-extern "C" MOD_API bool ModInit(ObjectRegistry* registry);
+extern "C" MOD_API bool ModInit(IObjectRegistry* registry);

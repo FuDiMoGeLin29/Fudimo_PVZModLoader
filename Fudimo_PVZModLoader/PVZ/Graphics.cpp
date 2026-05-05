@@ -1,5 +1,5 @@
 #include "Graphics.h"
-#include "../HookAsm/HookAsm.h"
+#include "../ModInterface/Internal/IAsmFunc.h"
 #include<stdint.h>
 using namespace Sexy;
 
@@ -94,7 +94,7 @@ void Sexy::Graphics::DrawImage(Image* theImage, int theX, int theY)
 {
 	uintptr_t func = 0x587150;
 
-	FXSAVE_Area fxsave_area = Asm_Fxsave();
+	IFXSAVE_Area fxsave_area = IAsm_Fxsave();
 	_asm
 	{
 		push ebx;
@@ -105,7 +105,7 @@ void Sexy::Graphics::DrawImage(Image* theImage, int theX, int theY)
 		call func;
 		pop ebx;
 	}
-	Asm_Fxrstor(fxsave_area);
+	IAsm_Fxrstor(fxsave_area);
 }
 
 void Sexy::Graphics::DrawImage(Image* theImage, int theX, int theY, const Rect& theSrcRect)
@@ -204,7 +204,7 @@ void Sexy::Graphics::DrawRect(int theX, int theY, int theWidth, int theHeight)
 {
 	uintptr_t func = 0x586DE0;
 
-	FXSAVE_Area fxsave_area = Asm_Fxsave();
+	IFXSAVE_Area fxsave_area = IAsm_Fxsave();
 	_asm
 	{
 		push theHeight;
@@ -214,14 +214,14 @@ void Sexy::Graphics::DrawRect(int theX, int theY, int theWidth, int theHeight)
 		mov eax, this;
 		call func;
 	}
-	Asm_Fxrstor(fxsave_area);
+	IAsm_Fxrstor(fxsave_area);
 }
 
 void Sexy::Graphics::FillRect(int theX, int theY, int theWidth, int theHeight)
 {
 	uintptr_t func = 0x586D50;
 
-	FXSAVE_Area fxsave_area = Asm_Fxsave();
+	IFXSAVE_Area fxsave_area = IAsm_Fxsave();
 	_asm
 	{
 		push theHeight;
@@ -231,7 +231,7 @@ void Sexy::Graphics::FillRect(int theX, int theY, int theWidth, int theHeight)
 		mov eax, this;
 		call func;
 	}
-	Asm_Fxrstor(fxsave_area);
+	IAsm_Fxrstor(fxsave_area);
 }
 
 void Sexy::Graphics::PushState()
@@ -268,4 +268,30 @@ void Sexy::Graphics::DrawTrianglesTex(Image* theTexture, const TriVertex theVert
 		mov eax, this;
 		call func;
 	}
+}
+
+void Sexy::Graphics::SetDrawMode(int theDrawMode)
+{
+	uintptr_t func = 0x586CF0;
+
+	_asm
+	{
+		mov ecx, theDrawMode;
+        mov eax, this;
+		call func;
+	}
+}
+
+int Sexy::Graphics::GetDrawMode()
+{
+	int result;
+	uintptr_t func = 0x586D00;
+
+	_asm
+	{
+		mov eax, this;
+        call func;
+        mov result, eax;
+	}
+    return result;
 }

@@ -76,6 +76,8 @@ namespace Sexy
 		bool GetColorizeImages();
 		void SetColor(const Color& theColor);
 		Color& GetColor();
+		void SetDrawMode(int theDrawMode);
+		int GetDrawMode();
 		void DrawImage(Image* theImage, int theX, int theY);
 		void DrawImage(Image* theImage, int theX, int theY, const Rect& theSrcRect);
 		void DrawImage(Image* theImage, int theX, int theY, int theStretchedWidth, int theStretchedHeight);

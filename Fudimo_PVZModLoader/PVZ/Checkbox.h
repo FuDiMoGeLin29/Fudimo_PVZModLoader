@@ -30,10 +30,10 @@ public:
 	Color					mCheckColor;
 
 public:
-	virtual ~Checkbox() = 0;
+	virtual ~Checkbox();
 
-	virtual void SetChecked(bool checked, bool tellListener) = 0;
-	virtual bool IsChecked() = 0;
+	virtual void SetChecked(bool checked, bool tellListener);
+	virtual bool IsChecked();
 
 public:
 	Checkbox(int theId, CheckboxListener* theCheckboxListener);

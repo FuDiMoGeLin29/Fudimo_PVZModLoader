@@ -1,0 +1,9 @@
+#pragma once
+#include "IExtraClass.h"
+#include "IModInformation.h"
+#include "INewPlant.h"
+#include "INewProjectile.h"
+#include "IObjectRegistry.h"
+#include "Internal/ColorOverrider.h"
+#include "Internal/IHookAsm.h"
+#include "Internal/ModInterface.h"

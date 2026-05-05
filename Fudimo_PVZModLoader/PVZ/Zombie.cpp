@@ -2,9 +2,9 @@
 #include "Zombie.h"
 #include "Lawncommon.h"
 #include <stdint.h>
-#include "../HookAsm/HookAsm.h"
-
+#include "../ModInterface/Internal/IAsmFunc.h"
 void Zombie::ZombieInitialize(int theRow, ZombieType theType, bool theVariant, Zombie* theParentZombie, int theFromWave)
+
 {
 	uintptr_t func = 0x522580;
 
@@ -240,7 +240,7 @@ void Zombie::GetTrackPosition(const char* theTrackName, float& thePosX, float& t
 {
 	uintptr_t func = 0x5345F0;
 
-	FXSAVE_Area fxsave_area = Asm_Fxsave();
+	IFXSAVE_Area fxsave_area = IAsm_Fxsave();
 	_asm
 	{
 		mov edi, thePosY;
@@ -249,7 +249,7 @@ void Zombie::GetTrackPosition(const char* theTrackName, float& thePosX, float& t
 		mov esi, this;
 		call func;
 	}
-	Asm_Fxrstor(fxsave_area);
+	IAsm_Fxrstor(fxsave_area);
 }
 
 void Zombie::StartMindControlled()

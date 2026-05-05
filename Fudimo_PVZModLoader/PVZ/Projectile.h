@@ -25,7 +25,7 @@ enum ProjectileType
 	PROJECTILE_COBBIG,			// ”Ò√◊º”≈©≈⁄
 	PROJECTILE_BUTTER,			// ª∆”Õ
 	PROJECTILE_ZOMBIE_PEA,		// Ω© ¨Õ„∂π
-	//NUM_PROJECTILES,
+	NUM_PROJECTILES,
 };
 
 enum ProjectileMotion
@@ -48,6 +48,7 @@ public:
 	ProjectileType			mProjectileType;
 	int						mImageRow;
 	int						mDamage;
+	//ProjectileDefinition() : mProjectileType(PROJECTILE_PEA), mImageRow(0), mDamage(0) {}
 };
 extern ProjectileDefinition* gProjectileDefinition;  //0x69F1C0
 //extern ProjectileDefinition gNewProjectileDefinition[];

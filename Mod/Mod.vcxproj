@@ -56,6 +56,7 @@
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
   <ImportGroup Label="ExtensionSettings">
+    <Import Project="$(VCTargetsPath)\BuildCustomizations\masm.props" />
   </ImportGroup>
   <ImportGroup Label="Shared">
   </ImportGroup>
@@ -90,7 +91,7 @@
       <SDLCheck>true</SDLCheck>
       <PreprocessorDefinitions>WIN32;_DEBUG;MOD_EXPORTS;_WINDOWS;_USRDLL;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
-      <PrecompiledHeader>Use</PrecompiledHeader>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
     </ClCompile>
     <Link>
@@ -107,7 +108,7 @@
       <SDLCheck>true</SDLCheck>
       <PreprocessorDefinitions>WIN32;NDEBUG;MOD_EXPORTS;_WINDOWS;_USRDLL;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
-      <PrecompiledHeader>Use</PrecompiledHeader>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
       <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
     </ClCompile>
@@ -153,23 +154,169 @@
     <None Include="cpp.hint" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="AsmExtra.h" />
+    <ClInclude Include="Config.h" />
     <ClInclude Include="framework.h" />
+    <ClInclude Include="FudimoLib\FudimoCommon.h" />
+    <ClInclude Include="FudimoLib\GraphicsEx.h" />
+    <ClInclude Include="FudimoLib\MathEx.h" />
+    <ClInclude Include="FudimoLib\RectEx.h" />
     <ClInclude Include="GameNewOperator.h" />
     <ClInclude Include="Mod.h" />
-    <ClInclude Include="ObjectRegistry.h" />
+    <ClInclude Include="ModInterface\IExtraClass.h" />
+    <ClInclude Include="ModInterface\IModInformation.h" />
+    <ClInclude Include="ModInterface\INewPlant.h" />
+    <ClInclude Include="ModInterface\INewProjectile.h" />
+    <ClInclude Include="ModInterface\Internal\ColorOverrider.h" />
+    <ClInclude Include="ModInterface\Internal\IHookAsm.h" />
+    <ClInclude Include="ModInterface\Internal\ModInterface.h" />
+    <ClInclude Include="ModInterface\IObjectRegistry.h" />
+    <ClInclude Include="PatchFunction.h" />
     <ClInclude Include="pch.h" />
+    <ClInclude Include="PtrAPI.h" />
+    <ClInclude Include="PVZ\AlmanacDialog.h" />
+    <ClInclude Include="PVZ\Attachment.h" />
+    <ClInclude Include="PVZ\AutoCrit.h" />
+    <ClInclude Include="PVZ\Board.h" />
+    <ClInclude Include="PVZ\Buffer.h" />
+    <ClInclude Include="PVZ\ButtonListener.h" />
+    <ClInclude Include="PVZ\ButtonWidget.h" />
+    <ClInclude Include="PVZ\Challenge.h" />
+    <ClInclude Include="PVZ\Checkbox.h" />
+    <ClInclude Include="PVZ\CheckboxListener.h" />
+    <ClInclude Include="PVZ\Coin.h" />
+    <ClInclude Include="PVZ\Color.h" />
+    <ClInclude Include="PVZ\Common.h" />
+    <ClInclude Include="PVZ\CritSect.h" />
+    <ClInclude Include="PVZ\CursorObject.h" />
+    <ClInclude Include="PVZ\Cutscene.h" />
+    <ClInclude Include="PVZ\DataArray.h" />
+    <ClInclude Include="PVZ\DDImage.h" />
+    <ClInclude Include="PVZ\Dialog.h" />
+    <ClInclude Include="PVZ\DialogButton.h" />
+    <ClInclude Include="PVZ\DialogListener.h" />
+    <ClInclude Include="PVZ\EffectSystem.h" />
+    <ClInclude Include="PVZ\FilterEffect.h" />
+    <ClInclude Include="PVZ\Flags.h" />
+    <ClInclude Include="PVZ\Font.h" />
+    <ClInclude Include="PVZ\GameButton.h" />
+    <ClInclude Include="PVZ\GameObject.h" />
+    <ClInclude Include="PVZ\GameSelector.h" />
+    <ClInclude Include="PVZ\Graphics.h" />
+    <ClInclude Include="PVZ\GridItem.h" />
+    <ClInclude Include="PVZ\Image.h" />
+    <ClInclude Include="PVZ\Insets.h" />
+    <ClInclude Include="PVZ\KeyCodes.h" />
+    <ClInclude Include="PVZ\LawnApp.h" />
+    <ClInclude Include="PVZ\LawnCommon.h" />
+    <ClInclude Include="PVZ\LawnDialog.h" />
+    <ClInclude Include="PVZ\LawnMower.h" />
+    <ClInclude Include="PVZ\MemoryImage.h" />
+    <ClInclude Include="PVZ\Plant.h" />
+    <ClInclude Include="PVZ\PlayerInfo.h" />
+    <ClInclude Include="PVZ\Point.h" />
+    <ClInclude Include="PVZ\Projectile.h" />
+    <ClInclude Include="PVZ\PVZ.h" />
+    <ClInclude Include="PVZ\Ratio.h" />
+    <ClInclude Include="PVZ\ReanimationLawn.h" />
+    <ClInclude Include="PVZ\Reanimator.h" />
+    <ClInclude Include="PVZ\Rect.h" />
+    <ClInclude Include="PVZ\ResourceManager.h" />
+    <ClInclude Include="PVZ\Resources.h" />
+    <ClInclude Include="PVZ\res_map.h" />
+    <ClInclude Include="PVZ\SaveGame.h" />
+    <ClInclude Include="PVZ\SeedChooserScreen.h" />
+    <ClInclude Include="PVZ\SeedPacket.h" />
+    <ClInclude Include="PVZ\SexyApp.h" />
+    <ClInclude Include="PVZ\SexyAppBase.h" />
+    <ClInclude Include="PVZ\SexyCommon.h" />
+    <ClInclude Include="PVZ\SexyMatrix.h" />
+    <ClInclude Include="PVZ\SexyVector.h" />
+    <ClInclude Include="PVZ\SharedImage.h" />
+    <ClInclude Include="PVZ\Slider.h" />
+    <ClInclude Include="PVZ\SliderListener.h" />
+    <ClInclude Include="PVZ\std_string_PVZ.h" />
+    <ClInclude Include="PVZ\std_wstring_PVZ.h" />
+    <ClInclude Include="PVZ\TodCommon.h" />
+    <ClInclude Include="PVZ\TodDebug.h" />
+    <ClInclude Include="PVZ\TodFoley.h" />
+    <ClInclude Include="PVZ\TodList.h" />
+    <ClInclude Include="PVZ\TodParticle.h" />
+    <ClInclude Include="PVZ\TodStringFile.h" />
+    <ClInclude Include="PVZ\TriVertex.h" />
+    <ClInclude Include="PVZ\UnknownClass.h" />
+    <ClInclude Include="PVZ\Widget.h" />
+    <ClInclude Include="PVZ\WidgetContainer.h" />
+    <ClInclude Include="PVZ\WidgetManager.h" />
+    <ClInclude Include="PVZ\Zombie.h" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="AsmExtra.cpp" />
     <ClCompile Include="dllmain.cpp" />
+    <ClCompile Include="FudimoLib\GraphicsEx.cpp" />
     <ClCompile Include="Mod.cpp" />
+    <ClCompile Include="ModInterface\IExtraClass.cpp" />
+    <ClCompile Include="ModInterface\IModInformation.cpp" />
+    <ClCompile Include="ModInterface\INewProjectile.cpp" />
     <ClCompile Include="pch.cpp">
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">Create</PrecompiledHeader>
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">Create</PrecompiledHeader>
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Create</PrecompiledHeader>
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Create</PrecompiledHeader>
     </ClCompile>
+    <ClCompile Include="PVZ\AlmanacDialog.cpp" />
+    <ClCompile Include="PVZ\Attachment.cpp" />
+    <ClCompile Include="PVZ\Board.cpp" />
+    <ClCompile Include="PVZ\Buffer.cpp" />
+    <ClCompile Include="PVZ\Challenge.cpp" />
+    <ClCompile Include="PVZ\Checkbox.cpp" />
+    <ClCompile Include="PVZ\Coin.cpp" />
+    <ClCompile Include="PVZ\Color.cpp" />
+    <ClCompile Include="PVZ\Common.cpp" />
+    <ClCompile Include="PVZ\CritSect.cpp" />
+    <ClCompile Include="PVZ\CutScene.cpp" />
+    <ClCompile Include="PVZ\DDImage.cpp" />
+    <ClCompile Include="PVZ\Dialog.cpp" />
+    <ClCompile Include="PVZ\DialogButton.cpp" />
+    <ClCompile Include="PVZ\FilterEffect.cpp" />
+    <ClCompile Include="PVZ\Flags.cpp" />
+    <ClCompile Include="PVZ\GameButton.cpp" />
+    <ClCompile Include="PVZ\GameObject.cpp" />
+    <ClCompile Include="PVZ\Graphics.cpp" />
+    <ClCompile Include="PVZ\GridItem.cpp" />
+    <ClCompile Include="PVZ\Image.cpp" />
+    <ClCompile Include="PVZ\Insets.cpp" />
+    <ClCompile Include="PVZ\KeyCodes.cpp" />
+    <ClCompile Include="PVZ\LawnApp.cpp" />
+    <ClCompile Include="PVZ\LawnCommon.cpp" />
+    <ClCompile Include="PVZ\LawnDialog.cpp" />
+    <ClCompile Include="PVZ\MemoryImage.cpp" />
+    <ClCompile Include="PVZ\Plant.cpp" />
+    <ClCompile Include="PVZ\Projectile.cpp" />
+    <ClCompile Include="PVZ\Ratio.cpp" />
+    <ClCompile Include="PVZ\ReanimationLawn.cpp" />
+    <ClCompile Include="PVZ\Reanimator.cpp" />
+    <ClCompile Include="PVZ\ResourceManager.cpp" />
+    <ClCompile Include="PVZ\Resources.cpp" />
+    <ClCompile Include="PVZ\res_map.cpp" />
+    <ClCompile Include="PVZ\SaveGame.cpp" />
+    <ClCompile Include="PVZ\SeedChooserScreen.cpp" />
+    <ClCompile Include="PVZ\SexyAppBase.cpp" />
+    <ClCompile Include="PVZ\SexyCommon.cpp" />
+    <ClCompile Include="PVZ\SexyMatrix.cpp" />
+    <ClCompile Include="PVZ\SharedImage.cpp" />
+    <ClCompile Include="PVZ\Slider.cpp" />
+    <ClCompile Include="PVZ\std_string_PVZ.cpp" />
+    <ClCompile Include="PVZ\TodCommon.cpp" />
+    <ClCompile Include="PVZ\TodParticle.cpp" />
+    <ClCompile Include="PVZ\TodStringFile.cpp" />
+    <ClCompile Include="PVZ\Widget.cpp" />
+    <ClCompile Include="PVZ\WidgetContainer.cpp" />
+    <ClCompile Include="PVZ\WidgetManager.cpp" />
+    <ClCompile Include="PVZ\Zombie.cpp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
+    <Import Project="$(VCTargetsPath)\BuildCustomizations\masm.targets" />
   </ImportGroup>
 </Project>

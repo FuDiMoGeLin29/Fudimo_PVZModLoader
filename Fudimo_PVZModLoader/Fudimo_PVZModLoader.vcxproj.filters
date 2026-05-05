@@ -309,51 +309,6 @@
     <ClInclude Include="HookAsm\asmtk\asmjit\core\zonevector.h">
       <Filter>HookAsm\asmtk\asmjit\core</Filter>
     </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\x86\x86archtraits_p.h">
-      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
-    </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\x86\x86assembler.h">
-      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
-    </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\x86\x86builder.h">
-      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
-    </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\x86\x86compiler.h">
-      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
-    </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\x86\x86emithelper_p.h">
-      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
-    </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\x86\x86emitter.h">
-      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
-    </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\x86\x86formatter_p.h">
-      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
-    </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\x86\x86func_p.h">
-      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
-    </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\x86\x86globals.h">
-      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
-    </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\x86\x86instapi_p.h">
-      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
-    </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\x86\x86instdb.h">
-      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
-    </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\x86\x86instdb_p.h">
-      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
-    </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\x86\x86opcode_p.h">
-      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
-    </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\x86\x86operand.h">
-      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
-    </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\x86\x86rapass_p.h">
-      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
-    </ClInclude>
     <ClInclude Include="HookAsm\capstone\arm.h">
       <Filter>HookAsm\capstone</Filter>
     </ClInclude>
@@ -687,11 +642,74 @@
     <ClInclude Include="ModManager\ModManager.h">
       <Filter>ModManager</Filter>
     </ClInclude>
-    <ClInclude Include="ModManager\ObjectRegistry.h">
+    <ClInclude Include="ModInterface\IModInformation.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModManager\ModLoaderLogger.h">
       <Filter>ModManager</Filter>
     </ClInclude>
-    <ClInclude Include="ModInterface\IModInterface.h">
+    <ClInclude Include="ModManager\NewProjectileManager.h">
+      <Filter>ModManager</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\IObjectRegistry.h">
       <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\IExtraClass.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\Internal\IHookAsm.h">
+      <Filter>ModInterface\Internal</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmtk\asmjit\x86\x86archtraits_p.h">
+      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmtk\asmjit\x86\x86assembler.h">
+      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmtk\asmjit\x86\x86builder.h">
+      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmtk\asmjit\x86\x86compiler.h">
+      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmtk\asmjit\x86\x86emithelper_p.h">
+      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmtk\asmjit\x86\x86emitter.h">
+      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmtk\asmjit\x86\x86formatter_p.h">
+      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmtk\asmjit\x86\x86func_p.h">
+      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmtk\asmjit\x86\x86globals.h">
+      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmtk\asmjit\x86\x86instapi_p.h">
+      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmtk\asmjit\x86\x86instdb.h">
+      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmtk\asmjit\x86\x86instdb_p.h">
+      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmtk\asmjit\x86\x86opcode_p.h">
+      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmtk\asmjit\x86\x86operand.h">
+      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmtk\asmjit\x86\x86rapass_p.h">
+      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\ModInterfaceIncludes.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\Internal\IAsmFunc.h">
+      <Filter>ModInterface\Internal</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
@@ -853,36 +871,6 @@
     </ClCompile>
     <ClCompile Include="HookAsm\asmtk\asmjit\core\zonevector.cpp">
       <Filter>HookAsm\asmtk\asmjit\core</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\x86\x86assembler.cpp">
-      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\x86\x86builder.cpp">
-      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\x86\x86compiler.cpp">
-      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\x86\x86emithelper.cpp">
-      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\x86\x86formatter.cpp">
-      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\x86\x86func.cpp">
-      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\x86\x86instapi.cpp">
-      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\x86\x86instdb.cpp">
-      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\x86\x86operand.cpp">
-      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\x86\x86rapass.cpp">
-      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
     </ClCompile>
     <ClCompile Include="PVZ\AlmanacDialog.cpp">
       <Filter>PVZ</Filter>
@@ -1052,8 +1040,50 @@
     <ClCompile Include="ModManager\ModManager.cpp">
       <Filter>ModManager</Filter>
     </ClCompile>
-    <ClCompile Include="ModInterface\IModInterface.cpp">
+    <ClCompile Include="ModInterface\IModInformation.cpp">
       <Filter>ModInterface</Filter>
+    </ClCompile>
+    <ClCompile Include="ModManager\ModLoaderLogger.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
+    <ClCompile Include="ModManager\NewProjectileManager.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
+    <ClCompile Include="ModInterface\IExtraClass.cpp">
+      <Filter>ModInterface</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmtk\asmjit\x86\x86assembler.cpp">
+      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmtk\asmjit\x86\x86builder.cpp">
+      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmtk\asmjit\x86\x86compiler.cpp">
+      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmtk\asmjit\x86\x86emithelper.cpp">
+      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmtk\asmjit\x86\x86formatter.cpp">
+      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmtk\asmjit\x86\x86func.cpp">
+      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmtk\asmjit\x86\x86instapi.cpp">
+      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmtk\asmjit\x86\x86instdb.cpp">
+      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmtk\asmjit\x86\x86operand.cpp">
+      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmtk\asmjit\x86\x86rapass.cpp">
+      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
+    </ClCompile>
+    <ClCompile Include="ModInterface\Internal\IAsmFunc.cpp">
+      <Filter>ModInterface\Internal</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -1065,5 +1095,16 @@
     <None Include="Docs\pvz1051函数表3.3743.1157.xlsx">
       <Filter>Docs</Filter>
     </None>
+  </ItemGroup>
+  <ItemGroup>
+    <MASM Include="PVZ\WidgetContainerVFunc.asm">
+      <Filter>PVZ</Filter>
+    </MASM>
+    <MASM Include="PVZ\WidgetVFunc.asm">
+      <Filter>PVZ</Filter>
+    </MASM>
+    <MASM Include="PVZ\ButtonWidgetVFunc.asm">
+      <Filter>PVZ</Filter>
+    </MASM>
   </ItemGroup>
 </Project>

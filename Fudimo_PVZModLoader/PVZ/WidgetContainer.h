@@ -5,6 +5,8 @@
 #include "UnknownClass.h"
 #include "Rect.h"
 
+#pragma code_seg(".WidgetContainerVFunc")
+
 namespace Sexy
 {
 	class Widget;
@@ -38,40 +40,40 @@ namespace Sexy
         virtual ~WidgetContainer();
 
         // 返回 TRect 的指针，通过 result 输出
-        virtual TRect<int>* GetRect(TRect<int>* result) = 0;
-        virtual bool Intersects(WidgetContainer* container) = 0;
-        virtual void AddWidget(Widget* widget) = 0;
-        virtual void RemoveWidget(Widget* widget) = 0;
-        virtual bool HasWidget(Widget* widget) = 0;
-        virtual void DisableWidget(Widget* widget) = 0;
-        virtual void RemoveAllWidgets(bool a, bool b) = 0;
-        virtual void SetFocus(Widget* widget) = 0;
-        virtual bool IsBelow(Widget* a, Widget* b) = 0;
-        virtual void MarkAllDirty() = 0;
-        virtual void BringToFront(Widget* widget) = 0;
-        virtual void BringToBack(Widget* widget) = 0;
-        virtual void PutBehind(Widget* a, Widget* b) = 0;
-        virtual void PutInfront(Widget* a, Widget* b) = 0;
+        virtual TRect<int>* GetRect(TRect<int>* result);
+        virtual bool Intersects(WidgetContainer* container);
+        virtual void AddWidget(Widget* widget);
+        virtual void RemoveWidget(Widget* widget);
+        virtual bool HasWidget(Widget* widget);
+        virtual void DisableWidget(Widget* widget);
+        virtual void RemoveAllWidgets(bool a, bool b);
+        virtual void SetFocus(Widget* widget);
+        virtual bool IsBelow(Widget* a, Widget* b);
+        virtual void MarkAllDirty();
+        virtual void BringToFront(Widget* widget);
+        virtual void BringToBack(Widget* widget);
+        virtual void PutBehind(Widget* a, Widget* b);
+        virtual void PutInfront(Widget* a, Widget* b);
 
         // 返回 TPoint 的指针，通过 result 输出
-        virtual TPoint<int>* GetAbsPos(TPoint<int>* result) = 0;
+        virtual TPoint<int>* GetAbsPos(TPoint<int>* result);
 
         // 重载函数：MarkDirty 和 MarkDirtyFull
-        virtual void MarkDirty() = 0;  //MarkDirty_2
-        virtual void MarkDirty(WidgetContainer* container) = 0;
-        virtual void MarkDirtyFull() = 0;  //MarkDirtyFull_2
-        virtual void MarkDirtyFull(WidgetContainer* container) = 0;
+        virtual void MarkDirty();  //MarkDirty_2
+        virtual void MarkDirty(WidgetContainer* container);
+        virtual void MarkDirtyFull();  //MarkDirtyFull_2
+        virtual void MarkDirtyFull(WidgetContainer* container);
 
-        virtual void AddedToManager(WidgetManager* manager) = 0;
-        virtual void RemovedFromManager(WidgetManager* manager) = 0;
-        virtual void Update() = 0;
-        virtual void UpdateAll(ModalFlags* flags) = 0;
-        virtual void UpdateF(float f) = 0;
-        virtual void UpdateFAll(ModalFlags* flags, float f) = 0;
-        virtual void Draw(Graphics* g) = 0;
-        virtual void DrawAll(ModalFlags* flags, Graphics* g) = 0;
-        virtual void SysColorChangedAll() = 0;
-        virtual void SysColorChanged() = 0;
+        virtual void AddedToManager(WidgetManager* manager);
+        virtual void RemovedFromManager(WidgetManager* manager);
+        virtual void Update();
+        virtual void UpdateAll(ModalFlags* flags);
+        virtual void UpdateF(float f);
+        virtual void UpdateFAll(ModalFlags* flags, float f);
+        virtual void Draw(Graphics* g);
+        virtual void DrawAll(ModalFlags* flags, Graphics* g);
+        virtual void SysColorChangedAll();
+        virtual void SysColorChanged();
 	};
 }
 

@@ -14,5 +14,6 @@ public:
     HMODULE mModuleHandle;
     std::string mDllName;
     std::vector<std::string> mDependModIds;
+    int mNewProjectileStartId;
 };
 

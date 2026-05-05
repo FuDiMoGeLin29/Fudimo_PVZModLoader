@@ -58,3 +58,5 @@ void TodDrawString(Sexy::Graphics* g, const std_string_PVZ& theText, int thePosX
 bool TodLoadResources(const std_string_PVZ& theGroup);
 
 int TodAnimateCurve(int theTimeStart, int theTimeEnd, int theTimeAge, int thePositionStart, int thePositionEnd, TodCurves theCurve);
+
+void TodBltMatrix(Sexy::Graphics* g, Sexy::Image* theImage, const Sexy::SexyMatrix3& theTransform, const Sexy::Rect& theClipRect, const Sexy::Color& theColor, int theDrawMode, const Sexy::Rect& theSrcRect);

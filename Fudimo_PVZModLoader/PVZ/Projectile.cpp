@@ -1,6 +1,8 @@
 #include "Projectile.h"
 #include <stdint.h>
 
+ProjectileDefinition* gProjectileDefinition = (ProjectileDefinition*)0x69F1C0;
+
 void Projectile::Die()
 {
 	uintptr_t func = 0x46EB20;

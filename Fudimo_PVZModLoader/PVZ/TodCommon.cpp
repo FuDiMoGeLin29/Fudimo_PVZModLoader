@@ -1,12 +1,12 @@
 #include "TodCommon.h"
-#include "../HookAsm/HookAsm.h"
+#include "../ModInterface/Internal/IAsmFunc.h"
 #include <stdint.h>
 using namespace Sexy;
 
 void TodDrawImageScaledF(Graphics* g, Image* theImage, float thePosX, float thePosY, float theScaleX, float theScaleY)
 {
 	uintptr_t func = 0x512950;
-	FXSAVE_Area fxsave_area = Asm_Fxsave();
+	IFXSAVE_Area fxsave_area = IAsm_Fxsave();
 	_asm
 	{
 		push theScaleY;
@@ -18,7 +18,7 @@ void TodDrawImageScaledF(Graphics* g, Image* theImage, float thePosX, float theP
 		call func;
 		add esp, 0x10;
 	}
-	Asm_Fxrstor(fxsave_area);
+	IAsm_Fxrstor(fxsave_area);
 }
 
 void TodDrawString(Sexy::Graphics* g, const std_string_PVZ& theText, int thePosX, int thePosY, Sexy::Font* theFont, const Sexy::Color& theColor, DrawStringJustification theJustification)
@@ -29,7 +29,7 @@ void TodDrawString(Sexy::Graphics* g, const std_string_PVZ& theText, int thePosX
 	int cB = theColor.mBlue;
 	int cA = theColor.mAlpha;
 
-	FXSAVE_Area fxsave_area = Asm_Fxsave();
+	IFXSAVE_Area fxsave_area = IAsm_Fxsave();
 	_asm
 	{
 		push ebx;
@@ -47,7 +47,7 @@ void TodDrawString(Sexy::Graphics* g, const std_string_PVZ& theText, int thePosX
 		add esp, 0x1C;
 		pop ebx;
 	}
-	Asm_Fxrstor(fxsave_area);
+	IAsm_Fxrstor(fxsave_area);
 }
 
 bool TodLoadResources(const std_string_PVZ& theGroup)
@@ -79,4 +79,22 @@ int TodAnimateCurve(int theTimeStart, int theTimeEnd, int theTimeAge, int thePos
 		mov result, eax;
 	}
 	return result;
+}
+
+void TodBltMatrix(Sexy::Graphics* g, Sexy::Image* theImage, const Sexy::SexyMatrix3& theTransform, const Sexy::Rect& theClipRect, const Sexy::Color& theColor, int theDrawMode, const Sexy::Rect& theSrcRect)
+{
+	uintptr_t func = 0x512650;
+
+	_asm
+	{
+		mov ebx,theSrcRect;
+		push theDrawMode;
+		push theColor;
+		push theClipRect;
+		push theTransform;
+		mov eax, theImage;
+		mov esi, g;
+		call func;
+		add esp, 0x10;
+	}
 }

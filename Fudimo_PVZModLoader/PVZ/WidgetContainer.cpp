@@ -11,13 +11,13 @@ Sexy::WidgetContainer::WidgetContainer()
 	}
 }
 
-Sexy::WidgetContainer::~WidgetContainer()
-{
-	uintptr_t func = 0x536F80;
-
-	_asm
-	{
-		mov ecx, this;
-		call func;
-	}
-}
+//Sexy::WidgetContainer::~WidgetContainer()
+//{
+//	uintptr_t func = 0x536F80;
+//
+//	_asm
+//	{
+//		mov ecx, this;
+//		call func;
+//	}
+//}

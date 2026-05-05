@@ -28,6 +28,6 @@ enum FilterEffect
 //void						FilterEffectDoLessWashedOut(Sexy::MemoryImage* theImage);
 //void						FilterEffectDoWhite(Sexy::MemoryImage* theImage);
 //Sexy::MemoryImage*			FilterEffectCreateImage(Sexy::Image* theImage, FilterEffect theFilterEffect);
-//Sexy::Image*				FilterEffectGetImage(Sexy::Image* theImage, FilterEffect theFilterEffect);
+Sexy::Image*				FilterEffectGetImage(Sexy::Image* theImage, FilterEffect theFilterEffect);
 
 #endif

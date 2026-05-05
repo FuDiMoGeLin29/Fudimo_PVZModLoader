@@ -29,7 +29,7 @@ public:
 		NUM_COLORS
 	};
 
-	int						mId;	
+	int						mId;
 	std_string_PVZ				mLabel;
 	int						mLabelJustify;
 	Font*					mFont;
@@ -56,12 +56,12 @@ public:
 	
 
 public:
-	//virtual ~ButtonWidget();
+	virtual ~ButtonWidget();
 
 	// ÐÂÔöÐéº¯Êý
-	virtual void DrawButtonImage(Sexy::Graphics*, Sexy::Image*, const Sexy::TRect<int>*, int, int) = 0;
-	virtual void SetFont(Sexy::Font*) = 0;
-	virtual bool IsButtonDown() = 0;
+	virtual void DrawButtonImage(Sexy::Graphics*, Sexy::Image*, const Sexy::TRect<int>*, int, int);
+	virtual void SetFont(Sexy::Font*);
+	virtual bool IsButtonDown();
 
 	//ButtonWidget(int theId, ButtonListener* theButtonListener);
 	//virtual ~ButtonWidget();
