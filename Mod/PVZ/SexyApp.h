@@ -36,27 +36,27 @@ public:
     bool mTimedOut; // 0x760
 
 public:
-    virtual void UpdateFrames();
-    virtual void WriteToRegistry();
-    virtual void ReadFromRegistry();
-    virtual bool CheckSignature(const Sexy::Buffer*, const std_string_PVZ*);
-    virtual bool ShouldCheckForUpdate();
-    virtual void UpdateCheckQueried();
-    virtual void URLOpenSucceeded(const std_string_PVZ*);
-    virtual ~SexyApp();                                 // 原 dtr_SexyAppBase
-    virtual bool OpenRegisterPage(StringStringMap);  // 原 OpenRegisterPage_2，注意值传递
-    virtual bool OpenRegisterPage();
-    virtual void PreDisplayHook();
-    virtual void InitPropertiesHook();
-    virtual void Init();
-    virtual void PreTerminate();
-    virtual bool OpenHTMLTemplate(const std_string_PVZ*, const StringStringMap*);
-    virtual void OpenUpdateURL();
-    virtual void HandleCmdLineParam(const std_string_PVZ*, const std_string_PVZ*);
-    virtual void HandleNotifyGameMessageCommandLine(const std_wstring_PVZ*);
-    virtual std_string_PVZ* GetGameSEHInfo(std_string_PVZ* result);
-    virtual void GetSEHWebParams(StringStringMap*);
-    virtual bool OverrideWindowProc(HWND__*, unsigned int, unsigned int, int, int*);
+    virtual void UpdateFrames() = 0;
+    virtual void WriteToRegistry() = 0;
+    virtual void ReadFromRegistry() = 0;
+    virtual bool CheckSignature(const Sexy::Buffer*, const std_string_PVZ*) = 0;
+    virtual bool ShouldCheckForUpdate() = 0;
+    virtual void UpdateCheckQueried() = 0;
+    virtual void URLOpenSucceeded(const std_string_PVZ*) = 0;
+    virtual ~SexyApp() = 0;                                 // 原 dtr_SexyAppBase
+    virtual bool OpenRegisterPage(StringStringMap) = 0;  // 原 OpenRegisterPage_2，注意值传递
+    virtual bool OpenRegisterPage() = 0;
+    virtual void PreDisplayHook() = 0;
+    virtual void InitPropertiesHook() = 0;
+    virtual void Init() = 0;
+    virtual void PreTerminate() = 0;
+    virtual bool OpenHTMLTemplate(const std_string_PVZ*, const StringStringMap*) = 0;
+    virtual void OpenUpdateURL() = 0;
+    virtual void HandleCmdLineParam(const std_string_PVZ*, const std_string_PVZ*) = 0;
+    virtual void HandleNotifyGameMessageCommandLine(const std_wstring_PVZ*) = 0;
+    virtual std_string_PVZ* GetGameSEHInfo(std_string_PVZ* result) = 0;
+    virtual void GetSEHWebParams(StringStringMap*) = 0;
+    virtual bool OverrideWindowProc(HWND__*, unsigned int, unsigned int, int, int*) = 0;
 
     // --- Virtual Function Table --- 
     //=======================================

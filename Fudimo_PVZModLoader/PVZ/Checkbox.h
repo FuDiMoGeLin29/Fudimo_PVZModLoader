@@ -38,6 +38,10 @@ public:
 public:
 	Checkbox(int theId, CheckboxListener* theCheckboxListener);
 	Checkbox(Image* theUncheckedImage, Image* theCheckedImage, int theId, CheckboxListener* theCheckboxListener);
+public:
+	virtual void Draw(Graphics* g);
+	virtual void MouseDown(int button, int x, int y);
+	virtual void MouseDown(int button, int x, int y, int clickCount);
 };
 
 }

@@ -1,0 +1,67 @@
+#ifndef MODLISTDIALOGWIDGET_H
+#define MODLISTDIALOGWIDGET_H
+
+#include "../PVZ/Widget.h"
+#include "../PVZ/Dialog.h"
+#include "../PVZ/ButtonListener.h"
+#include "../PVZ/ListListener.h"
+#include "../PVZ/GameButton.h"
+
+#include <string>
+#include <vector>
+
+class LawnApp;
+
+namespace Sexy
+{
+    class ButtonWidget;
+    class EditWidget;
+    class Checkbox;
+    class Slider;
+    class DialogButton;
+    class ScrollbuttonWidget;
+    class HyperlinkWidget;
+    class ListWidget;
+    class TextWidget;
+}
+
+class GameButton;
+class LawnStoneButton;
+class NewLawnButton;
+class LawnDialog;
+class LawnEditWidget;
+
+class ModListDialogWidget : public Sexy::Dialog, public Sexy::ListListener
+{
+public:
+    LawnApp* mApp;
+
+    static const int INTERFACE_ID = 5321;
+
+    ModListDialogWidget(LawnApp* theApp, int theId, bool isModal, const SexyString& theDialogHeader, const SexyString& theDialogLines, const SexyString& theDialogFooter, int theButtonMode);
+    virtual ~ModListDialogWidget();
+
+    virtual void Draw(Sexy::Graphics* g) override;
+    virtual void Update() override;
+    virtual void AddedToManager(Sexy::WidgetManager* theWidgetManager) override;
+    virtual void RemovedFromManager(Sexy::WidgetManager* theWidgetManager) override;
+    virtual void MouseMove(int x, int y) override;
+    virtual void MouseDown(int x, int y, int theBtnNum, int theClickCount) override;
+    virtual void MouseUp(int x, int y, int theBtnNum, int theClickCount) override;
+    virtual void ListClicked(int theId, int theIndex, int theClickCount) override;
+    virtual void ListClosed(int theId) override {}
+    virtual void ListHiliteChanged(int theId, int theOldIndex, int theNewIndex) override {}
+    virtual void ButtonPress(int theId) override;
+    virtual void ButtonDepress(int theId) override;
+
+private:
+    std::vector<std::string> mLoadedResourceNames;
+    Sexy::ListWidget* mModList;
+    GameButton* mCloseButton;
+
+    // [[[USER_DECLARATIONS]]]
+    // 在此标记区域内添加你的成员声明
+    // [[[END_USER_DECLARATIONS]]]
+};
+
+#endif // MODLISTDIALOGWIDGET_H

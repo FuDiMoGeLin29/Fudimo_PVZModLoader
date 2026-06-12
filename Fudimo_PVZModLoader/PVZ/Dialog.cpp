@@ -27,3 +27,14 @@ Sexy::Dialog::Dialog(int theId, bool isModal, const SexyString& theDialogHeader,
 		call func;
 	}
 }
+
+//Sexy::Dialog::~Dialog()
+//{
+//	uintptr_t func = 0x540380;
+//
+//	_asm
+//	{
+//		mov ecx, this;
+//		call func;
+//	}
+//}

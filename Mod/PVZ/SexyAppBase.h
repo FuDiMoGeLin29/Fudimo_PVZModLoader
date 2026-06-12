@@ -331,100 +331,108 @@ namespace Sexy
 			bool							RegistryWriteBoolean(const std_string_PVZ& theValueName, bool theValue); //SexyAppBase
 			bool							RegistryReadInteger(const std_string_PVZ& theValueName, int* theValue); //SexyAppBase
 			bool							RegistryReadBoolean(const std_string_PVZ& theValueName, bool* theValue); //SexyAppBase
+			void							ClearUpdateBacklog();
 
 		public:
-			virtual bool Process(bool);
-			virtual void UpdateFrames();
-			virtual bool DoUpdateFrames();
-			virtual void DoUpdateFramesF(float);
-			virtual void MakeWindow();
-			virtual void EnforceCursor();
-			virtual void ReInitImages();
-			virtual void DeleteNativeImageData();
-			virtual void DeleteExtraImageData();
-			virtual void LoadingThreadCompleted();
-			virtual ~SexyAppBase();                             // ԭ dtr_SexyAppBase
-			virtual Sexy::MusicInterface* CreateMusicInterface(HWND__*);
-			virtual void InitHook();
-			virtual void ShutdownHook();
-			virtual void PreTerminate();
-			virtual void LoadingThreadProc();
-			virtual void WriteToRegistry();
-			virtual void ReadFromRegistry();
-			virtual Sexy::Dialog* NewDialog(int, bool, const std_string_PVZ*, const std_string_PVZ*, const std_string_PVZ*, int);
-			virtual void PreDisplayHook();
-			virtual void BeginPopup();
-			virtual void EndPopup();
-			virtual int MsgBox(const std_string_PVZ*, const std_string_PVZ*, int);   // ԭ MsgBox_2
-			virtual int MsgBox(const std_wstring_PVZ*, const std_wstring_PVZ*, int);
-			virtual void Popup(const std_string_PVZ*);                            // ԭ Popup_2
-			virtual void Popup(const std_wstring_PVZ*);
-			virtual void LogScreenSaverError(const std_string_PVZ*);
-			virtual void SafeDeleteWidget(Sexy::Widget*);
-			virtual void URLOpenFailed(const std_string_PVZ*);
-			virtual void URLOpenSucceeded(const std_string_PVZ*);
-			virtual bool OpenURL(const std_string_PVZ*, bool);
-			virtual std_string_PVZ* GetProductVersion(std_string_PVZ* result, const std_string_PVZ*);
-			virtual void SEHOccured();
-			virtual std_string_PVZ* GetGameSEHInfo(std_string_PVZ* result);
-			virtual void GetSEHWebParams(StringStringMap*);
-			virtual void Shutdown();
-			virtual void DoParseCmdLine();
-			virtual void ParseCmdLine(const std_string_PVZ*);
-			virtual void HandleCmdLineParam(const std_string_PVZ*, const std_string_PVZ*);
-			virtual void HandleNotifyGameMessage(int, int);
-			virtual void HandleGameAlreadyRunning();
-			virtual void Start();
-			virtual void Init();
-			virtual void PreDDInterfaceInitHook();
-			virtual void PostDDInterfaceInitHook();
-			virtual bool ChangeDirHook(const char*);
-			virtual void PlaySample(int theSoundNum);                       // ԭ PlaySample_2
-			virtual void PlaySample(int theSoundNum, int thePan);
-			virtual long double GetMasterVolume();
-			virtual long double GetMusicVolume();
-			virtual long double GetSfxVolume();
-			virtual bool IsMuted();
-			virtual void SetMasterVolume(long double);
-			virtual void SetMusicVolume(long double);
-			virtual void SetSfxVolume(long double);
-			virtual void Mute(bool);
-			virtual void Unmute(bool);
-			virtual long double GetLoadingThreadProgress();
-			virtual Sexy::DDImage* GetImage(const std_string_PVZ*, bool);
-			virtual Sexy::SharedImageRef* SetSharedImage(Sexy::SharedImageRef* result, const std_string_PVZ*, const std_string_PVZ*, Sexy::DDImage*, bool*);
-			virtual Sexy::SharedImageRef* GetSharedImage(Sexy::SharedImageRef* result, const std_string_PVZ*, const std_string_PVZ*, bool*);
-			virtual void SwitchScreenMode();                    // ԭ SwitchScreenMode_3
-			virtual void SwitchScreenMode(bool);                // ԭ SwitchScreenMode_2
-			virtual void SwitchScreenMode(bool, bool, bool);
-			virtual void SetAlphaDisabled(bool);
-			virtual Sexy::Dialog* DoDialog(int, bool, const std_string_PVZ*, const std_string_PVZ*, const std_string_PVZ*, int);
-			virtual Sexy::Dialog* GetDialog(int);
-			virtual void AddDialog(int, Sexy::Dialog*);         // ԭ AddDialog_2
-			virtual void AddDialog(Sexy::Dialog*);
-			virtual bool KillDialog(int, bool, bool);           // ԭ KillDialog_3
-			virtual bool KillDialog(int);                       // ԭ KillDialog_2
-			virtual bool KillDialog(Sexy::Dialog*);
-			virtual int GetDialogCount();
-			virtual void ModalOpen();
-			virtual void ModalClose();
-			virtual void GotFocus();
-			virtual void LostFocus();
-			virtual bool IsAltKeyUsed(unsigned int);
-			virtual bool DebugKeyDown(int);
-			virtual bool DebugKeyDownAsync(int, bool, bool);
-			virtual void CloseRequestAsync();
-			virtual void Done3dTesting();
-			virtual std_string_PVZ* NotifyCrashHook(std_string_PVZ* result);
-			virtual bool CheckSignature(const Sexy::Buffer*, const std_string_PVZ*);
-			virtual bool DrawDirtyStuff();
-			virtual void Redraw(Sexy::TRect<int>*);
-			virtual void InitPropertiesHook();
-			virtual void DoMainLoop();
-			virtual bool UpdateAppStep(bool*);
-			virtual bool UpdateApp();
-			virtual bool AppCanRestore();
-			virtual bool OverrideWindowProc(HWND__*, unsigned int, unsigned int, int, int*);
+			virtual void			ButtonPress(int theId) = 0;
+			virtual void			ButtonPress(int theId, int theClickCount) = 0;
+			virtual void			ButtonDepress(int theId) = 0;
+			virtual void			ButtonDownTick(int theId) = 0;
+			virtual void			ButtonMouseEnter(int theId) = 0;
+			virtual void			ButtonMouseLeave(int theId) = 0;
+			virtual void			ButtonMouseMove(int theId, int theX, int theY) = 0;
+			virtual bool Process(bool) = 0;
+			virtual void UpdateFrames() = 0;
+			virtual bool DoUpdateFrames() = 0;
+			virtual void DoUpdateFramesF(float) = 0;
+			virtual void MakeWindow() = 0;
+			virtual void EnforceCursor() = 0;
+			virtual void ReInitImages() = 0;
+			virtual void DeleteNativeImageData() = 0;
+			virtual void DeleteExtraImageData() = 0;
+			virtual void LoadingThreadCompleted() = 0;
+			virtual ~SexyAppBase() = 0;                             // ԭ dtr_SexyAppBase
+			virtual Sexy::MusicInterface* CreateMusicInterface(HWND__*) = 0;
+			virtual void InitHook() = 0;
+			virtual void ShutdownHook() = 0;
+			virtual void PreTerminate() = 0;
+			virtual void LoadingThreadProc() = 0;
+			virtual void WriteToRegistry() = 0;
+			virtual void ReadFromRegistry() = 0;
+			virtual Sexy::Dialog* NewDialog(int, bool, const std_string_PVZ*, const std_string_PVZ*, const std_string_PVZ*, int) = 0;
+			virtual void PreDisplayHook() = 0;
+			virtual void BeginPopup() = 0;
+			virtual void EndPopup() = 0;
+			virtual int MsgBox(const std_string_PVZ*, const std_string_PVZ*, int) = 0;   // ԭ MsgBox_2
+			virtual int MsgBox(const std_wstring_PVZ*, const std_wstring_PVZ*, int) = 0;
+			virtual void Popup(const std_string_PVZ*) = 0;                            // ԭ Popup_2
+			virtual void Popup(const std_wstring_PVZ*) = 0;
+			virtual void LogScreenSaverError(const std_string_PVZ*) = 0;
+			virtual void SafeDeleteWidget(Sexy::Widget*) = 0;
+			virtual void URLOpenFailed(const std_string_PVZ*) = 0;
+			virtual void URLOpenSucceeded(const std_string_PVZ*) = 0;
+			virtual bool OpenURL(const std_string_PVZ*, bool) = 0;
+			virtual std_string_PVZ* GetProductVersion(std_string_PVZ* result, const std_string_PVZ*) = 0;
+			virtual void SEHOccured() = 0;
+			virtual std_string_PVZ* GetGameSEHInfo(std_string_PVZ* result) = 0;
+			virtual void GetSEHWebParams(StringStringMap*) = 0;
+			virtual void Shutdown() = 0;
+			virtual void DoParseCmdLine() = 0;
+			virtual void ParseCmdLine(const std_string_PVZ*) = 0;
+			virtual void HandleCmdLineParam(const std_string_PVZ*, const std_string_PVZ*) = 0;
+			virtual void HandleNotifyGameMessage(int, int) = 0;
+			virtual void HandleGameAlreadyRunning() = 0;
+			virtual void Start() = 0;
+			virtual void Init() = 0;
+			virtual void PreDDInterfaceInitHook() = 0;
+			virtual void PostDDInterfaceInitHook() = 0;
+			virtual bool ChangeDirHook(const char*) = 0;
+			virtual void PlaySample(int theSoundNum) = 0;                       // ԭ PlaySample_2
+			virtual void PlaySample(int theSoundNum, int thePan) = 0;
+			virtual long double GetMasterVolume() = 0;
+			virtual long double GetMusicVolume() = 0;
+			virtual long double GetSfxVolume() = 0;
+			virtual bool IsMuted() = 0;
+			virtual void SetMasterVolume(long double) = 0;
+			virtual void SetMusicVolume(long double) = 0;
+			virtual void SetSfxVolume(long double) = 0;
+			virtual void Mute(bool) = 0;
+			virtual void Unmute(bool) = 0;
+			virtual long double GetLoadingThreadProgress() = 0;
+			virtual Sexy::DDImage* GetImage(const std_string_PVZ*, bool) = 0;
+			virtual Sexy::SharedImageRef* SetSharedImage(Sexy::SharedImageRef* result, const std_string_PVZ*, const std_string_PVZ*, Sexy::DDImage*, bool*) = 0;
+			virtual Sexy::SharedImageRef* GetSharedImage(Sexy::SharedImageRef* result, const std_string_PVZ*, const std_string_PVZ*, bool*) = 0;
+			virtual void SwitchScreenMode() = 0;                    // ԭ SwitchScreenMode_3
+			virtual void SwitchScreenMode(bool) = 0;                // ԭ SwitchScreenMode_2
+			virtual void SwitchScreenMode(bool, bool, bool) = 0;
+			virtual void SetAlphaDisabled(bool) = 0;
+			virtual Sexy::Dialog* DoDialog(int, bool, const std_string_PVZ*, const std_string_PVZ*, const std_string_PVZ*, int) = 0;
+			virtual Sexy::Dialog* GetDialog(int) = 0;
+			virtual void AddDialog(int, Sexy::Dialog*) = 0;         // ԭ AddDialog_2
+			virtual void AddDialog(Sexy::Dialog*) = 0;
+			virtual bool KillDialog(int, bool, bool) = 0;           // ԭ KillDialog_3
+			virtual bool KillDialog(int) = 0;                       // ԭ KillDialog_2
+			virtual bool KillDialog(Sexy::Dialog*) = 0;
+			virtual int GetDialogCount() = 0;
+			virtual void ModalOpen() = 0;
+			virtual void ModalClose() = 0;
+			virtual void GotFocus() = 0;
+			virtual void LostFocus() = 0;
+			virtual bool IsAltKeyUsed(unsigned int) = 0;
+			virtual bool DebugKeyDown(int) = 0;
+			virtual bool DebugKeyDownAsync(int, bool, bool) = 0;
+			virtual void CloseRequestAsync() = 0;
+			virtual void Done3dTesting() = 0;
+			virtual std_string_PVZ* NotifyCrashHook(std_string_PVZ* result) = 0;
+			virtual bool CheckSignature(const Sexy::Buffer*, const std_string_PVZ*) = 0;
+			virtual bool DrawDirtyStuff() = 0;
+			virtual void Redraw(Sexy::TRect<int>*) = 0;
+			virtual void InitPropertiesHook() = 0;
+			virtual void DoMainLoop() = 0;
+			virtual bool UpdateAppStep(bool*) = 0;
+			virtual bool UpdateApp() = 0;
+			virtual bool AppCanRestore() = 0;
+			virtual bool OverrideWindowProc(HWND__*, unsigned int, unsigned int, int, int*) = 0;
 
 		// --- Virtual Function Table --- 
 		//=======================================

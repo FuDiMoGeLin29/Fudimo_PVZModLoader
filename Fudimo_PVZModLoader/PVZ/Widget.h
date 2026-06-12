@@ -48,45 +48,45 @@ public:
 
 	// ---------- 新增虚函数（按虚表顺序）----------
 	virtual void OrderInManagerChanged();
-	virtual void SetVisible(bool visible);
-	virtual void SetColors(int (*colors)[3], int something);
-	virtual void SetColors(int (*colors)[4], int something);
-	virtual void SetColor(int idx, const Color* color);
-	virtual const Color* GetColor(int idx) const;
-	virtual Color* GetColor(Color* result, int idx, const Color* defaultColor);
-	virtual void SetDisabled(bool disabled);
-	virtual void ShowFinger(bool show);
-	virtual void Resize(int x, int y, int width, int height);
-	virtual void Resize(const TRect<int>* rect);
-	virtual void Move(int x, int y);
+	virtual void SetVisible(bool isVisible);
+	virtual void SetColors(int theColors[][3], int theNumColors);
+	virtual void SetColors(int theColors[][4], int theNumColors);
+	virtual void SetColor(int theIdx, const Color& theColor);
+	virtual const Color& GetColor(int theIdx) const;
+	virtual Color GetColor(int theIdx, const Color& theDefaultColor);
+	virtual void SetDisabled(bool isDisabled);
+	virtual void ShowFinger(bool on);
+	virtual void Resize(int theX, int theY, int theWidth, int theHeight);
+	virtual void Resize(const Rect& theRect);
+	virtual void Move(int theNewX, int theNewY);
 	virtual bool WantsFocus();
 	virtual void DrawOverlay(Graphics* g);
-	virtual void DrawOverlay(Graphics* g, int something);
+	virtual void DrawOverlay(Graphics* g, int thePriority);
 	virtual void GotFocus();
 	virtual void LostFocus();
-	virtual void KeyChar(char c);
-	virtual void KeyDown(KeyCode keyCode);
-	virtual void KeyUp(KeyCode keyCode);
+	virtual void KeyChar(SexyChar theChar);
+	virtual void KeyDown(KeyCode theKey);
+	virtual void KeyUp(KeyCode theKey);
 	virtual void MouseEnter();
 	virtual void MouseLeave();
 	virtual void MouseMove(int x, int y);
-	virtual void MouseDown(int button, int x, int y);
-	virtual void MouseDown(int button, int x, int y, int clickCount);
-	virtual void MouseUp(int button, int x);           // 参数个数保留，具体含义参考原表
-	virtual void MouseUp(int button, int x, int y);
-	virtual void MouseUp(int button, int x, int y, int clickCount);
+	virtual void MouseDown(int x, int y, int theCliclCount);
+	virtual void MouseDown(int x, int y,int theBtnNumber , int theClickCount);
+	virtual void MouseUp(int x, int y);           // 参数个数保留，具体含义参考原表
+	virtual void MouseUp(int x, int y, int theClickCount);
+	virtual void MouseUp(int x, int y, int theBtnNumber, int theClickCount);
 	virtual void MouseDrag(int x, int y);
-	virtual void MouseWheel(int delta);
+	virtual void MouseWheel(int theDelta);
 	virtual bool IsPointVisible(int x, int y);
-	virtual TRect<int>* WriteCenteredLine(TRect<int>* result, Graphics* g, int line, const std_string_PVZ* text);
-	virtual TRect<int>* WriteCenteredLine(TRect<int>* result, Graphics* g, int line, const std_string_PVZ* text, Color color1, Color color2, const TPoint<int>* offset);
-	virtual int WriteString(Graphics* g, const std_string_PVZ* text, int x, int y, int width, int height, bool center, int offset, int spacing);
-	virtual int WriteWordWrapped(Graphics* g, const TRect<int>* rect, const std_string_PVZ* text, int font, int lineSpacing);
-	virtual int GetWordWrappedHeight(Graphics* g, int width, const std_string_PVZ* text, int font);
-	virtual int GetNumDigits(int number);
-	virtual void WriteNumberFromStrip(Graphics* g, int number, int x, int y, Image* strip, int digitSpacing);
-	virtual bool Contains(int x, int y);
-	virtual TRect<int>* GetInsetRect(TRect<int>* result);
+	virtual Rect WriteCenteredLine(Graphics* g, int anOffset, const SexyString& theLine);
+	virtual Rect WriteCenteredLine(Graphics* g, int anOffset, const SexyString& theLine, Color color1, Color color2, const Point& offset);
+	virtual int WriteString(Graphics* g, const SexyString& theString, int theX, int theY, int theWidth = -1, int theJustification = -1, bool drawString = true, int theOffset = 0, int theLength = -1);
+	virtual int WriteWordWrapped(Graphics* g, const Rect& theRect, const SexyString& theLine, int theLineSpacing, int theJustification);
+	virtual int GetWordWrappedHeight(Graphics* g, int theWidth, const SexyString& theLine, int aLineSpacing);
+	virtual int GetNumDigits(int theNumber);
+	virtual void WriteNumberFromStrip(Graphics* g, int theNumber, int theX, int theY, Image* theNumberStrip, int aSpacing);
+	virtual bool Contains(int theX, int theY);
+	virtual Rect GetInsetRect();
 	//void					DeferOverlay(int thePriority = 0);	
 
 	////////// Layout functions
@@ -98,6 +98,10 @@ public:
 	//int						Height()						{ return mHeight; }
 
 	//void					Layout(int theLayoutFlags, Widget *theRelativeWidget, int theLeftPad = 0, int theTopPad = 0, int theWidthPad = 0, int theHeightPad = 0);
+	virtual void AddedToManager(WidgetManager* manager);
+	virtual void RemovedFromManager(WidgetManager* manager);
+	virtual void Update();
+	virtual void Draw(Graphics* g);
 };
 
 /////// Layout flags used in Widget::Layout method

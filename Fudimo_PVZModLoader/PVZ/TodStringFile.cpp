@@ -17,3 +17,20 @@ SexyString TodStringTranslate(const SexyString& theString)
 	}
 	return result;
 }
+
+void TodDrawStringWrapped(Sexy::Graphics* g, const SexyString& theText, const Sexy::Rect& theRect, Sexy::Font* theFont, const Sexy::Color& theColor, DrawStringJustification theJustification)
+{
+	uintptr_t func = 0x51A040;
+
+	_asm
+	{
+		push theJustification;
+		mov esi,theColor;
+		push theFont;
+		mov ebx,theRect;
+		mov edx,theText;
+		push g;
+        call func;
+        add esp, 0xC;
+	}
+}

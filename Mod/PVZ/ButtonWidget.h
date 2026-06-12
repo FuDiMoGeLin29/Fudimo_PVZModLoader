@@ -29,7 +29,7 @@ public:
 		NUM_COLORS
 	};
 
-	int						mId;	
+	int						mId;
 	std_string_PVZ				mLabel;
 	int						mLabelJustify;
 	Font*					mFont;
@@ -53,32 +53,30 @@ public:
 
 	//bool					HaveButtonImage(Image *theImage, const Rect &theRect);
 	//virtual void			DrawButtonImage(Graphics *g, Image *theImage, const Rect &theRect, int x, int y);
+	bool IsMouseOver();
 	
 
 public:
-	//virtual ~ButtonWidget();
+	ButtonWidget() {};
+	virtual ~ButtonWidget();
 
 	// ÐÂÔöÐéº¯Êý
-	virtual void DrawButtonImage(Sexy::Graphics*, Sexy::Image*, const Sexy::TRect<int>*, int, int) = 0;
-	virtual void SetFont(Sexy::Font*) = 0;
-	virtual bool IsButtonDown() = 0;
+	virtual void DrawButtonImage(Sexy::Graphics*, Sexy::Image*, const Sexy::TRect<int>*, int, int);
+	virtual void SetFont(Sexy::Font*);
+	virtual bool IsButtonDown();
 
-	//ButtonWidget(int theId, ButtonListener* theButtonListener);
-	//virtual ~ButtonWidget();
-	//
-	//virtual void			SetFont(Font* theFont);
-	//virtual bool			IsButtonDown();
-	//virtual void			Draw(Graphics* g);
-	//virtual void			SetDisabled(bool isDisabled);
-	//virtual void			MouseEnter();
-	//virtual void			MouseLeave();
-	//virtual void			MouseMove(int theX, int theY);
-	//virtual void			MouseDown(int theX, int theY, int theClickCount) { Widget::MouseDown(theX, theY, theClickCount); }
-	//virtual void			MouseDown(int theX, int theY, int theBtnNum, int theClickCount);
-	//virtual void			MouseUp(int theX, int theY) { Widget::MouseUp(theX, theY); }
-	//virtual void			MouseUp(int theX, int theY, int theClickCount) { Widget::MouseUp(theX, theY, theClickCount); }
-	//virtual void			MouseUp(int theX, int theY, int theBtnNum, int theClickCount);
-	//virtual void			Update();
+	ButtonWidget(int theId, ButtonListener* theButtonListener);
+	virtual void			Draw(Graphics* g);
+	virtual void			SetDisabled(bool isDisabled);
+	virtual void			MouseEnter();
+	virtual void			MouseLeave();
+	virtual void			MouseMove(int theX, int theY);
+	virtual void			MouseDown(int theX, int theY, int theClickCount);
+	virtual void			MouseDown(int theX, int theY, int theBtnNum, int theClickCount);
+	virtual void			MouseUp(int theX, int theY);
+	virtual void			MouseUp(int theX, int theY, int theClickCount);
+	virtual void			MouseUp(int theX, int theY, int theBtnNum, int theClickCount);
+	virtual void			Update();
 };
 
 }

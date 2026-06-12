@@ -266,5 +266,5 @@ public:
 	bool							IsWallnutBowlingLevel();
 	bool							HasFinishedAdventure();
 	bool							IsFirstTimeAdventureMode();
-
+	void 							KillGameSelector();
 };

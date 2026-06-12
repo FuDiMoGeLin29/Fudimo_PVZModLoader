@@ -13,16 +13,6 @@ ReanimationWidget::ReanimationWidget()
 	}
 }
 
-ReanimationWidget::~ReanimationWidget()
-{
-	uintptr_t func = 0x457A10;
-	_asm
-	{
-		push this;
-		call func;
-	}
-}
-
 void ReanimationWidget::Dispose()
 {
 	if (mReanim)
@@ -45,4 +35,22 @@ void ReanimationWidget::AddReanimation(float x, float y, ReanimationType theRean
 		mReanim->SetFramesForLayer("anim_idle");
 
 	Resize(x, y, 10, 10);
+}
+
+LawnDialog::LawnDialog(LawnApp* theApp, int theId, bool isModal, const SexyString& theDialogHeader, const SexyString& theDialogLines, const SexyString& theDialogFooter, int theButtonMode)
+{
+	uintptr_t func = 0x456A80;
+
+	_asm
+	{
+		push theButtonMode;
+		push theDialogFooter;
+		push theDialogLines;
+		mov ecx, theDialogHeader;
+		push isModal;
+		push theId;
+		push theApp;
+		push this;
+		call func;
+	}
 }

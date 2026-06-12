@@ -152,23 +152,32 @@ void ModManager::LoadMods()
 	mCurrentInitMod = nullptr;
 }
 
-void ModManager::InitModAndDependMod(ModInformation& modInfo, IObjectRegistry* registry, std::set<std::string>& alreadyModIds)
+void ModManager::InitModAndDependMod(ModInformation& modInfo, IObjectRegistry* registry,
+	std::set<std::string>& alreadyModIds)
 {
+	// 1. 防重复初始化
+	if (mHasInitModIds.find(modInfo.mModId) != mHasInitModIds.end()) {
+		return;
+	}
+
+	// 2. 循环检测
+	if (alreadyModIds.find(modInfo.mModId) != alreadyModIds.end()) {
+		mLogger.Log(LogLevel::ERROR, "找到循环引用的Mod：%s", modInfo.mModId.c_str());
+		exit(1);
+	}
 	alreadyModIds.insert(modInfo.mModId);
-	for (size_t i = 0; i < modInfo.mDependModIds.size(); i++)
-	{
-		if (alreadyModIds.find(modInfo.mDependModIds[i]) != alreadyModIds.end())
-		{
-			mLogger.Log(LogLevel::ERROR, "找到循环引用的Mod：%s！！！", modInfo.mDependModIds[i].c_str());
+
+	// 3. 递归初始化依赖
+	for (size_t i = 0; i < modInfo.mDependModIds.size(); i++) {
+		// 建议添加依赖存在性检查
+		ModInformation aCurrentDependMod = getModInformation(modInfo.mDependModIds[i].c_str());
+		if (aCurrentDependMod.mModuleHandle == nullptr) {
+			mLogger.Log(LogLevel::ERROR, "依赖Mod不存在：%s", modInfo.mDependModIds[i].c_str());
 			exit(1);
 		}
-		if (mHasInitModIds.find(modInfo.mDependModIds[i]) != mHasInitModIds.end())
-		{
-			continue;
-		}
-		ModInformation aCurrentDependMod = getModInformation(modInfo.mDependModIds[i].c_str());
 		InitModAndDependMod(aCurrentDependMod, registry, alreadyModIds);
 	}
+
 	ModInitFunc ModInit = (ModInitFunc)GetProcAddress(modInfo.mModuleHandle, "ModInit");
 	if (!ModInit)
 	{
@@ -176,16 +185,18 @@ void ModManager::InitModAndDependMod(ModInformation& modInfo, IObjectRegistry* r
 		exit(1);
 		return;
 	}
+
+	// 4. 初始化自身
 	modInfo.mNewProjectileStartId = mNewProjectiles.size() + NUM_PROJECTILES;
 	mCurrentInitMod = &modInfo;
 	bool isSuccess = ModInit(registry);
-	if (!isSuccess)
-	{
+	if (!isSuccess) {
 		mLogger.Log(LogLevel::ERROR, "Mod %s 初始化失败！", modInfo.mModId.c_str());
 		exit(1);
-		return;
 	}
+
 	mHasInitModIds.insert(modInfo.mModId);
+	alreadyModIds.erase(modInfo.mModId);   //保持严格栈语义
 }
 
 #pragma pop_macro("ERROR")
@@ -205,6 +216,7 @@ ModInformation ModManager::getModInformation(const char* modId)
 			return mMods[i];
 		}
 	}
+	return ModInformation();
 }
 
 FudimoIModInformation* ModManager::getIModInformation()
@@ -225,7 +237,31 @@ std::vector<INewProjectile*>& ModManager::getINewProjectiles()
 
 ModInformation* ModManager::getCurrentInitMod()
 {
-	return mCurrentInitMod;
+	if (mCurrentInitMod != nullptr)
+	{
+		return mCurrentInitMod;
+	}
+	else
+	{
+		HMODULE hModule = NULL;
+		if (GetModuleHandleEx(
+			GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
+			(LPCTSTR)_ReturnAddress(),
+			&hModule))
+		{
+			for (size_t i = 0; i < gModManager->mMods.size(); i++)
+			{
+				if (gModManager->mMods[i].mModuleHandle == hModule)
+				{
+					return &gModManager->mMods[i];
+				}
+			}
+		}
+		else
+		{
+			return nullptr;
+		}
+	}
 }
 
 int FudimoIModInformation::getModCount()
@@ -320,7 +356,7 @@ HMODULE FudimoIModInformation::getModuleHandle(const char* modId)
 			return gModManager->getMods()[i].mModuleHandle;
 		}
 	}
-    return nullptr;
+	return nullptr;
 }
 
 const char* FudimoIModInformation::getModDllName(int index)
@@ -379,10 +415,10 @@ int FudimoObjectRegistry::getNewProjectileStartId(const char* modId)
 {
 	for (size_t i = 0; i < gModManager->getMods().size(); i++)
 	{
-        if (gModManager->getMods()[i].mModId == modId)
-        {
-            return gModManager->getMods()[i].mNewProjectileStartId;
-        }
+		if (gModManager->getMods()[i].mModId == modId)
+		{
+			return gModManager->getMods()[i].mNewProjectileStartId;
+		}
 	}
 	return -1;
 }

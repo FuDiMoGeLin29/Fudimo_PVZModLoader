@@ -66,4 +66,14 @@ namespace Sexy
 		}
 		return result;
 	}
+	void SexyAppBase::ClearUpdateBacklog()
+	{
+		uintptr_t func = 0x5456A0;
+
+		_asm
+		{
+			mov esi, this;
+			call func;
+		}
+	}
 }

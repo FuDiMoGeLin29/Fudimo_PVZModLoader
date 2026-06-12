@@ -711,6 +711,21 @@
     <ClInclude Include="ModInterface\Internal\IAsmFunc.h">
       <Filter>ModInterface\Internal</Filter>
     </ClInclude>
+    <ClInclude Include="ModManager\ProjectileHook.h">
+      <Filter>ModManager</Filter>
+    </ClInclude>
+    <ClInclude Include="ModManager\ModListDialogWidget.h">
+      <Filter>ModManager</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\ListListener.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\ListWidget.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\ScrollListener.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="dllmain.cpp">
@@ -1085,6 +1100,21 @@
     <ClCompile Include="ModInterface\Internal\IAsmFunc.cpp">
       <Filter>ModInterface\Internal</Filter>
     </ClCompile>
+    <ClCompile Include="ModManager\ProjectileHook.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
+    <ClCompile Include="ModManager\ModListDialogWidget.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\ButtonWidget.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\ListWidget.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\Font.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <Library Include="HookAsm\capstone\capstone.lib">
@@ -1104,6 +1134,24 @@
       <Filter>PVZ</Filter>
     </MASM>
     <MASM Include="PVZ\ButtonWidgetVFunc.asm">
+      <Filter>PVZ</Filter>
+    </MASM>
+    <MASM Include="PVZ\CheckboxVFunc.asm">
+      <Filter>PVZ</Filter>
+    </MASM>
+    <MASM Include="PVZ\DialogVFunc.asm">
+      <Filter>PVZ</Filter>
+    </MASM>
+    <MASM Include="PVZ\DialogButtonVFunc.asm">
+      <Filter>PVZ</Filter>
+    </MASM>
+    <MASM Include="PVZ\ReanimationWidgetVFunc.asm">
+      <Filter>PVZ</Filter>
+    </MASM>
+    <MASM Include="PVZ\LawnDialogVFunc.asm">
+      <Filter>PVZ</Filter>
+    </MASM>
+    <MASM Include="PVZ\ListWidgetVFunc.asm">
       <Filter>PVZ</Filter>
     </MASM>
   </ItemGroup>

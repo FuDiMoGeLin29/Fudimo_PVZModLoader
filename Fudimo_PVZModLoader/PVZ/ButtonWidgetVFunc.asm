@@ -1,18 +1,23 @@
 .686p
 .model flat
+
+.data
+DestoryButtonWidget dd 53F340h
+
 .code
 
 ??1ButtonWidget@Sexy@@UAE@XZ proc public
-		jmp dword ptr [0066FB2Ch]
+		push ecx
+		call dword ptr [DestoryButtonWidget]
 ??1ButtonWidget@Sexy@@UAE@XZ endp
 
 ?Update@ButtonWidget@Sexy@@UAEXXZ proc public
 		jmp dword ptr [0066FB84h]
 ?Update@ButtonWidget@Sexy@@UAEXXZ endp
 
-?KeyUp@ButtonWidget@Sexy@@UAEXW4KeyCode@2@@Z proc public
+?Draw@ButtonWidget@Sexy@@UAEXPAVGraphics@2@@Z proc public
 		jmp dword ptr [0066FB94h]
-?KeyUp@ButtonWidget@Sexy@@UAEXW4KeyCode@2@@Z endp
+?Draw@ButtonWidget@Sexy@@UAEXPAVGraphics@2@@Z endp
 
 ?SetDisabled@ButtonWidget@Sexy@@UAEX_N@Z proc public
 		jmp dword ptr [0066FBC0h]

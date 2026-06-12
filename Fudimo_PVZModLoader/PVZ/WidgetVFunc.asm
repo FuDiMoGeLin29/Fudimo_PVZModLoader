@@ -1,9 +1,13 @@
 .686p
 .model flat
+
+.data
+DestoryWidget dd 5397A0h
+
 .code
 
 ??1Widget@Sexy@@UAE@XZ proc public
-		jmp dword ptr [0066F794h]
+		jmp dword ptr [DestoryWidget]
 ??1Widget@Sexy@@UAE@XZ endp
 
 ?AddedToManager@Widget@Sexy@@UAEXPAVWidgetManager@2@@Z proc public
@@ -30,25 +34,25 @@
 		jmp dword ptr [0066F810h]
 ?SetVisible@Widget@Sexy@@UAEX_N@Z endp
 
-?SetColors@Widget@Sexy@@UAEXPAY03HH@Z proc public
+?SetColors@Widget@Sexy@@UAEXQAY03HH@Z proc public
 		jmp dword ptr [0066F814h]
-?SetColors@Widget@Sexy@@UAEXPAY03HH@Z endp
+?SetColors@Widget@Sexy@@UAEXQAY03HH@Z endp
 
-?SetColors@Widget@Sexy@@UAEXPAY02HH@Z proc public
+?SetColors@Widget@Sexy@@UAEXQAY02HH@Z proc public
 		jmp dword ptr [0066F818h]
-?SetColors@Widget@Sexy@@UAEXPAY02HH@Z endp
+?SetColors@Widget@Sexy@@UAEXQAY02HH@Z endp
 
-?SetColor@Widget@Sexy@@UAEXHPBVColor@2@@Z proc public
+?SetColor@Widget@Sexy@@UAEXHABVColor@2@@Z proc public
 		jmp dword ptr [0066F81Ch]
-?SetColor@Widget@Sexy@@UAEXHPBVColor@2@@Z endp
+?SetColor@Widget@Sexy@@UAEXHABVColor@2@@Z endp
 
-?GetColor@Widget@Sexy@@UAEPAVColor@2@PAV32@HPBV32@@Z proc public
+?GetColor@Widget@Sexy@@UAE?AVColor@2@HABV32@@Z proc public
 		jmp dword ptr [0066F820h]
-?GetColor@Widget@Sexy@@UAEPAVColor@2@PAV32@HPBV32@@Z endp
+?GetColor@Widget@Sexy@@UAE?AVColor@2@HABV32@@Z endp
 
-?GetColor@Widget@Sexy@@UBEPBVColor@2@H@Z proc public
+?GetColor@Widget@Sexy@@UBEABVColor@2@H@Z proc public
 		jmp dword ptr [0066F824h]
-?GetColor@Widget@Sexy@@UBEPBVColor@2@H@Z endp
+?GetColor@Widget@Sexy@@UBEABVColor@2@H@Z endp
 
 ?SetDisabled@Widget@Sexy@@UAEX_N@Z proc public
 		jmp dword ptr [0066F828h]
@@ -58,9 +62,9 @@
 		jmp dword ptr [0066F82Ch]
 ?ShowFinger@Widget@Sexy@@UAEX_N@Z endp
 
-?Resize@Widget@Sexy@@UAEXPBV?$TRect@H@2@@Z proc public
+?Resize@Widget@Sexy@@UAEXABV?$TRect@H@2@@Z proc public
 		jmp dword ptr [0066F830h]
-?Resize@Widget@Sexy@@UAEXPBV?$TRect@H@2@@Z endp
+?Resize@Widget@Sexy@@UAEXABV?$TRect@H@2@@Z endp
 
 ?Resize@Widget@Sexy@@UAEXHHHH@Z proc public
 		jmp dword ptr [0066F834h]
@@ -146,25 +150,25 @@
 		jmp dword ptr [0066F884h]
 ?IsPointVisible@Widget@Sexy@@UAE_NHH@Z endp
 
-?WriteCenteredLine@Widget@Sexy@@UAEPAV?$TRect@H@2@PAV32@PAVGraphics@2@HPBVstd_string_PVZ@@VColor@2@3PBV?$TPoint@H@2@@Z proc public
+?WriteCenteredLine@Widget@Sexy@@UAE?AV?$TRect@H@2@PAVGraphics@2@HABVstd_string_PVZ@@VColor@2@2ABV?$TPoint@H@2@@Z proc public
 		jmp dword ptr [0066F888h]
-?WriteCenteredLine@Widget@Sexy@@UAEPAV?$TRect@H@2@PAV32@PAVGraphics@2@HPBVstd_string_PVZ@@VColor@2@3PBV?$TPoint@H@2@@Z endp
+?WriteCenteredLine@Widget@Sexy@@UAE?AV?$TRect@H@2@PAVGraphics@2@HABVstd_string_PVZ@@VColor@2@2ABV?$TPoint@H@2@@Z endp
 
-?WriteCenteredLine@Widget@Sexy@@UAEPAV?$TRect@H@2@PAV32@PAVGraphics@2@HPBVstd_string_PVZ@@@Z proc public
+?WriteCenteredLine@Widget@Sexy@@UAE?AV?$TRect@H@2@PAVGraphics@2@HABVstd_string_PVZ@@@Z proc public
 		jmp dword ptr [0066F88Ch]
-?WriteCenteredLine@Widget@Sexy@@UAEPAV?$TRect@H@2@PAV32@PAVGraphics@2@HPBVstd_string_PVZ@@@Z endp
+?WriteCenteredLine@Widget@Sexy@@UAE?AV?$TRect@H@2@PAVGraphics@2@HABVstd_string_PVZ@@@Z endp
 
-?WriteString@Widget@Sexy@@UAEHPAVGraphics@2@PBVstd_string_PVZ@@HHHH_NHH@Z proc public
+?WriteString@Widget@Sexy@@UAEHPAVGraphics@2@ABVstd_string_PVZ@@HHHH_NHH@Z proc public
 		jmp dword ptr [0066F890h]
-?WriteString@Widget@Sexy@@UAEHPAVGraphics@2@PBVstd_string_PVZ@@HHHH_NHH@Z endp
+?WriteString@Widget@Sexy@@UAEHPAVGraphics@2@ABVstd_string_PVZ@@HHHH_NHH@Z endp
 
-?WriteWordWrapped@Widget@Sexy@@UAEHPAVGraphics@2@PBV?$TRect@H@2@PBVstd_string_PVZ@@HH@Z proc public
+?WriteWordWrapped@Widget@Sexy@@UAEHPAVGraphics@2@ABV?$TRect@H@2@ABVstd_string_PVZ@@HH@Z proc public
 		jmp dword ptr [0066F894h]
-?WriteWordWrapped@Widget@Sexy@@UAEHPAVGraphics@2@PBV?$TRect@H@2@PBVstd_string_PVZ@@HH@Z endp
+?WriteWordWrapped@Widget@Sexy@@UAEHPAVGraphics@2@ABV?$TRect@H@2@ABVstd_string_PVZ@@HH@Z endp
 
-?GetWordWrappedHeight@Widget@Sexy@@UAEHPAVGraphics@2@HPBVstd_string_PVZ@@H@Z proc public
+?GetWordWrappedHeight@Widget@Sexy@@UAEHPAVGraphics@2@HABVstd_string_PVZ@@H@Z proc public
 		jmp dword ptr [0066F898h]
-?GetWordWrappedHeight@Widget@Sexy@@UAEHPAVGraphics@2@HPBVstd_string_PVZ@@H@Z endp
+?GetWordWrappedHeight@Widget@Sexy@@UAEHPAVGraphics@2@HABVstd_string_PVZ@@H@Z endp
 
 ?GetNumDigits@Widget@Sexy@@UAEHH@Z proc public
 		jmp dword ptr [0066F89Ch]
@@ -178,8 +182,8 @@
 		jmp dword ptr [0066F8A4h]
 ?Contains@Widget@Sexy@@UAE_NHH@Z endp
 
-?GetInsetRect@Widget@Sexy@@UAEPAV?$TRect@H@2@PAV32@@Z proc public
+?GetInsetRect@Widget@Sexy@@UAE?AV?$TRect@H@2@XZ proc public
 		jmp dword ptr [0066F8A8h]
-?GetInsetRect@Widget@Sexy@@UAEPAV?$TRect@H@2@PAV32@@Z endp
+?GetInsetRect@Widget@Sexy@@UAE?AV?$TRect@H@2@XZ endp
 
 end

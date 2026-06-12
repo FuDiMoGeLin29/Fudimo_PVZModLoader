@@ -19,11 +19,11 @@
     <Filter Include="ModInterface\Internal">
       <UniqueIdentifier>{48ae0538-62e0-47f9-a3f6-05d3338785c6}</UniqueIdentifier>
     </Filter>
-    <Filter Include="PVZ">
-      <UniqueIdentifier>{164731c9-e0aa-47f6-8600-9eb5ea67b20c}</UniqueIdentifier>
-    </Filter>
     <Filter Include="FudimoLib">
       <UniqueIdentifier>{e948c6b6-518d-476d-b6aa-3cb687e80004}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="PVZ">
+      <UniqueIdentifier>{8b618000-56ce-48c4-bee5-b6ff0f8a8c50}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
@@ -40,6 +40,54 @@
       <Filter>头文件</Filter>
     </ClInclude>
     <ClInclude Include="GameNewOperator.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\IExtraClass.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\IModInformation.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\INewPlant.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\INewProjectile.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\IObjectRegistry.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\Internal\ColorOverrider.h">
+      <Filter>ModInterface\Internal</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\Internal\ModInterface.h">
+      <Filter>ModInterface\Internal</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\Internal\IHookAsm.h">
+      <Filter>ModInterface\Internal</Filter>
+    </ClInclude>
+    <ClInclude Include="FudimoLib\FudimoCommon.h">
+      <Filter>FudimoLib</Filter>
+    </ClInclude>
+    <ClInclude Include="FudimoLib\GraphicsEx.h">
+      <Filter>FudimoLib</Filter>
+    </ClInclude>
+    <ClInclude Include="FudimoLib\MathEx.h">
+      <Filter>FudimoLib</Filter>
+    </ClInclude>
+    <ClInclude Include="FudimoLib\RectEx.h">
+      <Filter>FudimoLib</Filter>
+    </ClInclude>
+    <ClInclude Include="AsmExtra.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="Config.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="PatchFunction.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="PtrAPI.h">
       <Filter>头文件</Filter>
     </ClInclude>
     <ClInclude Include="PVZ\AlmanacDialog.h">
@@ -153,6 +201,12 @@
     <ClInclude Include="PVZ\LawnMower.h">
       <Filter>PVZ</Filter>
     </ClInclude>
+    <ClInclude Include="PVZ\ListListener.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\ListWidget.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
     <ClInclude Include="PVZ\MemoryImage.h">
       <Filter>PVZ</Filter>
     </ClInclude>
@@ -193,6 +247,9 @@
       <Filter>PVZ</Filter>
     </ClInclude>
     <ClInclude Include="PVZ\SaveGame.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\ScrollListener.h">
       <Filter>PVZ</Filter>
     </ClInclude>
     <ClInclude Include="PVZ\SeedChooserScreen.h">
@@ -267,54 +324,6 @@
     <ClInclude Include="PVZ\Zombie.h">
       <Filter>PVZ</Filter>
     </ClInclude>
-    <ClInclude Include="ModInterface\IExtraClass.h">
-      <Filter>ModInterface</Filter>
-    </ClInclude>
-    <ClInclude Include="ModInterface\IModInformation.h">
-      <Filter>ModInterface</Filter>
-    </ClInclude>
-    <ClInclude Include="ModInterface\INewPlant.h">
-      <Filter>ModInterface</Filter>
-    </ClInclude>
-    <ClInclude Include="ModInterface\INewProjectile.h">
-      <Filter>ModInterface</Filter>
-    </ClInclude>
-    <ClInclude Include="ModInterface\IObjectRegistry.h">
-      <Filter>ModInterface</Filter>
-    </ClInclude>
-    <ClInclude Include="ModInterface\Internal\ColorOverrider.h">
-      <Filter>ModInterface\Internal</Filter>
-    </ClInclude>
-    <ClInclude Include="ModInterface\Internal\ModInterface.h">
-      <Filter>ModInterface\Internal</Filter>
-    </ClInclude>
-    <ClInclude Include="ModInterface\Internal\IHookAsm.h">
-      <Filter>ModInterface\Internal</Filter>
-    </ClInclude>
-    <ClInclude Include="FudimoLib\FudimoCommon.h">
-      <Filter>FudimoLib</Filter>
-    </ClInclude>
-    <ClInclude Include="FudimoLib\GraphicsEx.h">
-      <Filter>FudimoLib</Filter>
-    </ClInclude>
-    <ClInclude Include="FudimoLib\MathEx.h">
-      <Filter>FudimoLib</Filter>
-    </ClInclude>
-    <ClInclude Include="FudimoLib\RectEx.h">
-      <Filter>FudimoLib</Filter>
-    </ClInclude>
-    <ClInclude Include="AsmExtra.h">
-      <Filter>头文件</Filter>
-    </ClInclude>
-    <ClInclude Include="Config.h">
-      <Filter>头文件</Filter>
-    </ClInclude>
-    <ClInclude Include="PatchFunction.h">
-      <Filter>头文件</Filter>
-    </ClInclude>
-    <ClInclude Include="PtrAPI.h">
-      <Filter>头文件</Filter>
-    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Mod.cpp">
@@ -324,6 +333,21 @@
       <Filter>源文件</Filter>
     </ClCompile>
     <ClCompile Include="pch.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
+    <ClCompile Include="ModInterface\IExtraClass.cpp">
+      <Filter>ModInterface</Filter>
+    </ClCompile>
+    <ClCompile Include="ModInterface\IModInformation.cpp">
+      <Filter>ModInterface</Filter>
+    </ClCompile>
+    <ClCompile Include="ModInterface\INewProjectile.cpp">
+      <Filter>ModInterface</Filter>
+    </ClCompile>
+    <ClCompile Include="FudimoLib\GraphicsEx.cpp">
+      <Filter>FudimoLib</Filter>
+    </ClCompile>
+    <ClCompile Include="AsmExtra.cpp">
       <Filter>源文件</Filter>
     </ClCompile>
     <ClCompile Include="PVZ\AlmanacDialog.cpp">
@@ -336,6 +360,9 @@
       <Filter>PVZ</Filter>
     </ClCompile>
     <ClCompile Include="PVZ\Buffer.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\ButtonWidget.cpp">
       <Filter>PVZ</Filter>
     </ClCompile>
     <ClCompile Include="PVZ\Challenge.cpp">
@@ -374,6 +401,9 @@
     <ClCompile Include="PVZ\Flags.cpp">
       <Filter>PVZ</Filter>
     </ClCompile>
+    <ClCompile Include="PVZ\Font.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
     <ClCompile Include="PVZ\GameButton.cpp">
       <Filter>PVZ</Filter>
     </ClCompile>
@@ -402,6 +432,9 @@
       <Filter>PVZ</Filter>
     </ClCompile>
     <ClCompile Include="PVZ\LawnDialog.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\ListWidget.cpp">
       <Filter>PVZ</Filter>
     </ClCompile>
     <ClCompile Include="PVZ\MemoryImage.cpp">
@@ -476,20 +509,34 @@
     <ClCompile Include="PVZ\Zombie.cpp">
       <Filter>PVZ</Filter>
     </ClCompile>
-    <ClCompile Include="ModInterface\IExtraClass.cpp">
-      <Filter>ModInterface</Filter>
-    </ClCompile>
-    <ClCompile Include="ModInterface\IModInformation.cpp">
-      <Filter>ModInterface</Filter>
-    </ClCompile>
-    <ClCompile Include="ModInterface\INewProjectile.cpp">
-      <Filter>ModInterface</Filter>
-    </ClCompile>
-    <ClCompile Include="FudimoLib\GraphicsEx.cpp">
-      <Filter>FudimoLib</Filter>
-    </ClCompile>
-    <ClCompile Include="AsmExtra.cpp">
-      <Filter>源文件</Filter>
-    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <MASM Include="PVZ\ButtonWidgetVFunc.asm">
+      <Filter>PVZ</Filter>
+    </MASM>
+    <MASM Include="PVZ\CheckboxVFunc.asm">
+      <Filter>PVZ</Filter>
+    </MASM>
+    <MASM Include="PVZ\DialogButtonVFunc.asm">
+      <Filter>PVZ</Filter>
+    </MASM>
+    <MASM Include="PVZ\DialogVFunc.asm">
+      <Filter>PVZ</Filter>
+    </MASM>
+    <MASM Include="PVZ\LawnDialogVFunc.asm">
+      <Filter>PVZ</Filter>
+    </MASM>
+    <MASM Include="PVZ\ListWidgetVFunc.asm">
+      <Filter>PVZ</Filter>
+    </MASM>
+    <MASM Include="PVZ\ReanimationWidgetVFunc.asm">
+      <Filter>PVZ</Filter>
+    </MASM>
+    <MASM Include="PVZ\WidgetContainerVFunc.asm">
+      <Filter>PVZ</Filter>
+    </MASM>
+    <MASM Include="PVZ\WidgetVFunc.asm">
+      <Filter>PVZ</Filter>
+    </MASM>
   </ItemGroup>
 </Project>

@@ -2,6 +2,6 @@
 class NewProjectileManager
 {
 public:
-    static void InitNewProjectile();
+	static void InitNewProjectile();
 };
 

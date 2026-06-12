@@ -21,15 +21,15 @@
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'" Label="Configuration">
     <ConfigurationType>DynamicLibrary</ConfigurationType>
     <UseDebugLibraries>true</UseDebugLibraries>
-    <PlatformToolset>v143</PlatformToolset>
+    <PlatformToolset>v145</PlatformToolset>
     <CharacterSet>Unicode</CharacterSet>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'" Label="Configuration">
     <ConfigurationType>DynamicLibrary</ConfigurationType>
     <UseDebugLibraries>false</UseDebugLibraries>
-    <PlatformToolset>v143</PlatformToolset>
     <WholeProgramOptimization>true</WholeProgramOptimization>
     <CharacterSet>Unicode</CharacterSet>
+    <PlatformToolset>v145</PlatformToolset>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
   <ImportGroup Label="ExtensionSettings">
@@ -240,6 +240,7 @@
     <ClInclude Include="ModInterface\ModInterfaceIncludes.h" />
     <ClInclude Include="ModInterface\IExtraClass.h" />
     <ClInclude Include="ModInterface\Internal\IHookAsm.h" />
+    <ClInclude Include="ModManager\ModListDialogWidget.h" />
     <ClInclude Include="ModManager\ModLoaderLogger.h" />
     <ClInclude Include="main.h" />
     <ClInclude Include="ModInterface\IModInformation.h" />
@@ -251,6 +252,7 @@
     <ClInclude Include="ModManager\ModManager.h" />
     <ClInclude Include="ModInterface\IObjectRegistry.h" />
     <ClInclude Include="ModManager\NewProjectileManager.h" />
+    <ClInclude Include="ModManager\ProjectileHook.h" />
     <ClInclude Include="PatchFunction.h" />
     <ClInclude Include="PtrAPI.h" />
     <ClInclude Include="PVZMessageSystem\PVZMessageSystem.h" />
@@ -291,6 +293,8 @@
     <ClInclude Include="PVZ\LawnCommon.h" />
     <ClInclude Include="PVZ\LawnDialog.h" />
     <ClInclude Include="PVZ\LawnMower.h" />
+    <ClInclude Include="PVZ\ListListener.h" />
+    <ClInclude Include="PVZ\ListWidget.h" />
     <ClInclude Include="PVZ\MemoryImage.h" />
     <ClInclude Include="PVZ\Plant.h" />
     <ClInclude Include="PVZ\PlayerInfo.h" />
@@ -305,6 +309,7 @@
     <ClInclude Include="PVZ\Resources.h" />
     <ClInclude Include="PVZ\res_map.h" />
     <ClInclude Include="PVZ\SaveGame.h" />
+    <ClInclude Include="PVZ\ScrollListener.h" />
     <ClInclude Include="PVZ\SeedChooserScreen.h" />
     <ClInclude Include="PVZ\SeedPacket.h" />
     <ClInclude Include="PVZ\SexyApp.h" />
@@ -417,6 +422,7 @@
     <ClCompile Include="HookAsm\HookAsm.cpp" />
     <ClCompile Include="ModInterface\IExtraClass.cpp" />
     <ClCompile Include="ModInterface\Internal\IAsmFunc.cpp" />
+    <ClCompile Include="ModManager\ModListDialogWidget.cpp" />
     <ClCompile Include="ModManager\ModLoaderLogger.cpp" />
     <ClCompile Include="main.cpp" />
     <ClCompile Include="ModInterface\IModInformation.cpp" />
@@ -424,11 +430,13 @@
     <ClCompile Include="ModManager\ModInformation.cpp" />
     <ClCompile Include="ModManager\ModManager.cpp" />
     <ClCompile Include="ModManager\NewProjectileManager.cpp" />
+    <ClCompile Include="ModManager\ProjectileHook.cpp" />
     <ClCompile Include="PVZMessageSystem\PVZMessageSystem.cpp" />
     <ClCompile Include="PVZ\AlmanacDialog.cpp" />
     <ClCompile Include="PVZ\Attachment.cpp" />
     <ClCompile Include="PVZ\Board.cpp" />
     <ClCompile Include="PVZ\Buffer.cpp" />
+    <ClCompile Include="PVZ\ButtonWidget.cpp" />
     <ClCompile Include="PVZ\Challenge.cpp" />
     <ClCompile Include="PVZ\Checkbox.cpp" />
     <ClCompile Include="PVZ\Coin.cpp" />
@@ -441,6 +449,7 @@
     <ClCompile Include="PVZ\DialogButton.cpp" />
     <ClCompile Include="PVZ\FilterEffect.cpp" />
     <ClCompile Include="PVZ\Flags.cpp" />
+    <ClCompile Include="PVZ\Font.cpp" />
     <ClCompile Include="PVZ\GameButton.cpp" />
     <ClCompile Include="PVZ\GameObject.cpp" />
     <ClCompile Include="PVZ\Graphics.cpp" />
@@ -451,6 +460,7 @@
     <ClCompile Include="PVZ\LawnApp.cpp" />
     <ClCompile Include="PVZ\LawnCommon.cpp" />
     <ClCompile Include="PVZ\LawnDialog.cpp" />
+    <ClCompile Include="PVZ\ListWidget.cpp" />
     <ClCompile Include="PVZ\MemoryImage.cpp" />
     <ClCompile Include="PVZ\Plant.cpp" />
     <ClCompile Include="PVZ\Projectile.cpp" />
@@ -484,6 +494,12 @@
   </ItemGroup>
   <ItemGroup>
     <MASM Include="PVZ\ButtonWidgetVFunc.asm" />
+    <MASM Include="PVZ\CheckboxVFunc.asm" />
+    <MASM Include="PVZ\DialogButtonVFunc.asm" />
+    <MASM Include="PVZ\DialogVFunc.asm" />
+    <MASM Include="PVZ\LawnDialogVFunc.asm" />
+    <MASM Include="PVZ\ListWidgetVFunc.asm" />
+    <MASM Include="PVZ\ReanimationWidgetVFunc.asm" />
     <MASM Include="PVZ\WidgetContainerVFunc.asm" />
     <MASM Include="PVZ\WidgetVFunc.asm" />
   </ItemGroup>

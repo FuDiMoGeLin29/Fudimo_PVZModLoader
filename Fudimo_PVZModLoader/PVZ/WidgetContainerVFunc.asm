@@ -1,14 +1,18 @@
 .686p
 .model flat
+
+.data
+DestoryWidgetContainer dd 536F80h
+
 .code
 
 ??1WidgetContainer@Sexy@@UAE@XZ proc public
-		jmp dword ptr [00665540h]
+		jmp dword ptr [DestoryWidgetContainer]
 ??1WidgetContainer@Sexy@@UAE@XZ endp
 
-?GetRect@WidgetContainer@Sexy@@UAEPAV?$TRect@H@2@PAV32@@Z proc public
+?GetRect@WidgetContainer@Sexy@@UAE?AV?$TRect@H@2@XZ proc public
 		jmp dword ptr [00665544h]
-?GetRect@WidgetContainer@Sexy@@UAEPAV?$TRect@H@2@PAV32@@Z endp
+?GetRect@WidgetContainer@Sexy@@UAE?AV?$TRect@H@2@XZ endp
 
 ?Intersects@WidgetContainer@Sexy@@UAE_NPAV12@@Z proc public
 		jmp dword ptr [00665548h]
@@ -62,9 +66,9 @@
 		jmp dword ptr [00665578h]
 ?PutInfront@WidgetContainer@Sexy@@UAEXPAVWidget@2@0@Z endp
 
-?GetAbsPos@WidgetContainer@Sexy@@UAEPAV?$TPoint@H@2@PAV32@@Z proc public
+?GetAbsPos@WidgetContainer@Sexy@@UAE?AV?$TRect@H@2@XZ proc public
 		jmp dword ptr [0066557Ch]
-?GetAbsPos@WidgetContainer@Sexy@@UAEPAV?$TPoint@H@2@PAV32@@Z endp
+?GetAbsPos@WidgetContainer@Sexy@@UAE?AV?$TRect@H@2@XZ endp
 
 ?MarkDirty@WidgetContainer@Sexy@@UAEXPAV12@@Z proc public
 		jmp dword ptr [00665580h]

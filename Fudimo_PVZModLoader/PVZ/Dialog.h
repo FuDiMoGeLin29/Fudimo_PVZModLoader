@@ -82,45 +82,35 @@ public:
 	void					EnsureFonts();
 
 public:
+	Dialog() {};
 	Dialog(int theId, bool isModal, const SexyString& theDialogHeader, const SexyString& theDialogLines, const SexyString& theDialogFooter, int theButtonMode); //UNICODE
 
-	//virtual ~Dialog();
+	virtual ~Dialog();
+
+	virtual void			SetColor(int theIdx, const Color& theColor);
+	virtual void			Draw(Graphics* g);
+	virtual void			AddedToManager(WidgetManager* theWidgetManager);
+	virtual void			RemovedFromManager(WidgetManager* theWidgetManager);
+	virtual void			OrderInManagerChanged();
+	virtual void			Resize(int theX, int theY, int theWidth, int theHeight);
+	virtual void			MouseDown(int x, int y, int theClickCount);
+	virtual void			MouseDown(int x, int y, int theBtnNum, int theClickCount);
+	virtual void			MouseDrag(int x, int y);
+	virtual void			MouseUp(int x, int y);
+	virtual void			MouseUp(int x, int y, int theClickCount);
+	virtual void			MouseUp(int x, int y, int theBtnNum, int theClickCount);
+	virtual void			Update();
 
 	// ÐÂÔöÐéº¯Êý
-	virtual void SetButtonFont(Sexy::Font*) = 0;
-	virtual void SetHeaderFont(Sexy::Font*) = 0;
-	virtual void SetLinesFont(Sexy::Font*) = 0;
-	virtual int GetPreferredHeight(int) = 0;
-	virtual bool IsModal() = 0;
-	virtual int WaitForResult(bool) = 0;
+	virtual void SetButtonFont(Sexy::Font* theFont);
+	virtual void SetHeaderFont(Sexy::Font* theFont);
+	virtual void SetLinesFont(Sexy::Font* theFont);
+	virtual int GetPreferredHeight(int theWidth);
+	virtual bool IsModal();
+	virtual int WaitForResult(bool autoKill = true);
 
-	//virtual ~Dialog();
-
-	//virtual void			SetButtonFont(Font* theFont);
-	//virtual void			SetHeaderFont(Font* theFont);
-	//virtual void			SetLinesFont(Font* theFont);
-
-	//virtual void			SetColor(int theIdx, const Color& theColor);
-	//virtual int				GetPreferredHeight(int theWidth);
-
-	//virtual void			Draw(Graphics* g);
-	//virtual void			AddedToManager(WidgetManager* theWidgetManager);
-	//virtual void			RemovedFromManager(WidgetManager* theWidgetManager);
-	//virtual void			OrderInManagerChanged();
-	//virtual void			Resize(int theX, int theY, int theWidth, int theHeight);
-
-	//virtual void			MouseDown(int x, int y, int theClickCount) { Widget::MouseDown(x, y, theClickCount); }
-	//virtual void			MouseDown(int x, int y, int theBtnNum, int theClickCount);
-	//virtual void			MouseDrag(int x, int y);
-	//virtual void			MouseUp(int x, int y) { Widget::MouseUp(x, y); }
-	//virtual void			MouseUp(int x, int y, int theClickCount) { Widget::MouseUp(x, y, theClickCount); }
-	//virtual void			MouseUp(int x, int y, int theBtnNum, int theClickCount);
-	//virtual void			Update();
-	//virtual	bool			IsModal();
-	//virtual int				WaitForResult(bool autoKill = true);
-
-	//virtual void			ButtonPress(int theId);
-	//virtual void			ButtonDepress(int theId);
+	virtual void			ButtonPress(int theId);
+	virtual void			ButtonDepress(int theId);
 	//virtual void			ButtonDownTick(int theId);
 };
 

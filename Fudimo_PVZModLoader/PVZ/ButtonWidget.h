@@ -53,9 +53,11 @@ public:
 
 	//bool					HaveButtonImage(Image *theImage, const Rect &theRect);
 	//virtual void			DrawButtonImage(Graphics *g, Image *theImage, const Rect &theRect, int x, int y);
+	bool IsMouseOver();
 	
 
 public:
+	ButtonWidget() {};
 	virtual ~ButtonWidget();
 
 	// ÐÂÔöÐéº¯Êý
@@ -63,22 +65,18 @@ public:
 	virtual void SetFont(Sexy::Font*);
 	virtual bool IsButtonDown();
 
-	//ButtonWidget(int theId, ButtonListener* theButtonListener);
-	//virtual ~ButtonWidget();
-	//
-	//virtual void			SetFont(Font* theFont);
-	//virtual bool			IsButtonDown();
-	//virtual void			Draw(Graphics* g);
-	//virtual void			SetDisabled(bool isDisabled);
-	//virtual void			MouseEnter();
-	//virtual void			MouseLeave();
-	//virtual void			MouseMove(int theX, int theY);
-	//virtual void			MouseDown(int theX, int theY, int theClickCount) { Widget::MouseDown(theX, theY, theClickCount); }
-	//virtual void			MouseDown(int theX, int theY, int theBtnNum, int theClickCount);
-	//virtual void			MouseUp(int theX, int theY) { Widget::MouseUp(theX, theY); }
-	//virtual void			MouseUp(int theX, int theY, int theClickCount) { Widget::MouseUp(theX, theY, theClickCount); }
-	//virtual void			MouseUp(int theX, int theY, int theBtnNum, int theClickCount);
-	//virtual void			Update();
+	ButtonWidget(int theId, ButtonListener* theButtonListener);
+	virtual void			Draw(Graphics* g);
+	virtual void			SetDisabled(bool isDisabled);
+	virtual void			MouseEnter();
+	virtual void			MouseLeave();
+	virtual void			MouseMove(int theX, int theY);
+	virtual void			MouseDown(int theX, int theY, int theClickCount);
+	virtual void			MouseDown(int theX, int theY, int theBtnNum, int theClickCount);
+	virtual void			MouseUp(int theX, int theY);
+	virtual void			MouseUp(int theX, int theY, int theClickCount);
+	virtual void			MouseUp(int theX, int theY, int theBtnNum, int theClickCount);
+	virtual void			Update();
 };
 
 }

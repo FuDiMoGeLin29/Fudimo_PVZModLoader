@@ -40,38 +40,38 @@ namespace Sexy
         virtual ~WidgetContainer();
 
         // 返回 TRect 的指针，通过 result 输出
-        virtual TRect<int>* GetRect(TRect<int>* result);
-        virtual bool Intersects(WidgetContainer* container);
-        virtual void AddWidget(Widget* widget);
-        virtual void RemoveWidget(Widget* widget);
-        virtual bool HasWidget(Widget* widget);
-        virtual void DisableWidget(Widget* widget);
-        virtual void RemoveAllWidgets(bool a, bool b);
-        virtual void SetFocus(Widget* widget);
-        virtual bool IsBelow(Widget* a, Widget* b);
+        virtual Rect GetRect();
+        virtual bool Intersects(WidgetContainer* theWidget);
+        virtual void AddWidget(Widget* theWidget);
+        virtual void RemoveWidget(Widget* theWidget);
+        virtual bool HasWidget(Widget* theWidget);
+        virtual void DisableWidget(Widget* theWidget);
+        virtual void RemoveAllWidgets(bool doDelete = false, bool recursive = false);
+        virtual void SetFocus(Widget* theWidget);
+        virtual bool IsBelow(Widget* theWidget1, Widget* theWidget2);
         virtual void MarkAllDirty();
-        virtual void BringToFront(Widget* widget);
-        virtual void BringToBack(Widget* widget);
-        virtual void PutBehind(Widget* a, Widget* b);
-        virtual void PutInfront(Widget* a, Widget* b);
+        virtual void BringToFront(Widget* theWidget);
+        virtual void BringToBack(Widget* theWidget);
+        virtual void PutBehind(Widget* theWidget, Widget* theRefWidget);
+        virtual void PutInfront(Widget* theWidget, Widget* theRefWidget);
 
         // 返回 TPoint 的指针，通过 result 输出
-        virtual TPoint<int>* GetAbsPos(TPoint<int>* result);
+        virtual Rect GetAbsPos();
 
         // 重载函数：MarkDirty 和 MarkDirtyFull
         virtual void MarkDirty();  //MarkDirty_2
-        virtual void MarkDirty(WidgetContainer* container);
+        virtual void MarkDirty(WidgetContainer* theWidget);
         virtual void MarkDirtyFull();  //MarkDirtyFull_2
-        virtual void MarkDirtyFull(WidgetContainer* container);
+        virtual void MarkDirtyFull(WidgetContainer* theWidget);
 
-        virtual void AddedToManager(WidgetManager* manager);
-        virtual void RemovedFromManager(WidgetManager* manager);
+        virtual void AddedToManager(WidgetManager* theWidgetManager);
+        virtual void RemovedFromManager(WidgetManager* theWidgetManager);
         virtual void Update();
-        virtual void UpdateAll(ModalFlags* flags);
-        virtual void UpdateF(float f);
-        virtual void UpdateFAll(ModalFlags* flags, float f);
+        virtual void UpdateAll(ModalFlags* theFlags);
+        virtual void UpdateF(float theFrac);
+        virtual void UpdateFAll(ModalFlags* theFlags, float theFrac);
         virtual void Draw(Graphics* g);
-        virtual void DrawAll(ModalFlags* flags, Graphics* g);
+        virtual void DrawAll(ModalFlags* theFlags, Graphics* g);
         virtual void SysColorChangedAll();
         virtual void SysColorChanged();
 	};

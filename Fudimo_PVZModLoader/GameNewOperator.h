@@ -7,7 +7,7 @@ void* operator new(size_t size) {
 
 void operator delete(void* ptr) noexcept {
     // 假设游戏中对应的释放函数为 GameFree
-    auto op_delete_game = (void (_cdecl*)(void* _Block))0x61C130;
+    auto op_delete_game = (void (_cdecl*)(void* _Block))0x61C19A;
     return op_delete_game(ptr);
 }
 

@@ -4,6 +4,6 @@
 
 void* GetProjectileExtraClass(const char* theModId, Projectile* theProjectile)
 {
-    HMODULE hModule = GetModuleHandle(_T("..\\Fudimo_PVZModLoader.dll"));
-
+	HMODULE hModule = GetModuleHandle(_T("..\\Fudimo_PVZModLoader.dll"));
+	return nullptr;
 }

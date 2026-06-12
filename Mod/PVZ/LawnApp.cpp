@@ -2,7 +2,7 @@
 #include "EffectSystem.h"
 #include <stdint.h>
 #include "../PtrAPI.h"
-#include "../PVZMessageSystem/PVZMessageSystem.h"
+//#include "../PVZMessageSystem/PVZMessageSystem.h"
 //#include "../ConsoleInterface.h"
 
 
@@ -160,4 +160,15 @@ bool LawnApp::IsFirstTimeAdventureMode()
 		mov result, al;
 	}
 	return result;
+}
+
+void LawnApp::KillGameSelector()
+{
+	uintptr_t func = 0x44F9E0;
+
+	_asm
+	{
+		mov esi, this;
+		call func;
+	}
 }

@@ -1,9 +1,12 @@
-ï»¿#include "main.h"
+#include "main.h"
 #include "HookAsm/HookAsm.h"
 #include "PVZ/PVZ.h"
 #include <thread>
 #include "ModManager/ModManager.h"
 #include "ModManager/NewProjectileManager.h"
+#include "ModManager/ProjectileHook.h"
+#include "ModManager/ModListDialogWidget.h"
+#include "PtrAPI.h"
 
 namespace Main
 {
@@ -12,31 +15,85 @@ namespace Main
 		
 	}
 
+	ModListDialogWidget* gModListDialog = nullptr;
+	
+	class ModListButtonListener : public Sexy::ButtonListener
+	{
+	public:
+		void ButtonPress(int theId) override
+		{
+			if (theId == 0)
+			{
+				LawnApp* theApp = ReadPtr(LawnApp*, 0x6A9EC0);
+				theApp->PlaySample(Sexy::SOUND_GRAVEBUTTON);
+			}
+		}
+		void ButtonDepress(int theId) override
+		{
+			if (theId == 0)
+			{
+				LawnApp* theApp = ReadPtr(LawnApp*, 0x6A9EC0);
+				gModListDialog = new ModListDialogWidget(theApp, 114514, true, "ModList", "", "", Sexy::Dialog::BUTTONS_NONE);
+				//theApp->KillGameSelector();
+				theApp->AddDialog(gModListDialog);
+				theApp->mWidgetManager->SetFocus(gModListDialog);
+				//gModListDialog->WaitForResult(false);
+			}
+		}
+	};
+
+	LawnStoneButton* gModListButton = nullptr;
+	ModListButtonListener* gModListButtonListener = new ModListButtonListener();
+
 	void init_hook(HMODULE hModule)
 	{
-		//è¿™é‡Œå†™åˆå§‹åŒ–Hookçš„ä»£ç 
-		//ä¾‹å¦‚ï¼šHookBegin((LPVOID)0x114514,Hookcallback);
+		//ÕâÀïĞ´³õÊ¼»¯HookµÄ´úÂë
+		//ÀıÈç£ºHookBegin((LPVOID)0x114514,Hookcallback);
 		gModManager = new ModManager();
 		gModManager->LoadMods();
-		//-----------------------------------æ–°å¢å­å¼¹-----------------------------------
+
+		//-----------------------------------ĞÂÔö×Óµ¯-----------------------------------
 		NewProjectileManager::InitNewProjectile();
+		ProjectileHook::InitHooks();
+		//³õÊ¼»¯³£¹æHook
+		//Hook GameSelector::GameSelector
+		HookBegin((LPVOID)0x0044979A, [](Register& reg) {
+			gModListButton = MakeButton(0, gModListButtonListener, "Ä£×é");
+			gModListButton->Resize(90, 560, 120, 50);
+			});
+		//Hook GameSelector::~GameSelector
+		HookBegin((LPVOID)0x00449E2E, [](Register& reg) {
+			if (gModListButton)
+			{
+				delete gModListButton;
+			}
+			});
+		//Hook GameSelector::AddedToManager
+		HookBegin((LPVOID)0x0044BC8E, [](Register& reg) {
+			Sexy::WidgetManager* manager = (Sexy::WidgetManager*)reg.esi;
+			manager->AddWidget(gModListButton);
+			});
+		//Hook GameSelector::RemovedFromManager
+		HookBegin((LPVOID)0x0044BD6E, [](Register& reg) {
+			Sexy::WidgetManager* manager = (Sexy::WidgetManager*)reg.esi;
+			manager->RemoveWidget(gModListButton);
+			});
+
 	}
 
 	void run(HMODULE hModule)
 	{
-		//è¿™é‡Œå†™è¿è¡Œçš„ä»£ç 
+		//ÕâÀïĞ´ÔËĞĞµÄ´úÂë
 		/*char theStr[100];
 		sprintf_s(theStr, "%X,%X,%X,%X,%X,%X,%X,%X", sizeof(Sexy::Widget), sizeof(Sexy::Slider), sizeof(Sexy::Checkbox), sizeof(Sexy::DialogButton), sizeof(NewLawnButton), sizeof(Sexy::Dialog), sizeof(LawnDialog), sizeof(Sexy::ButtonWidget));
 		MessageBoxA(0, theStr, "information", MB_OK | MB_ICONINFORMATION);
 		Sleep(1);
 		FreeLibraryAndExitThread(hModule, 0);*/
-		LawnApp* aApp = *(LawnApp**)0x6A9EC0;
-		aApp->Process(true);
 	}
 
 	void dll_exit()
 	{
-		//è¿™é‡Œå†™é€€å‡ºHookçš„ä»£ç 
+		//ÕâÀïĞ´ÍË³öHookµÄ´úÂë
 
 	}
 }

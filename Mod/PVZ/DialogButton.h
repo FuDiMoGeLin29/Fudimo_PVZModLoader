@@ -18,7 +18,7 @@ public:
 	DialogButton(int theId, ButtonListener* theListener);
 	DialogButton(Image* theComponentImage, int theId, ButtonListener* theListener);
 
-	//virtual void			Draw(Graphics* g);
+	virtual void			Draw(Graphics* g);
 };
 
 }

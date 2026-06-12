@@ -161,3 +161,14 @@ bool LawnApp::IsFirstTimeAdventureMode()
 	}
 	return result;
 }
+
+void LawnApp::KillGameSelector()
+{
+	uintptr_t func = 0x44F9E0;
+
+	_asm
+	{
+		mov esi, this;
+		call func;
+	}
+}
