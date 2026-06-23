@@ -9,6 +9,7 @@
 #include "../PVZ/ListWidget.h"
 #include "../PVZ/GameButton.h"
 #include "ModManager.h"
+#include "../GameNewOperator.h"
 
 using namespace Sexy;
 

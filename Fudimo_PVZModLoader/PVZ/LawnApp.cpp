@@ -172,3 +172,22 @@ void LawnApp::KillGameSelector()
 		call func;
 	}
 }
+
+int LawnApp::LawnMessageBox(int theDialogId, const SexyChar* theHeaderName, const SexyChar* theLinesName, const SexyChar* theButton1Name, const SexyChar* theButton2Name, int theButtonMode)
+{
+	uintptr_t func = 0x4504B0;
+	int result;
+	_asm
+	{
+		push theButtonMode;
+		push theButton2Name;
+		push theButton1Name;
+		push theLinesName;
+		push theHeaderName;
+		push theDialogId;
+		push this;
+		call func;
+		mov result, eax;
+	}
+	return result;
+}

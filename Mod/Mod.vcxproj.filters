@@ -13,17 +13,17 @@
       <UniqueIdentifier>{67DA6AB6-F800-4c08-8B7A-83BB121AAD01}</UniqueIdentifier>
       <Extensions>rc;ico;cur;bmp;dlg;rc2;rct;bin;rgs;gif;jpg;jpeg;jpe;resx;tiff;tif;png;wav;mfcribbon-ms</Extensions>
     </Filter>
-    <Filter Include="ModInterface">
-      <UniqueIdentifier>{fdd409ba-e729-4f49-90ff-4e0ea47c34f6}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="ModInterface\Internal">
-      <UniqueIdentifier>{48ae0538-62e0-47f9-a3f6-05d3338785c6}</UniqueIdentifier>
-    </Filter>
     <Filter Include="FudimoLib">
       <UniqueIdentifier>{e948c6b6-518d-476d-b6aa-3cb687e80004}</UniqueIdentifier>
     </Filter>
+    <Filter Include="ModInterface">
+      <UniqueIdentifier>{21772aab-9e7c-4502-895e-ea54fe91d327}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ModInterface\Internal">
+      <UniqueIdentifier>{a33a6c37-4ae4-44c9-8f1b-d2e5b89f7596}</UniqueIdentifier>
+    </Filter>
     <Filter Include="PVZ">
-      <UniqueIdentifier>{8b618000-56ce-48c4-bee5-b6ff0f8a8c50}</UniqueIdentifier>
+      <UniqueIdentifier>{f48cb8de-bbed-424a-806c-5dc073e44341}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
@@ -41,30 +41,6 @@
     </ClInclude>
     <ClInclude Include="GameNewOperator.h">
       <Filter>头文件</Filter>
-    </ClInclude>
-    <ClInclude Include="ModInterface\IExtraClass.h">
-      <Filter>ModInterface</Filter>
-    </ClInclude>
-    <ClInclude Include="ModInterface\IModInformation.h">
-      <Filter>ModInterface</Filter>
-    </ClInclude>
-    <ClInclude Include="ModInterface\INewPlant.h">
-      <Filter>ModInterface</Filter>
-    </ClInclude>
-    <ClInclude Include="ModInterface\INewProjectile.h">
-      <Filter>ModInterface</Filter>
-    </ClInclude>
-    <ClInclude Include="ModInterface\IObjectRegistry.h">
-      <Filter>ModInterface</Filter>
-    </ClInclude>
-    <ClInclude Include="ModInterface\Internal\ColorOverrider.h">
-      <Filter>ModInterface\Internal</Filter>
-    </ClInclude>
-    <ClInclude Include="ModInterface\Internal\ModInterface.h">
-      <Filter>ModInterface\Internal</Filter>
-    </ClInclude>
-    <ClInclude Include="ModInterface\Internal\IHookAsm.h">
-      <Filter>ModInterface\Internal</Filter>
     </ClInclude>
     <ClInclude Include="FudimoLib\FudimoCommon.h">
       <Filter>FudimoLib</Filter>
@@ -89,6 +65,39 @@
     </ClInclude>
     <ClInclude Include="PtrAPI.h">
       <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\IExtraClass.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\IModInformation.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\INewPlant.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\INewProjectile.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\IObjectRegistry.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\IProjectileEvent.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\ModInterfaceIncludes.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\Internal\ColorOverrider.h">
+      <Filter>ModInterface\Internal</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\Internal\IAsmFunc.h">
+      <Filter>ModInterface\Internal</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\Internal\IHookAsm.h">
+      <Filter>ModInterface\Internal</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\Internal\ModInterface.h">
+      <Filter>ModInterface\Internal</Filter>
     </ClInclude>
     <ClInclude Include="PVZ\AlmanacDialog.h">
       <Filter>PVZ</Filter>
@@ -334,15 +343,6 @@
     </ClCompile>
     <ClCompile Include="pch.cpp">
       <Filter>源文件</Filter>
-    </ClCompile>
-    <ClCompile Include="ModInterface\IExtraClass.cpp">
-      <Filter>ModInterface</Filter>
-    </ClCompile>
-    <ClCompile Include="ModInterface\IModInformation.cpp">
-      <Filter>ModInterface</Filter>
-    </ClCompile>
-    <ClCompile Include="ModInterface\INewProjectile.cpp">
-      <Filter>ModInterface</Filter>
     </ClCompile>
     <ClCompile Include="FudimoLib\GraphicsEx.cpp">
       <Filter>FudimoLib</Filter>

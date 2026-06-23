@@ -14,7 +14,7 @@ public:
 	HMODULE mModuleHandle;
 	std::string mDllName;
 	std::vector<std::string> mDependModIds;
-	int mNewProjectileStartId;
+	int mNewProjectileStartType;
     ModInformation()
     {
 		mModId = std::string();
@@ -24,7 +24,7 @@ public:
         mModVersion = std::string();
         mModuleHandle = nullptr;
         mDllName = std::string();
-        mNewProjectileStartId = 0;
+        mNewProjectileStartType = 0;
     }
 };
 

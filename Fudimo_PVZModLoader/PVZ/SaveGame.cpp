@@ -11,3 +11,15 @@ void SaveGameContext::SyncBytes(void* theDest, int theReadSize)
 		call func;
 	}
 }
+
+void SaveGameContext::SyncInt(int& theInt)
+{
+	uintptr_t func = 0x481470;
+	int* thePtr = &theInt;
+	_asm
+	{
+		mov esi, thePtr;
+		mov eax, this;
+		call func;
+	}
+}

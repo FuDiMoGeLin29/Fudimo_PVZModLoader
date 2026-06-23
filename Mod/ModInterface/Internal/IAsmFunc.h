@@ -4,6 +4,7 @@
 #ifdef MODLOADOR_EXPORTS
 #define MODLOADOR_API __declspec(dllexport)
 #else
+#pragma comment(lib, "Fudimo_PVZModLoader.lib")
 #define MODLOADOR_API __declspec(dllimport)
 #endif
 
@@ -22,7 +23,7 @@ extern "C"
 	/// </summary>
 	/// <param name="theEspAdd">ESP增加的值(填写0则会内部调用不含参数的Asm_Ret重载函数)</param>
 	/// <returns>EIP地址(0则失败)</returns>
-	MODLOADOR_API int32_t IAsm_Ret(int16_t theEspAdd);
+	MODLOADOR_API int32_t IAsm_Ret2(int16_t theEspAdd);
 	/// <summary>
 	/// 生成Ret指令的EIP地址
 	/// </summary>

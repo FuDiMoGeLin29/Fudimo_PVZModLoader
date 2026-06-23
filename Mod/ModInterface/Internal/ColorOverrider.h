@@ -15,9 +15,9 @@ public:
 	{
 		mColorOverride = Sexy::Color::White;
 		mExtraAdditiveColor = Sexy::Color::White;
-        mEnableExtraAdditiveDraw = false;
-        mExtraOverlayColor = Sexy::Color::White;
-        mEnableExtraOverlayDraw = false;
-        mFilterEffect = FilterEffect::FILTER_EFFECT_NONE;
+		mEnableExtraAdditiveDraw = false;
+		mExtraOverlayColor = Sexy::Color::White;
+		mEnableExtraOverlayDraw = false;
+		mFilterEffect = FilterEffect::FILTER_EFFECT_NONE;
 	}
 };

@@ -4,6 +4,7 @@
 #ifdef MODLOADOR_EXPORTS
 #define MODLOADOR_API __declspec(dllexport)
 #else
+#pragma comment(lib, "Fudimo_PVZModLoader.lib")
 #define MODLOADOR_API __declspec(dllimport)
 #endif
 

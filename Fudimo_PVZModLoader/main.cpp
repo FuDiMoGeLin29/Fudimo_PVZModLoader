@@ -4,9 +4,11 @@
 #include <thread>
 #include "ModManager/ModManager.h"
 #include "ModManager/NewProjectileManager.h"
+#include "ModManager/ProjectileExtraClassManager.h"
 #include "ModManager/ProjectileHook.h"
 #include "ModManager/ModListDialogWidget.h"
 #include "PtrAPI.h"
+#include "GameNewOperator.h"
 
 namespace Main
 {
@@ -33,6 +35,10 @@ namespace Main
 			if (theId == 0)
 			{
 				LawnApp* theApp = ReadPtr(LawnApp*, 0x6A9EC0);
+				//if (gModListDialog)
+				//{
+				//	delete gModListDialog;
+				//}
 				gModListDialog = new ModListDialogWidget(theApp, 114514, true, "ModList", "", "", Sexy::Dialog::BUTTONS_NONE);
 				//theApp->KillGameSelector();
 				theApp->AddDialog(gModListDialog);
@@ -55,6 +61,7 @@ namespace Main
 		//-----------------------------------新增子弹-----------------------------------
 		NewProjectileManager::InitNewProjectile();
 		ProjectileHook::InitHooks();
+        ProjectileExtraClassManager::Init();
 		//初始化常规Hook
 		//Hook GameSelector::GameSelector
 		HookBegin((LPVOID)0x0044979A, [](Register& reg) {
@@ -84,11 +91,10 @@ namespace Main
 	void run(HMODULE hModule)
 	{
 		//这里写运行的代码
-		/*char theStr[100];
-		sprintf_s(theStr, "%X,%X,%X,%X,%X,%X,%X,%X", sizeof(Sexy::Widget), sizeof(Sexy::Slider), sizeof(Sexy::Checkbox), sizeof(Sexy::DialogButton), sizeof(NewLawnButton), sizeof(Sexy::Dialog), sizeof(LawnDialog), sizeof(Sexy::ButtonWidget));
-		MessageBoxA(0, theStr, "information", MB_OK | MB_ICONINFORMATION);
-		Sleep(1);
-		FreeLibraryAndExitThread(hModule, 0);*/
+		//char theStr[100];
+		//sprintf_s(theStr, "0x%X", offsetof(Board, mApp));
+		//MessageBoxA(0, theStr, "information", MB_OK | MB_ICONINFORMATION);
+		//Sleep(1);
 	}
 
 	void dll_exit()

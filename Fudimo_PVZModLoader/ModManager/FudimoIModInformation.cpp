@@ -1,0 +1,114 @@
+#include "FudimoIModInformation.h"
+#include "ModManager.h"
+
+int FudimoIModInformation::getModCount()
+{
+	return gModManager->getMods().size();
+}
+
+const char* FudimoIModInformation::getModId(int index)
+{
+	return gModManager->getMods()[index].mModId.c_str();
+}
+
+const char* FudimoIModInformation::getModName(int index)
+{
+	return gModManager->getMods()[index].mModName.c_str();
+}
+
+const char* FudimoIModInformation::getModName(const char* modId)
+{
+	for (size_t i = 0; i < gModManager->getMods().size(); i++)
+	{
+		if (gModManager->getMods()[i].mModId == modId)
+		{
+			return gModManager->getMods()[i].mModName.c_str();
+		}
+	}
+	return nullptr;
+}
+
+const char* FudimoIModInformation::getModDescription(int index)
+{
+	return gModManager->getMods()[index].mModDescription.c_str();
+}
+
+const char* FudimoIModInformation::getModDescription(const char* modId)
+{
+	for (size_t i = 0; i < gModManager->getMods().size(); i++)
+	{
+		if (gModManager->getMods()[i].mModId == modId)
+		{
+			return gModManager->getMods()[i].mModDescription.c_str();
+		}
+	}
+	return nullptr;
+}
+
+const char* FudimoIModInformation::getModAuthor(int index)
+{
+	return gModManager->getMods()[index].mModAuthor.c_str();
+}
+
+const char* FudimoIModInformation::getModAuthor(const char* modId)
+{
+	for (size_t i = 0; i < gModManager->getMods().size(); i++)
+	{
+		if (gModManager->getMods()[i].mModId == modId)
+		{
+			return gModManager->getMods()[i].mModAuthor.c_str();
+		}
+	}
+	return nullptr;
+}
+
+const char* FudimoIModInformation::getModVersion(int index)
+{
+	return gModManager->getMods()[index].mModVersion.c_str();
+}
+
+const char* FudimoIModInformation::getModVersion(const char* modId)
+{
+	for (size_t i = 0; i < gModManager->getMods().size(); i++)
+	{
+		if (gModManager->getMods()[i].mModId == modId)
+		{
+			return gModManager->getMods()[i].mModVersion.c_str();
+		}
+	}
+	return nullptr;
+}
+
+HMODULE FudimoIModInformation::getModuleHandle(int index)
+{
+	return gModManager->getMods()[index].mModuleHandle;
+}
+
+HMODULE FudimoIModInformation::getModuleHandle(const char* modId)
+{
+	for (size_t i = 0; i < gModManager->getMods().size(); i++)
+	{
+		if (gModManager->getMods()[i].mModId == modId)
+		{
+			return gModManager->getMods()[i].mModuleHandle;
+		}
+	}
+	return nullptr;
+}
+
+const char* FudimoIModInformation::getModDllName(int index)
+{
+	return gModManager->getMods()[index].mDllName.c_str();
+}
+
+const char* FudimoIModInformation::getModDllName(const char* modId)
+{
+	for (size_t i = 0; i < gModManager->getMods().size(); i++)
+	{
+		if (gModManager->getMods()[i].mModId == modId)
+		{
+			return gModManager->getMods()[i].mDllName.c_str();
+		}
+	}
+	return nullptr;
+}

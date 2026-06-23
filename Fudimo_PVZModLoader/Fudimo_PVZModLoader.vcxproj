@@ -70,6 +70,7 @@
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
       <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
+      <ForcedIncludeFiles>$(ProjectDir)\GameNewOperator.h</ForcedIncludeFiles>
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
@@ -237,9 +238,13 @@
     <ClInclude Include="HookAsm\capstone\xcore.h" />
     <ClInclude Include="HookAsm\HookAsm.h" />
     <ClInclude Include="ModInterface\Internal\IAsmFunc.h" />
+    <ClInclude Include="ModInterface\IProjectileEvent.h" />
     <ClInclude Include="ModInterface\ModInterfaceIncludes.h" />
     <ClInclude Include="ModInterface\IExtraClass.h" />
     <ClInclude Include="ModInterface\Internal\IHookAsm.h" />
+    <ClInclude Include="ModManager\FudimoIExtraClass.h" />
+    <ClInclude Include="ModManager\FudimoIModInformation.h" />
+    <ClInclude Include="ModManager\FudimoObjectRegistry.h" />
     <ClInclude Include="ModManager\ModListDialogWidget.h" />
     <ClInclude Include="ModManager\ModLoaderLogger.h" />
     <ClInclude Include="main.h" />
@@ -252,6 +257,7 @@
     <ClInclude Include="ModManager\ModManager.h" />
     <ClInclude Include="ModInterface\IObjectRegistry.h" />
     <ClInclude Include="ModManager\NewProjectileManager.h" />
+    <ClInclude Include="ModManager\ProjectileExtraClassManager.h" />
     <ClInclude Include="ModManager\ProjectileHook.h" />
     <ClInclude Include="PatchFunction.h" />
     <ClInclude Include="PtrAPI.h" />
@@ -420,16 +426,17 @@
     <ClCompile Include="HookAsm\asmtk\asmparser.cpp" />
     <ClCompile Include="HookAsm\asmtk\asmtokenizer.cpp" />
     <ClCompile Include="HookAsm\HookAsm.cpp" />
-    <ClCompile Include="ModInterface\IExtraClass.cpp" />
     <ClCompile Include="ModInterface\Internal\IAsmFunc.cpp" />
+    <ClCompile Include="ModManager\FudimoIExtraClass.cpp" />
+    <ClCompile Include="ModManager\FudimoIModInformation.cpp" />
+    <ClCompile Include="ModManager\FudimoObjectRegistry.cpp" />
     <ClCompile Include="ModManager\ModListDialogWidget.cpp" />
     <ClCompile Include="ModManager\ModLoaderLogger.cpp" />
     <ClCompile Include="main.cpp" />
-    <ClCompile Include="ModInterface\IModInformation.cpp" />
-    <ClCompile Include="ModInterface\INewProjectile.cpp" />
     <ClCompile Include="ModManager\ModInformation.cpp" />
     <ClCompile Include="ModManager\ModManager.cpp" />
     <ClCompile Include="ModManager\NewProjectileManager.cpp" />
+    <ClCompile Include="ModManager\ProjectileExtraClassManager.cpp" />
     <ClCompile Include="ModManager\ProjectileHook.cpp" />
     <ClCompile Include="PVZMessageSystem\PVZMessageSystem.cpp" />
     <ClCompile Include="PVZ\AlmanacDialog.cpp" />

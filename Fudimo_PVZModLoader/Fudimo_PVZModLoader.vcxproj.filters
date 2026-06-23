@@ -618,9 +618,6 @@
     <ClInclude Include="PVZ\Insets.h">
       <Filter>PVZ</Filter>
     </ClInclude>
-    <ClInclude Include="GameNewOperator.h">
-      <Filter>头文件</Filter>
-    </ClInclude>
     <ClInclude Include="PVZ\DataArray.h">
       <Filter>PVZ</Filter>
     </ClInclude>
@@ -725,6 +722,24 @@
     </ClInclude>
     <ClInclude Include="PVZ\ScrollListener.h">
       <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\IProjectileEvent.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModManager\ProjectileExtraClassManager.h">
+      <Filter>ModManager</Filter>
+    </ClInclude>
+    <ClInclude Include="GameNewOperator.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="ModManager\FudimoObjectRegistry.h">
+      <Filter>ModManager</Filter>
+    </ClInclude>
+    <ClInclude Include="ModManager\FudimoIModInformation.h">
+      <Filter>ModManager</Filter>
+    </ClInclude>
+    <ClInclude Include="ModManager\FudimoIExtraClass.h">
+      <Filter>ModManager</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
@@ -1037,9 +1052,6 @@
     <ClCompile Include="PVZ\DialogButton.cpp">
       <Filter>PVZ</Filter>
     </ClCompile>
-    <ClCompile Include="ModInterface\INewProjectile.cpp">
-      <Filter>ModInterface</Filter>
-    </ClCompile>
     <ClCompile Include="PVZ\Dialog.cpp">
       <Filter>PVZ</Filter>
     </ClCompile>
@@ -1055,17 +1067,11 @@
     <ClCompile Include="ModManager\ModManager.cpp">
       <Filter>ModManager</Filter>
     </ClCompile>
-    <ClCompile Include="ModInterface\IModInformation.cpp">
-      <Filter>ModInterface</Filter>
-    </ClCompile>
     <ClCompile Include="ModManager\ModLoaderLogger.cpp">
       <Filter>ModManager</Filter>
     </ClCompile>
     <ClCompile Include="ModManager\NewProjectileManager.cpp">
       <Filter>ModManager</Filter>
-    </ClCompile>
-    <ClCompile Include="ModInterface\IExtraClass.cpp">
-      <Filter>ModInterface</Filter>
     </ClCompile>
     <ClCompile Include="HookAsm\asmtk\asmjit\x86\x86assembler.cpp">
       <Filter>HookAsm\asmtk\asmjit\x86</Filter>
@@ -1114,6 +1120,18 @@
     </ClCompile>
     <ClCompile Include="PVZ\Font.cpp">
       <Filter>源文件</Filter>
+    </ClCompile>
+    <ClCompile Include="ModManager\ProjectileExtraClassManager.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
+    <ClCompile Include="ModManager\FudimoObjectRegistry.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
+    <ClCompile Include="ModManager\FudimoIModInformation.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
+    <ClCompile Include="ModManager\FudimoIExtraClass.cpp">
+      <Filter>ModManager</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>

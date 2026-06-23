@@ -1,5 +1,5 @@
 #pragma once
 class ModInterface {
 public:
-    virtual int GetVTableVersion() = 0;
+	virtual int GetVTableVersion() = 0;
 };

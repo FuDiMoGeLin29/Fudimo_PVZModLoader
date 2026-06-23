@@ -8,6 +8,7 @@
 #include "LawnCommon.h"
 #include "DataArray.h"
 #include "Rect.h"
+#include "ButtonListener.h"
 
 class CursorObject;
 class CursorPreview;
@@ -365,10 +366,10 @@ enum TutorialState
 	TUTORIAL_WHACK_A_ZOMBIE_COMPLETED
 };
 
-class Board
+class Board : public Sexy::Widget, public Sexy::ButtonListener
 {
-public:
-	uint8_t data[0x8C];
+//public:
+//	uint8_t data[0x8C];
 public:
 	LawnApp* mApp;													//+0x8C
 	DataArray<Zombie>				mZombies;												//+0x90

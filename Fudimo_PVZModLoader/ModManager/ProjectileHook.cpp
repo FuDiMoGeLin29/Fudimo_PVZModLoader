@@ -1,8 +1,169 @@
-#include "ProjectileHook.h"
-#include "ModManager.h"
 #include "../HookAsm/HookAsm.h"
 #include "../PVZ/PVZ.h"
 #include "../ModInterface/INewProjectile.h"
+#include "../ModInterface/IProjectileEvent.h"
+#include "../ModInterface/IExtraClass.h"
+#include "../ModManager/FudimoIExtraClass.h"
+#include "ProjectileHook.h"
+#include "ModManager.h"
+#include <tchar.h>
+#include "../PtrAPI.h"
+
+void SyncProjectileExtraClassData(SaveGameContext* theSaveGameContext, DataArray<Projectile>* theProjectiles, bool& theReadingHasWarning)
+{
+	if (!theSaveGameContext->mReading)
+	{
+		//ExtraClass
+		int aModCount = gModManager->getMods().size();
+		theSaveGameContext->SyncInt(aModCount);
+		for (size_t j = 0; j < theProjectiles->mMaxUsedCount; j++)
+		{
+			for (int i = 0; i < aModCount; i++)
+			{
+				ModInformation& aCurrentMod = gModManager->getMods()[i];
+
+				int aModIdSize = aCurrentMod.mModId.size();
+				theSaveGameContext->SyncInt(aModIdSize);
+
+				char* aModId = new char[aModIdSize];
+				memcpy(aModId, aCurrentMod.mModId.c_str(), aModIdSize);
+				theSaveGameContext->SyncBytes(aModId, aModIdSize);
+				delete[] aModId;
+
+				int aModExtraClassSize = gModManager->getIExtraClass()->getModProjectileExtraClassSize(aCurrentMod.mModId.c_str());
+				void* aExtraClassData = gModManager->getIExtraClass()->getProjectileExtraClassPointer(j, aCurrentMod.mModId.c_str());
+				theSaveGameContext->SyncInt(aModExtraClassSize);
+				theSaveGameContext->SyncBytes(aExtraClassData, aModExtraClassSize);
+			}
+		}
+	}
+	else
+	{
+		//ExtraClass
+		int aModCount;
+		theSaveGameContext->SyncInt(aModCount);
+		for (size_t j = 0; j < theProjectiles->mMaxUsedCount; j++)
+		{
+			for (int i = 0; i < aModCount; i++)
+			{
+				int aModIdSize;
+				theSaveGameContext->SyncInt(aModIdSize);
+
+				char* aModId = new char[aModIdSize + 1];
+				theSaveGameContext->SyncBytes(aModId, aModIdSize);
+				aModId[aModIdSize] = '\0';
+
+				int aModExtraClassSize;
+				theSaveGameContext->SyncInt(aModExtraClassSize);
+				uint8_t* aExtraClassData = new uint8_t[aModExtraClassSize];
+				theSaveGameContext->SyncBytes(aExtraClassData, aModExtraClassSize);
+
+				ModInformation* aCurrentMod = gModManager->getModInformation(aModId);
+				if (aCurrentMod == nullptr)
+				{
+					if (!theReadingHasWarning)
+					{
+						MessageBox(0, _T("存在未知Mod数据，已丢弃未知Mod数据的加载，若想保留数据，请在原版的\"继续游戏\"窗口点\"取消\""), _T("警告！"), MB_ICONWARNING);
+						theReadingHasWarning = true;
+					}
+				}
+				else
+				{
+					gModManager->getIExtraClass()->setModProjectileExtraClassSize(aModExtraClassSize, aModId);
+					gModManager->getIExtraClass()->setProjectileExtraClassData(j, aExtraClassData, aModExtraClassSize, aModId);
+				}
+				delete[] aExtraClassData;
+				delete[] aModId;
+			}
+		}
+	}
+}
+
+void SyncNewProjectileStartType(SaveGameContext* theSaveGameContext, LawnApp* theApp, bool& theReadingHasWarning)
+{
+	if (!theSaveGameContext->mReading)
+	{
+		int aModCount = gModManager->getMods().size();
+		theSaveGameContext->SyncInt(aModCount);
+		for (size_t i = 0; i < aModCount; i++)
+		{
+			ModInformation& aCurrentMod = gModManager->getMods()[i];
+
+			int aModIdSize = aCurrentMod.mModId.size();
+			theSaveGameContext->SyncInt(aModIdSize);
+
+			char* aModId = new char[aModIdSize];
+			memcpy(aModId, aCurrentMod.mModId.c_str(), aModIdSize);
+			theSaveGameContext->SyncBytes(aModId, aModIdSize);
+			delete[] aModId;
+
+			int aNewProjectileStartType = aCurrentMod.mNewProjectileStartType;
+			theSaveGameContext->SyncInt(aNewProjectileStartType);
+		}
+	}
+	else
+	{
+		std::vector<std::string> aModIds;
+		std::vector<int> aNewProjectileStartTypes;
+		std::vector<bool> aIsHasThisMods;
+		int aModCount;
+		theSaveGameContext->SyncInt(aModCount);
+		for (size_t i = 0; i < aModCount; i++)
+		{
+			int aModIdSize;
+			theSaveGameContext->SyncInt(aModIdSize);
+
+			char* aModId = new char[aModIdSize + 1];
+			theSaveGameContext->SyncBytes(aModId, aModIdSize);
+			aModId[aModIdSize] = '\0';
+			aModIds.push_back(aModId);
+
+			int aNewProjectileStartType;
+			theSaveGameContext->SyncInt(aNewProjectileStartType);
+			aNewProjectileStartTypes.push_back(aNewProjectileStartType);
+
+			ModInformation* aCurrentMod = gModManager->getModInformation(aModId);
+			if (aCurrentMod == nullptr)
+			{
+				if (!theReadingHasWarning)
+				{
+					MessageBox(0, _T("存在未知Mod数据，已丢弃未知Mod数据的加载，若想保留数据，请在原版的\"继续游戏\"窗口点\"取消\""), _T("警告！"), MB_ICONWARNING);
+					theReadingHasWarning = true;
+				}
+				aIsHasThisMods.push_back(false);
+			}
+			else
+			{
+				aIsHasThisMods.push_back(true);
+			}
+			delete[] aModId;
+		}
+		Board* aBoard = theApp->mBoard;
+		Projectile* aProjectile = nullptr;
+		while (aBoard->IterateProjectiles(aProjectile))
+		{
+			if (aProjectile->mProjectileType >= NUM_PROJECTILES)
+			{
+				for (size_t i = 0; i < aModCount; i++)
+				{
+					if (aProjectile->mProjectileType >= aNewProjectileStartTypes[i] && ((i < aModCount - 1) ? aProjectile->mProjectileType < aNewProjectileStartTypes[i + 1] : true))
+					{
+						if (!aIsHasThisMods[i])
+						{
+							aProjectile->Die();
+						}
+						else
+						{
+							ModInformation* aCurrentMod = gModManager->getModInformation(aModIds[i].c_str());
+							int aStartIdOffset = (int)aProjectile->mProjectileType - aNewProjectileStartTypes[i];
+							aProjectile->mProjectileType = (ProjectileType)(aCurrentMod->mNewProjectileStartType + aStartIdOffset);
+						}
+					}
+				}
+			}
+		}
+	}
+}
 
 void ProjectileHook::InitHooks()
 {
@@ -11,7 +172,15 @@ void ProjectileHook::InitHooks()
 		std::vector<INewProjectile*>& aINewProjectile = gModManager->getINewProjectiles();
 		if (aProjectile->mProjectileType >= NUM_PROJECTILES)
 		{
-			aINewProjectile[aProjectile->mProjectileType - NUM_PROJECTILES]->Initialize(aProjectile, nullptr);
+			aINewProjectile[aProjectile->mProjectileType - NUM_PROJECTILES]->Initialize(aProjectile, gModManager->getIExtraClass());
+		}
+		std::vector<IProjectileEvent*>& aIProjectileEvent = gModManager->getIProjectileEvents();
+		for (size_t i = 0; i < aIProjectileEvent.size(); i++)
+		{
+			if (aIProjectileEvent[i]->getProjectileType() == (int)aProjectile->mProjectileType)
+			{
+				aIProjectileEvent[i]->Initialize(aProjectile, gModManager->getIExtraClass());
+			}
 		}
 		});
 	HookBegin((LPVOID)0x0046E59B, [](Register& reg) {
@@ -19,7 +188,7 @@ void ProjectileHook::InitHooks()
 		std::vector<INewProjectile*>& aINewProjectile = gModManager->getINewProjectiles();
 		if (aProjectile->mProjectileType >= NUM_PROJECTILES)
 		{
-			Sexy::Image* aImage = aINewProjectile[aProjectile->mProjectileType - NUM_PROJECTILES]->GetProjectileImage(aProjectile, nullptr);
+			Sexy::Image* aImage = aINewProjectile[aProjectile->mProjectileType - NUM_PROJECTILES]->GetProjectileImage(aProjectile, gModManager->getIExtraClass());
 			*(Sexy::Image**)(reg.esp + 0xC) = aImage;
 		}
 		});
@@ -28,18 +197,32 @@ void ProjectileHook::InitHooks()
 		std::vector<INewProjectile*>& aINewProjectile = gModManager->getINewProjectiles();
 		if (aProjectile->mProjectileType >= NUM_PROJECTILES)
 		{
-			float aScale = 1.0f;
-			bool aMirror = false;
-			aINewProjectile[aProjectile->mProjectileType - NUM_PROJECTILES]->OverrideScaleAndMirror(aProjectile, nullptr, aScale, aMirror);
+			float aScale = *(float*)(reg.esp + 0x10);
+			bool aMirror = *(bool*)(reg.esp + 0x20);
+			aINewProjectile[aProjectile->mProjectileType - NUM_PROJECTILES]->OverrideScaleAndMirror(aProjectile, gModManager->getIExtraClass(), aScale, aMirror);
 			*(float*)(reg.esp + 0x10) = aScale;
 			*(bool*)(reg.esp + 0x20) = aMirror;
+		}
+		std::vector<IProjectileEvent*>& aIProjectileEvent = gModManager->getIProjectileEvents();
+		for (size_t i = 0; i < aIProjectileEvent.size(); i++)
+		{
+			if (aIProjectileEvent[i]->getProjectileType() == (int)aProjectile->mProjectileType)
+			{
+				float aScale = *(float*)(reg.esp + 0x10);
+				bool aMirror = *(bool*)(reg.esp + 0x20);
+				aIProjectileEvent[i]->OverrideScaleAndMirror(aProjectile, gModManager->getIExtraClass(), aScale, aMirror);
+				*(float*)(reg.esp + 0x10) = aScale;
+				*(bool*)(reg.esp + 0x20) = aMirror;
+			}
 		}
 		});
 	auto aOverrideColorHook = [](Register& reg) {
 		Sexy::Graphics* aGraphics = nullptr;
 		Projectile* aProjectile = nullptr;
 		std::vector<INewProjectile*>& aINewProjectile = gModManager->getINewProjectiles();
-		static ColorOverrider aColorOverrider;
+		static ColorOverrider aNewProjectileColorOverrider = ColorOverrider();
+		static std::vector<ColorOverrider> aColorOverriders;
+		std::vector<IProjectileEvent*>& aIProjectileEvent = gModManager->getIProjectileEvents();
 		switch (reg.fromAddress)
 		{
 		case 0x0046E75F:
@@ -49,13 +232,29 @@ void ProjectileHook::InitHooks()
 			aGraphics->PushState();
 			if (aProjectile->mProjectileType >= NUM_PROJECTILES)
 			{
-				aINewProjectile[aProjectile->mProjectileType - NUM_PROJECTILES]->OverrideColor(aProjectile, nullptr, aColorOverrider);
+				aINewProjectile[aProjectile->mProjectileType - NUM_PROJECTILES]->OverrideColor(aProjectile, gModManager->getIExtraClass(), aNewProjectileColorOverrider);
 				aGraphics->SetColorizeImages(true);
-				aGraphics->SetColor(aColorOverrider.mColorOverride);
-				if (aColorOverrider.mFilterEffect != FILTER_EFFECT_NONE)
+				aGraphics->SetColor(aNewProjectileColorOverrider.mColorOverride);
+				if (aNewProjectileColorOverrider.mFilterEffect != FILTER_EFFECT_NONE)
 				{
 					Sexy::Image* aImage = *(Sexy::Image**)(reg.esp + 0xC);
-					*(Sexy::Image**)(reg.esp + 0xC) = FilterEffectGetImage(aImage, aColorOverrider.mFilterEffect);
+					*(Sexy::Image**)(reg.esp + 0xC) = FilterEffectGetImage(aImage, aNewProjectileColorOverrider.mFilterEffect);
+				}
+			}
+			for (size_t i = 0; i < aIProjectileEvent.size(); i++)
+			{
+				if (aIProjectileEvent[i]->getProjectileType() == (int)aProjectile->mProjectileType)
+				{
+					ColorOverrider aColorOverrider = ColorOverrider();
+					aIProjectileEvent[i]->OverrideColor(aProjectile, gModManager->getIExtraClass(), aColorOverrider);
+					aColorOverriders.push_back(aColorOverrider);
+					aGraphics->SetColorizeImages(true);
+					aGraphics->SetColor(aColorOverrider.mColorOverride);
+					if (aColorOverrider.mFilterEffect != FILTER_EFFECT_NONE)
+					{
+						Sexy::Image* aImage = *(Sexy::Image**)(reg.esp + 0xC);
+						*(Sexy::Image**)(reg.esp + 0xC) = FilterEffectGetImage(aImage, aColorOverrider.mFilterEffect);
+					}
 				}
 			}
 			break;
@@ -70,22 +269,47 @@ void ProjectileHook::InitHooks()
 			Sexy::Image* aImage = *(Sexy::Image**)(reg.esp + 0xC);
 			if (aProjectile->mProjectileType >= NUM_PROJECTILES)
 			{
-				if (aColorOverrider.mEnableExtraAdditiveDraw)
+				if (aNewProjectileColorOverrider.mEnableExtraAdditiveDraw)
 				{
 					aGraphics->PushState();
 					aGraphics->SetDrawMode(Sexy::Graphics::DRAWMODE_ADDITIVE);
 					aGraphics->SetColorizeImages(true);
-					aGraphics->SetColor(aColorOverrider.mExtraAdditiveColor);
+					aGraphics->SetColor(aNewProjectileColorOverrider.mExtraAdditiveColor);
 					aGraphics->DrawImageMirror(aImage, aDestRect, aSrcRect, isMirror);
 					aGraphics->PopState();
 				}
-				if (aColorOverrider.mEnableExtraOverlayDraw)
+				if (aNewProjectileColorOverrider.mEnableExtraOverlayDraw)
 				{
 					aGraphics->PushState();
 					aGraphics->SetColorizeImages(true);
-					aGraphics->SetColor(aColorOverrider.mExtraOverlayColor);
+					aGraphics->SetColor(aNewProjectileColorOverrider.mExtraOverlayColor);
 					aGraphics->DrawImageMirror(FilterEffectGetImage(aImage, FilterEffect::FILTER_EFFECT_WHITE), aDestRect, aSrcRect, isMirror);
 					aGraphics->PopState();
+				}
+			}
+			for (size_t i = 0; i < aIProjectileEvent.size(); i++)
+			{
+				if (aIProjectileEvent[i]->getProjectileType() == (int)aProjectile->mProjectileType)
+				{
+					ColorOverrider aColorOverrider = aColorOverriders[0];
+					aColorOverriders.erase(aColorOverriders.begin());
+					if (aColorOverrider.mEnableExtraAdditiveDraw)
+					{
+						aGraphics->PushState();
+						aGraphics->SetDrawMode(Sexy::Graphics::DRAWMODE_ADDITIVE);
+						aGraphics->SetColorizeImages(true);
+						aGraphics->SetColor(aColorOverrider.mExtraAdditiveColor);
+						aGraphics->DrawImageMirror(aImage, aDestRect, aSrcRect, isMirror);
+						aGraphics->PopState();
+					}
+					if (aColorOverrider.mEnableExtraOverlayDraw)
+					{
+						aGraphics->PushState();
+						aGraphics->SetColorizeImages(true);
+						aGraphics->SetColor(aColorOverrider.mExtraOverlayColor);
+						aGraphics->DrawImageMirror(FilterEffectGetImage(aImage, FilterEffect::FILTER_EFFECT_WHITE), aDestRect, aSrcRect, isMirror);
+						aGraphics->PopState();
+					}
 				}
 			}
 			aGraphics = *(Sexy::Graphics**)(reg.ebp + 0xC);
@@ -101,7 +325,8 @@ void ProjectileHook::InitHooks()
 			Sexy::Image* aImage = *(Sexy::Image**)(reg.esp + 0xC);
 			if (aProjectile->mProjectileType >= NUM_PROJECTILES)
 			{
-				aINewProjectile[aProjectile->mProjectileType - NUM_PROJECTILES]->OverrideColor(aProjectile, nullptr, aColorOverrider);
+				ColorOverrider aColorOverrider = ColorOverrider();
+				aINewProjectile[aProjectile->mProjectileType - NUM_PROJECTILES]->OverrideColor(aProjectile, gModManager->getIExtraClass(), aColorOverrider);
 				if (aColorOverrider.mFilterEffect != FILTER_EFFECT_NONE)
 				{
 					aImage = FilterEffectGetImage(aImage, aColorOverrider.mFilterEffect);
@@ -119,6 +344,30 @@ void ProjectileHook::InitHooks()
 				reg.esi = (uint32_t)aProjectile;
 				reg.eip = 0x0046E826;
 			}
+			for (size_t i = 0; i < aIProjectileEvent.size(); i++)
+			{
+				if (aIProjectileEvent[i]->getProjectileType() == (int)aProjectile->mProjectileType)
+				{
+					ColorOverrider aColorOverrider = ColorOverrider();
+					aIProjectileEvent[i]->OverrideColor(aProjectile, gModManager->getIExtraClass(), aColorOverrider);
+					if (aColorOverrider.mFilterEffect != FILTER_EFFECT_NONE)
+					{
+						aImage = FilterEffectGetImage(aImage, aColorOverrider.mFilterEffect);
+						*(Sexy::Image**)(reg.esp + 0xC) = aImage;
+					}
+					TodBltMatrix(aGraphics, aImage, aTransform, aGraphics->mClipRect, aColorOverrider.mColorOverride, aGraphics->mDrawMode, aSrcRect);
+					if (aColorOverrider.mEnableExtraAdditiveDraw)
+					{
+						TodBltMatrix(aGraphics, aImage, aTransform, aGraphics->mClipRect, aColorOverrider.mExtraAdditiveColor, Sexy::Graphics::DRAWMODE_ADDITIVE, aSrcRect);
+					}
+					if (aColorOverrider.mEnableExtraOverlayDraw)
+					{
+						TodBltMatrix(aGraphics, FilterEffectGetImage(aImage, FilterEffect::FILTER_EFFECT_WHITE), aTransform, aGraphics->mClipRect, aColorOverrider.mExtraOverlayColor, Sexy::Graphics::DRAWMODE_NORMAL, aSrcRect);
+					}
+					reg.esi = (uint32_t)aProjectile;
+					reg.eip = 0x0046E826;
+				}
+			}
 			break;
 		}
 		default:
@@ -133,7 +382,15 @@ void ProjectileHook::InitHooks()
 		std::vector<INewProjectile*>& aINewProjectile = gModManager->getINewProjectiles();
 		if (aProjectile->mProjectileType >= NUM_PROJECTILES)
 		{
-			aINewProjectile[aProjectile->mProjectileType - NUM_PROJECTILES]->Update(aProjectile, nullptr);
+			aINewProjectile[aProjectile->mProjectileType - NUM_PROJECTILES]->Update(aProjectile, gModManager->getIExtraClass());
+		}
+		std::vector<IProjectileEvent*>& aIProjectileEvent = gModManager->getIProjectileEvents();
+		for (size_t i = 0; i < aIProjectileEvent.size(); i++)
+		{
+			if (aIProjectileEvent[i]->getProjectileType() == (int)aProjectile->mProjectileType)
+			{
+				aIProjectileEvent[i]->Update(aProjectile, gModManager->getIExtraClass());
+			}
 		}
 		});
 	HookBegin((LPVOID)0x0046DCC0, [](Register& reg) {
@@ -141,7 +398,15 @@ void ProjectileHook::InitHooks()
 		std::vector<INewProjectile*>& aINewProjectile = gModManager->getINewProjectiles();
 		if (aProjectile->mProjectileType >= NUM_PROJECTILES)
 		{
-			aINewProjectile[aProjectile->mProjectileType - NUM_PROJECTILES]->UpdateMotion(aProjectile, nullptr);
+			aINewProjectile[aProjectile->mProjectileType - NUM_PROJECTILES]->UpdateMotion(aProjectile, gModManager->getIExtraClass());
+		}
+		std::vector<IProjectileEvent*>& aIProjectileEvent = gModManager->getIProjectileEvents();
+		for (size_t i = 0; i < aIProjectileEvent.size(); i++)
+		{
+			if (aIProjectileEvent[i]->getProjectileType() == (int)aProjectile->mProjectileType)
+			{
+				aIProjectileEvent[i]->UpdateMotion(aProjectile, gModManager->getIExtraClass());
+			}
 		}
 		});
 	HookBegin((LPVOID)0x0046E82A, [](Register& reg) {
@@ -150,7 +415,16 @@ void ProjectileHook::InitHooks()
 		if (aProjectile->mProjectileType >= NUM_PROJECTILES)
 		{
 			Sexy::Graphics* aGraphics = *(Sexy::Graphics**)(reg.ebp + 0xC);
-			aINewProjectile[aProjectile->mProjectileType - NUM_PROJECTILES]->Draw(aProjectile, nullptr, aGraphics);
+			aINewProjectile[aProjectile->mProjectileType - NUM_PROJECTILES]->Draw(aProjectile, gModManager->getIExtraClass(), aGraphics);
+		}
+		std::vector<IProjectileEvent*>& aIProjectileEvent = gModManager->getIProjectileEvents();
+		for (size_t i = 0; i < aIProjectileEvent.size(); i++)
+		{
+			if (aIProjectileEvent[i]->getProjectileType() == (int)aProjectile->mProjectileType)
+			{
+				Sexy::Graphics* aGraphics = *(Sexy::Graphics**)(reg.ebp + 0xC);
+				aIProjectileEvent[i]->Draw(aProjectile, gModManager->getIExtraClass(), aGraphics);
+			}
 		}
 		});
 	HookBegin((LPVOID)0x46E000, [](Register& reg) {
@@ -161,8 +435,29 @@ void ProjectileHook::InitHooks()
 		{
 			if (aZombie != nullptr)
 			{
-				aINewProjectile[aProjectile->mProjectileType - NUM_PROJECTILES]->OnHitZombie(aProjectile, nullptr, aZombie);
+				aINewProjectile[aProjectile->mProjectileType - NUM_PROJECTILES]->OnHitZombie(aProjectile, gModManager->getIExtraClass(), aZombie);
 			}
 		}
+
+		std::vector<IProjectileEvent*>& aIProjectileEvent = gModManager->getIProjectileEvents();
+		for (size_t i = 0; i < aIProjectileEvent.size(); i++)
+		{
+			if (aIProjectileEvent[i]->getProjectileType() == (int)aProjectile->mProjectileType)
+			{
+				if (aZombie != nullptr)
+				{
+					aIProjectileEvent[i]->OnHitZombie(aProjectile, gModManager->getIExtraClass(), aZombie);
+				}
+			}
+		}
+		});
+	//存档Hook
+	HookBegin((LPVOID)0x00482459, [](Register& reg) {
+		SaveGameContext* theSaveGameContext = (SaveGameContext*)reg.edi;
+		DataArray<Projectile>* theProjectiles = (DataArray<Projectile>*)reg.ebp;
+		LawnApp* theApp = ReadPtr(LawnApp*, 0x6A9EC0);
+		bool aHasWarning = false;
+		SyncNewProjectileStartType(theSaveGameContext, theApp, aHasWarning);
+		SyncProjectileExtraClassData(theSaveGameContext, theProjectiles, aHasWarning);
 		});
 }

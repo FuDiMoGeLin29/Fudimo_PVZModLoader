@@ -1,0 +1,21 @@
+#pragma once
+#include "../ModInterface/IModInformation.h"
+
+class FudimoIModInformation : public IModInformation
+{
+public:
+	int getModCount() override;
+	const char* getModId(int index) override;
+	const char* getModName(int index) override;
+	const char* getModName(const char* modId) override;
+	const char* getModDescription(int index) override;
+	const char* getModDescription(const char* modId) override;
+	const char* getModAuthor(int index) override;
+	const char* getModAuthor(const char* modId) override;
+	const char* getModVersion(int index) override;
+	const char* getModVersion(const char* modId) override;
+	HMODULE getModuleHandle(int index) override;
+	HMODULE getModuleHandle(const char* modId) override;
+	const char* getModDllName(int index) override;
+	const char* getModDllName(const char* modId) override;
+};

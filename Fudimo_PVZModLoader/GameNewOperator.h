@@ -1,21 +1,26 @@
-#pragma once
+#ifndef GAME_NEW_OPERATOR_H
+#define GAME_NEW_OPERATOR_H
 #include <stdint.h>
-void* operator new(size_t size) {
-    auto op_new_game  = (void* (_cdecl*)(unsigned int _Size))0x61C130;
-    return op_new_game(size);
+
+inline void* operator new(size_t size) {
+auto op_new_game = (void* (_cdecl*)(unsigned int _Size))0x61C130;
+return op_new_game(size);
 }
 
-void operator delete(void* ptr) noexcept {
-    // ¼ÙÉèÓÎÏ·ÖĞ¶ÔÓ¦µÄÊÍ·Åº¯ÊıÎª GameFree
-    auto op_delete_game = (void (_cdecl*)(void* _Block))0x61C19A;
+inline void operator delete(void* ptr) noexcept {
+    // å‡è®¾æ¸¸æˆä¸­å¯¹åº”çš„é‡Šæ”¾å‡½æ•°ä¸º GameFree
+    auto op_delete_game = (void(_cdecl*)(void* _Block))0x61C19A;
     return op_delete_game(ptr);
 }
 
-// Êı×é°æ±¾ - Ö±½Óµ÷ÓÃÆÕÍ¨°æ±¾
-void* operator new[](size_t size) {
-    return operator new(size);  // ¸´ÓÃÆÕÍ¨ new µÄÂß¼­
+// æ•°ç»„ç‰ˆæœ¬ - ç›´æ¥è°ƒç”¨æ™®é€šç‰ˆæœ¬
+inline void* operator new[](size_t size) {
+    return operator new(size);  // å¤ç”¨æ™®é€š new çš„é€»è¾‘
 }
 
-void operator delete[](void* ptr) noexcept {
-    operator delete(ptr);       // ¸´ÓÃÆÕÍ¨ delete µÄÂß¼­
+inline void operator delete[](void* ptr) noexcept {
+    operator delete(ptr);       // å¤ç”¨æ™®é€š delete çš„é€»è¾‘
 }
+
+#endif
+

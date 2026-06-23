@@ -1,4 +1,3 @@
-#include "ModManager.h"
 #include <Windows.h>
 #include <tchar.h>
 #include <string>
@@ -6,6 +5,12 @@
 #include <set>
 #include "../PVZ/PVZ.h"
 #include "../HookAsm/HookAsm.h"
+#include "ModManager.h"
+#include "ProjectileExtraClassManager.h"
+#include "FudimoObjectRegistry.h"
+#include "FudimoIModInformation.h"
+#include "FudimoIExtraClass.h"
+#include "../ModInterface/IProjectileEvent.h"
 
 ModManager* gModManager = nullptr;
 
@@ -51,11 +56,12 @@ ModManager::ModManager()
 {
 	mIModInformation = new FudimoIModInformation();
 	mObjectRegistry = new FudimoObjectRegistry();
+	mIExtraClass = new FudimoIExtraClass();
 	// 配置日志器
 	mLogger.SetLevel(LogLevel::DEBUG);
 	mLogger.EnableConsoleOutput(true);
 	mLogger.EnableFileOutput(true);
-	mLogger.SetOutputFile("latest.log");
+	mLogger.SetOutputFile("FudimoModLoader_latest.log");
 }
 
 ModManager::~ModManager()
@@ -163,6 +169,7 @@ void ModManager::InitModAndDependMod(ModInformation& modInfo, IObjectRegistry* r
 	// 2. 循环检测
 	if (alreadyModIds.find(modInfo.mModId) != alreadyModIds.end()) {
 		mLogger.Log(LogLevel::ERROR, "找到循环引用的Mod：%s", modInfo.mModId.c_str());
+		MessageBoxA(NULL, "找到循环引用的Mod，若需得知是哪个Mod请查阅日志", "错误", MB_OK);
 		exit(1);
 	}
 	alreadyModIds.insert(modInfo.mModId);
@@ -170,28 +177,34 @@ void ModManager::InitModAndDependMod(ModInformation& modInfo, IObjectRegistry* r
 	// 3. 递归初始化依赖
 	for (size_t i = 0; i < modInfo.mDependModIds.size(); i++) {
 		// 建议添加依赖存在性检查
-		ModInformation aCurrentDependMod = getModInformation(modInfo.mDependModIds[i].c_str());
-		if (aCurrentDependMod.mModuleHandle == nullptr) {
+		ModInformation* aCurrentDependMod = getModInformation(modInfo.mDependModIds[i].c_str());
+		if (aCurrentDependMod == nullptr) {
 			mLogger.Log(LogLevel::ERROR, "依赖Mod不存在：%s", modInfo.mDependModIds[i].c_str());
+			MessageBoxA(NULL, "依赖Mod不存在，若需得知是什么Mod请查阅日志", "错误", MB_OK);
 			exit(1);
 		}
-		InitModAndDependMod(aCurrentDependMod, registry, alreadyModIds);
+		InitModAndDependMod(*aCurrentDependMod, registry, alreadyModIds);
 	}
 
 	ModInitFunc ModInit = (ModInitFunc)GetProcAddress(modInfo.mModuleHandle, "ModInit");
 	if (!ModInit)
 	{
 		mLogger.Log(LogLevel::ERROR, "无法获取 %s 的 ModInit函数", modInfo.mModId.c_str());
+		MessageBoxA(NULL, "存在一个Mod不存在ModInit函数，若需得知是哪个Mod请查阅日志", "错误", MB_OK);
 		exit(1);
 		return;
 	}
 
-	// 4. 初始化自身
-	modInfo.mNewProjectileStartId = mNewProjectiles.size() + NUM_PROJECTILES;
+	// 4.初始化当前Mod的信息
+	modInfo.mNewProjectileStartType = mNewProjectiles.size() + NUM_PROJECTILES;
+	mModProjectileExtraClassOffsets[modInfo.mModId] = mProjectileExtraClassAllSize;
+
+	// 5. 初始化自身
 	mCurrentInitMod = &modInfo;
 	bool isSuccess = ModInit(registry);
 	if (!isSuccess) {
 		mLogger.Log(LogLevel::ERROR, "Mod %s 初始化失败！", modInfo.mModId.c_str());
+		MessageBoxA(NULL, "存在一个Mod初始化失败，若需得知是哪个Mod请查阅日志", "错误", MB_OK);
 		exit(1);
 	}
 
@@ -207,16 +220,16 @@ std::vector<ModInformation>& ModManager::getMods()
 	return mMods;
 }
 
-ModInformation ModManager::getModInformation(const char* modId)
+ModInformation* ModManager::getModInformation(const char* modId)
 {
 	for (size_t i = 0; i < mMods.size(); i++)
 	{
 		if (mMods[i].mModId == modId)
 		{
-			return mMods[i];
+			return &mMods[i];
 		}
 	}
-	return ModInformation();
+	return nullptr;
 }
 
 FudimoIModInformation* ModManager::getIModInformation()
@@ -235,7 +248,13 @@ std::vector<INewProjectile*>& ModManager::getINewProjectiles()
 	return mNewProjectiles;
 }
 
-ModInformation* ModManager::getCurrentInitMod()
+std::vector<IProjectileEvent*>& ModManager::getIProjectileEvents()
+{
+	// TODO: 在此处插入 return 语句
+	return mProjectileEvents;
+}
+
+ModInformation* ModManager::getCurrentMod(LPVOID theReturnAddress)
 {
 	if (mCurrentInitMod != nullptr)
 	{
@@ -246,14 +265,14 @@ ModInformation* ModManager::getCurrentInitMod()
 		HMODULE hModule = NULL;
 		if (GetModuleHandleEx(
 			GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
-			(LPCTSTR)_ReturnAddress(),
+			(LPCTSTR)theReturnAddress,
 			&hModule))
 		{
 			for (size_t i = 0; i < gModManager->mMods.size(); i++)
 			{
-				if (gModManager->mMods[i].mModuleHandle == hModule)
+				if (gModManager->getMods()[i].mModuleHandle == hModule)
 				{
-					return &gModManager->mMods[i];
+					return &gModManager->getMods()[i];
 				}
 			}
 		}
@@ -264,161 +283,39 @@ ModInformation* ModManager::getCurrentInitMod()
 	}
 }
 
-int FudimoIModInformation::getModCount()
+std::map<std::string, size_t>& ModManager::getModProjectileExtraClassSizes()
 {
-	return gModManager->getMods().size();
+	// TODO: 在此处插入 return 语句
+	return gModManager->mModProjectileExtraClassSizes;
 }
 
-const char* FudimoIModInformation::getModId(int index)
+std::map<std::string, size_t>& ModManager::getModProjectileExtraClassOffsets()
 {
-	return gModManager->getMods()[index].mModId.c_str();
+	// TODO: 在此处插入 return 语句
+	return gModManager->mModProjectileExtraClassOffsets;
+}
+//
+//size_t ModManager::getModProjectileExtraClassSize(const char* modId)
+//{
+//	return gModManager->getModProjectileExtraClassSizes()[modId];
+//}
+//
+//size_t ModManager::getModProjectileExtraClassOffset(const char* modId)
+//{
+//	return gModManager->getModProjectileExtraClassOffsets()[modId];
+//}
+
+void ModManager::AddProjectileExtraClassAllSize(size_t theSize)
+{
+	mProjectileExtraClassAllSize += theSize;
 }
 
-const char* FudimoIModInformation::getModName(int index)
+size_t ModManager::getProjectileExtraClassAllSize()
 {
-	return gModManager->getMods()[index].mModName.c_str();
+	return mProjectileExtraClassAllSize;
 }
 
-const char* FudimoIModInformation::getModName(const char* modId)
+FudimoIExtraClass* ModManager::getIExtraClass()
 {
-	for (size_t i = 0; i < gModManager->getMods().size(); i++)
-	{
-		if (gModManager->getMods()[i].mModId == modId)
-		{
-			return gModManager->getMods()[i].mModName.c_str();
-		}
-	}
-	return nullptr;
-}
-
-const char* FudimoIModInformation::getModDescription(int index)
-{
-	return gModManager->getMods()[index].mModDescription.c_str();
-}
-
-const char* FudimoIModInformation::getModDescription(const char* modId)
-{
-	for (size_t i = 0; i < gModManager->getMods().size(); i++)
-	{
-		if (gModManager->getMods()[i].mModId == modId)
-		{
-			return gModManager->getMods()[i].mModDescription.c_str();
-		}
-	}
-	return nullptr;
-}
-
-const char* FudimoIModInformation::getModAuthor(int index)
-{
-	return gModManager->getMods()[index].mModAuthor.c_str();
-}
-
-const char* FudimoIModInformation::getModAuthor(const char* modId)
-{
-	for (size_t i = 0; i < gModManager->getMods().size(); i++)
-	{
-		if (gModManager->getMods()[i].mModId == modId)
-		{
-			return gModManager->getMods()[i].mModAuthor.c_str();
-		}
-	}
-	return nullptr;
-}
-
-const char* FudimoIModInformation::getModVersion(int index)
-{
-	return gModManager->getMods()[index].mModVersion.c_str();
-}
-
-const char* FudimoIModInformation::getModVersion(const char* modId)
-{
-	for (size_t i = 0; i < gModManager->getMods().size(); i++)
-	{
-		if (gModManager->getMods()[i].mModId == modId)
-		{
-			return gModManager->getMods()[i].mModVersion.c_str();
-		}
-	}
-	return nullptr;
-}
-
-HMODULE FudimoIModInformation::getModuleHandle(int index)
-{
-	return gModManager->getMods()[index].mModuleHandle;
-}
-
-HMODULE FudimoIModInformation::getModuleHandle(const char* modId)
-{
-	for (size_t i = 0; i < gModManager->getMods().size(); i++)
-	{
-		if (gModManager->getMods()[i].mModId == modId)
-		{
-			return gModManager->getMods()[i].mModuleHandle;
-		}
-	}
-	return nullptr;
-}
-
-const char* FudimoIModInformation::getModDllName(int index)
-{
-	return gModManager->getMods()[index].mDllName.c_str();
-}
-
-const char* FudimoIModInformation::getModDllName(const char* modId)
-{
-	for (size_t i = 0; i < gModManager->getMods().size(); i++)
-	{
-		if (gModManager->getMods()[i].mModId == modId)
-		{
-			return gModManager->getMods()[i].mDllName.c_str();
-		}
-	}
-	return nullptr;
-}
-
-IHookError FudimoObjectRegistry::RegistryHookBegin(LPVOID hookAddress, IHookCallBack callBack, IOriginalCodeLocation originalCodeLocation, LPCVOID jmpBackAddress)
-{
-	return (IHookError)::HookBegin(hookAddress, (HookCallBack)callBack, (OriginalCodeLocation)originalCodeLocation, jmpBackAddress);
-}
-
-bool FudimoObjectRegistry::RegistryHookStop(LPVOID hookAddress)
-{
-	return ::HookStop(hookAddress);
-}
-
-IHookError FudimoObjectRegistry::RegistryHookFunctionBegin(LPVOID newFunc, LPVOID* oldFunc)
-{
-	return (IHookError)::HookFunctionBegin(newFunc, oldFunc);
-}
-
-bool FudimoObjectRegistry::RegistryHookFunctionStop(LPVOID* oldFunc)
-{
-	return ::HookFunctionStop(oldFunc);
-}
-
-IModInformation* FudimoObjectRegistry::getIModInformation()
-{
-	return gModManager->getIModInformation();
-}
-
-void FudimoObjectRegistry::RegisterProjectile(INewProjectile* theProjectile)
-{
-	gModManager->getINewProjectiles().push_back(theProjectile);
-}
-
-int FudimoObjectRegistry::getNewProjectileStartId()
-{
-	return gModManager->getCurrentInitMod()->mNewProjectileStartId;
-}
-
-int FudimoObjectRegistry::getNewProjectileStartId(const char* modId)
-{
-	for (size_t i = 0; i < gModManager->getMods().size(); i++)
-	{
-		if (gModManager->getMods()[i].mModId == modId)
-		{
-			return gModManager->getMods()[i].mNewProjectileStartId;
-		}
-	}
-	return -1;
+	return mIExtraClass;
 }

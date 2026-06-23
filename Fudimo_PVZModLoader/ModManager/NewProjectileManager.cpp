@@ -12,8 +12,8 @@ void NewProjectileManager::InitNewProjectile()
 	std::vector<INewProjectile*>& aINewProjectile = gModManager->getINewProjectiles();
 	gNewProjectileDefinition = new ProjectileDefinition[aINewProjectile.size() + NUM_PROJECTILES];
 	memcpy(gNewProjectileDefinition, gProjectileDefinition, sizeof(ProjectileDefinition) * NUM_PROJECTILES);
-	WriteMemoryType(0x0046D3AB, (uintptr_t)&gNewProjectileDefinition);
-	WriteMemoryType(0x0046E578, (uintptr_t)&gNewProjectileDefinition);
+	WriteMemoryType(0x0046D3AB, (uintptr_t)gNewProjectileDefinition);
+	WriteMemoryType(0x0046E578, (uintptr_t)gNewProjectileDefinition);
 	WriteMemoryType(0x0046CFE1, (uintptr_t)&gNewProjectileDefinition[0].mDamage);
 	WriteMemoryType(0x0046D79C, (uintptr_t)&gNewProjectileDefinition[0].mDamage);
 	WriteMemoryType(0x0046E076, (uintptr_t)&gNewProjectileDefinition[0].mDamage);
@@ -21,4 +21,5 @@ void NewProjectileManager::InitNewProjectile()
 	{
 		gNewProjectileDefinition[NUM_PROJECTILES + i] = aINewProjectile[i]->GetProjectileDef();
 	}
+
 }

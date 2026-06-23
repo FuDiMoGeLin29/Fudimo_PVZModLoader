@@ -4,6 +4,7 @@
 #include "INewPlant.h"
 #include "INewProjectile.h"
 #include "IObjectRegistry.h"
+#include "IProjectileEvent.h"
 #include "Internal/ColorOverrider.h"
 #include "Internal/IHookAsm.h"
 #include "Internal/ModInterface.h"

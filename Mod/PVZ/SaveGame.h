@@ -33,7 +33,7 @@ public:
 public:
 	//int					ByteLeftToRead();
 	void				SyncBytes(void* theDest, int theReadSize);
-	//void				SyncInt(int& theInt);
+	void				SyncInt(int& theInt);
 	//void				SyncUint(unsigned int& theInt);
 	//void				SyncReanimationDef(ReanimatorDefinition*& theDefinition);
 	//void				SyncParticleDef(TodParticleDefinition*& theDefinition);

@@ -267,4 +267,6 @@ public:
 	bool							HasFinishedAdventure();
 	bool							IsFirstTimeAdventureMode();
 	void 							KillGameSelector();
+	int								LawnMessageBox(int theDialogId, const SexyChar* theHeaderName, const SexyChar* theLinesName, const SexyChar* theButton1Name, const SexyChar* theButton2Name, int theButtonMode);
+
 };

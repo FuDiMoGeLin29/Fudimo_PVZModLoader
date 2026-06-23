@@ -5,6 +5,8 @@
 
 class IModInformation;
 class INewProjectile;
+class IProjectileEvent;
+class IExtraClass;
 
 class IObjectRegistry : public ModInterface
 {
@@ -44,6 +46,9 @@ public:
 	virtual bool RegistryHookFunctionStop(LPVOID* oldFunc) = 0;
 	virtual IModInformation* getIModInformation() = 0;
 	virtual void RegisterProjectile(INewProjectile* theProjectile) = 0;
-	virtual int getNewProjectileStartId() = 0;
-	virtual int getNewProjectileStartId(const char* modId) = 0;
+	virtual int getNewProjectileStartType() = 0;
+	virtual int getNewProjectileStartType(const char* modId) = 0;
+	virtual void RegisterProjectileEvent(IProjectileEvent* theProjectileEvent) = 0;
+	virtual void RegisterProjectileExtraClass(size_t theExtraClassSize) = 0;
+	virtual IExtraClass* getIExtraClass() = 0;
 };

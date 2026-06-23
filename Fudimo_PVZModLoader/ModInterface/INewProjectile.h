@@ -13,6 +13,7 @@ namespace Sexy {
 	class Image;
 }
 
+//为了适配旧版本，故不继承IProjectileEvent
 class INewProjectile : public ModInterface {
 private:
 	//请不要随便修改此值！！！

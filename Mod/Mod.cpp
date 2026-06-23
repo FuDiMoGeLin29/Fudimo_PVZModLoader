@@ -1,4 +1,4 @@
-ï»¿// Mod.cpp : å®šä¹‰ DLL çš„å¯¼å‡ºå‡½æ•°ã€‚
+// Mod.cpp : ¶¨Òå DLL µÄµ¼³öº¯Êı¡£
 //
 
 #include "pch.h"
@@ -7,17 +7,20 @@
 #include "GameNewOperator.h"
 #include"ModInterface/ModInterfaceIncludes.h"
 #include "PVZ/PVZ.h"
-
-//// è¿™æ˜¯å¯¼å‡ºå˜é‡çš„ä¸€ä¸ªç¤ºä¾‹
+#include <Windows.h>
+#pragma comment(lib, "user32.lib")
+#include <cmath>
+#include <corecrt_math_defines.h>
+//// ÕâÊÇµ¼³ö±äÁ¿µÄÒ»¸öÊ¾Àı
 //MOD_API int nMod=0;
 //
-//// è¿™æ˜¯å¯¼å‡ºå‡½æ•°çš„ä¸€ä¸ªç¤ºä¾‹ã€‚
+//// ÕâÊÇµ¼³öº¯ÊıµÄÒ»¸öÊ¾Àı¡£
 //MOD_API int fnMod(void)
 //{
 //    return 0;
 //}
 //
-//// è¿™æ˜¯å·²å¯¼å‡ºç±»çš„æ„é€ å‡½æ•°ã€‚
+//// ÕâÊÇÒÑµ¼³öÀàµÄ¹¹Ôìº¯Êı¡£
 //CMod::CMod()
 //{
 //    return;
@@ -29,11 +32,11 @@ MOD_API const char* ModId()
 }
 MOD_API const char* ModName()
 {
-	return "Example Mod";
+	return "²âÊÔÄ£×é";
 }
 MOD_API const char* ModDescription()
 {
-	return "This is a Example Mod";
+	return "ÕâÊÇÒ»¸ö²âÊÔÄ£×é£¬¹¦ÄÜÊÇÈÃËùÓĞÖ²Îï¿ÉÒÔÉä³öÒ»¸öĞı×ªµÄ°×É«Ç®´ü×Ó£¬Õâ¸öĞı×ªµÄ°×É«Ç®´ü×Ó»¹»áÃ¿Ö¡Ïòµ±Ç°Ğı×ª½Ç¶È·¢ÉäÍã¶¹";
 }
 MOD_API const char* ModAuthor()
 {
@@ -41,7 +44,7 @@ MOD_API const char* ModAuthor()
 }
 MOD_API const char* ModVersion()
 {
-	return "1.0.0";
+	return "114.514.1919.810";
 }
 
 MOD_API void DependModIds(const char*** outIds, int* outCount)
@@ -53,14 +56,16 @@ MOD_API void DependModIds(const char*** outIds, int* outCount)
 	*outCount = 0;
 }
 
-int gNewProjectileStartId;
+int gNewProjectileStartType = -1;
+
+IObjectRegistry* gObjectRegistry = nullptr;
 
 class MyNewProjectile : public INewProjectile
 {
 public:
 	ProjectileDefinition GetProjectileDef() override
 	{
-		return { (ProjectileType)gNewProjectileStartId,0,114514 };
+		return { (ProjectileType)gNewProjectileStartType,0,114514 };
 	}
 	Sexy::Image* GetProjectileImage(Projectile* theProjectile, IExtraClass* theIExtraClass) override
 	{
@@ -78,6 +83,7 @@ public:
 		aAddedProjectile->mDamageRangeFlags = 0xB;
 		aAddedProjectile->mVelX = cos(theProjectile->mRotation) * 2.0f;
 		aAddedProjectile->mVelY = -sin(theProjectile->mRotation) * 2.0f;
+		//aAddedProjectile->mRotationSpeed =  2 * M_PI / 180.0f;
 	}
 	void OverrideColor(Projectile* theProjectile, IExtraClass* theIExtraClass, ColorOverrider& theColorOverride) override
 	{
@@ -85,14 +91,57 @@ public:
 	}
 };
 
+struct MyProjectileExtraClass
+{
+	float mDrawMoneyAngle;
+};
+
+class MyProjectileEvent : public IProjectileEvent
+{
+public:
+	virtual int getProjectileType() override
+	{
+		return PROJECTILE_PEA;
+	}
+
+	virtual void Initialize(Projectile* theProjectile, IExtraClass* theIExtraClass) override
+	{
+		MyProjectileExtraClass* theExtraClass = (MyProjectileExtraClass*)theIExtraClass->getProjectileExtraClassPointer(theProjectile);
+        theExtraClass->mDrawMoneyAngle = 0;
+	}
+
+	virtual void Update(Projectile* theProjectile, IExtraClass* theIExtraClass) override
+	{
+        MyProjectileExtraClass* theExtraClass = (MyProjectileExtraClass*)theIExtraClass->getProjectileExtraClassPointer(theProjectile);
+        theExtraClass->mDrawMoneyAngle += 0.1f;
+	}
+
+	virtual void Draw(Projectile* theProjectile, IExtraClass* theIExtraClass, Sexy::Graphics* g)
+	{
+        MyProjectileExtraClass* theExtraClass = (MyProjectileExtraClass*)theIExtraClass->getProjectileExtraClassPointer(theProjectile);
+		for (size_t i = 0; i < 3; i++)
+		{
+			float aX = theProjectile->mWidth * 0.25f + cos(theExtraClass->mDrawMoneyAngle + i * 2 * M_PI / 3) * 30;
+			float aY = theProjectile->mHeight * 0.25f + -sin(theExtraClass->mDrawMoneyAngle + i * 2 * M_PI / 3) * 30;
+			TodDrawImageScaledF(g, *(Sexy::Image**)0x6A77E4, aX, aY, 0.1f, 0.1f);
+		}
+	}
+};
+
+
+
 MOD_API bool ModInit(IObjectRegistry* registry)
 {
-	gNewProjectileStartId = registry->getNewProjectileStartId();
+	//MessageBoxA(nullptr, "ModInit", "ModInit", MB_OK);
+	gObjectRegistry = registry;
+	gNewProjectileStartType = registry->getNewProjectileStartType();
 	registry->RegisterProjectile(new MyNewProjectile());
+	registry->RegisterProjectileEvent(new MyProjectileEvent());
+	registry->RegisterProjectileExtraClass(sizeof(MyProjectileExtraClass));
 	registry->RegistryHookBegin((LPVOID)0x004672CA, [](IRegister& reg) {
 		Projectile* projectile = (Projectile*)reg.ecx;
 		Board* board = projectile->mBoard;
-		Projectile* aAddedProjectile = board->AddProjectile(projectile->mX, projectile->mY, projectile->mRenderOrder, projectile->mRow, (ProjectileType)gNewProjectileStartId);
+		Projectile* aAddedProjectile = board->AddProjectile(projectile->mX, projectile->mY, projectile->mRenderOrder, projectile->mRow, (ProjectileType)gNewProjectileStartType);
 		});
 	return true;
 }

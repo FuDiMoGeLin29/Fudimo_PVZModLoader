@@ -16,6 +16,7 @@ enum class LogLevel {
 
 #pragma pop_macro("ERROR")
 
+
 class ModLoaderLogger {
 public:
 	// 获取单例实例（线程安全）
@@ -38,6 +39,7 @@ public:
 
 	// 禁止拷贝和移动
 	ModLoaderLogger(const ModLoaderLogger&) = delete;
+
 	ModLoaderLogger& operator=(const ModLoaderLogger&) = delete;
 
 private:

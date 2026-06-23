@@ -5,6 +5,7 @@
 #include <cstdarg>
 #include <cstdio>
 
+
 ModLoaderLogger::ModLoaderLogger()
 	: currentLevel_(LogLevel::INFO)
 	, consoleOutput_(true)
