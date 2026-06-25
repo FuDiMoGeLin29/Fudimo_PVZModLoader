@@ -48,6 +48,7 @@ public:
     virtual void MouseMove(int x, int y) override;
     virtual void MouseDown(int x, int y, int theBtnNum, int theClickCount) override;
     virtual void MouseUp(int x, int y, int theBtnNum, int theClickCount) override;
+    virtual void MouseWheel(int theDelta) override;
     virtual void ListClicked(int theId, int theIndex, int theClickCount) override;
     virtual void ListClosed(int theId) override {}
     virtual void ListHiliteChanged(int theId, int theOldIndex, int theNewIndex) override {}

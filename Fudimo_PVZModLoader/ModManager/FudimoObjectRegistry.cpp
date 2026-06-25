@@ -7,12 +7,26 @@
 
 IHookError FudimoObjectRegistry::RegistryHookBegin(LPVOID hookAddress, IHookCallBack callBack, IOriginalCodeLocation originalCodeLocation, LPCVOID jmpBackAddress)
 {
-	return (IHookError)::HookBegin(hookAddress, (HookCallBack)callBack, (OriginalCodeLocation)originalCodeLocation, jmpBackAddress);
+	if (gModManager->IsMainThread())
+	{
+		return (IHookError)::HookBegin(hookAddress, (HookCallBack)callBack, (OriginalCodeLocation)originalCodeLocation, jmpBackAddress);
+	}
+	else
+	{
+		return IHookError::ErrorBadParameter;
+	}
 }
 
 bool FudimoObjectRegistry::RegistryHookStop(LPVOID hookAddress)
 {
-	return ::HookStop(hookAddress);
+	if (gModManager->IsMainThread())
+	{
+		return ::HookStop(hookAddress);
+	}
+	else
+	{
+		return false;
+	}
 }
 
 IHookError FudimoObjectRegistry::RegistryHookFunctionBegin(LPVOID newFunc, LPVOID* oldFunc)

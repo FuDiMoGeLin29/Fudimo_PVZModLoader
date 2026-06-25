@@ -112,3 +112,20 @@ const char* FudimoIModInformation::getModDllName(const char* modId)
 	}
 	return nullptr;
 }
+
+const char* FudimoIModInformation::getModDllDirectory(int index)
+{
+	return gModManager->getMods()[index].mDllDirectory.c_str();
+}
+
+const char* FudimoIModInformation::getModDllDirectory(const char* modId)
+{
+	for (size_t i = 0; i < gModManager->getMods().size(); i++)
+	{
+        if (gModManager->getMods()[i].mModId == modId)
+        {
+            return gModManager->getMods()[i].mDllDirectory.c_str();
+        }
+	}
+    return nullptr;
+}

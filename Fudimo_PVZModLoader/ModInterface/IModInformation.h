@@ -24,5 +24,7 @@ public:
 	virtual HMODULE getModuleHandle(const char* modId) = 0;
 	virtual const char* getModDllName(int index) = 0;
 	virtual const char* getModDllName(const char* modId) = 0;
+	virtual const char* getModDllDirectory(int index) = 0;
+	virtual const char* getModDllDirectory(const char* modId) = 0;
 };
 

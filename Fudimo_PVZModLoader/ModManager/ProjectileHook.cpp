@@ -8,6 +8,7 @@
 #include "ModManager.h"
 #include <tchar.h>
 #include "../PtrAPI.h"
+#pragma comment(lib, "User32.lib")
 
 void SyncProjectileExtraClassData(SaveGameContext* theSaveGameContext, DataArray<Projectile>* theProjectiles, bool& theReadingHasWarning)
 {

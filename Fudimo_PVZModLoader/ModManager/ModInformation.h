@@ -13,18 +13,20 @@ public:
 	std::string mModVersion;
 	HMODULE mModuleHandle;
 	std::string mDllName;
+	std::string mDllDirectory;
 	std::vector<std::string> mDependModIds;
 	int mNewProjectileStartType;
-    ModInformation()
-    {
+	ModInformation()
+	{
 		mModId = std::string();
-        mModName = std::string();
-        mModDescription = std::string();
-        mModAuthor = std::string();
-        mModVersion = std::string();
-        mModuleHandle = nullptr;
-        mDllName = std::string();
-        mNewProjectileStartType = 0;
-    }
+		mModName = std::string();
+		mModDescription = std::string();
+		mModAuthor = std::string();
+		mModVersion = std::string();
+		mModuleHandle = nullptr;
+		mDllName = std::string();
+		mDllDirectory = std::string();
+		mNewProjectileStartType = 0;
+	}
 };
 

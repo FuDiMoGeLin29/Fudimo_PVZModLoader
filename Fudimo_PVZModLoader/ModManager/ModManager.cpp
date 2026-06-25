@@ -3,6 +3,7 @@
 #include <string>
 #include <vector>
 #include <set>
+#include <fstream>
 #include "../PVZ/PVZ.h"
 #include "../HookAsm/HookAsm.h"
 #include "ModManager.h"
@@ -11,6 +12,8 @@
 #include "FudimoIModInformation.h"
 #include "FudimoIExtraClass.h"
 #include "../ModInterface/IProjectileEvent.h"
+#include "ModLoaderLogger.h"
+#pragma comment(lib, "User32.lib")
 
 ModManager* gModManager = nullptr;
 
@@ -53,21 +56,45 @@ std::string GetModFileNameFromFolder(const std::string& modPath) {
 #undef ERROR
 
 ModManager::ModManager()
+	: mLogger(ModLoaderLogger::GetInstance()), 
+	mCurrentInitMod(nullptr),
+	mIModInformation(new FudimoIModInformation()),
+	mObjectRegistry(new FudimoObjectRegistry()),
+	mIExtraClass(new FudimoIExtraClass()),
+	mProjectileExtraClassAllSize(0),
+	mIsInitializing(false)
 {
-	mIModInformation = new FudimoIModInformation();
-	mObjectRegistry = new FudimoObjectRegistry();
-	mIExtraClass = new FudimoIExtraClass();
+	mMainThreadId = GetCurrentThreadId();
 	// 配置日志器
 	mLogger.SetLevel(LogLevel::DEBUG);
 	mLogger.EnableConsoleOutput(true);
 	mLogger.EnableFileOutput(true);
-	mLogger.SetOutputFile("FudimoModLoader_latest.log");
+	mLogger.SetOutputFile("Fudimo_PVZModLoader_latest.log");
 }
 
 ModManager::~ModManager()
 {
 	delete mObjectRegistry;
 	delete mIModInformation;
+	delete mIExtraClass;
+}
+
+void ModManager::ReadDisableMods(std::set<std::string>& OUT theDisableMods)
+{
+	std::string filename = "Fudimo_PVZModLoader_DisableMods.txt";
+	std::ifstream file(filename);
+
+	if (!file.is_open()) {
+		mLogger.Log(LogLevel::ERROR, "无法获取已禁用的Mods");
+		return; // 返回空
+	}
+
+	std::string line;
+	while (std::getline(file, line)) {
+		theDisableMods.insert(line);
+	}
+
+	file.close();
 }
 
 void ModManager::LoadMods()
@@ -76,29 +103,36 @@ void ModManager::LoadMods()
 	if (!GetCurrentDirectoryA(MAX_PATH, currentDir))
 	{
 		mLogger.Log(LogLevel::ERROR, "无法获取当前目录");
-		MessageBoxA(NULL, "无法获取当前目录", "错误", MB_OK);
+		MessageBoxA(NULL, "无法获取当前目录", "错误", MB_OK | MB_ICONERROR);
 		exit(1);
 		return;
 	}
+	std::set<std::string> disableMods;
+	ReadDisableMods(disableMods);
 	std::string modsDir = std::string(currentDir) + "\\mods\\";
 	std::vector<std::string> directories;
 	if (!ListDirectories(modsDir, directories))
 	{
 		mLogger.Log(LogLevel::ERROR, "无法打开目录");
-		MessageBoxA(NULL, "无法打开目录", "错误", MB_OK);
+		MessageBoxA(NULL, "无法打开目录", "错误", MB_OK | MB_ICONERROR);
 		exit(1);
 		return;
 	}
 	for (const auto& directory : directories) {
 		ModInformation modInfo;
 		std::string aModFileName = GetModFileNameFromFolder(directory);
-		HMODULE hModule = LoadLibraryA((directory + "\\" + aModFileName + ModExtension).c_str());
-		if (!hModule)
+		if (disableMods.find(aModFileName) != disableMods.end())
 		{
-			mLogger.Log(LogLevel::ERROR, "无法加载 %s%s", aModFileName.c_str(), ModExtension);
 			continue;
 		}
-		modInfo.mDllName = aModFileName + ModExtension;
+		HMODULE hModule = LoadLibraryA((directory + "\\" + aModFileName + mModExtension).c_str());
+		if (!hModule)
+		{
+			mLogger.Log(LogLevel::ERROR, "无法加载 %s%s", aModFileName.c_str(), mModExtension);
+			continue;
+		}
+		modInfo.mDllName = aModFileName + mModExtension;
+		modInfo.mDllDirectory = directory;
 		modInfo.mModuleHandle = hModule;
 		ModIdFunc ModId = (ModIdFunc)GetProcAddress(hModule, "ModId");
 		if (!ModId)
@@ -150,11 +184,13 @@ void ModManager::LoadMods()
 		}
 		mMods.push_back(modInfo);
 	}
+	mIsInitializing = true;
 	for (size_t i = 0; i < mMods.size(); i++)
 	{
 		std::set<std::string> aAlreadyModIds;
 		InitModAndDependMod(mMods[i], mObjectRegistry, aAlreadyModIds);
 	}
+	mIsInitializing = false;
 	mCurrentInitMod = nullptr;
 }
 
@@ -169,7 +205,7 @@ void ModManager::InitModAndDependMod(ModInformation& modInfo, IObjectRegistry* r
 	// 2. 循环检测
 	if (alreadyModIds.find(modInfo.mModId) != alreadyModIds.end()) {
 		mLogger.Log(LogLevel::ERROR, "找到循环引用的Mod：%s", modInfo.mModId.c_str());
-		MessageBoxA(NULL, "找到循环引用的Mod，若需得知是哪个Mod请查阅日志", "错误", MB_OK);
+		MessageBoxA(NULL, "找到循环引用的Mod，若需得知是哪个Mod请查阅日志", "错误", MB_OK | MB_ICONERROR);
 		exit(1);
 	}
 	alreadyModIds.insert(modInfo.mModId);
@@ -180,7 +216,7 @@ void ModManager::InitModAndDependMod(ModInformation& modInfo, IObjectRegistry* r
 		ModInformation* aCurrentDependMod = getModInformation(modInfo.mDependModIds[i].c_str());
 		if (aCurrentDependMod == nullptr) {
 			mLogger.Log(LogLevel::ERROR, "依赖Mod不存在：%s", modInfo.mDependModIds[i].c_str());
-			MessageBoxA(NULL, "依赖Mod不存在，若需得知是什么Mod请查阅日志", "错误", MB_OK);
+			MessageBoxA(NULL, "依赖Mod不存在，若需得知是什么Mod请查阅日志", "错误", MB_OK | MB_ICONERROR);
 			exit(1);
 		}
 		InitModAndDependMod(*aCurrentDependMod, registry, alreadyModIds);
@@ -190,7 +226,7 @@ void ModManager::InitModAndDependMod(ModInformation& modInfo, IObjectRegistry* r
 	if (!ModInit)
 	{
 		mLogger.Log(LogLevel::ERROR, "无法获取 %s 的 ModInit函数", modInfo.mModId.c_str());
-		MessageBoxA(NULL, "存在一个Mod不存在ModInit函数，若需得知是哪个Mod请查阅日志", "错误", MB_OK);
+		MessageBoxA(NULL, "存在一个Mod不存在ModInit函数，若需得知是哪个Mod请查阅日志", "错误", MB_OK | MB_ICONERROR);
 		exit(1);
 		return;
 	}
@@ -204,7 +240,7 @@ void ModManager::InitModAndDependMod(ModInformation& modInfo, IObjectRegistry* r
 	bool isSuccess = ModInit(registry);
 	if (!isSuccess) {
 		mLogger.Log(LogLevel::ERROR, "Mod %s 初始化失败！", modInfo.mModId.c_str());
-		MessageBoxA(NULL, "存在一个Mod初始化失败，若需得知是哪个Mod请查阅日志", "错误", MB_OK);
+		MessageBoxA(NULL, "存在一个Mod初始化失败，若需得知是哪个Mod请查阅日志", "错误", MB_OK | MB_ICONERROR);
 		exit(1);
 	}
 
@@ -318,4 +354,14 @@ size_t ModManager::getProjectileExtraClassAllSize()
 FudimoIExtraClass* ModManager::getIExtraClass()
 {
 	return mIExtraClass;
+}
+
+bool ModManager::IsInitializing()
+{
+	return mIsInitializing;
+}
+
+bool ModManager::IsMainThread()
+{
+	return GetCurrentThreadId() == mMainThreadId;
 }

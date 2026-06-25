@@ -17,7 +17,8 @@ enum class LogLevel {
 #pragma pop_macro("ERROR")
 
 
-class ModLoaderLogger {
+class ModLoaderLogger
+{
 public:
 	// 获取单例实例（线程安全）
 	static ModLoaderLogger& GetInstance();

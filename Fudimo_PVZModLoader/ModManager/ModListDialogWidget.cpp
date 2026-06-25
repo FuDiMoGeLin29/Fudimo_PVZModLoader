@@ -137,6 +137,21 @@ void ModListDialogWidget::MouseUp(int x, int y, int theBtnNum, int theClickCount
         mCloseButton->mIsDown = false;
 }
 
+void ModListDialogWidget::MouseWheel(int theDelta)
+{
+    mModList->mPosition -= theDelta / 2.0;
+    std::vector<ModInformation>& aMods = gModManager->getMods();
+    double aMaxPosition = (double)aMods.size() - ((double)mModList->mHeight / (double)mModList->mItemHeight);
+    if (mModList->mPosition > aMaxPosition)
+    {
+        mModList->mPosition = aMaxPosition;
+    }
+    if (mModList->mPosition < 0)
+    {
+        mModList->mPosition = 0;
+    }
+}
+
 void ModListDialogWidget::AddedToManager(WidgetManager* theWidgetManager)
 {
     Dialog::AddedToManager(theWidgetManager);

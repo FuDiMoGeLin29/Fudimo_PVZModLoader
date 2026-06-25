@@ -1,5 +1,9 @@
 ﻿#pragma once
 #include <Windows.h>
+extern "C"
+{
+	__declspec(dllexport) void _stdcall ModLoaderInit(HMODULE hModule);
+}
 
 namespace Main
 {

@@ -18,4 +18,6 @@ public:
 	HMODULE getModuleHandle(const char* modId) override;
 	const char* getModDllName(int index) override;
 	const char* getModDllName(const char* modId) override;
+	virtual const char* getModDllDirectory(int index) override;
+	virtual const char* getModDllDirectory(const char* modId) override;
 };
