@@ -8,10 +8,12 @@
 #include "ModManager.h"
 #include <tchar.h>
 #include "../PtrAPI.h"
+#include "HasWarning.h"
 #pragma comment(lib, "User32.lib")
 
-void SyncProjectileExtraClassData(SaveGameContext* theSaveGameContext, DataArray<Projectile>* theProjectiles, bool& theReadingHasWarning)
+void SyncProjectileExtraClassData(SaveGameContext* theSaveGameContext, DataArray<Projectile>* theProjectiles)
 {
+	//bool theReadingHasWarning = false;
 	if (!theSaveGameContext->mReading)
 	{
 		//ExtraClass
@@ -62,10 +64,10 @@ void SyncProjectileExtraClassData(SaveGameContext* theSaveGameContext, DataArray
 				ModInformation* aCurrentMod = gModManager->getModInformation(aModId);
 				if (aCurrentMod == nullptr)
 				{
-					if (!theReadingHasWarning)
+					if (!gHasWarning)
 					{
-						MessageBox(0, _T("存在未知Mod数据，已丢弃未知Mod数据的加载，若想保留数据，请在原版的\"继续游戏\"窗口点\"取消\""), _T("警告！"), MB_ICONWARNING);
-						theReadingHasWarning = true;
+						MessageBox(0, _T("存在未知Mod的数据，已丢弃该数据的加载，若想保留数据，请在原版的\"继续游戏\"窗口点\"取消\""), _T("警告！"), MB_ICONWARNING);
+						gHasWarning = true;
 					}
 				}
 				else
@@ -80,8 +82,9 @@ void SyncProjectileExtraClassData(SaveGameContext* theSaveGameContext, DataArray
 	}
 }
 
-void SyncNewProjectileStartType(SaveGameContext* theSaveGameContext, LawnApp* theApp, bool& theReadingHasWarning)
+void SyncNewProjectileStartType(SaveGameContext* theSaveGameContext, LawnApp* theApp)
 {
+	//bool theReadingHasWarning = false;
 	if (!theSaveGameContext->mReading)
 	{
 		int aModCount = gModManager->getMods().size();
@@ -126,10 +129,10 @@ void SyncNewProjectileStartType(SaveGameContext* theSaveGameContext, LawnApp* th
 			ModInformation* aCurrentMod = gModManager->getModInformation(aModId);
 			if (aCurrentMod == nullptr)
 			{
-				if (!theReadingHasWarning)
+				if (!gHasWarning)
 				{
-					MessageBox(0, _T("存在未知Mod数据，已丢弃未知Mod数据的加载，若想保留数据，请在原版的\"继续游戏\"窗口点\"取消\""), _T("警告！"), MB_ICONWARNING);
-					theReadingHasWarning = true;
+					MessageBox(0, _T("存在未知Mod的数据，已丢弃该数据的加载，若想保留数据，请在原版的\"继续游戏\"窗口点\"取消\""), _T("警告！"), MB_ICONWARNING);
+					gHasWarning = true;
 				}
 				aIsHasThisMods.push_back(false);
 			}
@@ -457,8 +460,7 @@ void ProjectileHook::InitHooks()
 		SaveGameContext* theSaveGameContext = (SaveGameContext*)reg.edi;
 		DataArray<Projectile>* theProjectiles = (DataArray<Projectile>*)reg.ebp;
 		LawnApp* theApp = ReadPtr(LawnApp*, 0x6A9EC0);
-		bool aHasWarning = false;
-		SyncNewProjectileStartType(theSaveGameContext, theApp, aHasWarning);
-		SyncProjectileExtraClassData(theSaveGameContext, theProjectiles, aHasWarning);
+		SyncNewProjectileStartType(theSaveGameContext, theApp);
+		SyncProjectileExtraClassData(theSaveGameContext, theProjectiles);
 		});
 }

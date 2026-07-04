@@ -7,6 +7,10 @@ class IModInformation;
 class INewProjectile;
 class IProjectileEvent;
 class IExtraClass;
+namespace Sexy
+{
+	class Image;
+}
 
 class IObjectRegistry : public ModInterface
 {
@@ -44,11 +48,33 @@ public:
 	/// <param name="oldFunc">[in,out]存储调用后不会产生递归的被Hook的函数指针，并返回原函数指针</param>
 	/// <returns>是否成功</returns>
 	virtual bool RegistryHookFunctionStop(LPVOID* oldFunc) = 0;
+	//获取用于获取Mod信息的接口类
 	virtual IModInformation* getIModInformation() = 0;
-	virtual void RegisterProjectile(INewProjectile* theProjectile) = 0;
-	virtual int getNewProjectileStartType() = 0;
-	virtual int getNewProjectileStartType(const char* modId) = 0;
+	/// <summary>
+	/// 注册新子弹
+	/// </summary>
+	/// <param name="theNewProjectile">新子弹的接口类</param>
+	virtual void RegisterProjectile(INewProjectile* theNewProjectile) = 0;
+	/// <summary>
+	/// 注册子弹事件
+	/// </summary>
+	/// <param name="theProjectileEvent">子弹事件的虚函数表</param>
 	virtual void RegisterProjectileEvent(IProjectileEvent* theProjectileEvent) = 0;
+	/// <summary>
+	/// 注册子弹的额外类
+	/// </summary>
+	/// <param name="theExtraClassSize">额外类大小</param>
 	virtual void RegisterProjectileExtraClass(size_t theExtraClassSize) = 0;
-	virtual IExtraClass* getIExtraClass() = 0;
+	/// <summary>
+	/// 注册新图片
+	/// </summary>
+	/// <param name="theImageId">resources.xml中的Image id</param>
+	/// <param name="theReturnNewImage">返回的Image指针(游戏正式加载时才会返回)</param>
+	virtual void RegisterNewImage(const char* theImageId, Sexy::Image*& theReturnNewImage) = 0;
+	/// <summary>
+	/// 注册新图片(文件名方式)
+	/// </summary>
+	/// <param name="theImageFilename">图片文件名</param>
+	/// <param name="theReturnNewImage">返回的Image指针(游戏正式加载时才会返回)</param>
+	virtual void RegisterNewImageFromFilename(const char* theImageFilename, Sexy::Image*& theReturnNewImage) = 0;
 };

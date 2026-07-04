@@ -60,6 +60,10 @@ int gNewProjectileStartType = -1;
 
 IObjectRegistry* gObjectRegistry = nullptr;
 
+Sexy::Image* IMAGE_XIAOHUI = nullptr;
+
+IModInformation* gIModInformation = nullptr;
+
 class MyNewProjectile : public INewProjectile
 {
 public:
@@ -123,7 +127,7 @@ public:
 		{
 			float aX = theProjectile->mWidth * 0.25f + cos(theExtraClass->mDrawMoneyAngle + i * 2 * M_PI / 3) * 30;
 			float aY = theProjectile->mHeight * 0.25f + -sin(theExtraClass->mDrawMoneyAngle + i * 2 * M_PI / 3) * 30;
-			TodDrawImageScaledF(g, *(Sexy::Image**)0x6A77E4, aX, aY, 0.1f, 0.1f);
+			//TodDrawImageScaledF(g, IMAGE_XIAOHUI, aX, aY, 0.1f, 0.1f);
 		}
 	}
 };
@@ -134,14 +138,21 @@ MOD_API bool ModInit(IObjectRegistry* registry)
 {
 	//MessageBoxA(nullptr, "ModInit", "ModInit", MB_OK);
 	gObjectRegistry = registry;
-	gNewProjectileStartType = registry->getNewProjectileStartType();
+	gIModInformation = registry->getIModInformation();
+	gNewProjectileStartType = gIModInformation->getNewProjectileStartType();
 	registry->RegisterProjectile(new MyNewProjectile());
 	registry->RegisterProjectileEvent(new MyProjectileEvent());
 	registry->RegisterProjectileExtraClass(sizeof(MyProjectileExtraClass));
+	registry->RegisterNewImage("IMAGE_XIAOHUI", IMAGE_XIAOHUI);
+	//registry->RegisterNewImageFromFilename("images\\xiaohui.jpg", IMAGE_XIAOHUI);
+
 	registry->RegistryHookBegin((LPVOID)0x004672CA, [](IRegister& reg) {
 		Projectile* projectile = (Projectile*)reg.ecx;
 		Board* board = projectile->mBoard;
 		Projectile* aAddedProjectile = board->AddProjectile(projectile->mX, projectile->mY, projectile->mRenderOrder, projectile->mRow, (ProjectileType)gNewProjectileStartType);
+		LawnApp* aApp = board->mApp;
+		TodParticleSystem* aParticle = aApp->AddTodParticle(projectile->mX, projectile->mY, projectile->mRenderOrder, ParticleEffect::PARTICLE_BUTTER_SPLAT);
+		aParticle->OverrideImage(nullptr, IMAGE_XIAOHUI);
 		});
 	return true;
 }

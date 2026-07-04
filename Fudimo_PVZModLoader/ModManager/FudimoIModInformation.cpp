@@ -1,5 +1,6 @@
 #include "FudimoIModInformation.h"
 #include "ModManager.h"
+#include "FudimoIExtraClass.h"
 
 int FudimoIModInformation::getModCount()
 {
@@ -128,4 +129,26 @@ const char* FudimoIModInformation::getModDllDirectory(const char* modId)
         }
 	}
     return nullptr;
+}
+
+int FudimoIModInformation::getNewProjectileStartType()
+{
+	return gModManager->getCurrentMod(_ReturnAddress())->mNewProjectileStartType;
+}
+
+int FudimoIModInformation::getNewProjectileStartType(const char* modId)
+{
+	for (size_t i = 0; i < gModManager->getMods().size(); i++)
+	{
+		if (gModManager->getMods()[i].mModId == modId)
+		{
+			return gModManager->getMods()[i].mNewProjectileStartType;
+		}
+	}
+	return -1;
+}
+
+IExtraClass* FudimoIModInformation::getIExtraClass()
+{
+	return gModManager->getIExtraClass();
 }

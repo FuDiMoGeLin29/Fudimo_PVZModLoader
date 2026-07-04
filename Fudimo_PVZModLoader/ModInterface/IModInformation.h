@@ -2,6 +2,8 @@
 #include "Internal/ModInterface.h"
 #include <Windows.h>
 
+class IExtraClass;
+
 class IModInformation : public ModInterface
 {
 private:
@@ -10,21 +12,109 @@ private:
 public:
 	virtual int GetVTableVersion() override { return VTableVersion; }
 public:
+	//获取Mod数量
 	virtual int getModCount() = 0;
+	/// <summary>
+	/// 使用Mod的索引获取Mod的Id
+	/// </summary>
+	/// <param name="index">Mod所在的索引</param>
+	/// <returns>Mod的Id</returns>
 	virtual const char* getModId(int index) = 0;
+	/// <summary>
+	/// 获取Mod的名称
+	/// </summary>
+	/// <param name="index">Mod所在的索引</param>
+	/// <returns>Mod的名称</returns>
 	virtual const char* getModName(int index) = 0;
+	/// <summary>
+	/// 获取Mod的名称
+	/// </summary>
+	/// <param name="modId">Mod的Id</param>
+	/// <returns>Mod的名称</returns>
 	virtual const char* getModName(const char* modId) = 0;
+	/// <summary>
+	/// 获取Mod的描述
+	/// </summary>
+	/// <param name="index">Mod所在的索引</param>
+	/// <returns>Mod的描述</returns>
 	virtual const char* getModDescription(int index) = 0;
+	/// <summary>
+	/// 获取Mod的描述
+	/// </summary>
+	/// <param name="modId">Mod的Id</param>
+	/// <returns>Mod的描述</returns>
 	virtual const char* getModDescription(const char* modId) = 0;
+	/// <summary>
+	/// 获取Mod的作者
+	/// </summary>
+	/// <param name="index">Mod所在的索引</param>
+	/// <returns>Mod的作者</returns>
 	virtual const char* getModAuthor(int index) = 0;
+	/// <summary>
+	/// 获取Mod的作者
+	/// </summary>
+	/// <param name="modId">Mod的Id</param>
+	/// <returns>Mod的作者</returns>
 	virtual const char* getModAuthor(const char* modId) = 0;
+	/// <summary>
+	///	获取Mod的版本
+	/// </summary>
+	/// <param name="index">Mod所在的索引</param>
+	/// <returns>Mod的版本</returns>
 	virtual const char* getModVersion(int index) = 0;
+	/// <summary>
+	/// 获取Mod的版本
+	/// </summary>
+	/// <param name="modId">Mod的Id</param>
+	/// <returns>Mod的版本</returns>
 	virtual const char* getModVersion(const char* modId) = 0;
+	/// <summary>
+	/// 获取Mod的模块句柄
+	/// </summary>
+	/// <param name="index">Mod所在的索引</param>
+	/// <returns>Mod的模块句柄</returns>
 	virtual HMODULE getModuleHandle(int index) = 0;
+	/// <summary>
+	/// 获取Mod的模块句柄
+	/// </summary>
+	/// <param name="modId">Mod的Id</param>
+	/// <returns>Mod的模块句柄</returns>
 	virtual HMODULE getModuleHandle(const char* modId) = 0;
+	/// <summary>
+	/// 获取Mod的Dll名称
+	/// </summary>
+	/// <param name="index">Mod所在的索引</param>
+	/// <returns>Mod的Dll名称</returns>
 	virtual const char* getModDllName(int index) = 0;
+	/// <summary>
+	/// 获取Mod的Dll名称
+	/// </summary>
+	/// <param name="modId">Mod的Id</param>
+	/// <returns></returns>
 	virtual const char* getModDllName(const char* modId) = 0;
+	/// <summary>
+	/// 获取Mod的Dll目录
+	/// </summary>
+	/// <param name="index">Mod所在的索引</param>
+	/// <returns>Mod的Dll目录</returns>
 	virtual const char* getModDllDirectory(int index) = 0;
+	/// <summary>
+	/// 获取Mod的Dll目录
+	/// </summary>
+	/// <param name="modId">Mod的Id</param>
+	/// <returns>Mod的Dll目录</returns>
 	virtual const char* getModDllDirectory(const char* modId) = 0;
+	//获取当前Mod新子弹最开头的类型
+	virtual int getNewProjectileStartType() = 0;
+	/// <summary>
+	/// 获取某mod新子弹最开头的类型
+	/// </summary>
+	/// <param name="modId">Mod的Id</param>
+	/// <returns>新子弹最开头的类型</returns>
+	virtual int getNewProjectileStartType(const char* modId) = 0;
+	//获取IExtraClass
+	virtual IExtraClass* getIExtraClass() = 0;
+
+
 };
 

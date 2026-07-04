@@ -234,6 +234,7 @@ void ModManager::InitModAndDependMod(ModInformation& modInfo, IObjectRegistry* r
 	// 4.初始化当前Mod的信息
 	modInfo.mNewProjectileStartType = mNewProjectiles.size() + NUM_PROJECTILES;
 	mModProjectileExtraClassOffsets[modInfo.mModId] = mProjectileExtraClassAllSize;
+	//modInfo.mNewImageStartIndex = mNewImages.size();
 
 	// 5. 初始化自身
 	mCurrentInitMod = &modInfo;
@@ -364,4 +365,21 @@ bool ModManager::IsInitializing()
 bool ModManager::IsMainThread()
 {
 	return GetCurrentThreadId() == mMainThreadId;
+}
+
+ModLoaderLogger& ModManager::getLogger()
+{
+	// TODO: 在此处插入 return 语句
+	return mLogger;
+}
+
+void ModManager::AddNewImage(bool isUseFilename,const char* theModId, const char* theImageIdOrFilename, Sexy::Image** theReturnNewImage)
+{
+	mNewImages.push_back(NewImage(isUseFilename, theModId, theImageIdOrFilename, theReturnNewImage));
+}
+
+std::vector<NewImage>& ModManager::getNewImages()
+{
+	// TODO: 在此处插入 return 语句
+    return mNewImages;
 }

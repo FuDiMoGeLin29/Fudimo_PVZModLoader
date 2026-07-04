@@ -219,6 +219,7 @@
     <ClInclude Include="PVZ\ListListener.h" />
     <ClInclude Include="PVZ\ListWidget.h" />
     <ClInclude Include="PVZ\MemoryImage.h" />
+    <ClInclude Include="PVZ\PakInterface.h" />
     <ClInclude Include="PVZ\Plant.h" />
     <ClInclude Include="PVZ\PlayerInfo.h" />
     <ClInclude Include="PVZ\Point.h" />
@@ -299,6 +300,7 @@
     <ClCompile Include="PVZ\LawnDialog.cpp" />
     <ClCompile Include="PVZ\ListWidget.cpp" />
     <ClCompile Include="PVZ\MemoryImage.cpp" />
+    <ClCompile Include="PVZ\PakInterface.cpp" />
     <ClCompile Include="PVZ\Plant.cpp" />
     <ClCompile Include="PVZ\Projectile.cpp" />
     <ClCompile Include="PVZ\Ratio.cpp" />

@@ -254,6 +254,11 @@ public:
 	bool							mMuteSoundsForCutscene;							//+0x8C5
 
 public:
+	// LawnApp 自身新增的纯虚函数
+	virtual void LoadingCompleted() = 0;
+	virtual void ShowResourceError(bool doExit) = 0;
+
+public:
 	ReanimationID					ReanimationGetID(Reanimation* theReanimation);
 	Reanimation*					ReanimationTryToGet(ReanimationID theReanimationID);
 	Reanimation*					AddReanimation(float theX, float theY, int theRenderOrder, ReanimationType theReanimationType);

@@ -246,6 +246,8 @@
     <ClInclude Include="ModManager\FudimoIExtraClass.h" />
     <ClInclude Include="ModManager\FudimoIModInformation.h" />
     <ClInclude Include="ModManager\FudimoObjectRegistry.h" />
+    <ClInclude Include="ModManager\HasWarning.h" />
+    <ClInclude Include="ModManager\LoadImageHook.h" />
     <ClInclude Include="ModManager\ModListDialogWidget.h" />
     <ClInclude Include="ModManager\ModLoaderLogger.h" />
     <ClInclude Include="main.h" />
@@ -257,6 +259,7 @@
     <ClInclude Include="ModManager\ModInformation.h" />
     <ClInclude Include="ModManager\ModManager.h" />
     <ClInclude Include="ModInterface\IObjectRegistry.h" />
+    <ClInclude Include="ModManager\NewImageSaveHook.h" />
     <ClInclude Include="ModManager\NewProjectileManager.h" />
     <ClInclude Include="ModManager\ProjectileExtraClassManager.h" />
     <ClInclude Include="ModManager\ProjectileHook.h" />
@@ -303,6 +306,7 @@
     <ClInclude Include="PVZ\ListListener.h" />
     <ClInclude Include="PVZ\ListWidget.h" />
     <ClInclude Include="PVZ\MemoryImage.h" />
+    <ClInclude Include="PVZ\PakInterface.h" />
     <ClInclude Include="PVZ\Plant.h" />
     <ClInclude Include="PVZ\PlayerInfo.h" />
     <ClInclude Include="PVZ\Point.h" />
@@ -431,11 +435,14 @@
     <ClCompile Include="ModManager\FudimoIExtraClass.cpp" />
     <ClCompile Include="ModManager\FudimoIModInformation.cpp" />
     <ClCompile Include="ModManager\FudimoObjectRegistry.cpp" />
+    <ClCompile Include="ModManager\HasWarning.cpp" />
+    <ClCompile Include="ModManager\LoadImageHook.cpp" />
     <ClCompile Include="ModManager\ModListDialogWidget.cpp" />
     <ClCompile Include="ModManager\ModLoaderLogger.cpp" />
     <ClCompile Include="main.cpp" />
     <ClCompile Include="ModManager\ModInformation.cpp" />
     <ClCompile Include="ModManager\ModManager.cpp" />
+    <ClCompile Include="ModManager\NewImageSaveHook.cpp" />
     <ClCompile Include="ModManager\NewProjectileManager.cpp" />
     <ClCompile Include="ModManager\ProjectileExtraClassManager.cpp" />
     <ClCompile Include="ModManager\ProjectileHook.cpp" />
@@ -470,6 +477,7 @@
     <ClCompile Include="PVZ\LawnDialog.cpp" />
     <ClCompile Include="PVZ\ListWidget.cpp" />
     <ClCompile Include="PVZ\MemoryImage.cpp" />
+    <ClCompile Include="PVZ\PakInterface.cpp" />
     <ClCompile Include="PVZ\Plant.cpp" />
     <ClCompile Include="PVZ\Projectile.cpp" />
     <ClCompile Include="PVZ\Ratio.cpp" />

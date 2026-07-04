@@ -11,5 +11,6 @@ namespace Sexy
 
 	public:
 		Sexy::SharedImageRef GetImageThrow(const std_string_PVZ& theId);
+		bool					ParseResourcesFile(const std_string_PVZ& theFilename);
 	};
 }

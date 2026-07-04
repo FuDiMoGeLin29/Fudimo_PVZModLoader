@@ -741,6 +741,18 @@
     <ClInclude Include="ModManager\FudimoIExtraClass.h">
       <Filter>ModManager</Filter>
     </ClInclude>
+    <ClInclude Include="PVZ\PakInterface.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="ModManager\LoadImageHook.h">
+      <Filter>ModManager</Filter>
+    </ClInclude>
+    <ClInclude Include="ModManager\NewImageSaveHook.h">
+      <Filter>ModManager</Filter>
+    </ClInclude>
+    <ClInclude Include="ModManager\HasWarning.h">
+      <Filter>ModManager</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="dllmain.cpp">
@@ -1118,9 +1130,6 @@
     <ClCompile Include="PVZ\ListWidget.cpp">
       <Filter>PVZ</Filter>
     </ClCompile>
-    <ClCompile Include="PVZ\Font.cpp">
-      <Filter>源文件</Filter>
-    </ClCompile>
     <ClCompile Include="ModManager\ProjectileExtraClassManager.cpp">
       <Filter>ModManager</Filter>
     </ClCompile>
@@ -1131,6 +1140,21 @@
       <Filter>ModManager</Filter>
     </ClCompile>
     <ClCompile Include="ModManager\FudimoIExtraClass.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\Font.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\PakInterface.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="ModManager\LoadImageHook.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
+    <ClCompile Include="ModManager\NewImageSaveHook.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
+    <ClCompile Include="ModManager\HasWarning.cpp">
       <Filter>ModManager</Filter>
     </ClCompile>
   </ItemGroup>

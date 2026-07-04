@@ -11,6 +11,31 @@ class INewProjectile;
 class IProjectileEvent;
 class IObjectRegistry;
 class ModLoaderLogger;
+namespace Sexy
+{
+	class Image;
+}
+
+struct NewImage {
+	NewImage(bool isUseFilename, const char* theModId, const char* theImageIdOrFilename, Sexy::Image** theReturnNewImage) :
+		mIsUseFilename(isUseFilename),
+		mImageIdOrFilename(theImageIdOrFilename),
+		mModId(theModId),
+		mReturnNewImage(theReturnNewImage)
+	{}
+	NewImage(const NewImage& other):
+		mIsUseFilename(other.mIsUseFilename),
+		mImageIdOrFilename(other.mImageIdOrFilename),
+		mModId(other.mModId),
+		mReturnNewImage(other.mReturnNewImage)
+	{}
+	NewImage() : mIsUseFilename(false), mImageIdOrFilename(""), mModId(""), mReturnNewImage(nullptr) {}
+	~NewImage() {}
+	bool mIsUseFilename;
+	std::string mImageIdOrFilename;
+	std::string mModId;
+	Sexy::Image** mReturnNewImage;
+};
 
 class ModManager
 {
@@ -30,6 +55,7 @@ private:
 	size_t mProjectileExtraClassAllSize;
 	bool mIsInitializing;
 	DWORD mMainThreadId;
+	std::vector<NewImage> mNewImages;
 public:
 	ModManager();
 	~ModManager();
@@ -52,6 +78,9 @@ public:
 	FudimoIExtraClass* getIExtraClass();
 	bool IsInitializing();
 	bool IsMainThread();
+	ModLoaderLogger& getLogger();
+	void AddNewImage(bool isUseFilename, const char* theModId, const char* theImageIdOrFilename, Sexy::Image** theReturnNewImage);
+	std::vector<NewImage>& getNewImages();
 };
 
 using ModIdFunc = const char* (*)();

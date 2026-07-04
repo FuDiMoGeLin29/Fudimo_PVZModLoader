@@ -399,7 +399,7 @@ namespace Sexy
 			virtual void Mute(bool) = 0;
 			virtual void Unmute(bool) = 0;
 			virtual long double GetLoadingThreadProgress() = 0;
-			virtual Sexy::DDImage* GetImage(const std_string_PVZ*, bool) = 0;
+			virtual Sexy::DDImage* GetImage(const std_string_PVZ&, bool) = 0;
 			virtual Sexy::SharedImageRef* SetSharedImage(Sexy::SharedImageRef* result, const std_string_PVZ*, const std_string_PVZ*, Sexy::DDImage*, bool*) = 0;
 			virtual Sexy::SharedImageRef* GetSharedImage(Sexy::SharedImageRef* result, const std_string_PVZ*, const std_string_PVZ*, bool*) = 0;
 			virtual void SwitchScreenMode() = 0;                    // ԭ SwitchScreenMode_3

@@ -35,7 +35,6 @@
 #include "ButtonListener.h"
 #include "GameSelector.h"
 #include "Common.h"
-#include "Attachment.h"
 #include "SaveGame.h"
 #include "res_map.h"
 #include "Challenge.h"
@@ -55,3 +54,4 @@
 #include "Dialog.h"
 #include "LawnDialog.h"
 #include "ButtonWidget.h"
+#include "PakInterface.h"

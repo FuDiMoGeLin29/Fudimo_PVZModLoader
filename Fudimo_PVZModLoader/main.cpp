@@ -9,7 +9,16 @@
 #include "ModManager/ModListDialogWidget.h"
 #include "PtrAPI.h"
 #include "GameNewOperator.h"
+#include "ModManager/LoadImageHook.h"
+#include "ModManager/NewImageSaveHook.h"
+#include "ModManager/HasWarning.h"
+#include <direct.h>
 
+bool FileExists(const char* path) {
+	DWORD attr = GetFileAttributesA(path);
+	return (attr != INVALID_FILE_ATTRIBUTES &&
+		!(attr & FILE_ATTRIBUTE_DIRECTORY));
+}
 
 ModListDialogWidget* gModListDialog = nullptr;
 
@@ -49,12 +58,53 @@ __declspec(dllexport) void _stdcall ModLoaderInit(HMODULE hModule)
 {
 	gModManager = new ModManager();
 	gModManager->LoadMods();
-
+	//GameSave IsWarning Hook
+	HasWarning::InitHook();
 	//-----------------------------------新增子弹-----------------------------------
 	NewProjectileManager::InitNewProjectile();
 	ProjectileHook::InitHooks();
 	ProjectileExtraClassManager::Init();
+	//-----------------------------------新增贴图-----------------------------------
+	LoadImageHook::Init();
+	//-----------------------------------新增贴图存档-----------------------------------
+	NewImageSaveHook::Init();
 	//初始化常规Hook
+	//多Pak Hook
+	HookBegin((LPVOID)0x00553D9F, [](Register& reg) {
+		char theDeafultPath[MAX_PATH];
+		_getcwd(theDeafultPath, MAX_PATH);
+		std::vector<ModInformation>& aMods = gModManager->getMods();
+        for (auto& mod : aMods)
+		{
+			_chdir(mod.mDllDirectory.c_str());
+			if (FileExists("main.pak"))
+			{
+				PakInterface::AddPakFile("main.pak");
+			}
+		}
+        _chdir(theDeafultPath);
+		});
+	//多properties\\resources.xml Hook
+	HookBegin((LPVOID)0x00451A0D, [](Register& reg) {
+		LawnApp* theApp = (LawnApp*)reg.ebp;
+		char theDeafultPath[MAX_PATH];
+		_getcwd(theDeafultPath, MAX_PATH);
+		std::vector<ModInformation>& aMods = gModManager->getMods();
+		for (auto& mod : aMods)
+		{
+			_chdir(mod.mDllDirectory.c_str());
+			if (FileExists("properties\\resources.xml"))
+			{
+				if (!theApp->mResourceManager->ParseResourcesFile("properties\\resources.xml"))
+				{
+					theApp->ShowResourceError(true);
+					reg.eip = 0x004519F7;
+					return;
+				}
+			}
+		}
+		_chdir(theDeafultPath);
+		});
 	//Hook GameSelector::GameSelector
 	HookBegin((LPVOID)0x0044979A, [](Register& reg) {
 		gModListButton = MakeButton(0, gModListButtonListener, "模组");

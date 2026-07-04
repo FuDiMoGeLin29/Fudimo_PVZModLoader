@@ -4,6 +4,7 @@
 #include "../HookAsm/HookAsm.h"
 #include "FudimoIModInformation.h"
 #include "FudimoIExtraClass.h"
+#include "ModLoaderLogger.h"
 
 IHookError FudimoObjectRegistry::RegistryHookBegin(LPVOID hookAddress, IHookCallBack callBack, IOriginalCodeLocation originalCodeLocation, LPCVOID jmpBackAddress)
 {
@@ -31,12 +32,26 @@ bool FudimoObjectRegistry::RegistryHookStop(LPVOID hookAddress)
 
 IHookError FudimoObjectRegistry::RegistryHookFunctionBegin(LPVOID newFunc, LPVOID* oldFunc)
 {
-	return (IHookError)::HookFunctionBegin(newFunc, oldFunc);
+	if (gModManager->IsMainThread())
+	{
+		return (IHookError)::HookFunctionBegin(newFunc, oldFunc);
+	}
+	else
+	{
+		return IHookError::ErrorBadParameter;
+	}
 }
 
 bool FudimoObjectRegistry::RegistryHookFunctionStop(LPVOID* oldFunc)
 {
-	return ::HookFunctionStop(oldFunc);
+	if (gModManager->IsMainThread())
+	{
+		return ::HookFunctionStop(oldFunc);
+	}
+	else
+	{
+		return false;
+	}
 }
 
 IModInformation* FudimoObjectRegistry::getIModInformation()
@@ -44,26 +59,21 @@ IModInformation* FudimoObjectRegistry::getIModInformation()
 	return gModManager->getIModInformation();
 }
 
-void FudimoObjectRegistry::RegisterProjectile(INewProjectile* theProjectile)
+void FudimoObjectRegistry::RegisterProjectile(INewProjectile* theNewProjectile)
 {
-	gModManager->getINewProjectiles().push_back(theProjectile);
-}
-
-int FudimoObjectRegistry::getNewProjectileStartType()
-{
-	return gModManager->getCurrentMod(_ReturnAddress())->mNewProjectileStartType;
-}
-
-int FudimoObjectRegistry::getNewProjectileStartType(const char* modId)
-{
-	for (size_t i = 0; i < gModManager->getMods().size(); i++)
+	if (gModManager->IsMainThread() && gModManager->IsInitializing())
 	{
-		if (gModManager->getMods()[i].mModId == modId)
-		{
-			return gModManager->getMods()[i].mNewProjectileStartType;
-		}
+		gModManager->getINewProjectiles().push_back(theNewProjectile);
 	}
-	return -1;
+	else
+	{
+#pragma push_macro("ERROR")
+#undef ERROR
+		gModManager->getLogger().Log(LogLevel::ERROR, "注册新子弹失败！请在主线程并且在初始化函数内注册！");
+		MessageBoxA(NULL, "注册新子弹失败！请在主线程并且在初始化函数内注册！", "错误", MB_ICONERROR | MB_OK);
+		exit(1);
+#pragma pop_macro("ERROR")
+	}
 }
 
 void FudimoObjectRegistry::RegisterProjectileEvent(IProjectileEvent* theProjectileEvent)
@@ -85,7 +95,12 @@ void FudimoObjectRegistry::RegisterProjectileExtraClass(size_t theExtraClassSize
 	gModManager->AddProjectileExtraClassAllSize(theExtraClassSize);
 }
 
-IExtraClass* FudimoObjectRegistry::getIExtraClass()
+void FudimoObjectRegistry::RegisterNewImage(const char* theImageId, Sexy::Image*& theReturnNewImage)
 {
-	return gModManager->getIExtraClass();
+	gModManager->AddNewImage(false, gModManager->getCurrentMod(_ReturnAddress())->mModId.c_str(), theImageId, &theReturnNewImage);
+}
+
+void FudimoObjectRegistry::RegisterNewImageFromFilename(const char* theImageFilename, Sexy::Image*& theReturnNewImage)
+{
+	gModManager->AddNewImage(true, gModManager->getCurrentMod(_ReturnAddress())->mModId.c_str(), theImageFilename, &theReturnNewImage);
 }

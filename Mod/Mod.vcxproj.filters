@@ -333,6 +333,9 @@
     <ClInclude Include="PVZ\Zombie.h">
       <Filter>PVZ</Filter>
     </ClInclude>
+    <ClInclude Include="PVZ\PakInterface.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Mod.cpp">
@@ -507,6 +510,9 @@
       <Filter>PVZ</Filter>
     </ClCompile>
     <ClCompile Include="PVZ\Zombie.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\PakInterface.cpp">
       <Filter>PVZ</Filter>
     </ClCompile>
   </ItemGroup>
