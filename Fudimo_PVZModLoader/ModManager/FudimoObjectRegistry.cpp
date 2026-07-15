@@ -104,3 +104,8 @@ void FudimoObjectRegistry::RegisterNewImageFromFilename(const char* theImageFile
 {
 	gModManager->AddNewImage(true, gModManager->getCurrentMod(_ReturnAddress())->mModId.c_str(), theImageFilename, &theReturnNewImage);
 }
+
+void FudimoObjectRegistry::RegisterProjectileSave(IProjectileSave* theProjectileSave)
+{
+	gModManager->getProjectileSaves(gModManager->getCurrentMod(_ReturnAddress())->mModId.c_str()).push_back(theProjectileSave);
+}

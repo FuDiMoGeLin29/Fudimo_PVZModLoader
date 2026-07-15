@@ -4,6 +4,7 @@
 #include "../ModInterface/IProjectileEvent.h"
 #include "../ModInterface/IExtraClass.h"
 #include "../ModManager/FudimoIExtraClass.h"
+#include "../ModInterface/IProjectileSave.h"
 #include "ProjectileHook.h"
 #include "ModManager.h"
 #include <tchar.h>
@@ -37,6 +38,26 @@ void SyncProjectileExtraClassData(SaveGameContext* theSaveGameContext, DataArray
 				void* aExtraClassData = gModManager->getIExtraClass()->getProjectileExtraClassPointer(j, aCurrentMod.mModId.c_str());
 				theSaveGameContext->SyncInt(aModExtraClassSize);
 				theSaveGameContext->SyncBytes(aExtraClassData, aModExtraClassSize);
+				std::vector<IProjectileSave*>& aProjectileSaves = gModManager->getProjectileSaves(aCurrentMod.mModId.c_str());
+				int aProjectileSaveCount = aProjectileSaves.size();
+				theSaveGameContext->SyncInt(aProjectileSaveCount);
+				for (int k = 0; k < aProjectileSaveCount; k++)
+				{
+					uint8_t* aSaveData = nullptr;
+					int aSaveSize = 0;
+					aProjectileSaves[k]->SavingData(aSaveData, aSaveSize, &theProjectiles->mBlock[j].mItem, gModManager->getIExtraClass());
+					if (aSaveData && aSaveSize > 0)
+					{
+						theSaveGameContext->SyncInt(aSaveSize);
+						theSaveGameContext->SyncBytes(aSaveData, aSaveSize);
+					}
+					else
+					{
+						int aZero = 0;
+						theSaveGameContext->SyncInt(aZero);
+					}
+					aProjectileSaves[k]->SavingDataFree(aSaveData);
+				}
 			}
 		}
 	}
@@ -60,6 +81,23 @@ void SyncProjectileExtraClassData(SaveGameContext* theSaveGameContext, DataArray
 				theSaveGameContext->SyncInt(aModExtraClassSize);
 				uint8_t* aExtraClassData = new uint8_t[aModExtraClassSize];
 				theSaveGameContext->SyncBytes(aExtraClassData, aModExtraClassSize);
+				int aProjectileSaveCount;
+				theSaveGameContext->SyncInt(aProjectileSaveCount);
+				std::vector<std::vector<uint8_t>> aReadingDatas;
+				std::vector<int> aReadingSizes;
+				for (int k = 0; k < aProjectileSaveCount; k++)
+				{
+					int aReadingSize;
+					theSaveGameContext->SyncInt(aReadingSize);
+					std::vector<uint8_t> aReadingData;
+					if (aReadingSize > 0)
+					{
+						aReadingData.resize(aReadingSize);
+						theSaveGameContext->SyncBytes(aReadingData.data(), aReadingSize);
+					}
+					aReadingDatas.push_back(aReadingData);
+					aReadingSizes.push_back(aReadingSize);
+				}
 
 				ModInformation* aCurrentMod = gModManager->getModInformation(aModId);
 				if (aCurrentMod == nullptr)
@@ -74,6 +112,11 @@ void SyncProjectileExtraClassData(SaveGameContext* theSaveGameContext, DataArray
 				{
 					gModManager->getIExtraClass()->setModProjectileExtraClassSize(aModExtraClassSize, aModId);
 					gModManager->getIExtraClass()->setProjectileExtraClassData(j, aExtraClassData, aModExtraClassSize, aModId);
+					std::vector<IProjectileSave*>& aProjectileSaves = gModManager->getProjectileSaves(aModId);
+					for (int k = 0; k < min(aProjectileSaveCount, aProjectileSaves.size()); k++)
+					{
+						aProjectileSaves[k]->ReadingData(aReadingDatas[k].data(), aReadingSizes[k], &theProjectiles->mBlock[j].mItem, gModManager->getIExtraClass());
+					}
 				}
 				delete[] aExtraClassData;
 				delete[] aModId;

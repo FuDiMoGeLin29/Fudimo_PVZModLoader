@@ -127,7 +127,7 @@ public:
 		{
 			float aX = theProjectile->mWidth * 0.25f + cos(theExtraClass->mDrawMoneyAngle + i * 2 * M_PI / 3) * 30;
 			float aY = theProjectile->mHeight * 0.25f + -sin(theExtraClass->mDrawMoneyAngle + i * 2 * M_PI / 3) * 30;
-			//TodDrawImageScaledF(g, IMAGE_XIAOHUI, aX, aY, 0.1f, 0.1f);
+			TodDrawImageScaledF(g, *(Sexy::Image**)0x6A77E4, aX, aY, 0.1f, 0.1f);
 		}
 	}
 };

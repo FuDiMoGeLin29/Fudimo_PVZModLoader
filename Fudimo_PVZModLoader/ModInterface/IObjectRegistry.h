@@ -7,6 +7,7 @@ class IModInformation;
 class INewProjectile;
 class IProjectileEvent;
 class IExtraClass;
+class IProjectileSave;
 namespace Sexy
 {
 	class Image;
@@ -77,4 +78,9 @@ public:
 	/// <param name="theImageFilename">图片文件名</param>
 	/// <param name="theReturnNewImage">返回的Image指针(游戏正式加载时才会返回)</param>
 	virtual void RegisterNewImageFromFilename(const char* theImageFilename, Sexy::Image*& theReturnNewImage) = 0;
+	/// <summary>
+	/// 注册子弹存档
+	/// </summary>
+	/// <param name="theProjectileSave">子弹存档虚表</param>
+	virtual void RegisterProjectileSave(IProjectileSave* theProjectileSave) = 0;
 };

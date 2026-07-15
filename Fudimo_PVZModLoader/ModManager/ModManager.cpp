@@ -291,6 +291,12 @@ std::vector<IProjectileEvent*>& ModManager::getIProjectileEvents()
 	return mProjectileEvents;
 }
 
+std::vector<IProjectileSave*>& ModManager::getProjectileSaves(const char* modId)
+{
+	// TODO: 在此处插入 return 语句
+	return mProjectileSaves[modId];
+}
+
 ModInformation* ModManager::getCurrentMod(LPVOID theReturnAddress)
 {
 	if (mCurrentInitMod != nullptr)

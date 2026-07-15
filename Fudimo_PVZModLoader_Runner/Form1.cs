@@ -47,6 +47,8 @@ namespace Fudimo_PVZModLoader_Runner
 
         private void button2_Click(object sender, EventArgs e)
         {
+            if (mModList.SelectedItem == null)
+                return;
             if (gDisableMods.Contains(mModList.SelectedItem.ToString()))
             {
                 gDisableMods.Remove(mModList.SelectedItem.ToString());

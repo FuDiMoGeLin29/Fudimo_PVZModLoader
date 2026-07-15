@@ -10,6 +10,7 @@ class FudimoIExtraClass;
 class INewProjectile;
 class IProjectileEvent;
 class IObjectRegistry;
+class IProjectileSave;
 class ModLoaderLogger;
 namespace Sexy
 {
@@ -44,18 +45,25 @@ private:
 	ModLoaderLogger& mLogger;
 	std::vector<ModInformation> mMods;
 	std::set<std::string> mHasInitModIds;
+
 	FudimoObjectRegistry* mObjectRegistry;
 	FudimoIModInformation* mIModInformation;
 	FudimoIExtraClass* mIExtraClass;
+
 	std::vector<INewProjectile*> mNewProjectiles;
 	std::vector<IProjectileEvent*> mProjectileEvents;
+	std::map<std::string, std::vector<IProjectileSave*>> mProjectileSaves;
 	ModInformation* mCurrentInitMod;
 	std::map<std::string, size_t> mModProjectileExtraClassSizes;
 	std::map<std::string, size_t> mModProjectileExtraClassOffsets;
 	size_t mProjectileExtraClassAllSize;
+
 	bool mIsInitializing;
 	DWORD mMainThreadId;
+
 	std::vector<NewImage> mNewImages;
+
+
 public:
 	ModManager();
 	~ModManager();
@@ -68,6 +76,7 @@ public:
 	INewProjectile* getNewProjectile(int theId);
 	std::vector<INewProjectile*>& getINewProjectiles();
 	std::vector<IProjectileEvent*>& getIProjectileEvents();
+	std::vector<IProjectileSave*>& getProjectileSaves(const char* modId);
 	ModInformation* getCurrentMod(LPVOID theReturnAddress);
 	std::map<std::string, size_t>& getModProjectileExtraClassSizes();
 	std::map<std::string, size_t>& getModProjectileExtraClassOffsets();

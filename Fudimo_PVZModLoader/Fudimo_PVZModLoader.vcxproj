@@ -238,8 +238,10 @@
     <ClInclude Include="HookAsm\capstone\x86.h" />
     <ClInclude Include="HookAsm\capstone\xcore.h" />
     <ClInclude Include="HookAsm\HookAsm.h" />
+    <ClInclude Include="ModInterface\INewReanimation.h" />
     <ClInclude Include="ModInterface\Internal\IAsmFunc.h" />
     <ClInclude Include="ModInterface\IProjectileEvent.h" />
+    <ClInclude Include="ModInterface\IProjectileSave.h" />
     <ClInclude Include="ModInterface\ModInterfaceIncludes.h" />
     <ClInclude Include="ModInterface\IExtraClass.h" />
     <ClInclude Include="ModInterface\Internal\IHookAsm.h" />

@@ -753,6 +753,12 @@
     <ClInclude Include="ModManager\HasWarning.h">
       <Filter>ModManager</Filter>
     </ClInclude>
+    <ClInclude Include="ModInterface\INewReanimation.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\IProjectileSave.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="dllmain.cpp">
