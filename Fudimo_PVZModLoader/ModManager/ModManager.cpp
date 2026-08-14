@@ -7,7 +7,7 @@
 #include "../PVZ/PVZ.h"
 #include "../HookAsm/HookAsm.h"
 #include "ModManager.h"
-#include "ProjectileExtraClassManager.h"
+#include "ExtraClassManager.h"
 #include "FudimoObjectRegistry.h"
 #include "FudimoIModInformation.h"
 #include "FudimoIExtraClass.h"
@@ -235,6 +235,8 @@ void ModManager::InitModAndDependMod(ModInformation& modInfo, IObjectRegistry* r
 	modInfo.mNewProjectileStartType = mNewProjectiles.size() + NUM_PROJECTILES;
 	mModProjectileExtraClassOffsets[modInfo.mModId] = mProjectileExtraClassAllSize;
 	//modInfo.mNewImageStartIndex = mNewImages.size();
+	modInfo.mNewReanimationStartType = mNewReanimations.size() + NUM_REANIMS;
+	mModReanimationExtraClassOffsets[modInfo.mModId] = mReanimationExtraClassAllSize;
 
 	// 5. 初始化自身
 	mCurrentInitMod = &modInfo;
@@ -387,5 +389,45 @@ void ModManager::AddNewImage(bool isUseFilename,const char* theModId, const char
 std::vector<NewImage>& ModManager::getNewImages()
 {
 	// TODO: 在此处插入 return 语句
-    return mNewImages;
+	return mNewImages;
+}
+
+std::vector<INewReanimation*>& ModManager::getINewReanimations()
+{
+	// TODO: 在此处插入 return 语句
+	return mNewReanimations;
+}
+
+std::vector<IReanimationEvent*>& ModManager::getIReanimationEvents()
+{
+	// TODO: 在此处插入 return 语句
+	return mReanimationEvents;
+}
+
+std::vector<IReanimationSave*>& ModManager::getReanimationSaves(const char* modId)
+{
+	// TODO: 在此处插入 return 语句
+	return mReanimationSaves[modId];
+}
+
+std::map<std::string, size_t>& ModManager::getModReanimationExtraClassSizes()
+{
+	// TODO: 在此处插入 return 语句
+    return gModManager->mModReanimationExtraClassSizes;
+}
+
+std::map<std::string, size_t>& ModManager::getModReanimationExtraClassOffsets()
+{
+	// TODO: 在此处插入 return 语句
+    return gModManager->mModReanimationExtraClassOffsets;
+}
+
+void ModManager::AddReanimationExtraClassAllSize(size_t theSize)
+{
+	mReanimationExtraClassAllSize += theSize;
+}
+
+size_t ModManager::getReanimationExtraClassAllSize()
+{
+    return mReanimationExtraClassAllSize;
 }

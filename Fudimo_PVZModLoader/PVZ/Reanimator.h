@@ -1,24 +1,82 @@
-#pragma once
-#include "Image.h"
-#include "Font.h"
-#include "SexyMatrix.h"
-#include "Color.h"
-#include "FilterEffect.h"
-#include "DataArray.h"
+#ifndef __REANIMATION_H__
+#define __REANIMATION_H__
 
+#include "DataArray.h"
+#include "Definition.h"
+#include "FilterEffect.h"
+#include "SexyMatrix.h"
+#include "std_string_PVZ.h"
+
+class Reanimation;
+class ReanimAtlas;
+class AttacherInfo;
+class AttachEffect;
+class TodTriangleGroup;
+class TodParticleSystem;
+class ReanimatorTransform;
+namespace Sexy
+{
+	class Font;
+	class Image;
+	class Graphics;
+	class MemoryImage;
+};
 enum AttachmentID;
 
-enum
+// ######################################################################################################################################################
+// ############################################################### 以下为动画定义相关内容 ###############################################################
+// ######################################################################################################################################################
+
+constexpr const float   DEFAULT_FIELD_PLACEHOLDER   = -10000.0f;
+constexpr const double  SECONDS_PER_UPDATE			= 0.01f;
+
+enum ReanimFlags
 {
-	RENDER_GROUP_HIDDEN = -1,
-	RENDER_GROUP_NORMAL = 0
+	REANIM_NO_ATLAS,
+	REANIM_FAST_DRAW_IN_SW_MODE
 };
 
-enum ReanimationID
+class ReanimatorTrack
 {
-	REANIMATIONID_NULL
+public:
+	const char*						mName;							//+0x0：轨道名称
+	ReanimatorTransform*			mTransforms;					//+0x4：每一帧的动画变换的数组
+	int								mTransformCount;				//+0x8：动画变换数量，即帧数量
+	
+public:
+	//ReanimatorTrack();
 };
 
+// ====================================================================================================
+// ★ 【动画器定义】
+// ----------------------------------------------------------------------------------------------------
+// 用于描述一种动画类型与该动画的数据文件的文件名及标志之间的对应关系。
+// ====================================================================================================
+class ReanimatorDefinition
+{
+public:
+	ReanimatorTrack*				mTracks;
+	int								mTrackCount;
+	float							mFPS;
+	ReanimAtlas*					mReanimAtlas;
+
+public:
+	//ReanimatorDefinition();
+};
+//extern int gReanimatorDefCount;						//[0x6A9EE4]
+//extern ReanimatorDefinition* gReanimatorDefArray;   //[0x6A9EE8]
+
+//void* __cdecl					   ReanimatorTransformConstructor(void* thePointer);   //0x471570
+//void* __cdecl					   ReanimatorTrackConstructor(void* thePointer);	   //0x4715B0
+//void* __cdecl					   ReanimatorDefinitionConstructor(void* thePointer);  //0x4715D0
+
+//extern DefMap gReanimatorTransformDefMap;  //0x69F07C
+//extern DefMap gReanimatorTrackDefMap;  //0x69F178
+//extern DefMap gReanimatorDefMap;  //0x69F1B4
+
+// ====================================================================================================
+// ★ 动画类型
+// ====================================================================================================
 enum ReanimationType
 {
 	REANIM_NONE = -1,
@@ -165,18 +223,73 @@ enum ReanimationType
 	REANIM_CREDITS_WEARETHEUNDEAD,
 	REANIM_CREDITS_DISCOLIGHTS,
 	REANIM_FLAG,
-	REANIM_BOSS_DRIVER_2,
 	NUM_REANIMS
 };
 
-enum ReanimLoopType
+// ====================================================================================================
+// ★ 【动画参数】
+// ----------------------------------------------------------------------------------------------------
+// 用于描述一种动画类型与该动画的数据文件的文件名及标志之间的对应关系。
+// ====================================================================================================
+
+class ReanimationParams
 {
-	REANIM_LOOP,
-	REANIM_LOOP_FULL_LAST_FRAME,
-	REANIM_PLAY_ONCE,
-	REANIM_PLAY_ONCE_AND_HOLD,
-	REANIM_PLAY_ONCE_FULL_LAST_FRAME,
-	REANIM_PLAY_ONCE_FULL_LAST_FRAME_AND_HOLD
+public:
+	ReanimationType					mReanimationType;
+	const char*						mReanimFileName;
+	int								mReanimParamFlags;
+};
+extern int& gReanimationParamArraySize;			  //[0x6A9EEC]
+extern ReanimationParams*& gReanimationParamArray;   //[0x6A9EF0]
+
+//void								ReanimationFillInMissingData(float& thePrev, float& theValue);
+//void								ReanimationFillInMissingData(void*& thePrev, void*& theValue);
+//bool								ReanimationLoadDefinition(const std::string& theFileName, ReanimatorDefinition* theDefinition);
+//void								ReanimationFreeDefinition(ReanimatorDefinition* theDefinition);
+//void								ReanimatorEnsureDefinitionLoaded(ReanimationType theReanimType, bool theIsPreloading);
+//void								ReanimatorLoadDefinitions(ReanimationParams* theReanimationParamArray, int theReanimationParamArraySize);
+//void								ReanimatorFreeDefinitions();
+
+// ######################################################################################################################################################
+// ############################################################## 以下正式开始动画相关声明 ##############################################################
+// ######################################################################################################################################################
+
+enum
+{
+	RENDER_GROUP_HIDDEN = -1,
+	RENDER_GROUP_NORMAL = 0
+};
+
+enum ReanimationID
+{ 
+	REANIMATIONID_NULL
+};
+
+class ReanimationHolder
+{
+public:
+	DataArray<Reanimation>		  mReanimations;
+
+public:
+	//ReanimationHolder();
+	//~ReanimationHolder();
+
+	//void							InitializeHolder();
+	//void							DisposeHolder();
+	Reanimation*					AllocReanimation(float theX, float theY, int theRenderOrder, ReanimationType theReanimationType);
+};
+
+// ====================================================================================================
+// ★ 【动画器时间】
+// ----------------------------------------------------------------------------------------------------
+// 用于描述动画当前正在播放的时间位置。
+// ====================================================================================================
+class ReanimatorFrameTime
+{
+public:
+	float							mFraction;						//+0x0：两帧之间已经过的比例
+	int								mAnimFrameBeforeInt;			//+0x4：前一个整数帧
+	int								mAnimFrameAfterInt;				//+0x8：后一个整数帧
 };
 
 class ReanimatorTransform
@@ -190,40 +303,22 @@ public:
 	float							mScaleY;
 	float							mFrame;
 	float							mAlpha;
-	Sexy::Image* mImage;
-	Sexy::Font* mFont;
-	const char* mText;
+	Sexy::Image*					mImage;
+	Sexy::Font*						mFont;
+	const char*						mText;
 
 public:
 	//ReanimatorTransform();
 };
 
-class ReanimatorTrack
+enum ReanimLoopType
 {
-public:
-	const char* mName;							//+0x0：轨道名称
-	ReanimatorTransform* mTransforms;					//+0x4：每一帧的动画变换的数组
-	int								mTransformCount;				//+0x8：动画变换数量，即帧数量
-
-public:
-	//ReanimatorTrack();
-};
-
-class ReanimAtlas
-{
-
-};
-
-class ReanimatorDefinition
-{
-public:
-	ReanimatorTrack* mTracks;
-	int								mTrackCount;
-	float							mFPS;
-	ReanimAtlas* mReanimAtlas;
-
-public:
-	//ReanimatorDefinition();
+	REANIM_LOOP,
+	REANIM_LOOP_FULL_LAST_FRAME,
+	REANIM_PLAY_ONCE,
+	REANIM_PLAY_ONCE_AND_HOLD,
+	REANIM_PLAY_ONCE_FULL_LAST_FRAME,
+	REANIM_PLAY_ONCE_FULL_LAST_FRAME_AND_HOLD
 };
 
 class ReanimatorTrackInstance
@@ -236,7 +331,7 @@ public:
 	float							mShakeX;						//+0x38
 	float							mShakeY;						//+0x3C
 	AttachmentID					mAttachmentID;					//+0x40
-	Sexy::Image* mImageOverride;					//+0x44
+	Sexy::Image*					mImageOverride;					//+0x44
 	int								mRenderGroup;					//+0x48
 	Sexy::Color						mTrackColor;					//+0x4C
 	bool							mIgnoreClipRect;				//+0x5C
@@ -248,20 +343,13 @@ public:
 	//ReanimatorTrackInstance();
 };
 
-class Reanimation;
-
-class ReanimationHolder
+class AttacherInfo
 {
 public:
-	DataArray<Reanimation>		  mReanimations;
-
-public:
-	//ReanimationHolder();
-	//~ReanimationHolder();
-
-	//void							InitializeHolder();
-	//void							DisposeHolder();
-	Reanimation* AllocReanimation(float theX, float theY, int theRenderOrder, ReanimationType theReanimationType);
+	std_string_PVZ						mReanimName;
+	std_string_PVZ						mTrackName;
+	float							mAnimRate;
+	ReanimLoopType					mLoopType;
 };
 
 class Reanimation
@@ -291,27 +379,61 @@ public:
 	FilterEffect					mFilterEffect;
 
 public:
-    void						SetImageOverride(const char* theTrackName, Sexy::Image* theImage = 0);
-	void						SetFramesForLayer(const char* theTrackName);
-	void						ReanimationDie();
-	bool						IsAnimPlaying(const char* theTrackName);
-	void						PlayReanim(const char* theTrackName, ReanimLoopType theLoopType, int theBlendTime, float theAnimRate);
-	void						SetPosition(float theX, float theY);
-	void						OverrideScale(float theScaleX, float theScaleY);
-	void						OverrideScaleByMultiplier(float theScaleXMultiplier, float theScaleYMultiplier);
-	int							FindTrackIndex(const char* theTrackName);
-	void						AssignRenderGroupToTrack(const char* theTrackName, int theRenderGroup);
-	void						AssignRenderGroupToPrefix(const char* theTrackName, int theRenderGroup);
-	ReanimatorTrackInstance*	GetTrackInstanceByName(const char* theTrackName);
-	bool						ShouldTriggerTimedEvent(float theEventTime);
-	void						GetTrackMatrix(Sexy::SexyTransform2D& theMatrix, int theTrackIndex);
-	bool						TrackExists(const char* theTrackName);
+	//Reanimation();
+	//~Reanimation();
+
+	//void							ReanimationInitialize(float theX, float theY, ReanimatorDefinition* theDefinition);
+	//void							ReanimationInitializeType(float theX, float theY, ReanimationType theReanimType);
+	void							ReanimationDie();
+	//void							Update();
+	//void							Draw(Sexy::Graphics* g);
+	//void							DrawRenderGroup(Sexy::Graphics* g, int theRenderGroup);
+	//bool							DrawTrack(Sexy::Graphics* g, int theTrackIndex, int theRenderGroup, TodTriangleGroup* theTriangleGroup);
+	//void							GetCurrentTransform(int theTrackIndex, ReanimatorTransform* theTransformCurrent);
+	//void							GetTransformAtTime(int theTrackIndex, ReanimatorTransform* theTransform, ReanimatorFrameTime* theFrameTime);
+	//void							GetFrameTime(ReanimatorFrameTime* theFrameTime);
+	int								FindTrackIndex(const char* theTrackName);
+	//void							AttachToAnotherReanimation(Reanimation* theAttachReanim, const char* theTrackName);
+	//void							GetAttachmentOverlayMatrix(int theTrackIndex, Sexy::SexyTransform2D& theOverlayMatrix);
+	void							SetFramesForLayer(const char* theTrackName);
+	//static void						MatrixFromTransform(const ReanimatorTransform& theTransform, Sexy::SexyMatrix3& theMatrix);
+	bool							TrackExists(const char* theTrackName);
+	//void							StartBlend(int theBlendTime);
+	//void							SetShakeOverride(const char* theTrackName, float theShakeAmount);
+	void							SetPosition(float theX, float theY);
+	void							OverrideScale(float theScaleX, float theScaleY);
+	//float							GetTrackVelocity(const char* theTrackName);
+	void							SetImageOverride(const char* theTrackName, Sexy::Image* theImage);
+	//Sexy::Image*					GetImageOverride(const char* theTrackName);
+	//void							ShowOnlyTrack(const char* theTrackName);
+	void							GetTrackMatrix(int theTrackIndex, Sexy::SexyTransform2D& theMatrix);
+	void							AssignRenderGroupToTrack(const char* theTrackName, int theRenderGroup);
+	void							AssignRenderGroupToPrefix(const char* theTrackName, int theRenderGroup);
+	//void							PropogateColorToAttachments();
+	bool							ShouldTriggerTimedEvent(float theEventTime);
+	//static void						TodTriangleGroupDraw(Sexy::Graphics* g, TodTriangleGroup* theTriangleGroup);
+	//Sexy::Image*					GetCurrentTrackImage(const char* theTrackName);
+	//AttachEffect*					AttachParticleToTrack(const char* theTrackName, TodParticleSystem* theParticleSystem, float thePosX, float thePosY);
+	//void							GetTrackBasePoseMatrix(int theTrackIndex, Sexy::SexyTransform2D& theBasePosMatrix);
+	//bool							IsTrackShowing(const char* theTrackName);
+	//void							SetTruncateDisappearingFrames(const char* theTrackName = nullptr, bool theTruncateDisappearingFrames = false);
+	void							PlayReanim(const char* theTrackName, ReanimLoopType theLoopType, int theBlendTime, float theAnimRate);
+	//void							ReanimationDelete();
+	ReanimatorTrackInstance*		GetTrackInstanceByName(const char* theTrackName);
+	//void							GetFramesForLayer(const char* theTrackName, int& theFrameStart, int& theFrameCount);
+	//void							UpdateAttacherTrack(int theTrackIndex);
+	//static void						ParseAttacherTrack(const ReanimatorTransform& theTransform, AttacherInfo& theAttacherInfo);
+	//void							AttacherSynchWalkSpeed(int theTrackIndex, Reanimation* theAttachReanim, AttacherInfo& theAttacherInfo);
+	bool							IsAnimPlaying(const char* theTrackName);
+	//void							SetBasePoseFromAnim(const char* theTrackName);
+	//void							ReanimBltMatrix(Sexy::Graphics* g, Sexy::Image* theImage, Sexy::SexyMatrix3& theTransform, const Sexy::Rect& theClipRect, const Sexy::Color& theColor, int theDrawMode, const Sexy::Rect& theSrcRect);
+	//Reanimation*					FindSubReanim(ReanimationType theReanimType);
+	void							OverrideScaleByMultiplier(float theScaleXMultiplier, float theScaleYMultiplier);
 };
 
-class ReanimationParams
-{
-public:
-	ReanimationType					mReanimationType;
-	const char* mReanimFileName;
-	int								mReanimParamFlags;
-};
+//void								ReanimationCreateAtlas(ReanimatorDefinition* theDefinition, ReanimationType theReanimationType);
+//void								ReanimationPreload(ReanimationType theReanimationType);
+//void								BlendTransform(ReanimatorTransform* theResult, const ReanimatorTransform& theTransform1, const ReanimatorTransform& theTransform2, float theBlendFactor);
+
+#endif
+

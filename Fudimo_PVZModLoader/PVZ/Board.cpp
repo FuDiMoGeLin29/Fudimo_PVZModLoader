@@ -78,6 +78,20 @@ bool Board::IterateProjectiles(Projectile*& theProjectile)
 	return result;
 }
 
+bool Board::IterateReanimations(Reanimation*& theReanimation)
+{
+	uintptr_t func = 0x41CB90;
+	bool result;
+	_asm
+	{
+		mov esi, theReanimation;
+		mov eax, this;
+		call func;
+		mov result, al;
+	}
+	return result;
+}
+
 Zombie* Board::ZombieTryToGet(ZombieID theZombieID)
 {
 	uintptr_t func = 0x41C7F0;

@@ -275,3 +275,12 @@ public:
 	int								LawnMessageBox(int theDialogId, const SexyChar* theHeaderName, const SexyChar* theLinesName, const SexyChar* theButton1Name, const SexyChar* theButton2Name, int theButtonMode);
 
 };
+
+//extern FoleyParams					gLawnFoleyParamArray[(int)FoleyType::NUM_FOLEY];			//0x69FAD0
+//extern ParticleParams				gLawnParticleArray[(int)ParticleEffect::NUM_PARTICLES];		//0x6A0FF0
+extern ReanimationParams*			gLawnReanimationArray;	//0x6A1340
+//extern ReanimationParams			gLawnReanimationArray[(int)ReanimationType::NUM_REANIMS];	//0x6A1340
+//extern TrailParams					gLawnTrailArray[(int)TrailType::NUM_TRAILS];				//0x6A19F4
+
+//extern int							gLawnStringFormatCount;
+//extern TodStringListFormat			gLawnStringFormats[12];  //0x6A5010

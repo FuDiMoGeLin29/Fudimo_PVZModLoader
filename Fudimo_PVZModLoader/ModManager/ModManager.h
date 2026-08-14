@@ -1,5 +1,7 @@
 #pragma once
 #include "ModInformation.h"
+#include "../ModInterface/IProjectileSave.h"
+#include "../ModInterface/IReanimationSave.h"
 #include <map>
 #include <set>
 #include <vector>
@@ -10,8 +12,9 @@ class FudimoIExtraClass;
 class INewProjectile;
 class IProjectileEvent;
 class IObjectRegistry;
-class IProjectileSave;
 class ModLoaderLogger;
+class INewReanimation;
+class IReanimationEvent;
 namespace Sexy
 {
 	class Image;
@@ -50,10 +53,11 @@ private:
 	FudimoIModInformation* mIModInformation;
 	FudimoIExtraClass* mIExtraClass;
 
+	ModInformation* mCurrentInitMod;
+
 	std::vector<INewProjectile*> mNewProjectiles;
 	std::vector<IProjectileEvent*> mProjectileEvents;
 	std::map<std::string, std::vector<IProjectileSave*>> mProjectileSaves;
-	ModInformation* mCurrentInitMod;
 	std::map<std::string, size_t> mModProjectileExtraClassSizes;
 	std::map<std::string, size_t> mModProjectileExtraClassOffsets;
 	size_t mProjectileExtraClassAllSize;
@@ -63,6 +67,12 @@ private:
 
 	std::vector<NewImage> mNewImages;
 
+	std::vector<INewReanimation*> mNewReanimations;
+	std::vector<IReanimationEvent*> mReanimationEvents;
+	std::map<std::string, std::vector<IReanimationSave*>> mReanimationSaves;
+	std::map<std::string, size_t> mModReanimationExtraClassSizes;
+	std::map<std::string, size_t> mModReanimationExtraClassOffsets;
+	size_t mReanimationExtraClassAllSize;
 
 public:
 	ModManager();
@@ -73,23 +83,38 @@ public:
 	std::vector<ModInformation>& getMods();
 	ModInformation* getModInformation(const char* modId);
 	FudimoIModInformation* getIModInformation();
+
+	ModInformation* getCurrentMod(LPVOID theReturnAddress);
+
 	INewProjectile* getNewProjectile(int theId);
 	std::vector<INewProjectile*>& getINewProjectiles();
 	std::vector<IProjectileEvent*>& getIProjectileEvents();
 	std::vector<IProjectileSave*>& getProjectileSaves(const char* modId);
-	ModInformation* getCurrentMod(LPVOID theReturnAddress);
 	std::map<std::string, size_t>& getModProjectileExtraClassSizes();
 	std::map<std::string, size_t>& getModProjectileExtraClassOffsets();
 	//size_t getModProjectileExtraClassSize(const char* modId);
 	//size_t getModProjectileExtraClassOffset(const char* modId);
-	void AddProjectileExtraClassAllSize(size_t size);
+	void AddProjectileExtraClassAllSize(size_t theSize);
 	size_t getProjectileExtraClassAllSize();
+
+
+
 	FudimoIExtraClass* getIExtraClass();
 	bool IsInitializing();
 	bool IsMainThread();
 	ModLoaderLogger& getLogger();
 	void AddNewImage(bool isUseFilename, const char* theModId, const char* theImageIdOrFilename, Sexy::Image** theReturnNewImage);
 	std::vector<NewImage>& getNewImages();
+
+	std::vector<INewReanimation*>& getINewReanimations();
+	std::vector<IReanimationEvent*>& getIReanimationEvents();
+	std::vector<IReanimationSave*>& getReanimationSaves(const char* modId);
+	std::map<std::string, size_t>& getModReanimationExtraClassSizes();
+	std::map<std::string, size_t>& getModReanimationExtraClassOffsets();
+	//size_t getModReanimationExtraClassSize(const char* modId);
+	//size_t getModReanimationExtraClassOffset(const char* modId);
+	void AddReanimationExtraClassAllSize(size_t theSize);
+	size_t getReanimationExtraClassAllSize();
 };
 
 using ModIdFunc = const char* (*)();

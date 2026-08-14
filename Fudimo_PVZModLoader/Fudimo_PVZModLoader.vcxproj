@@ -240,11 +240,15 @@
     <ClInclude Include="HookAsm\HookAsm.h" />
     <ClInclude Include="ModInterface\INewReanimation.h" />
     <ClInclude Include="ModInterface\Internal\IAsmFunc.h" />
+    <ClInclude Include="ModInterface\IObjectSave.h" />
     <ClInclude Include="ModInterface\IProjectileEvent.h" />
     <ClInclude Include="ModInterface\IProjectileSave.h" />
+    <ClInclude Include="ModInterface\IReanimationEvent.h" />
+    <ClInclude Include="ModInterface\IReanimationSave.h" />
     <ClInclude Include="ModInterface\ModInterfaceIncludes.h" />
     <ClInclude Include="ModInterface\IExtraClass.h" />
     <ClInclude Include="ModInterface\Internal\IHookAsm.h" />
+    <ClInclude Include="ModManager\ExtraClassSyncFuncs.h" />
     <ClInclude Include="ModManager\FudimoIExtraClass.h" />
     <ClInclude Include="ModManager\FudimoIModInformation.h" />
     <ClInclude Include="ModManager\FudimoObjectRegistry.h" />
@@ -263,8 +267,10 @@
     <ClInclude Include="ModInterface\IObjectRegistry.h" />
     <ClInclude Include="ModManager\NewImageSaveHook.h" />
     <ClInclude Include="ModManager\NewProjectileManager.h" />
-    <ClInclude Include="ModManager\ProjectileExtraClassManager.h" />
+    <ClInclude Include="ModManager\ExtraClassManager.h" />
+    <ClInclude Include="ModManager\NewReanimationManager.h" />
     <ClInclude Include="ModManager\ProjectileHook.h" />
+    <ClInclude Include="ModManager\ReanimationHook.h" />
     <ClInclude Include="PatchFunction.h" />
     <ClInclude Include="PtrAPI.h" />
     <ClInclude Include="PVZMessageSystem\PVZMessageSystem.h" />
@@ -286,6 +292,7 @@
     <ClInclude Include="PVZ\Cutscene.h" />
     <ClInclude Include="PVZ\DataArray.h" />
     <ClInclude Include="PVZ\DDImage.h" />
+    <ClInclude Include="PVZ\Definition.h" />
     <ClInclude Include="PVZ\Dialog.h" />
     <ClInclude Include="PVZ\DialogButton.h" />
     <ClInclude Include="PVZ\DialogListener.h" />
@@ -434,6 +441,7 @@
     <ClCompile Include="HookAsm\asmtk\asmtokenizer.cpp" />
     <ClCompile Include="HookAsm\HookAsm.cpp" />
     <ClCompile Include="ModInterface\Internal\IAsmFunc.cpp" />
+    <ClCompile Include="ModManager\ExtraClassSyncFuncs.cpp" />
     <ClCompile Include="ModManager\FudimoIExtraClass.cpp" />
     <ClCompile Include="ModManager\FudimoIModInformation.cpp" />
     <ClCompile Include="ModManager\FudimoObjectRegistry.cpp" />
@@ -446,8 +454,10 @@
     <ClCompile Include="ModManager\ModManager.cpp" />
     <ClCompile Include="ModManager\NewImageSaveHook.cpp" />
     <ClCompile Include="ModManager\NewProjectileManager.cpp" />
-    <ClCompile Include="ModManager\ProjectileExtraClassManager.cpp" />
+    <ClCompile Include="ModManager\ExtraClassManager.cpp" />
+    <ClCompile Include="ModManager\NewReanimationManager.cpp" />
     <ClCompile Include="ModManager\ProjectileHook.cpp" />
+    <ClCompile Include="ModManager\ReanimationHook.cpp" />
     <ClCompile Include="PVZMessageSystem\PVZMessageSystem.cpp" />
     <ClCompile Include="PVZ\AlmanacDialog.cpp" />
     <ClCompile Include="PVZ\Attachment.cpp" />

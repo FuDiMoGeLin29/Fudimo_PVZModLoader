@@ -66,5 +66,25 @@ public:
 	/// </summary>
 	/// <param name="theProjectileSave">子弹存档虚表</param>
 	virtual void RegisterProjectileSave(IProjectileSave* theProjectileSave) override;
-
+	/// <summary>
+	/// 注册新动画
+	/// </summary>
+	/// <param name="theNewReanimation">新动画虚函数表</param>
+	virtual void RegisterReanimation(INewReanimation* theNewReanimation) override;
+	/// <summary>
+	/// 注册动画事件
+	/// </summary>
+	/// <param name="theReanimationEvent">动画事件虚函数表</param>
+	virtual void RegisterReanimationEvent(IReanimationEvent* theReanimationEvent) override;
+	/// <summary>
+	/// 注册动画的额外类
+	/// </summary>
+	/// <param name="theExtraClassSize">额外类大小</param>
+	virtual void RegisterReanimationExtraClass(size_t theExtraClassSize) override;
+	/// <summary>
+	/// 注册动画存档
+	/// </summary>
+	/// <param name="theReanimationSave">动画存档虚表</param>
+	virtual void RegisterReanimationSave(IReanimationSave* theReanimationSave) override;
+	
 };

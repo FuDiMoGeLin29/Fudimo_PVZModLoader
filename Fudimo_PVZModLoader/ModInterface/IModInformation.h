@@ -114,7 +114,13 @@ public:
 	virtual int getNewProjectileStartType(const char* modId) = 0;
 	//获取IExtraClass
 	virtual IExtraClass* getIExtraClass() = 0;
-
-
+	//获取当前Mod新动画最开头的类型
+	virtual int getNewReanimationStartType() = 0;
+	/// <summary>
+	/// 获取某mod新动画最开头的类型
+	/// </summary>
+	/// <param name="modId">Mod的Id</param>
+	/// <returns>新动画最开头的类型</returns>
+	virtual int getNewReanimationStartType(const char* modId) = 0;
 };
 

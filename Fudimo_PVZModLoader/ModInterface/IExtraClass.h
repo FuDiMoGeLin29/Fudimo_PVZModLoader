@@ -1,6 +1,7 @@
 #pragma once
 #include "Internal/ModInterface.h"
 #include "../PVZ/Projectile.h"
+#include "../PVZ/Reanimator.h"
 
 class IExtraClass : public ModInterface
 {
@@ -22,5 +23,18 @@ public:
 	virtual void setProjectileExtraClassData(Projectile* theProjectile, const void* theData, size_t theSize, const char* theModId) = 0;
 	virtual void setModProjectileExtraClassSize(size_t theSize) = 0;
 	virtual void setModProjectileExtraClassSize(size_t theSize, const char* theModId) = 0;
+
+	virtual void* getReanimationExtraClassPointer(int theReanimationIndex) = 0;
+	virtual void* getReanimationExtraClassPointer(int theReanimationIndex, const char* theModId) = 0;
+	virtual void* getReanimationExtraClassPointer(Reanimation* theReanimation) = 0;
+	virtual void* getReanimationExtraClassPointer(Reanimation* theReanimation, const char* theModId) = 0;
+	virtual size_t getModReanimationExtraClassSize() = 0;
+	virtual size_t getModReanimationExtraClassSize(const char* theModId) = 0;
+	virtual void setReanimationExtraClassData(int theReanimationIndex, const void* theData, size_t theSize) = 0;
+	virtual void setReanimationExtraClassData(int theReanimationIndex, const void* theData, size_t theSize, const char* theModId) = 0;
+	virtual void setReanimationExtraClassData(Reanimation* theReanimation, const void* theData, size_t theSize) = 0;
+	virtual void setReanimationExtraClassData(Reanimation* theReanimation, const void* theData, size_t theSize, const char* theModId) = 0;
+	virtual void setModReanimationExtraClassSize(size_t theSize) = 0;
+	virtual void setModReanimationExtraClassSize(size_t theSize, const char* theModId) = 0;
 };
 

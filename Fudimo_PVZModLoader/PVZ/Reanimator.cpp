@@ -1,6 +1,9 @@
 #include "Reanimator.h"
 #include <stdint.h>
 
+ReanimationParams*& gReanimationParamArray = *(ReanimationParams**)0x6A9EF0;
+int& gReanimationParamArraySize = *(int*)0x6A9EEC;
+
 void Reanimation::SetImageOverride(const char* theTrackName, Sexy::Image* theImage)
 {
 	uintptr_t func = 0x473490;
@@ -146,7 +149,7 @@ bool Reanimation::ShouldTriggerTimedEvent(float theEventTime)
 	return result;
 }
 
-void Reanimation::GetTrackMatrix(Sexy::SexyTransform2D& theMatrix, int theTrackIndex)
+void Reanimation::GetTrackMatrix(int theTrackIndex, Sexy::SexyTransform2D& theMatrix)
 {
 	uintptr_t func = 0x472C00;
 

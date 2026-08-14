@@ -4,7 +4,7 @@
 #include <thread>
 #include "ModManager/ModManager.h"
 #include "ModManager/NewProjectileManager.h"
-#include "ModManager/ProjectileExtraClassManager.h"
+#include "ModManager/ExtraClassManager.h"
 #include "ModManager/ProjectileHook.h"
 #include "ModManager/ModListDialogWidget.h"
 #include "PtrAPI.h"
@@ -12,6 +12,7 @@
 #include "ModManager/LoadImageHook.h"
 #include "ModManager/NewImageSaveHook.h"
 #include "ModManager/HasWarning.h"
+#include "ModManager/NewReanimationManager.h"
 #include <direct.h>
 
 bool FileExists(const char* path) {
@@ -63,11 +64,14 @@ __declspec(dllexport) void _stdcall ModLoaderInit(HMODULE hModule)
 	//-----------------------------------新增子弹-----------------------------------
 	NewProjectileManager::InitNewProjectile();
 	ProjectileHook::InitHooks();
-	ProjectileExtraClassManager::Init();
+	ExtraClassManager::Init();
 	//-----------------------------------新增贴图-----------------------------------
 	LoadImageHook::Init();
 	//-----------------------------------新增贴图存档-----------------------------------
 	NewImageSaveHook::Init();
+	//-----------------------------------新增动画-----------------------------------
+	NewReanimationManager::InitNewReanimation();
+
 	//初始化常规Hook
 	//多Pak Hook
 	HookBegin((LPVOID)0x00553D9F, [](Register& reg) {

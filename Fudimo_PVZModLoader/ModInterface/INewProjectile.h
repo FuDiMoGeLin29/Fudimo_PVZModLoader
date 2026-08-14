@@ -31,9 +31,11 @@ public:
 	virtual void Draw(Projectile* theProjectile, IExtraClass* theIExtraClass, Sexy::Graphics* g) {}
 	virtual void OverrideScaleAndMirror(Projectile* theProjectile, IExtraClass* theIExtraClass,float& theScale,bool& theMirror) {}
 	/// <summary>
-	/// 命中僵尸事件
+	/// 子弹命中事件，僵尸指针为nullptr时则命中地面
 	/// </summary>
+	/// <param name="theProjectile">子弹指针</param>
+	/// <param name="theIExtraClass">额外类</param>
 	/// <param name="theZombie">僵尸指针</param>
 	/// <returns>子弹是否破碎</returns>
-	virtual bool OnHitZombie(Projectile* theProjectile, IExtraClass* theIExtraClass, Zombie* theZombie) { return true; }
+	virtual bool OnImpact(Projectile* theProjectile, IExtraClass* theIExtraClass, Zombie* theZombie) { return true; }
 };

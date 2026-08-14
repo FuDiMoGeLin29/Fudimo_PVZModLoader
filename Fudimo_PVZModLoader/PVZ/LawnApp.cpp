@@ -5,6 +5,7 @@
 //#include "../PVZMessageSystem/PVZMessageSystem.h"
 //#include "../ConsoleInterface.h"
 
+ReanimationParams* gLawnReanimationArray = (ReanimationParams*)0x6A1340;
 
 ReanimationID LawnApp::ReanimationGetID(Reanimation* theReanimation)
 {

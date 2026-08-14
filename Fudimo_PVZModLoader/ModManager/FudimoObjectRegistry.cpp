@@ -109,3 +109,44 @@ void FudimoObjectRegistry::RegisterProjectileSave(IProjectileSave* theProjectile
 {
 	gModManager->getProjectileSaves(gModManager->getCurrentMod(_ReturnAddress())->mModId.c_str()).push_back(theProjectileSave);
 }
+
+void FudimoObjectRegistry::RegisterReanimation(INewReanimation* theNewReanimation)
+{
+	if (gModManager->IsMainThread() && gModManager->IsInitializing())
+	{
+		gModManager->getINewReanimations().push_back(theNewReanimation);
+	}
+	else
+	{
+#pragma push_macro("ERROR")
+#undef ERROR
+		gModManager->getLogger().Log(LogLevel::ERROR, "注册新动画失败！请在主线程并且在初始化函数内注册！");
+		MessageBoxA(NULL, "注册新动画失败！请在主线程并且在初始化函数内注册！", "错误", MB_ICONERROR | MB_OK);
+		exit(1);
+#pragma pop_macro("ERROR")
+	}
+}
+
+void FudimoObjectRegistry::RegisterReanimationEvent(IReanimationEvent* theReanimationEvent)
+{
+	gModManager->getIReanimationEvents().push_back(theReanimationEvent);
+}
+
+void FudimoObjectRegistry::RegisterReanimationExtraClass(size_t theExtraClassSize)
+{
+	std::string aModId = gModManager->getCurrentMod(_ReturnAddress())->mModId;
+	if (gModManager->getModReanimationExtraClassSizes().count(aModId))
+	{
+		gModManager->getModReanimationExtraClassSizes()[aModId] += theExtraClassSize;
+	}
+	else
+	{
+		gModManager->getModReanimationExtraClassSizes()[aModId] = theExtraClassSize;
+	}
+	gModManager->AddReanimationExtraClassAllSize(theExtraClassSize);
+}
+
+void FudimoObjectRegistry::RegisterReanimationSave(IReanimationSave* theReanimationSave)
+{
+	gModManager->getReanimationSaves(gModManager->getCurrentMod(_ReturnAddress())->mModId.c_str()).push_back(theReanimationSave);
+}

@@ -333,6 +333,34 @@ namespace Sexy
 			bool							RegistryReadBoolean(const std_string_PVZ& theValueName, bool* theValue); //SexyAppBase
 			void							ClearUpdateBacklog();
 
+			void					RehupFocus();
+			void					ClearKeysDown();
+			bool					ProcessDeferredMessages(bool singleMessage);
+			void					UpdateFTimeAcc();
+			static void				LoadingThreadProcStub(void* theArg);
+
+			// Cursor thread methods
+			void					CursorThreadProc();
+			static void				CursorThreadProcStub(void* theArg);
+			void					StartCursorThread();
+
+			void					WaitForLoadingThread();
+			void					ProcessSafeDeleteList();
+			void					RestoreScreenResolution();
+			void					DoExit(int theCode);
+
+			void					TakeScreenshot();
+			void					DumpProgramInfo();
+			void					ShowMemoryUsage();
+
+			// Registry helpers
+			bool					RegistryRead(const std_string_PVZ& theValueName, ulong* theType, uchar* theValue, ulong* theLength);
+			bool					RegistryReadKey(const std_string_PVZ& theValueName, ulong* theType, uchar* theValue, ulong* theLength, HKEY theMainKey = HKEY_CURRENT_USER);
+			bool					RegistryWrite(const std_string_PVZ& theValueName, ulong theType, const uchar* theValue, ulong theLength);
+
+			// Demo recording helpers	
+			void					ProcessDemo();
+
 		public:
 			virtual void			ButtonPress(int theId) = 0;
 			virtual void			ButtonPress(int theId, int theClickCount) = 0;

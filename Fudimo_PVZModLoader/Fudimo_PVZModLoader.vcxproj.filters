@@ -726,7 +726,7 @@
     <ClInclude Include="ModInterface\IProjectileEvent.h">
       <Filter>ModInterface</Filter>
     </ClInclude>
-    <ClInclude Include="ModManager\ProjectileExtraClassManager.h">
+    <ClInclude Include="ModManager\ExtraClassManager.h">
       <Filter>ModManager</Filter>
     </ClInclude>
     <ClInclude Include="GameNewOperator.h">
@@ -753,11 +753,32 @@
     <ClInclude Include="ModManager\HasWarning.h">
       <Filter>ModManager</Filter>
     </ClInclude>
+    <ClInclude Include="PVZ\Definition.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
     <ClInclude Include="ModInterface\INewReanimation.h">
-      <Filter>头文件</Filter>
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\IReanimationEvent.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModManager\NewReanimationManager.h">
+      <Filter>ModManager</Filter>
+    </ClInclude>
+    <ClInclude Include="ModManager\ExtraClassSyncFuncs.h">
+      <Filter>ModManager</Filter>
+    </ClInclude>
+    <ClInclude Include="ModManager\ReanimationHook.h">
+      <Filter>ModManager</Filter>
     </ClInclude>
     <ClInclude Include="ModInterface\IProjectileSave.h">
-      <Filter>头文件</Filter>
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\IObjectSave.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\IReanimationSave.h">
+      <Filter>ModInterface</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
@@ -1136,7 +1157,7 @@
     <ClCompile Include="PVZ\ListWidget.cpp">
       <Filter>PVZ</Filter>
     </ClCompile>
-    <ClCompile Include="ModManager\ProjectileExtraClassManager.cpp">
+    <ClCompile Include="ModManager\ExtraClassManager.cpp">
       <Filter>ModManager</Filter>
     </ClCompile>
     <ClCompile Include="ModManager\FudimoObjectRegistry.cpp">
@@ -1161,6 +1182,15 @@
       <Filter>ModManager</Filter>
     </ClCompile>
     <ClCompile Include="ModManager\HasWarning.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
+    <ClCompile Include="ModManager\NewReanimationManager.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
+    <ClCompile Include="ModManager\ExtraClassSyncFuncs.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
+    <ClCompile Include="ModManager\ReanimationHook.cpp">
       <Filter>ModManager</Filter>
     </ClCompile>
   </ItemGroup>

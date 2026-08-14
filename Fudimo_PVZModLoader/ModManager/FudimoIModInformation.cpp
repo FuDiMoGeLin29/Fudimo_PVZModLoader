@@ -152,3 +152,20 @@ IExtraClass* FudimoIModInformation::getIExtraClass()
 {
 	return gModManager->getIExtraClass();
 }
+
+int FudimoIModInformation::getNewReanimationStartType()
+{
+	return gModManager->getCurrentMod(_ReturnAddress())->mNewReanimationStartType;
+}
+
+int FudimoIModInformation::getNewReanimationStartType(const char* modId)
+{
+	for (size_t i = 0; i < gModManager->getMods().size(); i++)
+	{
+		if (gModManager->getMods()[i].mModId == modId)
+		{
+			return gModManager->getMods()[i].mNewReanimationStartType;
+		}
+	}
+	return -1;
+}

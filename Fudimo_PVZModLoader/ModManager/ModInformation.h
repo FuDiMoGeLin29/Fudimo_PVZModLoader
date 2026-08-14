@@ -16,6 +16,7 @@ public:
 	std::string mDllDirectory;
 	std::vector<std::string> mDependModIds;
 	int mNewProjectileStartType;
+	int mNewReanimationStartType;
 	ModInformation()
 	{
 		mModId = std::string();
@@ -27,6 +28,7 @@ public:
 		mDllName = std::string();
 		mDllDirectory = std::string();
 		mNewProjectileStartType = 0;
+		mNewReanimationStartType = 0;
 	}
 };
 

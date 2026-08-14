@@ -16,4 +16,17 @@ public:
 	virtual void setProjectileExtraClassData(Projectile* theProjectile, const void* theData, size_t theSize, const char* theModId) override;
 	virtual void setModProjectileExtraClassSize(size_t theSize) override;
 	virtual void setModProjectileExtraClassSize(size_t theSize, const char* theModId) override;
+
+	virtual void* getReanimationExtraClassPointer(int theReanimationIndex) override;
+	virtual void* getReanimationExtraClassPointer(int theReanimationIndex, const char* theModId) override;
+	virtual void* getReanimationExtraClassPointer(Reanimation* theReanimation) override;
+	virtual void* getReanimationExtraClassPointer(Reanimation* theReanimation, const char* theModId) override;
+	virtual size_t getModReanimationExtraClassSize() override;
+	virtual size_t getModReanimationExtraClassSize(const char* theModId) override;
+	virtual void setReanimationExtraClassData(int theReanimationIndex, const void* theData, size_t theSize) override;
+	virtual void setReanimationExtraClassData(int theReanimationIndex, const void* theData, size_t theSize, const char* theModId) override;
+	virtual void setReanimationExtraClassData(Reanimation* theReanimation, const void* theData, size_t theSize) override;
+	virtual void setReanimationExtraClassData(Reanimation* theReanimation, const void* theData, size_t theSize, const char* theModId) override;
+	virtual void setModReanimationExtraClassSize(size_t theSize) override;
+	virtual void setModReanimationExtraClassSize(size_t theSize, const char* theModId) override;
 };

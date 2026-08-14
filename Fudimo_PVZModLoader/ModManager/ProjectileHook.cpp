@@ -5,6 +5,7 @@
 #include "../ModInterface/IExtraClass.h"
 #include "../ModManager/FudimoIExtraClass.h"
 #include "../ModInterface/IProjectileSave.h"
+#include "ExtraClassSyncFuncs.h"
 #include "ProjectileHook.h"
 #include "ModManager.h"
 #include <tchar.h>
@@ -12,205 +13,205 @@
 #include "HasWarning.h"
 #pragma comment(lib, "User32.lib")
 
-void SyncProjectileExtraClassData(SaveGameContext* theSaveGameContext, DataArray<Projectile>* theProjectiles)
-{
-	//bool theReadingHasWarning = false;
-	if (!theSaveGameContext->mReading)
-	{
-		//ExtraClass
-		int aModCount = gModManager->getMods().size();
-		theSaveGameContext->SyncInt(aModCount);
-		for (size_t j = 0; j < theProjectiles->mMaxUsedCount; j++)
-		{
-			for (int i = 0; i < aModCount; i++)
-			{
-				ModInformation& aCurrentMod = gModManager->getMods()[i];
-
-				int aModIdSize = aCurrentMod.mModId.size();
-				theSaveGameContext->SyncInt(aModIdSize);
-
-				char* aModId = new char[aModIdSize];
-				memcpy(aModId, aCurrentMod.mModId.c_str(), aModIdSize);
-				theSaveGameContext->SyncBytes(aModId, aModIdSize);
-				delete[] aModId;
-
-				int aModExtraClassSize = gModManager->getIExtraClass()->getModProjectileExtraClassSize(aCurrentMod.mModId.c_str());
-				void* aExtraClassData = gModManager->getIExtraClass()->getProjectileExtraClassPointer(j, aCurrentMod.mModId.c_str());
-				theSaveGameContext->SyncInt(aModExtraClassSize);
-				theSaveGameContext->SyncBytes(aExtraClassData, aModExtraClassSize);
-				std::vector<IProjectileSave*>& aProjectileSaves = gModManager->getProjectileSaves(aCurrentMod.mModId.c_str());
-				int aProjectileSaveCount = aProjectileSaves.size();
-				theSaveGameContext->SyncInt(aProjectileSaveCount);
-				for (int k = 0; k < aProjectileSaveCount; k++)
-				{
-					uint8_t* aSaveData = nullptr;
-					int aSaveSize = 0;
-					aProjectileSaves[k]->SavingData(aSaveData, aSaveSize, &theProjectiles->mBlock[j].mItem, gModManager->getIExtraClass());
-					if (aSaveData && aSaveSize > 0)
-					{
-						theSaveGameContext->SyncInt(aSaveSize);
-						theSaveGameContext->SyncBytes(aSaveData, aSaveSize);
-					}
-					else
-					{
-						int aZero = 0;
-						theSaveGameContext->SyncInt(aZero);
-					}
-					aProjectileSaves[k]->SavingDataFree(aSaveData);
-				}
-			}
-		}
-	}
-	else
-	{
-		//ExtraClass
-		int aModCount;
-		theSaveGameContext->SyncInt(aModCount);
-		for (size_t j = 0; j < theProjectiles->mMaxUsedCount; j++)
-		{
-			for (int i = 0; i < aModCount; i++)
-			{
-				int aModIdSize;
-				theSaveGameContext->SyncInt(aModIdSize);
-
-				char* aModId = new char[aModIdSize + 1];
-				theSaveGameContext->SyncBytes(aModId, aModIdSize);
-				aModId[aModIdSize] = '\0';
-
-				int aModExtraClassSize;
-				theSaveGameContext->SyncInt(aModExtraClassSize);
-				uint8_t* aExtraClassData = new uint8_t[aModExtraClassSize];
-				theSaveGameContext->SyncBytes(aExtraClassData, aModExtraClassSize);
-				int aProjectileSaveCount;
-				theSaveGameContext->SyncInt(aProjectileSaveCount);
-				std::vector<std::vector<uint8_t>> aReadingDatas;
-				std::vector<int> aReadingSizes;
-				for (int k = 0; k < aProjectileSaveCount; k++)
-				{
-					int aReadingSize;
-					theSaveGameContext->SyncInt(aReadingSize);
-					std::vector<uint8_t> aReadingData;
-					if (aReadingSize > 0)
-					{
-						aReadingData.resize(aReadingSize);
-						theSaveGameContext->SyncBytes(aReadingData.data(), aReadingSize);
-					}
-					aReadingDatas.push_back(aReadingData);
-					aReadingSizes.push_back(aReadingSize);
-				}
-
-				ModInformation* aCurrentMod = gModManager->getModInformation(aModId);
-				if (aCurrentMod == nullptr)
-				{
-					if (!gHasWarning)
-					{
-						MessageBox(0, _T("存在未知Mod的数据，已丢弃该数据的加载，若想保留数据，请在原版的\"继续游戏\"窗口点\"取消\""), _T("警告！"), MB_ICONWARNING);
-						gHasWarning = true;
-					}
-				}
-				else
-				{
-					gModManager->getIExtraClass()->setModProjectileExtraClassSize(aModExtraClassSize, aModId);
-					gModManager->getIExtraClass()->setProjectileExtraClassData(j, aExtraClassData, aModExtraClassSize, aModId);
-					std::vector<IProjectileSave*>& aProjectileSaves = gModManager->getProjectileSaves(aModId);
-					for (int k = 0; k < min(aProjectileSaveCount, aProjectileSaves.size()); k++)
-					{
-						aProjectileSaves[k]->ReadingData(aReadingDatas[k].data(), aReadingSizes[k], &theProjectiles->mBlock[j].mItem, gModManager->getIExtraClass());
-					}
-				}
-				delete[] aExtraClassData;
-				delete[] aModId;
-			}
-		}
-	}
-}
-
-void SyncNewProjectileStartType(SaveGameContext* theSaveGameContext, LawnApp* theApp)
-{
-	//bool theReadingHasWarning = false;
-	if (!theSaveGameContext->mReading)
-	{
-		int aModCount = gModManager->getMods().size();
-		theSaveGameContext->SyncInt(aModCount);
-		for (size_t i = 0; i < aModCount; i++)
-		{
-			ModInformation& aCurrentMod = gModManager->getMods()[i];
-
-			int aModIdSize = aCurrentMod.mModId.size();
-			theSaveGameContext->SyncInt(aModIdSize);
-
-			char* aModId = new char[aModIdSize];
-			memcpy(aModId, aCurrentMod.mModId.c_str(), aModIdSize);
-			theSaveGameContext->SyncBytes(aModId, aModIdSize);
-			delete[] aModId;
-
-			int aNewProjectileStartType = aCurrentMod.mNewProjectileStartType;
-			theSaveGameContext->SyncInt(aNewProjectileStartType);
-		}
-	}
-	else
-	{
-		std::vector<std::string> aModIds;
-		std::vector<int> aNewProjectileStartTypes;
-		std::vector<bool> aIsHasThisMods;
-		int aModCount;
-		theSaveGameContext->SyncInt(aModCount);
-		for (size_t i = 0; i < aModCount; i++)
-		{
-			int aModIdSize;
-			theSaveGameContext->SyncInt(aModIdSize);
-
-			char* aModId = new char[aModIdSize + 1];
-			theSaveGameContext->SyncBytes(aModId, aModIdSize);
-			aModId[aModIdSize] = '\0';
-			aModIds.push_back(aModId);
-
-			int aNewProjectileStartType;
-			theSaveGameContext->SyncInt(aNewProjectileStartType);
-			aNewProjectileStartTypes.push_back(aNewProjectileStartType);
-
-			ModInformation* aCurrentMod = gModManager->getModInformation(aModId);
-			if (aCurrentMod == nullptr)
-			{
-				if (!gHasWarning)
-				{
-					MessageBox(0, _T("存在未知Mod的数据，已丢弃该数据的加载，若想保留数据，请在原版的\"继续游戏\"窗口点\"取消\""), _T("警告！"), MB_ICONWARNING);
-					gHasWarning = true;
-				}
-				aIsHasThisMods.push_back(false);
-			}
-			else
-			{
-				aIsHasThisMods.push_back(true);
-			}
-			delete[] aModId;
-		}
-		Board* aBoard = theApp->mBoard;
-		Projectile* aProjectile = nullptr;
-		while (aBoard->IterateProjectiles(aProjectile))
-		{
-			if (aProjectile->mProjectileType >= NUM_PROJECTILES)
-			{
-				for (size_t i = 0; i < aModCount; i++)
-				{
-					if (aProjectile->mProjectileType >= aNewProjectileStartTypes[i] && ((i < aModCount - 1) ? aProjectile->mProjectileType < aNewProjectileStartTypes[i + 1] : true))
-					{
-						if (!aIsHasThisMods[i])
-						{
-							aProjectile->Die();
-						}
-						else
-						{
-							ModInformation* aCurrentMod = gModManager->getModInformation(aModIds[i].c_str());
-							int aStartIdOffset = (int)aProjectile->mProjectileType - aNewProjectileStartTypes[i];
-							aProjectile->mProjectileType = (ProjectileType)(aCurrentMod->mNewProjectileStartType + aStartIdOffset);
-						}
-					}
-				}
-			}
-		}
-	}
-}
+//void SyncProjectileExtraClassData(SaveGameContext* theSaveGameContext, DataArray<Projectile>* theProjectiles)
+//{
+//	//bool theReadingHasWarning = false;
+//	if (!theSaveGameContext->mReading)
+//	{
+//		//ExtraClass
+//		int aModCount = gModManager->getMods().size();
+//		theSaveGameContext->SyncInt(aModCount);
+//		for (size_t j = 0; j < theProjectiles->mMaxUsedCount; j++)
+//		{
+//			for (int i = 0; i < aModCount; i++)
+//			{
+//				ModInformation& aCurrentMod = gModManager->getMods()[i];
+//
+//				int aModIdSize = aCurrentMod.mModId.size();
+//				theSaveGameContext->SyncInt(aModIdSize);
+//
+//				char* aModId = new char[aModIdSize];
+//				memcpy(aModId, aCurrentMod.mModId.c_str(), aModIdSize);
+//				theSaveGameContext->SyncBytes(aModId, aModIdSize);
+//				delete[] aModId;
+//
+//				int aModExtraClassSize = gModManager->getIExtraClass()->getModProjectileExtraClassSize(aCurrentMod.mModId.c_str());
+//				void* aExtraClassData = gModManager->getIExtraClass()->getProjectileExtraClassPointer(j, aCurrentMod.mModId.c_str());
+//				theSaveGameContext->SyncInt(aModExtraClassSize);
+//				theSaveGameContext->SyncBytes(aExtraClassData, aModExtraClassSize);
+//				std::vector<IProjectileSave*>& aProjectileSaves = gModManager->getProjectileSaves(aCurrentMod.mModId.c_str());
+//				int aProjectileSaveCount = aProjectileSaves.size();
+//				theSaveGameContext->SyncInt(aProjectileSaveCount);
+//				for (int k = 0; k < aProjectileSaveCount; k++)
+//				{
+//					uint8_t* aSaveData = nullptr;
+//					int aSaveSize = 0;
+//					aProjectileSaves[k]->SavingData(aSaveData, aSaveSize, &theProjectiles->mBlock[j].mItem, gModManager->getIExtraClass());
+//					if (aSaveData && aSaveSize > 0)
+//					{
+//						theSaveGameContext->SyncInt(aSaveSize);
+//						theSaveGameContext->SyncBytes(aSaveData, aSaveSize);
+//					}
+//					else
+//					{
+//						int aZero = 0;
+//						theSaveGameContext->SyncInt(aZero);
+//					}
+//					aProjectileSaves[k]->SavingDataFree(aSaveData);
+//				}
+//			}
+//		}
+//	}
+//	else
+//	{
+//		//ExtraClass
+//		int aModCount;
+//		theSaveGameContext->SyncInt(aModCount);
+//		for (size_t j = 0; j < theProjectiles->mMaxUsedCount; j++)
+//		{
+//			for (int i = 0; i < aModCount; i++)
+//			{
+//				int aModIdSize;
+//				theSaveGameContext->SyncInt(aModIdSize);
+//
+//				char* aModId = new char[aModIdSize + 1];
+//				theSaveGameContext->SyncBytes(aModId, aModIdSize);
+//				aModId[aModIdSize] = '\0';
+//
+//				int aModExtraClassSize;
+//				theSaveGameContext->SyncInt(aModExtraClassSize);
+//				uint8_t* aExtraClassData = new uint8_t[aModExtraClassSize];
+//				theSaveGameContext->SyncBytes(aExtraClassData, aModExtraClassSize);
+//				int aProjectileSaveCount;
+//				theSaveGameContext->SyncInt(aProjectileSaveCount);
+//				std::vector<std::vector<uint8_t>> aReadingDatas;
+//				std::vector<int> aReadingSizes;
+//				for (int k = 0; k < aProjectileSaveCount; k++)
+//				{
+//					int aReadingSize;
+//					theSaveGameContext->SyncInt(aReadingSize);
+//					std::vector<uint8_t> aReadingData;
+//					if (aReadingSize > 0)
+//					{
+//						aReadingData.resize(aReadingSize);
+//						theSaveGameContext->SyncBytes(aReadingData.data(), aReadingSize);
+//					}
+//					aReadingDatas.push_back(aReadingData);
+//					aReadingSizes.push_back(aReadingSize);
+//				}
+//
+//				ModInformation* aCurrentMod = gModManager->getModInformation(aModId);
+//				if (aCurrentMod == nullptr)
+//				{
+//					if (!gHasWarning)
+//					{
+//						MessageBox(0, _T("存在未知Mod的数据，已丢弃该数据的加载，若想保留数据，请在原版的\"继续游戏\"窗口点\"取消\""), _T("警告！"), MB_ICONWARNING);
+//						gHasWarning = true;
+//					}
+//				}
+//				else
+//				{
+//					gModManager->getIExtraClass()->setModProjectileExtraClassSize(aModExtraClassSize, aModId);
+//					gModManager->getIExtraClass()->setProjectileExtraClassData(j, aExtraClassData, aModExtraClassSize, aModId);
+//					std::vector<IProjectileSave*>& aProjectileSaves = gModManager->getProjectileSaves(aModId);
+//					for (int k = 0; k < min(aProjectileSaveCount, aProjectileSaves.size()); k++)
+//					{
+//						aProjectileSaves[k]->ReadingData(aReadingDatas[k].data(), aReadingSizes[k], &theProjectiles->mBlock[j].mItem, gModManager->getIExtraClass());
+//					}
+//				}
+//				delete[] aExtraClassData;
+//				delete[] aModId;
+//			}
+//		}
+//	}
+//}
+//
+//void SyncNewProjectileStartType(SaveGameContext* theSaveGameContext, LawnApp* theApp)
+//{
+//	//bool theReadingHasWarning = false;
+//	if (!theSaveGameContext->mReading)
+//	{
+//		int aModCount = gModManager->getMods().size();
+//		theSaveGameContext->SyncInt(aModCount);
+//		for (size_t i = 0; i < aModCount; i++)
+//		{
+//			ModInformation& aCurrentMod = gModManager->getMods()[i];
+//
+//			int aModIdSize = aCurrentMod.mModId.size();
+//			theSaveGameContext->SyncInt(aModIdSize);
+//
+//			char* aModId = new char[aModIdSize];
+//			memcpy(aModId, aCurrentMod.mModId.c_str(), aModIdSize);
+//			theSaveGameContext->SyncBytes(aModId, aModIdSize);
+//			delete[] aModId;
+//
+//			int aNewProjectileStartType = aCurrentMod.mNewProjectileStartType;
+//			theSaveGameContext->SyncInt(aNewProjectileStartType);
+//		}
+//	}
+//	else
+//	{
+//		std::vector<std::string> aModIds;
+//		std::vector<int> aNewProjectileStartTypes;
+//		std::vector<bool> aIsHasThisMods;
+//		int aModCount;
+//		theSaveGameContext->SyncInt(aModCount);
+//		for (size_t i = 0; i < aModCount; i++)
+//		{
+//			int aModIdSize;
+//			theSaveGameContext->SyncInt(aModIdSize);
+//
+//			char* aModId = new char[aModIdSize + 1];
+//			theSaveGameContext->SyncBytes(aModId, aModIdSize);
+//			aModId[aModIdSize] = '\0';
+//			aModIds.push_back(aModId);
+//
+//			int aNewProjectileStartType;
+//			theSaveGameContext->SyncInt(aNewProjectileStartType);
+//			aNewProjectileStartTypes.push_back(aNewProjectileStartType);
+//
+//			ModInformation* aCurrentMod = gModManager->getModInformation(aModId);
+//			if (aCurrentMod == nullptr)
+//			{
+//				if (!gHasWarning)
+//				{
+//					MessageBox(0, _T("存在未知Mod的数据，已丢弃该数据的加载，若想保留数据，请在原版的\"继续游戏\"窗口点\"取消\""), _T("警告！"), MB_ICONWARNING);
+//					gHasWarning = true;
+//				}
+//				aIsHasThisMods.push_back(false);
+//			}
+//			else
+//			{
+//				aIsHasThisMods.push_back(true);
+//			}
+//			delete[] aModId;
+//		}
+//		Board* aBoard = theApp->mBoard;
+//		Projectile* aProjectile = nullptr;
+//		while (aBoard->IterateProjectiles(aProjectile))
+//		{
+//			if (aProjectile->mProjectileType >= NUM_PROJECTILES)
+//			{
+//				for (size_t i = 0; i < aModCount; i++)
+//				{
+//					if (aProjectile->mProjectileType >= aNewProjectileStartTypes[i] && ((i < aModCount - 1) ? aProjectile->mProjectileType < aNewProjectileStartTypes[i + 1] : true))
+//					{
+//						if (!aIsHasThisMods[i])
+//						{
+//							aProjectile->Die();
+//						}
+//						else
+//						{
+//							ModInformation* aCurrentMod = gModManager->getModInformation(aModIds[i].c_str());
+//							int aStartIdOffset = (int)aProjectile->mProjectileType - aNewProjectileStartTypes[i];
+//							aProjectile->mProjectileType = (ProjectileType)(aCurrentMod->mNewProjectileStartType + aStartIdOffset);
+//						}
+//					}
+//				}
+//			}
+//		}
+//	}
+//}
 
 void ProjectileHook::InitHooks()
 {
@@ -480,10 +481,7 @@ void ProjectileHook::InitHooks()
 		std::vector<INewProjectile*>& aINewProjectile = gModManager->getINewProjectiles();
 		if (aProjectile->mProjectileType >= NUM_PROJECTILES)
 		{
-			if (aZombie != nullptr)
-			{
-				aINewProjectile[aProjectile->mProjectileType - NUM_PROJECTILES]->OnHitZombie(aProjectile, gModManager->getIExtraClass(), aZombie);
-			}
+			aINewProjectile[aProjectile->mProjectileType - NUM_PROJECTILES]->OnImpact(aProjectile, gModManager->getIExtraClass(), aZombie);
 		}
 
 		std::vector<IProjectileEvent*>& aIProjectileEvent = gModManager->getIProjectileEvents();
@@ -491,10 +489,7 @@ void ProjectileHook::InitHooks()
 		{
 			if (aIProjectileEvent[i]->getProjectileType() == (int)aProjectile->mProjectileType)
 			{
-				if (aZombie != nullptr)
-				{
-					aIProjectileEvent[i]->OnHitZombie(aProjectile, gModManager->getIExtraClass(), aZombie);
-				}
+				aIProjectileEvent[i]->OnImpact(aProjectile, gModManager->getIExtraClass(), aZombie);
 			}
 		}
 		});
@@ -503,7 +498,40 @@ void ProjectileHook::InitHooks()
 		SaveGameContext* theSaveGameContext = (SaveGameContext*)reg.edi;
 		DataArray<Projectile>* theProjectiles = (DataArray<Projectile>*)reg.ebp;
 		LawnApp* theApp = ReadPtr(LawnApp*, 0x6A9EC0);
-		SyncNewProjectileStartType(theSaveGameContext, theApp);
-		SyncProjectileExtraClassData(theSaveGameContext, theProjectiles);
+		//SyncNewProjectileStartType(theSaveGameContext, theApp);
+		//SyncProjectileExtraClassData(theSaveGameContext, theProjectiles);
+		SyncNewObjectStartType<Projectile>(theSaveGameContext, theApp,
+			[](ModInformation& theMod) {
+				return theMod.mNewProjectileStartType;
+			},
+			[&](Projectile*& theProjectile) {
+				return theApp->mBoard->IterateProjectiles(theProjectile);
+			},
+			[](Projectile* theProjectile) {
+				return theProjectile->mProjectileType;
+			},
+			NUM_PROJECTILES,
+			[](Projectile* theProjectile) {
+				theProjectile->Die();
+			},
+			[](Projectile* theProjectile, int theType) {
+				theProjectile->mProjectileType = (ProjectileType)theType;
+			});
+		SyncObjectExtraClassData<Projectile>(theSaveGameContext, theProjectiles,
+			[](const char* theModId) {
+				return gModManager->getIExtraClass()->getModProjectileExtraClassSize(theModId);
+			},
+			[](int theObjectIndex, const char* theModId) {
+				return gModManager->getIExtraClass()->getProjectileExtraClassPointer(theObjectIndex, theModId);
+			},
+			[](const char* theModId)->std::vector<IProjectileSave*>& {
+				return gModManager->getProjectileSaves(theModId);
+			},
+			[](size_t theSize, const char* theModId) {
+				gModManager->getIExtraClass()->setModProjectileExtraClassSize(theSize, theModId);
+			},
+			[](int theProjectileIndex, const void* theData, size_t theSize, const char* theModId) {
+				gModManager->getIExtraClass()->setProjectileExtraClassData(theProjectileIndex, theData, theSize, theModId);
+			});
 		});
 }
