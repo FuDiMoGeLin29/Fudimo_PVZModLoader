@@ -36,5 +36,18 @@ public:
 	virtual void setReanimationExtraClassData(Reanimation* theReanimation, const void* theData, size_t theSize, const char* theModId) = 0;
 	virtual void setModReanimationExtraClassSize(size_t theSize) = 0;
 	virtual void setModReanimationExtraClassSize(size_t theSize, const char* theModId) = 0;
+
+	virtual void* getPlantExtraClassPointer(int thePlantIndex) = 0;
+	virtual void* getPlantExtraClassPointer(int thePlantIndex, const char* theModId) = 0;
+	virtual void* getPlantExtraClassPointer(Plant* thePlant) = 0;
+	virtual void* getPlantExtraClassPointer(Plant* thePlant, const char* theModId) = 0;
+	virtual size_t getModPlantExtraClassSize() = 0;
+	virtual size_t getModPlantExtraClassSize(const char* theModId) = 0;
+	virtual void setPlantExtraClassData(int thePlantIndex, const void* theData, size_t theSize) = 0;
+	virtual void setPlantExtraClassData(int thePlantIndex, const void* theData, size_t theSize, const char* theModId) = 0;
+	virtual void setPlantExtraClassData(Plant* thePlant, const void* theData, size_t theSize) = 0;
+	virtual void setPlantExtraClassData(Plant* thePlant, const void* theData, size_t theSize, const char* theModId) = 0;
+	virtual void setModPlantExtraClassSize(size_t theSize) = 0;
+	virtual void setModPlantExtraClassSize(size_t theSize, const char* theModId) = 0;
 };
 
