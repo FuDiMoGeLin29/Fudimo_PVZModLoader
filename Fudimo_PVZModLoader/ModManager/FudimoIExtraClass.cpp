@@ -136,3 +136,70 @@ void FudimoIExtraClass::setModReanimationExtraClassSize(size_t theSize, const ch
 {
 	gModManager->getModReanimationExtraClassSizes()[theModId] = theSize;
 }
+
+void* FudimoIExtraClass::getPlantExtraClassPointer(int thePlantIndex)
+{
+	return getPlantExtraClassPointer(thePlantIndex, gModManager->getCurrentMod(_ReturnAddress())->mModId.c_str());
+}
+
+void* FudimoIExtraClass::getPlantExtraClassPointer(int thePlantIndex, const char* theModId)
+{
+	uint8_t* aNowPosPlantExtraClass = (gExtraClassManager->getPlantExtraClassData() + gModManager->getPlantExtraClassAllSize() * thePlantIndex);
+	return (aNowPosPlantExtraClass + gModManager->getModPlantExtraClassOffsets()[theModId]);
+}
+
+void* FudimoIExtraClass::getPlantExtraClassPointer(Plant* thePlant)
+{
+	return getPlantExtraClassPointer(thePlant, gModManager->getCurrentMod(_ReturnAddress())->mModId.c_str());
+}
+
+void* FudimoIExtraClass::getPlantExtraClassPointer(Plant* thePlant, const char* theModId)
+{
+	Board* theBoard = thePlant->mBoard;
+	int thePlantIndex = theBoard->mPlants.DataArrayGetID(thePlant) & DATA_ARRAY_INDEX_MASK;
+	return getPlantExtraClassPointer(thePlantIndex, theModId);
+}
+
+size_t FudimoIExtraClass::getModPlantExtraClassSize()
+{
+	return getModPlantExtraClassSize(gModManager->getCurrentMod(_ReturnAddress())->mModId.c_str());
+}
+
+size_t FudimoIExtraClass::getModPlantExtraClassSize(const char* theModId)
+{
+	return gModManager->getModPlantExtraClassSizes()[theModId];
+}
+
+void FudimoIExtraClass::setPlantExtraClassData(int thePlantIndex, const void* theData, size_t theSize)
+{
+	setPlantExtraClassData(thePlantIndex, theData, theSize, gModManager->getCurrentMod(_ReturnAddress())->mModId.c_str());
+}
+
+void FudimoIExtraClass::setPlantExtraClassData(int thePlantIndex, const void* theData, size_t theSize, const char* theModId)
+{
+	uint8_t* aNowPosPlantExtraClass = (gExtraClassManager->getPlantExtraClassData() + gModManager->getPlantExtraClassAllSize() * thePlantIndex);
+	uint8_t* aPlantExtraClassDataPtr = (aNowPosPlantExtraClass + gModManager->getModPlantExtraClassOffsets()[theModId]);
+	memcpy(aPlantExtraClassDataPtr, theData, theSize);
+}
+
+void FudimoIExtraClass::setPlantExtraClassData(Plant* thePlant, const void* theData, size_t theSize)
+{
+	setPlantExtraClassData(thePlant, theData, theSize, gModManager->getCurrentMod(_ReturnAddress())->mModId.c_str());
+}
+
+void FudimoIExtraClass::setPlantExtraClassData(Plant* thePlant, const void* theData, size_t theSize, const char* theModId)
+{
+	Board* theBoard = thePlant->mBoard;
+	int thePlantIndex = theBoard->mPlants.DataArrayGetID(thePlant) & DATA_ARRAY_INDEX_MASK;
+	setPlantExtraClassData(thePlantIndex, theData, theSize, theModId);
+}
+
+void FudimoIExtraClass::setModPlantExtraClassSize(size_t theSize)
+{
+	gModManager->getModPlantExtraClassSizes()[gModManager->getCurrentMod(_ReturnAddress())->mModId] = theSize;
+}
+
+void FudimoIExtraClass::setModPlantExtraClassSize(size_t theSize, const char* theModId)
+{
+	gModManager->getModPlantExtraClassSizes()[theModId] = theSize;
+}

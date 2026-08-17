@@ -58,6 +58,10 @@ MOD_API void DependModIds(const char*** outIds, int* outCount)
 
 int gNewProjectileStartType = -1;
 
+int gNewReaimationStartType = -1;
+
+int gNewPlantStartType = -1;
+
 IObjectRegistry* gObjectRegistry = nullptr;
 
 Sexy::Image* IMAGE_XIAOHUI = nullptr;
@@ -132,6 +136,15 @@ public:
 	}
 };
 
+class MyReanimation :public INewReanimation
+{
+public:
+	ReanimationParams GetReanimationParams() override
+	{
+		return { (ReanimationType)gNewReaimationStartType,"reanim\\test.reanim",0 };
+	}
+};
+
 
 
 MOD_API bool ModInit(IObjectRegistry* registry)
@@ -140,6 +153,8 @@ MOD_API bool ModInit(IObjectRegistry* registry)
 	gObjectRegistry = registry;
 	gIModInformation = registry->getIModInformation();
 	gNewProjectileStartType = gIModInformation->getNewProjectileStartType();
+	gNewReaimationStartType = gIModInformation->getNewReanimationStartType();
+    gNewPlantStartType = gIModInformation->getNewPlantStartType();
 	registry->RegisterProjectile(new MyNewProjectile());
 	registry->RegisterProjectileEvent(new MyProjectileEvent());
 	registry->RegisterProjectileExtraClass(sizeof(MyProjectileExtraClass));

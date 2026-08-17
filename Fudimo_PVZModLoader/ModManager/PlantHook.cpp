@@ -8,6 +8,7 @@
 #include "../ModManager/FudimoIExtraClass.h"
 #include "../PtrAPI.h"
 #include "NewPlantManager.h"
+#include "ExtraClassSyncFuncs.h"
 
 void PlantHook::InitHooks()
 {
@@ -181,8 +182,40 @@ void PlantHook::InitHooks()
 
 	HookBegin((LPVOID)0x00482369, [](Register& reg) {
 		SaveGameContext* theSaveGameContext = (SaveGameContext*)reg.edi;
-		DataArray<Plant>* theProjectiles = (DataArray<Plant>*)reg.ebp;
+		DataArray<Plant>* thePlants = (DataArray<Plant>*)reg.ebp;
 		LawnApp* theApp = ReadPtr(LawnApp*, 0x6A9EC0);
-
+		SyncNewObjectStartType<Plant>(theSaveGameContext, theApp,
+			[](ModInformation& theMod) {
+				return theMod.mNewPlantStartType;
+			},
+			[&](Plant*& thePlant) {
+				return theApp->mBoard->IteratePlants(thePlant);
+			},
+			[](Plant* thePlant) {
+				return thePlant->mSeedType;
+			},
+			SEED_ZOMBIE_IMP + 1,
+			[](Plant* thePlant) {
+				thePlant->Die();
+			},
+			[](Plant* thePlant, int theType) {
+				thePlant->mSeedType = (SeedType)theType;
+			});
+		SyncObjectExtraClassData<Plant>(theSaveGameContext, thePlants,
+			[](const char* theModId) {
+				return gModManager->getIExtraClass()->getModPlantExtraClassSize(theModId);
+			},
+			[](int theObjectIndex, const char* theModId) {
+				return gModManager->getIExtraClass()->getPlantExtraClassPointer(theObjectIndex, theModId);
+			},
+			[](const char* theModId)->std::vector<IPlantSave*>& {
+				return gModManager->getPlantSaves(theModId);
+			},
+			[](size_t theSize, const char* theModId) {
+				gModManager->getIExtraClass()->setModPlantExtraClassSize(theSize, theModId);
+			},
+			[](int thePlantIndex, const void* theData, size_t theSize, const char* theModId) {
+				gModManager->getIExtraClass()->setPlantExtraClassData(thePlantIndex, theData, theSize, theModId);
+			});
 		});
 }

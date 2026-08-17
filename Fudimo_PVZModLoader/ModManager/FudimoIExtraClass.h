@@ -29,4 +29,17 @@ public:
 	virtual void setReanimationExtraClassData(Reanimation* theReanimation, const void* theData, size_t theSize, const char* theModId) override;
 	virtual void setModReanimationExtraClassSize(size_t theSize) override;
 	virtual void setModReanimationExtraClassSize(size_t theSize, const char* theModId) override;
+
+	virtual void* getPlantExtraClassPointer(int thePlantIndex) override;
+	virtual void* getPlantExtraClassPointer(int thePlantIndex, const char* theModId) override;
+	virtual void* getPlantExtraClassPointer(Plant* thePlant) override;
+	virtual void* getPlantExtraClassPointer(Plant* thePlant, const char* theModId) override;
+	virtual size_t getModPlantExtraClassSize() override;
+	virtual size_t getModPlantExtraClassSize(const char* theModId) override;
+	virtual void setPlantExtraClassData(int thePlantIndex, const void* theData, size_t theSize) override;
+	virtual void setPlantExtraClassData(int thePlantIndex, const void* theData, size_t theSize, const char* theModId) override;
+	virtual void setPlantExtraClassData(Plant* thePlant, const void* theData, size_t theSize) override;
+	virtual void setPlantExtraClassData(Plant* thePlant, const void* theData, size_t theSize, const char* theModId) override;
+	virtual void setModPlantExtraClassSize(size_t theSize) override;
+	virtual void setModPlantExtraClassSize(size_t theSize, const char* theModId) override;
 };

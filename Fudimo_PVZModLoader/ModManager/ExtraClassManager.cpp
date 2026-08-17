@@ -13,7 +13,7 @@ void ExtraClassManager::Init()
 	HookBegin((LPVOID)0x00407D40, [](Register& reg) {
 		Board* board = (Board*)reg.ebp;
 		gExtraClassManager->mProjectileExtraClassData = new uint8_t[gModManager->getProjectileExtraClassAllSize() * board->mProjectiles.mMaxSize];
-		}, OriginalCodeLocation_Front);
+		});
 	HookBegin((LPVOID)0x004087FA, [](Register& reg) {
 		Board* board = (Board*)reg.ebp;
 		if (gExtraClassManager->mProjectileExtraClassData)
@@ -32,7 +32,17 @@ void ExtraClassManager::Init()
             delete[] gExtraClassManager->mReanimationExtraClassData;
 		}
 		});
-
+	HookBegin((LPVOID)0x00407D13, [](Register& reg) {
+		Board* board = (Board*)reg.ebp;
+        gExtraClassManager->mPlantExtraClassData = new uint8_t[gModManager->getPlantExtraClassAllSize() * board->mPlants.mMaxSize];
+		});
+	HookBegin((LPVOID)0x0040879C, [](Register& reg) {
+		Board* board = (Board*)reg.ebp;
+		if (gExtraClassManager->mPlantExtraClassData)
+		{
+			delete[] gExtraClassManager->mPlantExtraClassData;
+		}
+		});
 }
 
 uint8_t* ExtraClassManager::getProjectileExtraClassData()
@@ -43,5 +53,10 @@ uint8_t* ExtraClassManager::getProjectileExtraClassData()
 uint8_t* ExtraClassManager::getReanimationExtraClassData()
 {
 	return mReanimationExtraClassData;
+}
+
+uint8_t* ExtraClassManager::getPlantExtraClassData()
+{
+	return mPlantExtraClassData;
 }
 
