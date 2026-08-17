@@ -4,6 +4,8 @@
 #include "Coin.h"
 #include <stdint.h>
 
+PlantDefinition* gPlantDefs = (PlantDefinition*)0x69F2B0;
+
 Plant::Plant()
 {
 	uintptr_t func = 0x401B20;

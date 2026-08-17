@@ -215,7 +215,7 @@
 
 void ProjectileHook::InitHooks()
 {
-	HookBegin((LPVOID)0x0046CA6E, [](Register& reg) {
+	HookBegin((LPVOID)0x0046CA8D, [](Register& reg) {
 		Projectile* aProjectile = (Projectile*)reg.ebp;
 		std::vector<INewProjectile*>& aINewProjectile = gModManager->getINewProjectiles();
 		if (aProjectile->mProjectileType >= NUM_PROJECTILES)
@@ -490,6 +490,27 @@ void ProjectileHook::InitHooks()
 			if (aIProjectileEvent[i]->getProjectileType() == (int)aProjectile->mProjectileType)
 			{
 				aIProjectileEvent[i]->OnImpact(aProjectile, gModManager->getIExtraClass(), aZombie);
+			}
+		}
+		});
+	HookBegin((LPVOID)0x0046EA60, [](Register& reg) {
+		Projectile* aProjectile = (Projectile*)reg.esi;
+		float& aOffsetX = *(float*)(reg.esp + 0x10);
+		float& aOffsetY = *(float*)(reg.esp + 0x18);
+		float& aScale = *(float*)(reg.esp + 0x14);
+		float& aStretch = *(float*)(reg.esp + 0x20);
+		std::vector<INewProjectile*>& aINewProjectile = gModManager->getINewProjectiles();
+		if (aProjectile->mProjectileType >= NUM_PROJECTILES)
+		{
+			aINewProjectile[aProjectile->mProjectileType - NUM_PROJECTILES]->OverrideShadowOffsetAndScaleAndStretch(aProjectile, gModManager->getIExtraClass(), aOffsetX, aOffsetY, aScale, aStretch);
+		}
+
+		std::vector<IProjectileEvent*>& aIProjectileEvent = gModManager->getIProjectileEvents();
+		for (size_t i = 0; i < aIProjectileEvent.size(); i++)
+		{
+			if (aIProjectileEvent[i]->getProjectileType() == (int)aProjectile->mProjectileType)
+			{
+				aIProjectileEvent[i]->OverrideShadowOffsetAndScaleAndStretch(aProjectile, gModManager->getIExtraClass(), aOffsetX, aOffsetY, aScale, aStretch);
 			}
 		}
 		});

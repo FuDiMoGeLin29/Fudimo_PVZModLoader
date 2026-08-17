@@ -1,12 +1,19 @@
 #pragma once
 #include "Internal/ModInterface.h"
 #include "Internal/IHookAsm.h"
+#include "IProjectileSave.h"
+#include "IReanimationSave.h"
+#include "IPlantSave.h"
 #include <Windows.h>
 
 class IModInformation;
 class INewProjectile;
 class IProjectileEvent;
 class IExtraClass;
+class INewReanimation;
+class IReanimationEvent;
+class INewPlant;
+class IPlantEvent;
 namespace Sexy
 {
 	class Image;
@@ -66,6 +73,11 @@ public:
 	/// <param name="theExtraClassSize">额外类大小</param>
 	virtual void RegisterProjectileExtraClass(size_t theExtraClassSize) = 0;
 	/// <summary>
+	/// 注册子弹存档
+	/// </summary>
+	/// <param name="theProjectileSave">子弹存档虚表</param>
+	virtual void RegisterProjectileSave(IProjectileSave* theProjectileSave) = 0;
+	/// <summary>
 	/// 注册新图片
 	/// </summary>
 	/// <param name="theImageId">resources.xml中的Image id</param>
@@ -77,4 +89,44 @@ public:
 	/// <param name="theImageFilename">图片文件名</param>
 	/// <param name="theReturnNewImage">返回的Image指针(游戏正式加载时才会返回)</param>
 	virtual void RegisterNewImageFromFilename(const char* theImageFilename, Sexy::Image*& theReturnNewImage) = 0;
+	/// <summary>
+	/// 注册新动画
+	/// </summary>
+	/// <param name="theNewReanimation">新动画虚函数表</param>
+	virtual void RegisterReanimation(INewReanimation* theNewReanimation) = 0;
+	/// <summary>
+	/// 注册动画事件
+	/// </summary>
+	/// <param name="theReanimationEvent">动画事件虚函数表</param>
+	virtual void RegisterReanimationEvent(IReanimationEvent* theReanimationEvent) = 0;
+	/// <summary>
+	/// 注册动画的额外类
+	/// </summary>
+	/// <param name="theExtraClassSize">额外类大小</param>
+	virtual void RegisterReanimationExtraClass(size_t theExtraClassSize) = 0;
+	/// <summary>
+	/// 注册动画存档
+	/// </summary>
+	/// <param name="theReanimationSave">动画存档虚表</param>
+	virtual void RegisterReanimationSave(IReanimationSave* theReanimationSave) = 0;
+	/// <summary>
+	/// 注册新植物
+	/// </summary>
+	/// <param name="theNewPlant">新植物虚函数表</param>
+	virtual void RegisterPlant(INewPlant* theNewPlant) = 0;
+	/// <summary>
+	/// 注册植物事件
+	/// </summary>
+	/// <param name="thePlantEvent">植物事件虚函数表</param>
+	virtual void RegisterPlantEvent(IPlantEvent* thePlantEvent) = 0;
+	/// <summary>
+	/// 注册植物的额外类
+	/// </summary>
+	/// <param name="theExtraClassSize">额外类大小</param>
+	virtual void RegisterPlantExtraClass(size_t theExtraClassSize) = 0;
+	/// <summary>
+	/// 注册植物存档
+	/// </summary>
+	/// <param name="thePlantSave">植物存档虚表</param>
+	virtual void RegisterPlantSave(IPlantSave* thePlantSave) = 0;
 };

@@ -10,6 +10,7 @@
 #include "Zombie.h"
 #include "Graphics.h"
 #include "SeedPacket.h"
+#include "Common.h"
 
 #define MAX_MAGNET_ITEMS 5
 
@@ -320,15 +321,14 @@ class PlantDefinition
 {
 public:
 	SeedType				mSeedType;			//+0x0
-	Sexy::Image** mPlantImage;		//+0x4
+	Sexy::Image**			mPlantImage;		//+0x4
 	ReanimationType			mReanimationType;   //+0x8
 	int						mPacketIndex;		//+0xC
 	int						mSeedCost;			//+0x10
 	int						mRefreshTime;		//+0x14
 	PlantSubClass			mSubClass;			//+0x18
 	int						mLaunchRate;		//+0x1C
-	const char* mPlantName;			//+0x20
-	//const SexyChar*			mPlantName;			//+0x20
+	const SexyChar*			mPlantName;			//+0x20
 };
 
 extern PlantDefinition* gPlantDefs;

@@ -2,6 +2,7 @@
 #include "ModInformation.h"
 #include "../ModInterface/IProjectileSave.h"
 #include "../ModInterface/IReanimationSave.h"
+#include "../ModInterface/IPlantSave.h"
 #include <map>
 #include <set>
 #include <vector>
@@ -15,6 +16,8 @@ class IObjectRegistry;
 class ModLoaderLogger;
 class INewReanimation;
 class IReanimationEvent;
+class INewPlant;
+class IPlantEvent;
 namespace Sexy
 {
 	class Image;
@@ -54,7 +57,7 @@ private:
 	FudimoIExtraClass* mIExtraClass;
 
 	ModInformation* mCurrentInitMod;
-
+	//子弹相关
 	std::vector<INewProjectile*> mNewProjectiles;
 	std::vector<IProjectileEvent*> mProjectileEvents;
 	std::map<std::string, std::vector<IProjectileSave*>> mProjectileSaves;
@@ -66,13 +69,20 @@ private:
 	DWORD mMainThreadId;
 
 	std::vector<NewImage> mNewImages;
-
+	//动画相关
 	std::vector<INewReanimation*> mNewReanimations;
 	std::vector<IReanimationEvent*> mReanimationEvents;
 	std::map<std::string, std::vector<IReanimationSave*>> mReanimationSaves;
 	std::map<std::string, size_t> mModReanimationExtraClassSizes;
 	std::map<std::string, size_t> mModReanimationExtraClassOffsets;
 	size_t mReanimationExtraClassAllSize;
+	//植物相关
+	std::vector<INewPlant*> mNewPlants;
+	std::vector<IPlantEvent*> mPlantEvents;
+	std::map<std::string, std::vector<IPlantSave*>> mPlantSaves;
+	std::map<std::string, size_t> mModPlantExtraClassSizes;
+	std::map<std::string, size_t> mModPlantExtraClassOffsets;
+	size_t mPlantExtraClassAllSize;
 
 public:
 	ModManager();
@@ -85,7 +95,7 @@ public:
 	FudimoIModInformation* getIModInformation();
 
 	ModInformation* getCurrentMod(LPVOID theReturnAddress);
-
+	//子弹相关
 	INewProjectile* getNewProjectile(int theId);
 	std::vector<INewProjectile*>& getINewProjectiles();
 	std::vector<IProjectileEvent*>& getIProjectileEvents();
@@ -97,15 +107,14 @@ public:
 	void AddProjectileExtraClassAllSize(size_t theSize);
 	size_t getProjectileExtraClassAllSize();
 
-
-
 	FudimoIExtraClass* getIExtraClass();
 	bool IsInitializing();
 	bool IsMainThread();
 	ModLoaderLogger& getLogger();
 	void AddNewImage(bool isUseFilename, const char* theModId, const char* theImageIdOrFilename, Sexy::Image** theReturnNewImage);
 	std::vector<NewImage>& getNewImages();
-
+	//动画相关
+	INewReanimation* getNewReanimation(int theId);
 	std::vector<INewReanimation*>& getINewReanimations();
 	std::vector<IReanimationEvent*>& getIReanimationEvents();
 	std::vector<IReanimationSave*>& getReanimationSaves(const char* modId);
@@ -115,6 +124,17 @@ public:
 	//size_t getModReanimationExtraClassOffset(const char* modId);
 	void AddReanimationExtraClassAllSize(size_t theSize);
 	size_t getReanimationExtraClassAllSize();
+	//植物相关
+	INewPlant* getNewPlant(int theId);
+	std::vector<INewPlant*>& getINewPlants();
+	std::vector<IPlantEvent*>& getIPlantEvents();
+	std::vector<IPlantSave*>& getPlantSaves(const char* modId);
+	std::map<std::string, size_t>& getModPlantExtraClassSizes();
+	std::map<std::string, size_t>& getModPlantExtraClassOffsets();
+	//size_t getModPlantExtraClassSize(const char* modId);
+	//size_t getModPlantExtraClassOffset(const char* modId);
+	void AddPlantExtraClassAllSize(size_t theSize);
+	size_t getPlantExtraClassAllSize();
 };
 
 using ModIdFunc = const char* (*)();

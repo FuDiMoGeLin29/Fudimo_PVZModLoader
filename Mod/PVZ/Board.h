@@ -493,6 +493,7 @@ public:
 	bool IteratePlants(Plant*& thePlant);
 	bool IterateZombies(Zombie*& theZombie);
 	bool IterateProjectiles(Projectile*& theProjectile);
+	bool IterateReanimations(Reanimation*& theReanimation);
 	Zombie* ZombieTryToGet(ZombieID theZombieID);
 	Plant* PlantTryToGet(PlantID thePlantID);
 	Projectile* AddProjectile(int theX, int theY, int theRenderOrder, int theRow, ProjectileType theProjectileType);

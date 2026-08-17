@@ -131,6 +131,11 @@ const char* FudimoIModInformation::getModDllDirectory(const char* modId)
     return nullptr;
 }
 
+IExtraClass* FudimoIModInformation::getIExtraClass()
+{
+	return gModManager->getIExtraClass();
+}
+
 int FudimoIModInformation::getNewProjectileStartType()
 {
 	return gModManager->getCurrentMod(_ReturnAddress())->mNewProjectileStartType;
@@ -148,11 +153,6 @@ int FudimoIModInformation::getNewProjectileStartType(const char* modId)
 	return -1;
 }
 
-IExtraClass* FudimoIModInformation::getIExtraClass()
-{
-	return gModManager->getIExtraClass();
-}
-
 int FudimoIModInformation::getNewReanimationStartType()
 {
 	return gModManager->getCurrentMod(_ReturnAddress())->mNewReanimationStartType;
@@ -165,6 +165,23 @@ int FudimoIModInformation::getNewReanimationStartType(const char* modId)
 		if (gModManager->getMods()[i].mModId == modId)
 		{
 			return gModManager->getMods()[i].mNewReanimationStartType;
+		}
+	}
+	return -1;
+}
+
+int FudimoIModInformation::getNewPlantStartType()
+{
+	return gModManager->getCurrentMod(_ReturnAddress())->mNewPlantStartType;
+}
+
+int FudimoIModInformation::getNewPlantStartType(const char* modId)
+{
+	for (size_t i = 0; i < gModManager->getMods().size(); i++)
+	{
+		if (gModManager->getMods()[i].mModId == modId)
+		{
+			return gModManager->getMods()[i].mNewPlantStartType;
 		}
 	}
 	return -1;

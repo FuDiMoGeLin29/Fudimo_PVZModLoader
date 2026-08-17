@@ -18,6 +18,7 @@ private:
 public:
 	virtual int GetVTableVersion() override { return VTableVersion; }
 public:
+	//返回需要指定事件的子弹类型
 	virtual int getProjectileType() = 0;
 	virtual void Initialize(Projectile* theProjectile, IExtraClass* theIExtraClass) {}
 	virtual void OverrideColor(Projectile* theProjectile, IExtraClass* theIExtraClass, ColorOverrider& theColorOverride) {}
@@ -27,9 +28,12 @@ public:
 	virtual void Draw(Projectile* theProjectile, IExtraClass* theIExtraClass, Sexy::Graphics* g) {}
 	virtual void OverrideScaleAndMirror(Projectile* theProjectile, IExtraClass* theIExtraClass, float& theScale, bool& theMirror) {}
 	/// <summary>
-	/// 命中僵尸事件
+	/// 子弹命中事件，僵尸指针为nullptr时则命中地面
 	/// </summary>
+	/// <param name="theProjectile">子弹指针</param>
+	/// <param name="theIExtraClass">额外类</param>
 	/// <param name="theZombie">僵尸指针</param>
 	/// <returns>子弹是否破碎</returns>
-	virtual bool OnHitZombie(Projectile* theProjectile, IExtraClass* theIExtraClass, Zombie* theZombie) { return true; }
+	virtual bool OnImpact(Projectile* theProjectile, IExtraClass* theIExtraClass, Zombie* theZombie) { return true; }
+	virtual void OverrideShadowOffsetAndScaleAndStretch(Projectile* theProjectile, IExtraClass* theIExtraClass, float& theOffsetX, float& theOffsetY, float& theScale, float& theStretch) {}
 };

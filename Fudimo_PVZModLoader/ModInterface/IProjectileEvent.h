@@ -35,4 +35,5 @@ public:
 	/// <param name="theZombie">僵尸指针</param>
 	/// <returns>子弹是否破碎</returns>
 	virtual bool OnImpact(Projectile* theProjectile, IExtraClass* theIExtraClass, Zombie* theZombie) { return true; }
+	virtual void OverrideShadowOffsetAndScaleAndStretch(Projectile* theProjectile, IExtraClass* theIExtraClass, float& theOffsetX, float& theOffsetY, float& theScale, float& theStretch) {}
 };

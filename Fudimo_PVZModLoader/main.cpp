@@ -13,6 +13,10 @@
 #include "ModManager/NewImageSaveHook.h"
 #include "ModManager/HasWarning.h"
 #include "ModManager/NewReanimationManager.h"
+#include "ModManager/ReanimationHook.h"
+#include "ModManager/NewPlantManager.h"
+#include "ModManager/PlantHook.h"
+#include "ModManager/ReanimatorCacheHook.h"
 #include <direct.h>
 
 bool FileExists(const char* path) {
@@ -61,17 +65,23 @@ __declspec(dllexport) void _stdcall ModLoaderInit(HMODULE hModule)
 	gModManager->LoadMods();
 	//GameSave IsWarning Hook
 	HasWarning::InitHook();
+	//-----------------------------------扩类-----------------------------------
+	ExtraClassManager::Init();
 	//-----------------------------------新增子弹-----------------------------------
 	NewProjectileManager::InitNewProjectile();
 	ProjectileHook::InitHooks();
-	ExtraClassManager::Init();
 	//-----------------------------------新增贴图-----------------------------------
 	LoadImageHook::Init();
 	//-----------------------------------新增贴图存档-----------------------------------
 	NewImageSaveHook::Init();
 	//-----------------------------------新增动画-----------------------------------
 	NewReanimationManager::InitNewReanimation();
-
+	ReanimationHook::InitHooks();
+	//-----------------------------------新增植物-----------------------------------
+	NewPlantManager::InitNewPlant();
+	PlantHook::InitHooks();
+	//-----------------------------------ReantmatorCache相关Hook-----------------------------------
+	ReanimatorCacheHook::InitHooks();
 	//初始化常规Hook
 	//多Pak Hook
 	HookBegin((LPVOID)0x00553D9F, [](Register& reg) {

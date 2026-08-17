@@ -20,9 +20,11 @@ public:
 	const char* getModDllName(const char* modId) override;
 	virtual const char* getModDllDirectory(int index) override;
 	virtual const char* getModDllDirectory(const char* modId) override;
+	virtual IExtraClass* getIExtraClass() override;
 	virtual int getNewProjectileStartType() override;
 	virtual int getNewProjectileStartType(const char* modId) override;
-	virtual IExtraClass* getIExtraClass() override;
 	virtual int getNewReanimationStartType() override;
 	virtual int getNewReanimationStartType(const char* modId) override;
+	virtual int getNewPlantStartType() override;
+	virtual int getNewPlantStartType(const char* modId) override;
 };

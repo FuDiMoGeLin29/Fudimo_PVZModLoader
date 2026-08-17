@@ -238,6 +238,9 @@ void ModManager::InitModAndDependMod(ModInformation& modInfo, IObjectRegistry* r
 	modInfo.mNewReanimationStartType = mNewReanimations.size() + NUM_REANIMS;
 	mModReanimationExtraClassOffsets[modInfo.mModId] = mReanimationExtraClassAllSize;
 
+	modInfo.mNewPlantStartType = mNewPlants.size() + SEED_ZOMBIE_IMP + 1;
+    mModPlantExtraClassOffsets[modInfo.mModId] = mPlantExtraClassAllSize;
+
 	// 5. 初始化自身
 	mCurrentInitMod = &modInfo;
 	bool isSuccess = ModInit(registry);
@@ -392,6 +395,11 @@ std::vector<NewImage>& ModManager::getNewImages()
 	return mNewImages;
 }
 
+INewReanimation* ModManager::getNewReanimation(int theId)
+{
+	return mNewReanimations[theId];
+}
+
 std::vector<INewReanimation*>& ModManager::getINewReanimations()
 {
 	// TODO: 在此处插入 return 语句
@@ -430,4 +438,49 @@ void ModManager::AddReanimationExtraClassAllSize(size_t theSize)
 size_t ModManager::getReanimationExtraClassAllSize()
 {
     return mReanimationExtraClassAllSize;
+}
+
+INewPlant* ModManager::getNewPlant(int theId)
+{
+	return mNewPlants[theId];
+}
+
+std::vector<INewPlant*>& ModManager::getINewPlants()
+{
+	// TODO: 在此处插入 return 语句
+	return mNewPlants;
+}
+
+std::vector<IPlantEvent*>& ModManager::getIPlantEvents()
+{
+	// TODO: 在此处插入 return 语句
+	return mPlantEvents;
+}
+
+std::vector<IPlantSave*>& ModManager::getPlantSaves(const char* modId)
+{
+	// TODO: 在此处插入 return 语句
+	return mPlantSaves[modId];
+}
+
+std::map<std::string, size_t>& ModManager::getModPlantExtraClassSizes()
+{
+	// TODO: 在此处插入 return 语句
+	return gModManager->mModPlantExtraClassSizes;
+}
+
+std::map<std::string, size_t>& ModManager::getModPlantExtraClassOffsets()
+{
+	// TODO: 在此处插入 return 语句
+	return gModManager->mModPlantExtraClassOffsets;
+}
+
+void ModManager::AddPlantExtraClassAllSize(size_t theSize)
+{
+	mPlantExtraClassAllSize += theSize;
+}
+
+size_t ModManager::getPlantExtraClassAllSize()
+{
+	return mPlantExtraClassAllSize;
 }

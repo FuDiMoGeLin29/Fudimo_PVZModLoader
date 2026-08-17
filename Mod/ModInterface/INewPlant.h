@@ -4,9 +4,11 @@
 
 #include "../PVZ/Color.h"
 #include "../PVZ/SexyMatrix.h"
+#include "../PVZ/SexyVector.h"
 #include "../PVZ/Plant.h"
 #include "../PVZ/Projectile.h"
-
+#include "../PVZ/Zombie.h"
+#include "IExtraClass.h"
 
 class INewPlant : public ModInterface
 {
@@ -18,10 +20,13 @@ public:
 public:
 	//Version 1
 	virtual PlantDefinition GetPlantDef() = 0;
-	virtual int GetDamageRangeFlags() { return 0; };
-	virtual ProjectileType GetFireProjectileType() { return PROJECTILE_PEA; };
-	virtual void Initialize(Plant* thePlant) {};
-	virtual void UpdateAbilities() {};
-	virtual void OverrideColor(ColorOverrider& theColorOverride) {};
-	virtual void OverrideReanimMatrix(Sexy::SexyTransform2D& theMatrix) {};
+	virtual bool IsShowInSeedPacket() { return true; };
+	virtual void GetDamageRangeFlags(Plant* thePlant, IExtraClass* theIExtraClass, PlantWeapon thePlantWeapon, _Out_ int& theDamageFlags) {};
+	virtual void Initialize(Plant* thePlant, IExtraClass* theIExtraClass) {};
+	virtual void UpdateAbilities(Plant* thePlant, IExtraClass* theIExtraClass) {};
+	virtual bool OnFire(Plant* thePlant, IExtraClass* theIExtraClass, Zombie* theTargetZombie, int theRow, PlantWeapon thePlantWeapon) { return false; };
+	virtual ProjectileType GetFireProjectileType(Plant* thePlant, IExtraClass* theIExtraClass) { return PROJECTILE_PEA; };
+	virtual void OverrideColor(Plant* thePlant, IExtraClass* theIExtraClass, ColorOverrider& theColorOverride) {};
+	virtual void OverrideReanimMatrix(Plant* thePlant, IExtraClass* theIExtraClass, Sexy::SexyTransform2D& theMatrix) {};
+	virtual void OverrideShadowScale(Plant* thePlant, IExtraClass* theIExtraClass, Sexy::SexyVector2& theScale) {};
 };

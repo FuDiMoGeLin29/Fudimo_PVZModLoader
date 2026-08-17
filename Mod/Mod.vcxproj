@@ -169,12 +169,19 @@
     <ClInclude Include="ModInterface\IModInformation.h" />
     <ClInclude Include="ModInterface\INewPlant.h" />
     <ClInclude Include="ModInterface\INewProjectile.h" />
+    <ClInclude Include="ModInterface\INewReanimation.h" />
     <ClInclude Include="ModInterface\Internal\ColorOverrider.h" />
     <ClInclude Include="ModInterface\Internal\IAsmFunc.h" />
     <ClInclude Include="ModInterface\Internal\IHookAsm.h" />
     <ClInclude Include="ModInterface\Internal\ModInterface.h" />
     <ClInclude Include="ModInterface\IObjectRegistry.h" />
+    <ClInclude Include="ModInterface\IObjectSave.h" />
+    <ClInclude Include="ModInterface\IPlantEvent.h" />
+    <ClInclude Include="ModInterface\IPlantSave.h" />
     <ClInclude Include="ModInterface\IProjectileEvent.h" />
+    <ClInclude Include="ModInterface\IProjectileSave.h" />
+    <ClInclude Include="ModInterface\IReanimationEvent.h" />
+    <ClInclude Include="ModInterface\IReanimationSave.h" />
     <ClInclude Include="ModInterface\ModInterfaceIncludes.h" />
     <ClInclude Include="PatchFunction.h" />
     <ClInclude Include="pch.h" />
@@ -197,6 +204,7 @@
     <ClInclude Include="PVZ\Cutscene.h" />
     <ClInclude Include="PVZ\DataArray.h" />
     <ClInclude Include="PVZ\DDImage.h" />
+    <ClInclude Include="PVZ\Definition.h" />
     <ClInclude Include="PVZ\Dialog.h" />
     <ClInclude Include="PVZ\DialogButton.h" />
     <ClInclude Include="PVZ\DialogListener.h" />

@@ -150,3 +150,44 @@ void FudimoObjectRegistry::RegisterReanimationSave(IReanimationSave* theReanimat
 {
 	gModManager->getReanimationSaves(gModManager->getCurrentMod(_ReturnAddress())->mModId.c_str()).push_back(theReanimationSave);
 }
+
+void FudimoObjectRegistry::RegisterPlant(INewPlant* theNewPlant)
+{
+	if (gModManager->IsMainThread() && gModManager->IsInitializing())
+	{
+		gModManager->getINewPlants().push_back(theNewPlant);
+	}
+	else
+	{
+#pragma push_macro("ERROR")
+#undef ERROR
+		gModManager->getLogger().Log(LogLevel::ERROR, "注册新植物失败！请在主线程并且在初始化函数内注册！");
+		MessageBoxA(NULL, "注册新植物失败！请在主线程并且在初始化函数内注册！", "错误", MB_ICONERROR | MB_OK);
+		exit(1);
+#pragma pop_macro("ERROR")
+	}
+}
+
+void FudimoObjectRegistry::RegisterPlantEvent(IPlantEvent* thePlantEvent)
+{
+	gModManager->getIPlantEvents().push_back(thePlantEvent);
+}
+
+void FudimoObjectRegistry::RegisterPlantExtraClass(size_t theExtraClassSize)
+{
+	std::string aModId = gModManager->getCurrentMod(_ReturnAddress())->mModId;
+	if (gModManager->getModPlantExtraClassSizes().count(aModId))
+	{
+		gModManager->getModPlantExtraClassSizes()[aModId] += theExtraClassSize;
+	}
+	else
+	{
+		gModManager->getModPlantExtraClassSizes()[aModId] = theExtraClassSize;
+	}
+	gModManager->AddPlantExtraClassAllSize(theExtraClassSize);
+}
+
+void FudimoObjectRegistry::RegisterPlantSave(IPlantSave* thePlantSave)
+{
+	gModManager->getPlantSaves(gModManager->getCurrentMod(_ReturnAddress())->mModId.c_str()).push_back(thePlantSave);
+}

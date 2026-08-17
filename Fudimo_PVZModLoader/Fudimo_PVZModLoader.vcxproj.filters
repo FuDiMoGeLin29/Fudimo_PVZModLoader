@@ -780,6 +780,21 @@
     <ClInclude Include="ModInterface\IReanimationSave.h">
       <Filter>ModInterface</Filter>
     </ClInclude>
+    <ClInclude Include="ModManager\NewPlantManager.h">
+      <Filter>ModManager</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\IPlantEvent.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\IPlantSave.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModManager\PlantHook.h">
+      <Filter>ModManager</Filter>
+    </ClInclude>
+    <ClInclude Include="ModManager\ReanimatorCacheHook.h">
+      <Filter>ModManager</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="dllmain.cpp">
@@ -1191,6 +1206,15 @@
       <Filter>ModManager</Filter>
     </ClCompile>
     <ClCompile Include="ModManager\ReanimationHook.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
+    <ClCompile Include="ModManager\NewPlantManager.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
+    <ClCompile Include="ModManager\PlantHook.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
+    <ClCompile Include="ModManager\ReanimatorCacheHook.cpp">
       <Filter>ModManager</Filter>
     </ClCompile>
   </ItemGroup>

@@ -31,3 +31,17 @@ Sexy::MemoryImage* ReanimatorCache::MakeBlankMemoryImage(int theWidth, int theHe
 		call func;
 	}
 }
+
+Sexy::MemoryImage* ReanimatorCache::MakeCachedPlantFrame(SeedType theSeedType, DrawVariation theDrawVariation)
+{
+	uintptr_t func = 0x46F550;
+    Sexy::MemoryImage* result;
+	_asm
+	{
+		push theDrawVariation;
+		mov ecx, theSeedType;
+		call func;
+        mov result, eax;
+	}
+    return result;
+}

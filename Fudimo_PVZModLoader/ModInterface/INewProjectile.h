@@ -29,7 +29,7 @@ public:
 	virtual void UpdateMotion(Projectile* theProjectile, IExtraClass* theIExtraClass) {}
 	//此函数在子弹绘制完自己的贴图后调用
 	virtual void Draw(Projectile* theProjectile, IExtraClass* theIExtraClass, Sexy::Graphics* g) {}
-	virtual void OverrideScaleAndMirror(Projectile* theProjectile, IExtraClass* theIExtraClass,float& theScale,bool& theMirror) {}
+	virtual void OverrideScaleAndMirror(Projectile* theProjectile, IExtraClass* theIExtraClass,float& theScale, bool& theMirror) {}
 	/// <summary>
 	/// 子弹命中事件，僵尸指针为nullptr时则命中地面
 	/// </summary>
@@ -38,4 +38,5 @@ public:
 	/// <param name="theZombie">僵尸指针</param>
 	/// <returns>子弹是否破碎</returns>
 	virtual bool OnImpact(Projectile* theProjectile, IExtraClass* theIExtraClass, Zombie* theZombie) { return true; }
+	virtual void OverrideShadowOffsetAndScaleAndStretch(Projectile* theProjectile, IExtraClass* theIExtraClass, float& theOffsetX, float& theOffsetY, float& theScale, float& theStretch) {}
 };

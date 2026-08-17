@@ -4,6 +4,7 @@
 #include "Image.h"
 #include "DataArray.h"
 #include "SexyVector.h"
+#include "Definition.h"
 enum ParticleSystemID { PARTICLESYSTEMID_NULL };
 
 enum ParticleEffect
@@ -130,13 +131,6 @@ enum EmitterType
 };
 
 class FloatParameterTrackNode;
-
-class FloatParameterTrack
-{
-public:
-	FloatParameterTrackNode* mNodes;
-	int							mCountNodes;
-};
 
 class ParticleField;
 

@@ -13,8 +13,8 @@ void ReanimationHook::InitHooks()
 {
 	auto ReanimationInitialize = [](Register& reg) {
 		Reanimation* aReanim = (Reanimation*)reg.ebp;
-		auto aINewReanims = gModManager->getINewReanimations();
-		auto aIReanimEvents = gModManager->getIReanimationEvents();
+		auto& aINewReanims = gModManager->getINewReanimations();
+		auto& aIReanimEvents = gModManager->getIReanimationEvents();
 		if (aReanim->mReanimationType >= NUM_REANIMS)
 		{
 			aINewReanims[aReanim->mReanimationType - NUM_REANIMS]->Initialize(aReanim, gModManager->getIExtraClass());
@@ -31,8 +31,8 @@ void ReanimationHook::InitHooks()
 	HookBegin((LPVOID)0x00471BAE, ReanimationInitialize);
 	HookBegin((LPVOID)0x471BC0, [](Register& reg) {
 		Reanimation* aReanim = (Reanimation*)reg.ecx;
-		auto aINewReanims = gModManager->getINewReanimations();
-		auto aIReanimEvents = gModManager->getIReanimationEvents();
+		auto& aINewReanims = gModManager->getINewReanimations();
+		auto& aIReanimEvents = gModManager->getIReanimationEvents();
 		if (aReanim->mReanimationType >= NUM_REANIMS)
 		{
 			aINewReanims[aReanim->mReanimationType - NUM_REANIMS]->Update(aReanim, gModManager->getIExtraClass());

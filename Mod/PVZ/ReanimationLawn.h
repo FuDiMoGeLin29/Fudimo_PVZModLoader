@@ -57,7 +57,7 @@ public:
 	//void					DrawCachedMower(Sexy::Graphics* g, float thePosX, float thePosY, LawnMowerType theMowerType);
 	//void					DrawCachedZombie(Sexy::Graphics* g, float thePosX, float thePosY, ZombieType theZombieType);
 	static Sexy::MemoryImage* MakeBlankMemoryImage(int theWidth, int theHeight);
-	//Sexy::MemoryImage* MakeCachedPlantFrame(SeedType theSeedType, DrawVariation theDrawVariation);
+	static Sexy::MemoryImage* MakeCachedPlantFrame(SeedType theSeedType, DrawVariation theDrawVariation);
 	//Sexy::MemoryImage* MakeCachedMowerFrame(LawnMowerType theMowerType);
 	//Sexy::MemoryImage* MakeCachedZombieFrame(ZombieType theZombieType);
 	//void					GetPlantImageSize(SeedType theSeedType, int& theOffsetX, int& theOffsetY, int& theWidth, int& theHeight);
