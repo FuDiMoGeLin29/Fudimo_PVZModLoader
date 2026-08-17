@@ -29,4 +29,5 @@ public:
 	virtual void OverrideColor(Plant* thePlant, IExtraClass* theIExtraClass, ColorOverrider& theColorOverride) {};
 	virtual void OverrideReanimMatrix(Plant* thePlant, IExtraClass* theIExtraClass, Sexy::SexyTransform2D& theMatrix) {};
 	virtual void OverrideShadowScale(Plant* thePlant, IExtraClass* theIExtraClass, Sexy::SexyVector2& theScale) {};
+	virtual void GetPlantAttackRect(Plant* thePlant, IExtraClass* theIExtraClass, PlantWeapon thePlantWeapon, _Out_ Sexy::Rect& theAttackRect) {};
 };

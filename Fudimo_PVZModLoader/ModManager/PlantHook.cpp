@@ -179,7 +179,30 @@ void PlantHook::InitHooks()
 			}
 		}
 		});
-
+	HookBegin((LPVOID)0x00468011, [](Register& reg) {
+		Plant* aPlant = (Plant*)reg.ecx;
+		PlantWeapon aPlantWeapon = *(PlantWeapon*)(reg.esp + 0xC);
+		auto& aINewPlants = gModManager->getINewPlants();
+		Sexy::Rect aRect = Sexy::Rect();
+		if (aPlant->mSeedType >= (SEED_ZOMBIE_IMP + 1))
+		{
+			aINewPlants[aPlant->mSeedType - (SEED_ZOMBIE_IMP + 1)]->GetPlantAttackRect(aPlant, gModManager->getIExtraClass(), aPlantWeapon, aRect);
+		}
+		auto& aIPlantEvents = gModManager->getIPlantEvents();
+		for (size_t i = 0; i < aIPlantEvents.size(); i++)
+		{
+			if (aIPlantEvents[i]->getPlantType() == (int)aPlant->mSeedType)
+			{
+				aIPlantEvents[i]->GetPlantAttackRect(aPlant, gModManager->getIExtraClass(), aPlantWeapon, aRect);
+			}
+		}
+		if (aRect.mX != 0 || aRect.mY != 0 || aRect.mWidth != 0 || aRect.mHeight != 0)
+		{
+			*(Sexy::Rect*)(reg.eax) = aRect;
+			reg.eip = 0x0046800C;
+			return;
+		}
+		});
 	HookBegin((LPVOID)0x00482369, [](Register& reg) {
 		SaveGameContext* theSaveGameContext = (SaveGameContext*)reg.edi;
 		DataArray<Plant>* thePlants = (DataArray<Plant>*)reg.ebp;

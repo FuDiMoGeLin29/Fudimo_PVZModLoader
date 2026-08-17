@@ -145,6 +145,18 @@ public:
 	}
 };
 
+class MyPlant : public INewPlant
+{
+public:
+	PlantDefinition GetPlantDef() override
+	{
+		return { (SeedType)gNewPlantStartType,nullptr, (ReanimationType)gNewReaimationStartType,0,100,750,PlantSubClass::SUBCLASS_SHOOTER,150,"TEST" };
+	}
+	ProjectileType GetFireProjectileType(Plant* thePlant, IExtraClass* theIExtraClass) override
+	{
+        return PROJECTILE_PEA;
+	}
+};
 
 
 MOD_API bool ModInit(IObjectRegistry* registry)
@@ -159,6 +171,8 @@ MOD_API bool ModInit(IObjectRegistry* registry)
 	registry->RegisterProjectileEvent(new MyProjectileEvent());
 	registry->RegisterProjectileExtraClass(sizeof(MyProjectileExtraClass));
 	registry->RegisterNewImage("IMAGE_XIAOHUI", IMAGE_XIAOHUI);
+	registry->RegisterReanimation(new MyReanimation());
+	registry->RegisterPlant(new MyPlant());
 	//registry->RegisterNewImageFromFilename("images\\xiaohui.jpg", IMAGE_XIAOHUI);
 
 	registry->RegistryHookBegin((LPVOID)0x004672CA, [](IRegister& reg) {
