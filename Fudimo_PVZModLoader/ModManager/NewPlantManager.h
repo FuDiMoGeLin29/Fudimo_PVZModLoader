@@ -1,5 +1,8 @@
 #pragma once
 #include <vector>
+namespace Sexy {
+    class MemoryImage;
+}
 
 class NewPlantManager {
 public:

@@ -114,7 +114,7 @@ void PlantHook::InitHooks()
 		});
 	auto aOverrideColorHook = [](Register& reg) { 
 		Reanimation* aReanim = (Reanimation*)reg.ebx;
-		Plant* aPlant = *(Plant**)(reg.esp + 0x14);
+		Plant* aPlant = *(Plant**)(reg.ebp + 0x8);
 		ColorOverrider aColorOverride;
 		aColorOverride.mColorOverride = aReanim->mColorOverride;
         aColorOverride.mEnableExtraAdditiveDraw = aReanim->mEnableExtraAdditiveDraw;
