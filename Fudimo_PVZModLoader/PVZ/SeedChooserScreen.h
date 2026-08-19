@@ -2,6 +2,7 @@
 #define __SEEDCHOOSERSCREEN_H__
 
 #include "SeedPacket.h"
+#include "Widget.h"
 #include <stdint.h>
 class Board;
 class LawnApp;
@@ -59,7 +60,7 @@ enum NotRecommend
 	NOT_RECOMMENDED_AT_NIGHT
 };
 
-class SeedChooserScreen
+class SeedChooserScreen : public Sexy::Widget
 {
 private:
 	enum
@@ -72,9 +73,6 @@ private:
 		SeedChooserScreen_Store = 105,
 		SeedChooserScreen_Imitater = 106
 	};
-
-public:
-	uint8_t data[0x88];
 public:
 	GameButton*				mStartButton;						//+0x88
 	GameButton*				mRandomButton;						//+0x8C

@@ -62,7 +62,8 @@ ModManager::ModManager()
 	mObjectRegistry(new FudimoObjectRegistry()),
 	mIExtraClass(new FudimoIExtraClass()),
 	mProjectileExtraClassAllSize(0),
-	mIsInitializing(false)
+	mIsInitializing(false),
+	mInitialized(false)
 {
 	mMainThreadId = GetCurrentThreadId();
 	// 配置日志器
@@ -190,9 +191,17 @@ void ModManager::LoadMods()
 		std::set<std::string> aAlreadyModIds;
 		InitModAndDependMod(mMods[i], mObjectRegistry, aAlreadyModIds);
 	}
+	//Mod后处理
+	for (size_t i = 0; i < mMods.size(); i++)
+	{
+		ModAfterProcessing(mMods[i]);
+	}
 	mIsInitializing = false;
+	mInitialized = true;
 	mCurrentInitMod = nullptr;
 }
+
+
 
 void ModManager::InitModAndDependMod(ModInformation& modInfo, IObjectRegistry* registry,
 	std::set<std::string>& alreadyModIds)
@@ -232,14 +241,7 @@ void ModManager::InitModAndDependMod(ModInformation& modInfo, IObjectRegistry* r
 	}
 
 	// 4.初始化当前Mod的信息
-	modInfo.mNewProjectileStartType = mNewProjectiles.size() + NUM_PROJECTILES;
-	mModProjectileExtraClassOffsets[modInfo.mModId] = mProjectileExtraClassAllSize;
-	//modInfo.mNewImageStartIndex = mNewImages.size();
-	modInfo.mNewReanimationStartType = mNewReanimations.size() + NUM_REANIMS;
-	mModReanimationExtraClassOffsets[modInfo.mModId] = mReanimationExtraClassAllSize;
-
-	modInfo.mNewPlantStartType = mNewPlants.size() + SEED_ZOMBIE_IMP + 1;
-    mModPlantExtraClassOffsets[modInfo.mModId] = mPlantExtraClassAllSize;
+	InitModStartTypes(modInfo);
 
 	// 5. 初始化自身
 	mCurrentInitMod = &modInfo;
@@ -252,6 +254,29 @@ void ModManager::InitModAndDependMod(ModInformation& modInfo, IObjectRegistry* r
 
 	mHasInitModIds.insert(modInfo.mModId);
 	alreadyModIds.erase(modInfo.mModId);   //保持严格栈语义
+}
+
+void ModManager::InitModStartTypes(ModInformation& modInfo)
+{
+	modInfo.mNewProjectileStartType = mNewProjectiles.size() + NUM_PROJECTILES;
+	mModProjectileExtraClassOffsets[modInfo.mModId] = mProjectileExtraClassAllSize;
+	//modInfo.mNewImageStartIndex = mNewImages.size();
+	modInfo.mNewReanimationStartType = mNewReanimations.size() + NUM_REANIMS;
+	mModReanimationExtraClassOffsets[modInfo.mModId] = mReanimationExtraClassAllSize;
+
+	modInfo.mNewPlantStartType = mNewPlants.size() + SEED_ZOMBIE_IMP + 1;
+	mModPlantExtraClassOffsets[modInfo.mModId] = mPlantExtraClassAllSize;
+
+	modInfo.mNewSpecialSeedCardStartType = mNewSpecialSeedCards.size();
+}
+
+void ModManager::ModAfterProcessing(ModInformation& modInfo)
+{
+	modInfo.mNewSpecialSeedCardStartType += mNewPlants.size() + SEED_ZOMBIE_IMP + 1;
+	for (size_t i = 0; i < modInfo.mReturnNewSpecialSeedCardTypes.size(); i++)
+	{
+		*modInfo.mReturnNewSpecialSeedCardTypes[i] = modInfo.mNewSpecialSeedCardStartType;
+	}
 }
 
 #pragma pop_macro("ERROR")
@@ -373,6 +398,11 @@ bool ModManager::IsInitializing()
 	return mIsInitializing;
 }
 
+bool ModManager::Initialized()
+{
+	return mInitialized;
+}
+
 bool ModManager::IsMainThread()
 {
 	return GetCurrentThreadId() == mMainThreadId;
@@ -483,4 +513,15 @@ void ModManager::AddPlantExtraClassAllSize(size_t theSize)
 size_t ModManager::getPlantExtraClassAllSize()
 {
 	return mPlantExtraClassAllSize;
+}
+
+INewSpecialSeedCard* ModManager::getNewSpecialSeedCard(int theId)
+{
+	return mNewSpecialSeedCards[theId];
+}
+
+std::vector<INewSpecialSeedCard*>& ModManager::getINewSpecialSeedCards()
+{
+	// TODO: 在此处插入 return 语句
+	return mNewSpecialSeedCards;
 }

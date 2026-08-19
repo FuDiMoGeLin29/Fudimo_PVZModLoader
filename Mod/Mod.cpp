@@ -7,6 +7,7 @@
 #include "GameNewOperator.h"
 #include"ModInterface/ModInterfaceIncludes.h"
 #include "PVZ/PVZ.h"
+#include "PtrAPI.h"
 #include <Windows.h>
 #pragma comment(lib, "user32.lib")
 #include <cmath>
@@ -36,7 +37,7 @@ MOD_API const char* ModName()
 }
 MOD_API const char* ModDescription()
 {
-	return "这是一个测试模组，功能是让所有植物可以射出一个旋转的白色钱袋子，这个旋转的白色钱袋子还会每帧向当前旋转角度发射豌豆";
+	return "这是一个测试模组";
 }
 MOD_API const char* ModAuthor()
 {
@@ -154,7 +155,36 @@ public:
 	}
 	ProjectileType GetFireProjectileType(Plant* thePlant, IExtraClass* theIExtraClass) override
 	{
-        return PROJECTILE_PEA;
+        return PROJECTILE_COBBIG;
+	}
+};
+
+class MySpecialSeedCard : public INewSpecialSeedCard
+{
+public:
+	NewSpecialSeedCardDefinition GetCardDef() override
+	{
+		LawnApp* aLawnApp = ReadPtr(LawnApp*, 0x6A9EC0);
+		NewSpecialSeedCardDefinition aReturn;
+		aReturn.mRefreshTime = 0;
+		aReturn.mSunMoney = 1000;
+		aReturn.mName = "小推车";
+		aReturn.mTooltip = "可以碾压僵尸";
+		if (aLawnApp->mReanimatorCache->mLawnMowers[LawnMowerType::LAWNMOWER_LAWN] == nullptr)
+		{
+			aLawnApp->mReanimatorCache->mLawnMowers[LawnMowerType::LAWNMOWER_LAWN] = ReanimatorCache::MakeCachedMowerFrame(LawnMowerType::LAWNMOWER_LAWN);
+		}
+		aReturn.mImage = aLawnApp->mReanimatorCache->mLawnMowers[LawnMowerType::LAWNMOWER_LAWN];
+		aReturn.mImageOffset = Sexy::SexyVector2(-14, 42);
+		aReturn.mImageScale = Sexy::SexyVector2(1, 1);
+		return aReturn;
+	}
+	virtual bool OnPlanting(Board* theBoard, int theGridX, int theGridY)
+	{
+		LawnMower* theLawnMower = theBoard->mLawnMowers.DataArrayAlloc();
+		theLawnMower->LawnMowerInitialize(theGridY);
+		theLawnMower->mPosX = theBoard->GridToPixelX(theGridX, theGridY);
+		return true;
 	}
 };
 
@@ -173,15 +203,17 @@ MOD_API bool ModInit(IObjectRegistry* registry)
 	registry->RegisterNewImage("IMAGE_XIAOHUI", IMAGE_XIAOHUI);
 	registry->RegisterReanimation(new MyReanimation());
 	registry->RegisterPlant(new MyPlant());
+	registry->RegisterSpecialSeedCard(new MySpecialSeedCard());
+
 	//registry->RegisterNewImageFromFilename("images\\xiaohui.jpg", IMAGE_XIAOHUI);
 
-	registry->RegistryHookBegin((LPVOID)0x004672CA, [](IRegister& reg) {
-		Projectile* projectile = (Projectile*)reg.ecx;
-		Board* board = projectile->mBoard;
-		Projectile* aAddedProjectile = board->AddProjectile(projectile->mX, projectile->mY, projectile->mRenderOrder, projectile->mRow, (ProjectileType)gNewProjectileStartType);
-		LawnApp* aApp = board->mApp;
-		TodParticleSystem* aParticle = aApp->AddTodParticle(projectile->mX, projectile->mY, projectile->mRenderOrder, ParticleEffect::PARTICLE_BUTTER_SPLAT);
-		aParticle->OverrideImage(nullptr, IMAGE_XIAOHUI);
-		});
+	//registry->RegistryHookBegin((LPVOID)0x004672CA, [](IRegister& reg) {
+	//	Projectile* projectile = (Projectile*)reg.ecx;
+	//	Board* board = projectile->mBoard;
+	//	Projectile* aAddedProjectile = board->AddProjectile(projectile->mX, projectile->mY, projectile->mRenderOrder, projectile->mRow, (ProjectileType)gNewProjectileStartType);
+	//	LawnApp* aApp = board->mApp;
+	//	TodParticleSystem* aParticle = aApp->AddTodParticle(projectile->mX, projectile->mY, projectile->mRenderOrder, ParticleEffect::PARTICLE_BUTTER_SPLAT);
+	//	aParticle->OverrideImage(nullptr, IMAGE_XIAOHUI);
+	//	});
 	return true;
 }

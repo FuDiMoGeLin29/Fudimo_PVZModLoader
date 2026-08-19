@@ -360,6 +360,15 @@
     <ClInclude Include="PVZ\Definition.h">
       <Filter>PVZ</Filter>
     </ClInclude>
+    <ClInclude Include="ModInterface\Internal\NewSpecialSeedCardDefinition.h">
+      <Filter>ModInterface\Internal</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\INewSpecialSeedCard.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\ToolTipWidget.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Mod.cpp">
@@ -537,6 +546,12 @@
       <Filter>PVZ</Filter>
     </ClCompile>
     <ClCompile Include="PVZ\PakInterface.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\ToolTipWidget.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\LawnMower.cpp">
       <Filter>PVZ</Filter>
     </ClCompile>
   </ItemGroup>

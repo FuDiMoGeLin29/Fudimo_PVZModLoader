@@ -1,0 +1,18 @@
+#pragma once
+#include "Internal/ModInterface.h"
+#include "Internal/NewSpecialSeedCardDefinition.h"
+
+class Board;
+
+class INewSpecialSeedCard : public ModInterface
+{
+private:
+	//请不要随便修改此值！！！
+	constexpr static int VTableVersion = 1;
+public:
+	virtual int GetVTableVersion() override { return VTableVersion; }
+public:
+	virtual NewSpecialSeedCardDefinition GetCardDef() = 0;
+	virtual bool OnPlanting(Board* theBoard, int theGridX, int theGridY) { return false; };
+	virtual bool IsShowInSeedPacket() { return true; };
+};

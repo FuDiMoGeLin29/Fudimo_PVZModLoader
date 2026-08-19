@@ -45,3 +45,16 @@ Sexy::MemoryImage* ReanimatorCache::MakeCachedPlantFrame(SeedType theSeedType, D
 	}
     return result;
 }
+
+Sexy::MemoryImage* ReanimatorCache::MakeCachedMowerFrame(LawnMowerType theMowerType)
+{
+	uintptr_t func = 0x46F330;
+	Sexy::MemoryImage* result;
+	_asm
+	{
+		push theMowerType;
+		call func;
+		mov result, eax;
+	}
+    return result;
+}

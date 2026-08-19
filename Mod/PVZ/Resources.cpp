@@ -23,6 +23,7 @@ namespace Sexy
 	Image*& IMAGE_ALMANAC_INDEXBUTTON = *(Image**)0x6A73FC;
 	Image*& IMAGE_ALMANAC_INDEXBUTTONHIGHLIGHT = *(Image**)0x6A73F4;
 	Image*& IMAGE_CHALLENGE_BACKGROUND = *(Image**)0x6A780C;
+	Image*& IMAGE_ZEN_NEXTGARDEN = *(Image**)0x6A75B4;                                   //0x6A75B4
 
 	bool ExtractDelayLoad_ChallengeScreenResources(ResourceManager* theManager)
 	{

@@ -186,3 +186,36 @@ int FudimoIModInformation::getNewPlantStartType(const char* modId)
 	}
 	return -1;
 }
+
+void FudimoIModInformation::getNewSpecialSeedCardStartType(int& theReturnStartType)
+{
+	if (gModManager->Initialized())
+	{
+		theReturnStartType = gModManager->getCurrentMod(_ReturnAddress())->mNewSpecialSeedCardStartType;
+	}
+	else
+	{
+		gModManager->getCurrentMod(_ReturnAddress())->mReturnNewSpecialSeedCardTypes.push_back(&theReturnStartType);
+	}
+}
+
+void FudimoIModInformation::getNewSpecialSeedCardStartType(const char* modId, int& theReturnStartType)
+{
+	for (size_t i = 0; i < gModManager->getMods().size(); i++)
+	{
+		if (gModManager->getMods()[i].mModId == modId)
+		{
+			if (gModManager->Initialized())
+			{
+                theReturnStartType = gModManager->getMods()[i].mNewSpecialSeedCardStartType;
+			}
+			else
+			{
+				gModManager->getMods()[i].mReturnNewSpecialSeedCardTypes.push_back(&theReturnStartType);
+			}
+			return;
+		}
+	}
+	theReturnStartType = -1;
+	return;
+}

@@ -38,7 +38,7 @@ enum TodStringFormatFlag
 //void						TodWriteStringSetFormat(const SexyChar* theFormat, TodStringListFormat& theCurrentFormat);
 //bool						TodStringListReadName(const SexyChar*& thePtr, std::string& theName);
 //bool						TodStringListReadValue(const SexyChar*& thePtr, SexyString& theValue);
-//bool						TodStringListReadItems(const SexyChar* theFileText);
+bool						TodStringListReadItems(const SexyChar* theFileText);
 //bool						TodStringListReadFile(const char* theFileName);
 //void						TodStringListLoad(const char* theFileName);
 //SexyString					TodStringListFind(const SexyString& theName);

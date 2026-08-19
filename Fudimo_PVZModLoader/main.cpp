@@ -17,12 +17,54 @@
 #include "ModManager/NewPlantManager.h"
 #include "ModManager/PlantHook.h"
 #include "ModManager/ReanimatorCacheHook.h"
+#include "ModManager/SeedCardHook.h"
+#include "ModManager/SeedChooserScreenHook.h"
 #include <direct.h>
+#include <fstream>
+#include <vector>
+#include <cstring>
 
 bool FileExists(const char* path) {
 	DWORD attr = GetFileAttributesA(path);
 	return (attr != INVALID_FILE_ATTRIBUTES &&
 		!(attr & FILE_ATTRIBUTE_DIRECTORY));
+}
+
+const char* ReadFileContent(const char* filePath) {
+	FILE* file = nullptr;
+	errno_t err = fopen_s(&file, filePath, "rb");
+	if (err != 0 || !file) {
+		return nullptr;
+	}
+
+	// 获取文件大小
+	if (fseek(file, 0, SEEK_END) != 0) {
+		fclose(file);
+		return nullptr;
+	}
+	long size = ftell(file);
+	if (size < 0) {
+		fclose(file);
+		return nullptr;
+	}
+	rewind(file);
+
+	char* buffer = new char[static_cast<size_t>(size) + 1];
+	if (!buffer) { // new 失败会抛出 std::bad_alloc，但检查无害
+		fclose(file);
+		return nullptr;
+	}
+
+	size_t readCount = fread(buffer, 1, static_cast<size_t>(size), file);
+	fclose(file);
+
+	if (readCount != static_cast<size_t>(size)) {
+		delete[] buffer;
+		return nullptr;
+	}
+
+	buffer[size] = '\0';
+	return buffer;
 }
 
 ModListDialogWidget* gModListDialog = nullptr;
@@ -80,6 +122,10 @@ __declspec(dllexport) void _stdcall ModLoaderInit(HMODULE hModule)
 	//-----------------------------------新增植物-----------------------------------
 	NewPlantManager::InitNewPlant();
 	PlantHook::InitHooks();
+	//-----------------------------------新增特殊卡牌-----------------------------------
+	SeedCardHook::InitHooks();
+	//-----------------------------------选卡界面相关Hook-----------------------------------
+	SeedChooserScreenHook::InitHooks();
 	//-----------------------------------ReantmatorCache相关Hook-----------------------------------
 	ReanimatorCacheHook::InitHooks();
 	//初始化常规Hook
@@ -115,6 +161,24 @@ __declspec(dllexport) void _stdcall ModLoaderInit(HMODULE hModule)
 					reg.eip = 0x004519F7;
 					return;
 				}
+			}
+		}
+		_chdir(theDeafultPath);
+		});
+	//多LawnStrings.txt Hook
+	HookBegin((LPVOID)0x00452976, [](Register& reg) {
+		LawnApp* theApp = (LawnApp*)reg.ebp;
+		char theDeafultPath[MAX_PATH];
+		_getcwd(theDeafultPath, MAX_PATH);
+		std::vector<ModInformation>& aMods = gModManager->getMods();
+		for (auto& mod : aMods)
+		{
+			_chdir(mod.mDllDirectory.c_str());
+			if (FileExists("properties\\LawnStrings.txt"))
+			{
+				 const char* aFileText = ReadFileContent("properties\\LawnStrings.txt");
+				 TodStringListReadItems(aFileText);
+				 delete[] aFileText;
 			}
 		}
 		_chdir(theDeafultPath);

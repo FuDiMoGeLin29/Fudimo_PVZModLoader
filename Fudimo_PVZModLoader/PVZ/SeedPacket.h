@@ -120,7 +120,7 @@ public:
 	//void				Activate();
 	//void				SetActivate(bool theActivate);
 	//void				PickNextSlotMachineSeed();
-	//void				WasPlanted();
+	void				WasPlanted();
 	//void				SlotMachineStart();
 	//void				FlashIfReady();
 	//bool				CanPickUp();

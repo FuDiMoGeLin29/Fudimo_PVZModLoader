@@ -55,3 +55,5 @@
 #include "LawnDialog.h"
 #include "ButtonWidget.h"
 #include "PakInterface.h"
+#include "ToolTipWidget.h"
+#include "LawnMower.h"

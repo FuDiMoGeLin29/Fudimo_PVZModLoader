@@ -4,6 +4,20 @@
 
 using namespace Sexy;
 
+bool TodStringListReadItems(const SexyChar* theFileText)
+{
+	uintptr_t func = 0x519080;
+	bool result;
+	_asm
+	{
+		push theFileText;
+        call func;
+        add esp, 4;
+        mov result, al;
+	}
+    return result;
+}
+
 SexyString TodStringTranslate(const SexyString& theString)
 {
 	uintptr_t func = 0x519520;

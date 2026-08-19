@@ -18,6 +18,7 @@ class INewReanimation;
 class IReanimationEvent;
 class INewPlant;
 class IPlantEvent;
+class INewSpecialSeedCard;
 namespace Sexy
 {
 	class Image;
@@ -66,6 +67,7 @@ private:
 	size_t mProjectileExtraClassAllSize;
 
 	bool mIsInitializing;
+	bool mInitialized;
 	DWORD mMainThreadId;
 
 	std::vector<NewImage> mNewImages;
@@ -83,6 +85,8 @@ private:
 	std::map<std::string, size_t> mModPlantExtraClassSizes;
 	std::map<std::string, size_t> mModPlantExtraClassOffsets;
 	size_t mPlantExtraClassAllSize;
+	//卡牌相关
+	std::vector<INewSpecialSeedCard*> mNewSpecialSeedCards;
 
 public:
 	ModManager();
@@ -90,6 +94,8 @@ public:
 	void ReadDisableMods(std::set<std::string>& OUT theDisableMods);
 	void LoadMods();
 	void InitModAndDependMod(ModInformation& modInfo, IObjectRegistry* registry, std::set<std::string>& alreadyModIds);
+	void InitModStartTypes(ModInformation& modInfo);
+	void ModAfterProcessing(ModInformation& modInfo);
 	std::vector<ModInformation>& getMods();
 	ModInformation* getModInformation(const char* modId);
 	FudimoIModInformation* getIModInformation();
@@ -109,6 +115,7 @@ public:
 
 	FudimoIExtraClass* getIExtraClass();
 	bool IsInitializing();
+	bool Initialized();
 	bool IsMainThread();
 	ModLoaderLogger& getLogger();
 	void AddNewImage(bool isUseFilename, const char* theModId, const char* theImageIdOrFilename, Sexy::Image** theReturnNewImage);
@@ -135,6 +142,9 @@ public:
 	//size_t getModPlantExtraClassOffset(const char* modId);
 	void AddPlantExtraClassAllSize(size_t theSize);
 	size_t getPlantExtraClassAllSize();
+
+	INewSpecialSeedCard* getNewSpecialSeedCard(int theId);
+	std::vector<INewSpecialSeedCard*>& getINewSpecialSeedCards();
 };
 
 using ModIdFunc = const char* (*)();

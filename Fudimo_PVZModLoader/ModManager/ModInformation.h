@@ -18,6 +18,8 @@ public:
 	int mNewProjectileStartType;
 	int mNewReanimationStartType;
 	int mNewPlantStartType;
+	int mNewSpecialSeedCardStartType;
+	std::vector<int*> mReturnNewSpecialSeedCardTypes;
 	ModInformation()
 	{
 		mModId = std::string();
@@ -31,6 +33,7 @@ public:
 		mNewProjectileStartType = 0;
 		mNewReanimationStartType = 0;
         mNewPlantStartType = 0;
+		mNewSpecialSeedCardStartType = 0;
 	}
 };
 

@@ -106,4 +106,9 @@ public:
 	/// </summary>
 	/// <param name="thePlantSave">植物存档虚表</param>
 	virtual void RegisterPlantSave(IPlantSave* thePlantSave) override;
+	/// <summary>
+	/// 注册新特殊卡牌
+	/// </summary>
+	/// <param name="theNewSpecialSeedCard">新特殊卡牌虚函数表</param>
+	virtual void RegisterSpecialSeedCard(INewSpecialSeedCard* theNewSpecialSeedCard) override;
 };

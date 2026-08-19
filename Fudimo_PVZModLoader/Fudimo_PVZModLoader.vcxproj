@@ -239,7 +239,9 @@
     <ClInclude Include="HookAsm\capstone\xcore.h" />
     <ClInclude Include="HookAsm\HookAsm.h" />
     <ClInclude Include="ModInterface\INewReanimation.h" />
+    <ClInclude Include="ModInterface\INewSpecialSeedCard.h" />
     <ClInclude Include="ModInterface\Internal\IAsmFunc.h" />
+    <ClInclude Include="ModInterface\Internal\NewSpecialSeedCardDefinition.h" />
     <ClInclude Include="ModInterface\IObjectSave.h" />
     <ClInclude Include="ModInterface\IPlantEvent.h" />
     <ClInclude Include="ModInterface\IPlantSave.h" />
@@ -276,6 +278,8 @@
     <ClInclude Include="ModManager\ProjectileHook.h" />
     <ClInclude Include="ModManager\ReanimationHook.h" />
     <ClInclude Include="ModManager\ReanimatorCacheHook.h" />
+    <ClInclude Include="ModManager\SeedCardHook.h" />
+    <ClInclude Include="ModManager\SeedChooserScreenHook.h" />
     <ClInclude Include="PatchFunction.h" />
     <ClInclude Include="PtrAPI.h" />
     <ClInclude Include="PVZMessageSystem\PVZMessageSystem.h" />
@@ -353,6 +357,7 @@
     <ClInclude Include="PVZ\TodList.h" />
     <ClInclude Include="PVZ\TodParticle.h" />
     <ClInclude Include="PVZ\TodStringFile.h" />
+    <ClInclude Include="PVZ\ToolTipWidget.h" />
     <ClInclude Include="PVZ\TriVertex.h" />
     <ClInclude Include="PVZ\UnknownClass.h" />
     <ClInclude Include="PVZ\Widget.h" />
@@ -466,6 +471,8 @@
     <ClCompile Include="ModManager\ProjectileHook.cpp" />
     <ClCompile Include="ModManager\ReanimationHook.cpp" />
     <ClCompile Include="ModManager\ReanimatorCacheHook.cpp" />
+    <ClCompile Include="ModManager\SeedCardHook.cpp" />
+    <ClCompile Include="ModManager\SeedChooserScreenHook.cpp" />
     <ClCompile Include="PVZMessageSystem\PVZMessageSystem.cpp" />
     <ClCompile Include="PVZ\AlmanacDialog.cpp" />
     <ClCompile Include="PVZ\Attachment.cpp" />
@@ -495,6 +502,7 @@
     <ClCompile Include="PVZ\LawnApp.cpp" />
     <ClCompile Include="PVZ\LawnCommon.cpp" />
     <ClCompile Include="PVZ\LawnDialog.cpp" />
+    <ClCompile Include="PVZ\LawnMower.cpp" />
     <ClCompile Include="PVZ\ListWidget.cpp" />
     <ClCompile Include="PVZ\MemoryImage.cpp" />
     <ClCompile Include="PVZ\PakInterface.cpp" />
@@ -508,6 +516,7 @@
     <ClCompile Include="PVZ\res_map.cpp" />
     <ClCompile Include="PVZ\SaveGame.cpp" />
     <ClCompile Include="PVZ\SeedChooserScreen.cpp" />
+    <ClCompile Include="PVZ\SeedPacket.cpp" />
     <ClCompile Include="PVZ\SexyAppBase.cpp" />
     <ClCompile Include="PVZ\SexyCommon.cpp" />
     <ClCompile Include="PVZ\SexyMatrix.cpp" />
@@ -517,6 +526,7 @@
     <ClCompile Include="PVZ\TodCommon.cpp" />
     <ClCompile Include="PVZ\TodParticle.cpp" />
     <ClCompile Include="PVZ\TodStringFile.cpp" />
+    <ClCompile Include="PVZ\ToolTipWidget.cpp" />
     <ClCompile Include="PVZ\Widget.cpp" />
     <ClCompile Include="PVZ\WidgetContainer.cpp" />
     <ClCompile Include="PVZ\WidgetManager.cpp" />

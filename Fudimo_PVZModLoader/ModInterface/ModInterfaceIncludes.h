@@ -15,3 +15,5 @@
 #include "Internal/ColorOverrider.h"
 #include "Internal/IHookAsm.h"
 #include "Internal/ModInterface.h"
+#include "Internal/NewSpecialSeedCardDefinition.h"
+#include "INewSpecialSeedCard.h"

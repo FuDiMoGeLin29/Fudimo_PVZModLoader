@@ -504,3 +504,32 @@ GridItem* Board::AddACrater(int theGridX, int theGridY)
 	}
 	return result;
 }
+
+bool Board::TakeSunMoney(int theAmount)
+{
+	uintptr_t func = 0x41BA60;
+	bool result;
+	_asm
+	{
+		mov ebx, theAmount;
+		mov edi, this;
+		call func;
+		mov result, al;
+	}
+	return result;
+
+}
+
+bool Board::CanTakeSunMoney(int theAmount)
+{
+	uintptr_t func = 0x41BAB0;
+	bool result;
+	_asm
+	{
+		push theAmount;
+		mov edx, this;
+		call func;
+		mov result, al;
+	}
+	return result;
+}

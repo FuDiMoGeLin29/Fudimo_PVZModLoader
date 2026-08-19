@@ -191,3 +191,20 @@ void FudimoObjectRegistry::RegisterPlantSave(IPlantSave* thePlantSave)
 {
 	gModManager->getPlantSaves(gModManager->getCurrentMod(_ReturnAddress())->mModId.c_str()).push_back(thePlantSave);
 }
+
+void FudimoObjectRegistry::RegisterSpecialSeedCard(INewSpecialSeedCard* theNewSpecialSeedCard)
+{
+	if (gModManager->IsMainThread() && gModManager->IsInitializing())
+	{
+		gModManager->getINewSpecialSeedCards().push_back(theNewSpecialSeedCard);
+	}
+	else
+	{
+#pragma push_macro("ERROR")
+#undef ERROR
+		gModManager->getLogger().Log(LogLevel::ERROR, "注册新卡牌失败！请在主线程并且在初始化函数内注册！");
+		MessageBoxA(NULL, "注册新卡牌失败！请在主线程并且在初始化函数内注册！", "错误", MB_ICONERROR | MB_OK);
+		exit(1);
+#pragma pop_macro("ERROR")
+	}
+}

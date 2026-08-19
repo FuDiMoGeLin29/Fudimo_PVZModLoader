@@ -795,6 +795,21 @@
     <ClInclude Include="ModManager\ReanimatorCacheHook.h">
       <Filter>ModManager</Filter>
     </ClInclude>
+    <ClInclude Include="ModManager\SeedCardHook.h">
+      <Filter>ModManager</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\Internal\NewSpecialSeedCardDefinition.h">
+      <Filter>ModInterface\Internal</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\INewSpecialSeedCard.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\ToolTipWidget.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="ModManager\SeedChooserScreenHook.h">
+      <Filter>ModManager</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="dllmain.cpp">
@@ -1216,6 +1231,21 @@
     </ClCompile>
     <ClCompile Include="ModManager\ReanimatorCacheHook.cpp">
       <Filter>ModManager</Filter>
+    </ClCompile>
+    <ClCompile Include="ModManager\SeedCardHook.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\ToolTipWidget.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="ModManager\SeedChooserScreenHook.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\LawnMower.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\SeedPacket.cpp">
+      <Filter>PVZ</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>

@@ -170,10 +170,12 @@
     <ClInclude Include="ModInterface\INewPlant.h" />
     <ClInclude Include="ModInterface\INewProjectile.h" />
     <ClInclude Include="ModInterface\INewReanimation.h" />
+    <ClInclude Include="ModInterface\INewSpecialSeedCard.h" />
     <ClInclude Include="ModInterface\Internal\ColorOverrider.h" />
     <ClInclude Include="ModInterface\Internal\IAsmFunc.h" />
     <ClInclude Include="ModInterface\Internal\IHookAsm.h" />
     <ClInclude Include="ModInterface\Internal\ModInterface.h" />
+    <ClInclude Include="ModInterface\Internal\NewSpecialSeedCardDefinition.h" />
     <ClInclude Include="ModInterface\IObjectRegistry.h" />
     <ClInclude Include="ModInterface\IObjectSave.h" />
     <ClInclude Include="ModInterface\IPlantEvent.h" />
@@ -260,6 +262,7 @@
     <ClInclude Include="PVZ\TodList.h" />
     <ClInclude Include="PVZ\TodParticle.h" />
     <ClInclude Include="PVZ\TodStringFile.h" />
+    <ClInclude Include="PVZ\ToolTipWidget.h" />
     <ClInclude Include="PVZ\TriVertex.h" />
     <ClInclude Include="PVZ\UnknownClass.h" />
     <ClInclude Include="PVZ\Widget.h" />
@@ -306,6 +309,7 @@
     <ClCompile Include="PVZ\LawnApp.cpp" />
     <ClCompile Include="PVZ\LawnCommon.cpp" />
     <ClCompile Include="PVZ\LawnDialog.cpp" />
+    <ClCompile Include="PVZ\LawnMower.cpp" />
     <ClCompile Include="PVZ\ListWidget.cpp" />
     <ClCompile Include="PVZ\MemoryImage.cpp" />
     <ClCompile Include="PVZ\PakInterface.cpp" />
@@ -328,6 +332,7 @@
     <ClCompile Include="PVZ\TodCommon.cpp" />
     <ClCompile Include="PVZ\TodParticle.cpp" />
     <ClCompile Include="PVZ\TodStringFile.cpp" />
+    <ClCompile Include="PVZ\ToolTipWidget.cpp" />
     <ClCompile Include="PVZ\Widget.cpp" />
     <ClCompile Include="PVZ\WidgetContainer.cpp" />
     <ClCompile Include="PVZ\WidgetManager.cpp" />

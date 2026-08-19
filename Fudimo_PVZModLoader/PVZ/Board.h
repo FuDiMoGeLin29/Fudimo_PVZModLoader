@@ -524,6 +524,8 @@ public:
 	void Update();
 	void LoadBackgroundImages();
 	GridItem* AddACrater(int theGridX, int theGridY);
+	bool							TakeSunMoney(int theAmount);
+	bool							CanTakeSunMoney(int theAmount);
 };
 
 int GetRectOverlap(const Sexy::Rect& rect1, const Sexy::Rect& rect2);

@@ -28,6 +28,7 @@ namespace Sexy
 	extern Image*& IMAGE_ALMANAC_INDEXBUTTON;                              //0x6A73FC
 	extern Image*& IMAGE_ALMANAC_INDEXBUTTONHIGHLIGHT;                     //0x6A73F4
 	extern Image*& IMAGE_CHALLENGE_BACKGROUND;                             //0x6A780C
+	extern Image*& IMAGE_ZEN_NEXTGARDEN;                                   //0x6A75B4
 
 	bool ExtractDelayLoad_ChallengeScreenResources(ResourceManager* theManager);
 }

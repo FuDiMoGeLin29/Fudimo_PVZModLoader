@@ -216,7 +216,7 @@ void SyncNewObjectStartType(SaveGameContext* theSaveGameContext, LawnApp* theApp
 						{
 							ModInformation* aCurrentMod = gModManager->getModInformation(aModIds[i].c_str());
 							int aStartIdOffset = (int)getObjectType(aObject) - aNewObjectStartTypes[i];
-							setObjectType(aObject, (aCurrentMod->mNewProjectileStartType + aStartIdOffset));
+							setObjectType(aObject, (getNewObjectStartType(*aCurrentMod) + aStartIdOffset));
 						}
 					}
 				}

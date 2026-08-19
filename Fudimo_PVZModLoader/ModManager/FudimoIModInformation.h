@@ -27,4 +27,6 @@ public:
 	virtual int getNewReanimationStartType(const char* modId) override;
 	virtual int getNewPlantStartType() override;
 	virtual int getNewPlantStartType(const char* modId) override;
+	virtual void getNewSpecialSeedCardStartType(int& theReturnStartType) override;
+	virtual void getNewSpecialSeedCardStartType(const char* modId, int& theReturnStartType) override;
 };

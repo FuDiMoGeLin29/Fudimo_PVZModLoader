@@ -130,5 +130,17 @@ public:
 	/// <param name="modId">Mod的Id</param>
 	/// <returns>新植物最开头的类型</returns>
 	virtual int getNewPlantStartType(const char* modId) = 0;
+	/// <summary>
+	/// 获取当前Mod新特殊卡牌最开头的类型，由于原版植物和卡牌强耦合，所以采用后续获取的方式
+	/// </summary>
+	/// <param name="theReturnStartType">返回的最开头的类型</param>
+	virtual void getNewSpecialSeedCardStartType(int& theReturnStartType) = 0;
+	/// <summary>
+	/// 获取某mod新特殊卡牌最开头的类型，由于原版植物和卡牌强耦合，所以采用后续获取的方式
+	/// </summary>
+	/// <param name="modId">Mod的Id</param>
+	/// <param name="theReturnStartType">返回的最开头的类型</param>
+	/// <returns>新特殊卡牌最开头的类型</returns>
+	virtual void getNewSpecialSeedCardStartType(const char* modId, int& theReturnStartType) = 0;
 };
 
