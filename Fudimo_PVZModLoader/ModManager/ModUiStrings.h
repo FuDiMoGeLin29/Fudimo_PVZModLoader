@@ -37,7 +37,7 @@ namespace ModUiStrings
 	// GBK bytes for "page N"
 	inline void FormatPageTab(char* theBuffer, size_t theBufferSize, int thePageNumber)
 	{
-		sprintf_s(theBuffer, theBufferSize, "%s%d%s", PAGE_CHAR_1, thePageNumber, PAGE_CHAR_2);
+		sprintf_s(theBuffer, theBufferSize, "%s %d %s", PAGE_CHAR_1, thePageNumber, PAGE_CHAR_2);
 	}
 
 	// "N/M"

@@ -2,520 +2,199 @@
 #include "../PVZ/PVZ.h"
 #include "../HookAsm/HookAsm.h"
 #include "ModManager.h"
+#include "ModUiStrings.h"
 #include "../PatchFunction.h"
-#include "../ModInterface/INewPlant.h"
-#include "../ModInterface/INewSpecialSeedCard.h"
-#include "../PtrAPI.h"
-#include <cmath>
-
-// ---------------------------------------------------------------------------
-// Seed chooser paging (readable version of the original implementation).
-//
-// The vanilla chooser has 48 card slots and one page. Mod seeds start above
-// SEED_ZOMBIE_IMP, so the game's fixed-size arrays and loops are extended and
-// the draw / hit-test paths are made page aware:
-//
-//   * the chosen-seed array is extended past the object (this + 0xD40);
-//   * the game's loops are widened via the loop-site hooks below;
-//   * DrawCardBackground / DrawCard / CardClick only accept cards of the
-//     current page (gNowSeedChooserScreenPage).
-//
-// IMPORTANT: this implementation deliberately does NOT touch
-// ChosenSeed::mSeedState. The bank, flying packets and "cancel selection" all
-// share that state machine; rewriting it per page caused missing bank
-// backgrounds and ghost cards. Only the draw / click decisions are filtered.
-// ---------------------------------------------------------------------------
-
-GameButton* SeedChooserScreenHook::gNextPageButton = nullptr;
-int SeedChooserScreenHook::gNowSeedChooserScreenPage = 0;
+#include "SeedChooserPages.h"
+#include <cstddef>
 
 namespace
 {
-	constexpr int CHOOSER_SLOTS = 48;
-	constexpr int CHOSEN_SEED_BASE = 0xA4;      // mChosenSeeds offset
-	constexpr int CHOSEN_SEED_STATE = 0xC8;     // mChosenSeeds[i].mSeedState
-	constexpr int CHOSEN_SEED_EXTRA = 0x30;     // shift used for seed >= NUM_SEED_TYPES
-	constexpr int CHOSEN_SEED_OBJECT_END = 0xD40;
-	constexpr int CHOSEN_SEED_BYTES = 0x3C;
-	constexpr int VANILLA_CHOSEN_SEED_BYTES = 0xC6C;
-
-	// Recalculated in InitHooks, after every mod has registered its objects.
-	int gMaxSeedType = 0;
-
-	// Address of ChosenSeed[theScaledIndex] inside the chooser. The game's
-	// compiler passes the index already multiplied by sizeof(ChosenSeed)/4
-	// (0xF), which is why every site uses *4 here.
-	uintptr_t ChosenSeedAddress(uintptr_t theBase, int theScaledIndex, int theSeedType)
+	enum
 	{
-		uintptr_t aAddress = theBase + theScaledIndex * 4 + CHOSEN_SEED_BASE;
-		if (theSeedType >= NUM_SEED_TYPES)
-		{
-			aAddress += CHOSEN_SEED_EXTRA;
-		}
-		return aAddress;
+		SeedChooserScreen_NextPage = 200,
+		SeedChooserScreen_PrevPage
+	};
+
+	SeedChooserPages gPages;
+	GameButton* gNextPageButton = nullptr;
+	GameButton* gPrevPageButton = nullptr;
+	int gSeedCount = 0;
+
+	GameButton* MakePageButton(SeedChooserScreen* theScreen, int theId, int theY)
+	{
+		Sexy::Image* aImage = Sexy::IMAGE_ZEN_NEXTGARDEN;
+		GameButton* aButton = new GameButton(theId);
+		aButton->mApp = theScreen->mApp;
+		aButton->mParentWidget = theScreen;
+		aButton->mButtonImage = aImage;
+		aButton->mOverImage = aImage;
+		aButton->mDownImage = aImage;
+		aButton->Resize(465, theY, aImage->GetWidth(), aImage->GetHeight());
+		return aButton;
 	}
 
-	uintptr_t ChosenSeedStateAddress(uintptr_t theBase, int theScaledIndex, int theSeedType)
+	void CreatePages(SeedChooserScreen* theScreen)
 	{
-		uintptr_t aAddress = theBase + theScaledIndex * 4 + CHOSEN_SEED_STATE;
-		if (theSeedType >= NUM_SEED_TYPES)
-		{
-			aAddress += CHOSEN_SEED_EXTRA;
-		}
-		return aAddress;
-	}
-
-	bool IsCardShowInSeedPacket(int theSeedIndex)
-	{
-		if (theSeedIndex < NUM_SEED_TYPES)
-		{
-			return true;
-		}
-		if (theSeedIndex <= SEED_ZOMBIE_IMP)
-		{
-			return false; // enum gaps / zombie-only seeds
-		}
-
-		int aPlantCount = (int)gModManager->getINewPlants().size();
-		if (theSeedIndex < SEED_ZOMBIE_IMP + 1 + aPlantCount)
-		{
-			return gModManager->getINewPlants()[theSeedIndex - (SEED_ZOMBIE_IMP + 1)]->IsShowInSeedPacket();
-		}
-
-		int aSpecialIndex = theSeedIndex - (SEED_ZOMBIE_IMP + 1 + aPlantCount);
-		if (aSpecialIndex < 0 || aSpecialIndex >= (int)gModManager->getINewSpecialSeedCards().size())
-		{
-			return false;
-		}
-		return gModManager->getINewSpecialSeedCards()[aSpecialIndex]->IsShowInSeedPacket();
-	}
-
-	int GetShowInPacketNum()
-	{
-		int aCount = 0;
-		for (int i = 0; i < gMaxSeedType; i++)
-		{
-			if (IsCardShowInSeedPacket(i))
-			{
-				aCount++;
-			}
-		}
-		return aCount;
-	}
-
-	int GetCardTrueIndex(int theSeedIndex)
-	{
-		int aTrueIndex = -1;
-		for (int i = 0; i < gMaxSeedType; i++)
-		{
-			if (IsCardShowInSeedPacket(i))
-			{
-				aTrueIndex++;
-			}
-			if (i >= theSeedIndex)
-			{
-				break;
-			}
-		}
-		return aTrueIndex;
-	}
-
-	bool CardPageIsEqual(int theSeedIndex)
-	{
-		if (!IsCardShowInSeedPacket(theSeedIndex))
-		{
-			return false;
-		}
-		int aCardTrueIndex = GetCardTrueIndex(theSeedIndex);
-		// Imitater is drawn in the special button area, not in the 48 card slots.
-		int aSlotIndex = (aCardTrueIndex > SEED_IMITATER) ? aCardTrueIndex - 1 : aCardTrueIndex;
-		return aSlotIndex / CHOOSER_SLOTS == SeedChooserScreenHook::gNowSeedChooserScreenPage;
-	}
-
-	// -----------------------------------------------------------------------
-	// Page button
-	// -----------------------------------------------------------------------
-	void CreatePageButton(SeedChooserScreen* theScreen)
-	{
-		SeedChooserScreenHook::gNextPageButton = new GameButton(SeedChooserScreenHook::SeedChooserScreen_NextPage);
-		SeedChooserScreenHook::gNextPageButton->mButtonImage = Sexy::IMAGE_ZEN_NEXTGARDEN;
-		SeedChooserScreenHook::gNextPageButton->mOverImage = Sexy::IMAGE_ZEN_NEXTGARDEN;
-		SeedChooserScreenHook::gNextPageButton->mDownImage = Sexy::IMAGE_ZEN_NEXTGARDEN;
-		SeedChooserScreenHook::gNextPageButton->Resize(465, 450, Sexy::IMAGE_ZEN_NEXTGARDEN->GetWidth(),
-			Sexy::IMAGE_ZEN_NEXTGARDEN->GetHeight());
-		SeedChooserScreenHook::gNextPageButton->mParentWidget = theScreen;
-	}
-
-	void DestroyPageButton()
-	{
-		if (SeedChooserScreenHook::gNextPageButton != nullptr)
-		{
-			delete SeedChooserScreenHook::gNextPageButton;
-			SeedChooserScreenHook::gNextPageButton = nullptr;
-		}
-		SeedChooserScreenHook::gNowSeedChooserScreenPage = 0;
-	}
-
-	bool gSeedPageHandCursor = false;
-
-	void UpdatePageCursor()
-	{
-		LawnApp* aApp = ReadPtr(LawnApp*, 0x6A9EC0);
-		if (aApp == nullptr)
-		{
+		gPages.Refresh(gModManager->getINewPlants(), gModManager->getINewSpecialSeedCards());
+		if (gPages.GetPageCount() <= 1 || !Sexy::IMAGE_ZEN_NEXTGARDEN)
 			return;
-		}
-		if (SeedChooserScreenHook::gNextPageButton != nullptr &&
-			SeedChooserScreenHook::gNextPageButton->IsMouseOver())
+
+		gNextPageButton = MakePageButton(theScreen, SeedChooserScreen_NextPage, 450);
+		gPrevPageButton = MakePageButton(theScreen, SeedChooserScreen_PrevPage,
+			gNextPageButton->mY - gNextPageButton->mHeight - 6);
+	}
+
+	void DestroyPages()
+	{
+		delete gNextPageButton;
+		delete gPrevPageButton;
+		gNextPageButton = nullptr;
+		gPrevPageButton = nullptr;
+		gPages = {};
+	}
+
+	void UpdatePages(SeedChooserScreen* theScreen)
+	{
+		if (gNextPageButton)
 		{
-			aApp->SetCursor(Sexy::CURSOR_HAND);
-			gSeedPageHandCursor = true;
+			gNextPageButton->Update();
+			gPrevPageButton->Update();
 		}
-		else if (gSeedPageHandCursor)
-		{
-			aApp->SetCursor(Sexy::CURSOR_POINTER);
-			gSeedPageHandCursor = false;
-		}
-	}
 
-	void TurnPage()
-	{
-		LawnApp* aApp = ReadPtr(LawnApp*, 0x6A9EC0);
-		if (aApp != nullptr)
-		{
-			aApp->PlaySample(Sexy::SOUND_BUTTONCLICK);
-		}
-		int aPageCount = (int)std::ceil((float)GetShowInPacketNum() / (float)CHOOSER_SLOTS);
-		if (aPageCount <= 0)
-		{
-			aPageCount = 1;
-		}
-		SeedChooserScreenHook::gNowSeedChooserScreenPage =
-			(SeedChooserScreenHook::gNowSeedChooserScreenPage + 1) % aPageCount;
-	}
-
-	// -----------------------------------------------------------------------
-	// Loop widening. These sites originally compare the loop counter with
-	// 0x31 (49); the hook rebuilds the flags against gMaxSeedType.
-	// -----------------------------------------------------------------------
-	void __stdcall HandleTraverseCounterEbx(Register& reg)
-	{
-		reg.eflags = Asm_Cmp(reg.ebx, gMaxSeedType);
-	}
-
-	void __stdcall HandleTraverseCounterEsi(Register& reg)
-	{
-		reg.eflags = Asm_Cmp(reg.esi, gMaxSeedType);
-	}
-
-	// -----------------------------------------------------------------------
-	// ChosenSeed addressing / state comparison sites.
-	// Each handler documents the register roles of the original instruction(s).
-	// -----------------------------------------------------------------------
-	// 0x483DA7: seed type = ESI, scaled index = EDX, chooser = EBP -> EBX
-	void __stdcall HandleCtorChosenSeedToEbx(Register& reg)
-	{
-		reg.ebx = (int32_t)ChosenSeedAddress((uintptr_t)reg.ebp, reg.edx, reg.esi);
-	}
-
-	// 0x483E7A: seed type = ECX, scaled index = EDX, chooser = EBP -> ECX
-	void __stdcall HandleCtorChosenSeedToEcx(Register& reg)
-	{
-		reg.ecx = (int32_t)ChosenSeedAddress((uintptr_t)reg.ebp, reg.edx, reg.ecx);
-	}
-
-	// 0x4841C0: seed type = EBX, scaled index = ECX, chooser = EAX -> ESI
-	void __stdcall HandleChosenSeedToEsi(Register& reg)
-	{
-		reg.esi = (int32_t)ChosenSeedAddress((uintptr_t)reg.eax, reg.ecx, reg.ebx);
-	}
-
-	// 0x484882: seed type = ESI, chooser = EDX, scaled index = ECX.
-	// Compares mSeedState with 3 (SEED_IN_CHOOSER) and jumps to 0x484891.
-	void __stdcall HandleDrawStateCompare3(Register& reg)
-	{
-		uintptr_t aState = ChosenSeedStateAddress((uintptr_t)reg.edx, reg.ecx, reg.esi);
-		reg.eax = (int32_t)ChosenSeedAddress((uintptr_t)reg.edx, reg.ecx, reg.esi);
-		reg.eflags = Asm_Cmp(*(int*)aState, 3);
-		reg.eip = 0x00484891;
-	}
-
-	// 0x48499E: seed type = ESI, chooser = ECX, scaled index = EDX.
-	// Compares mSeedState with 2 (SEED_FLYING_TO_CHOOSER), EBX = ChosenSeed.
-	void __stdcall HandleDrawStateCompare2ToEbx(Register& reg)
-	{
-		uintptr_t aState = ChosenSeedStateAddress((uintptr_t)reg.ecx, reg.edx, reg.esi);
-		reg.ebx = (int32_t)ChosenSeedAddress((uintptr_t)reg.ecx, reg.edx, reg.esi);
-		reg.eflags = Asm_Cmp(*(int*)aState, 2);
-		reg.eax = *(int*)aState;
-		reg.eip = 0x004849AF;
-	}
-
-	// 0x484B31: seed type = EBX, chooser = ESI, scaled index = EDX.
-	// Compares mSeedState with 2, EAX = ChosenSeed, ECX = state.
-	void __stdcall HandleDrawStateCompare2ToEax(Register& reg)
-	{
-		uintptr_t aState = ChosenSeedStateAddress((uintptr_t)reg.esi, reg.edx, reg.ebx);
-		reg.eax = (int32_t)ChosenSeedAddress((uintptr_t)reg.esi, reg.edx, reg.ebx);
-		reg.eflags = Asm_Cmp(*(int*)aState, 2);
-		reg.ecx = *(int*)aState;
-		reg.eip = 0x00484B42;
-	}
-
-	// 0x4850C2: seed type = EAX, chooser = ESI, scaled index = ECX.
-	// Compares mSeedState with EDX, ECX = ChosenSeed.
-	void __stdcall HandleUpdateStateCompareEdx(Register& reg)
-	{
-		uintptr_t aState = ChosenSeedStateAddress((uintptr_t)reg.esi, reg.ecx, reg.eax);
-		reg.ecx = (int32_t)ChosenSeedAddress((uintptr_t)reg.esi, reg.ecx, reg.eax);
-		reg.eflags = Asm_Cmp(*(int*)aState, reg.edx);
-		reg.eip = 0x004850D0;
-	}
-
-	// 0x485231: seed type = EBX, chooser = EBP, scaled index = EAX -> ESI
-	void __stdcall HandleUpdateChosenSeedToEsi(Register& reg)
-	{
-		reg.esi = (int32_t)ChosenSeedAddress((uintptr_t)reg.ebp, reg.eax, reg.ebx);
-	}
-
-	// 0x485DCD: seed type = EBX, chooser = ESI, scaled index = ECX.
-	// Compares mSeedState with 4 (SEED_PACKET_HIDDEN), EAX = ChosenSeed.
-	void __stdcall HandleHitTestStateCompare4(Register& reg)
-	{
-		uintptr_t aState = ChosenSeedStateAddress((uintptr_t)reg.esi, reg.ecx, reg.ebx);
-		reg.eax = (int32_t)ChosenSeedAddress((uintptr_t)reg.esi, reg.ecx, reg.ebx);
-		reg.eflags = Asm_Cmp(*(int*)aState, 4);
-		reg.eip = 0x00485DDC;
-	}
-
-	// 0x485E51: seed type = EBX, chooser = ESI, scaled index = ECX.
-	// Compares mSeedState with 1 (SEED_IN_BANK), EAX = ChosenSeed.
-	void __stdcall HandleHitTestStateCompare1(Register& reg)
-	{
-		uintptr_t aState = ChosenSeedStateAddress((uintptr_t)reg.esi, reg.ecx, reg.ebx);
-		reg.eax = (int32_t)ChosenSeedAddress((uintptr_t)reg.esi, reg.ecx, reg.ebx);
-		reg.eflags = Asm_Cmp(*(int*)aState, 1);
-		reg.eip = 0x00485E60;
-	}
-
-	// 0x485ED6: chooser = ESI, scaled index = EDX, seed type = EAX.
-	// EAX = mSeedChooserAge, EBX = ChosenSeed.
-	void __stdcall HandleUpdateAgeAndChosenSeed(Register& reg)
-	{
-		int aSeedType = reg.eax;
-		reg.eax = *(int*)(reg.esi + 0xD1C);
-		reg.ebx = (int32_t)ChosenSeedAddress((uintptr_t)reg.esi, reg.edx, aSeedType);
-		reg.eip = 0x00485EE3;
-	}
-
-	// 0x486344: seed type = EDI, chooser = EBP, scaled index = EDX -> EAX
-	void __stdcall HandleClickedSeedToEax(Register& reg)
-	{
-		reg.eax = (int32_t)ChosenSeedAddress((uintptr_t)reg.ebp, reg.edx, reg.edi);
-	}
-
-	// 0x4867B3: when the extended block starts, move EDI by +0x30.
-	void __stdcall HandleExtensionBlockAdjust(Register& reg)
-	{
-		if (reg.ebx == gMaxSeedType - NUM_SEED_TYPES)
-		{
-			reg.edi += CHOSEN_SEED_EXTRA;
-		}
-	}
-
-	// 0x486C44: seed type = EBX, chooser = ESI, scaled index = EDX.
-	// Compares mSeedState with 1, EAX = ChosenSeed, ECX = state.
-	void __stdcall HandleMouseDownStateCompare1(Register& reg)
-	{
-		uintptr_t aState = ChosenSeedStateAddress((uintptr_t)reg.esi, reg.edx, reg.ebx);
-		reg.eax = (int32_t)ChosenSeedAddress((uintptr_t)reg.esi, reg.edx, reg.ebx);
-		reg.eflags = Asm_Cmp(*(int*)aState, 1);
-		reg.ecx = *(int*)aState;
-		reg.eip = 0x00486C55;
-	}
-
-	// -----------------------------------------------------------------------
-	// Seed position / draw / click filters
-	// -----------------------------------------------------------------------
-	void __stdcall HandleGetSeedPosition(Register& reg)
-	{
-		int aSeedIndex = reg.ecx;
-		if (aSeedIndex >= NUM_SEEDS_IN_CHOOSER && aSeedIndex <= NUM_SEED_TYPES)
-		{
-			reg.ecx = (aSeedIndex - 1) % (NUM_SEEDS_IN_CHOOSER - 1);
-		}
-		else if (aSeedIndex >= (SEED_ZOMBIE_IMP + 1))
-		{
-			reg.ecx = (aSeedIndex - 23) % (NUM_SEEDS_IN_CHOOSER - 1);
-		}
-		else
-		{
-			reg.ecx = aSeedIndex % (NUM_SEEDS_IN_CHOOSER - 1);
-		}
-	}
-
-	void __stdcall HandleDrawCardBackground(Register& reg)
-	{
-		int aSeedIndex = reg.esi;
-		if (!IsCardShowInSeedPacket(aSeedIndex) || !CardPageIsEqual(aSeedIndex))
-		{
-			reg.eip = 0x4848DD;
-		}
-	}
-
-	void __stdcall HandleDrawCard(Register& reg)
-	{
-		int aSeedIndex = reg.esi;
-		if (IsCardShowInSeedPacket(aSeedIndex))
-		{
-			if (reg.eax == 1)
-			{
-				reg.eip = 0x4849CF;
-				return;
-			}
-			if (!CardPageIsEqual(aSeedIndex))
-			{
-				reg.eip = 0x484AD8;
-			}
-		}
-		else
-		{
-			reg.eip = 0x484AD8;
-		}
-	}
-
-	void __stdcall HandleCardClick(Register& reg)
-	{
-		int aSeedIndex = reg.ebx;
-		if (!IsCardShowInSeedPacket(aSeedIndex))
-		{
-			reg.eip = 0x485DFD;
+		// Mod 可以动态隐藏卡片。等飞行动画结束再重排，保留已选卡片的坐标和状态。
+		if (theScreen->mSeedsInFlight)
 			return;
-		}
+		if (!gPages.Refresh(gModManager->getINewPlants(), gModManager->getINewSpecialSeedCards()))
+			return;
 
-		uintptr_t aState = ChosenSeedStateAddress((uintptr_t)reg.esi, reg.ecx, aSeedIndex);
-		if (*(int*)aState == 1)
+		ChosenSeed* aSeeds = (ChosenSeed*)(theScreen + 1);
+		for (int i = SeedChooserPages::FIRST_MOD_SEED; i < gSeedCount; i++)
 		{
-			return; // already in bank: let the vanilla cancel-selection path run
-		}
-		if (!CardPageIsEqual(aSeedIndex))
-		{
-			reg.eip = 0x485DFD;
+			ChosenSeed& aSeed = aSeeds[i - NUM_SEED_TYPES];
+			if (aSeed.mSeedState == SEED_IN_CHOOSER && gPages.GetSlot(i) >= 0)
+				theScreen->GetSeedPositionInChooser(i, aSeed.mX, aSeed.mY);
 		}
 	}
 
-	struct HookSite
+	void DrawPages(Sexy::Graphics* g)
 	{
-		DWORD mAddress;
-		void(__stdcall* mHandler)(Register&);
-		bool mWithoutOriginalCode;
-	};
+		if (!gNextPageButton)
+			return;
 
-	const HookSite kTraverseCardHooks[] =
-	{
-		{ 0x004852C2, HandleTraverseCounterEbx, false },
-		{ 0x00485E71, HandleTraverseCounterEbx, false },
-		{ 0x00484ADE, HandleTraverseCounterEsi, false },
-		{ 0x00484B80, HandleTraverseCounterEbx, false },
-		{ 0x00485E03, HandleTraverseCounterEbx, false },
-		{ 0x00483E03, HandleTraverseCounterEsi, false },
-	};
+		g->DrawImageMirror(Sexy::IMAGE_ZEN_NEXTGARDEN, gPrevPageButton->mX, gPrevPageButton->mY, true);
+		gNextPageButton->Draw(g);
 
-	const HookSite kChosenSeedHooks[] =
+		char aBuffer[64];
+		ModUiStrings::FormatPageOf(aBuffer, sizeof(aBuffer), gPages.GetPage(), gPages.GetPageCount());
+		std_string_PVZ aLabel(aBuffer);
+		TodDrawString(g, aLabel, 348, 110, Sexy::FONT_BRIANNETOD12, Sexy::Color(255, 222, 111), DS_ALIGN_CENTER);
+	}
+
+	int GetPageDirection()
 	{
-		{ 0x483DA7, HandleCtorChosenSeedToEbx, true },
-		{ 0x483E7A, HandleCtorChosenSeedToEcx, true },
-		{ 0x4841C0, HandleChosenSeedToEsi, true },
-		{ 0x484882, HandleDrawStateCompare3, true },
-		{ 0x48499E, HandleDrawStateCompare2ToEbx, true },
-		{ 0x484B31, HandleDrawStateCompare2ToEax, true },
-		{ 0x4850C2, HandleUpdateStateCompareEdx, true },
-		{ 0x485231, HandleUpdateChosenSeedToEsi, true },
-		{ 0x485DCD, HandleHitTestStateCompare4, true },
-		{ 0x485E51, HandleHitTestStateCompare1, true },
-		{ 0x485ED6, HandleUpdateAgeAndChosenSeed, true },
-		{ 0x486344, HandleClickedSeedToEax, true },
-		{ 0x4867B3, HandleExtensionBlockAdjust, false },
-		{ 0x486C44, HandleMouseDownStateCompare1, true },
-	};
+		if (gPrevPageButton && gPrevPageButton->IsMouseOver())
+			return -1;
+		if (gNextPageButton && gNextPageButton->IsMouseOver())
+			return 1;
+		return 0;
+	}
+
+	bool ClickPageButton(SeedChooserScreen* theScreen)
+	{
+		int aDirection = GetPageDirection();
+		if (!aDirection)
+			return false;
+
+		gPages.TurnPage(aDirection);
+		theScreen->mApp->PlaySample(Sexy::SOUND_BUTTONCLICK);
+		return true;
+	}
+
+	// 1051 在 mChosenSeeds 后还有 mApp 等成员，扩展数组放在整个对象之后。
+	constexpr int SEED_ARRAY_SIZE = sizeof(SeedChooserScreen::mChosenSeeds);
+	constexpr int SEED_STRIDE = sizeof(ChosenSeed) / sizeof(DWORD);
+	constexpr int SEED_ARRAY_GAP = sizeof(SeedChooserScreen) - offsetof(SeedChooserScreen, mChosenSeeds) - SEED_ARRAY_SIZE;
+	static_assert(sizeof(SeedChooserScreen) == 0xD40 && offsetof(SeedChooserScreen, mChosenSeeds) == 0xA4);
+	static_assert(sizeof(ChosenSeed) == 0x3C && offsetof(ChosenSeed, mSeedState) == 0x24);
+
+	// 原版按 DWORD 索引寻址。只跳过中间的成员，取地址和状态判断都交回原函数。
+	constexpr int AdjustSeedIndex(int theIndex)
+	{
+		if (theIndex >= NUM_SEED_TYPES * SEED_STRIDE)
+			theIndex += SEED_ARRAY_GAP / sizeof(DWORD);
+		return theIndex;
+	}
+
+	static_assert(AdjustSeedIndex((NUM_SEED_TYPES - 1) * SEED_STRIDE) == (NUM_SEED_TYPES - 1) * SEED_STRIDE);
+	static_assert(offsetof(SeedChooserScreen, mChosenSeeds) +
+		AdjustSeedIndex(NUM_SEED_TYPES * SEED_STRIDE) * sizeof(DWORD) == sizeof(SeedChooserScreen));
+
+	void ExpandChosenSeeds()
+	{
+		gSeedCount = SeedChooserPages::FIRST_MOD_SEED + (int)gModManager->getINewPlants().size() +
+			(int)gModManager->getINewSpecialSeedCards().size();
+		int aExtraSize = (gSeedCount - NUM_SEED_TYPES) * sizeof(ChosenSeed);
+		WriteMemoryType(0x44FDD9, (int)sizeof(SeedChooserScreen) + aExtraSize);
+		WriteMemoryType(0x48481B, gSeedCount);
+		WriteMemoryType(0x453B0C, gSeedCount);
+		WriteMemoryType(0x4867AF, gSeedCount);
+
+		HookBegin((LPVOID)0x483D82, [](Register& reg) {
+			SeedChooserScreen* aScreen = (SeedChooserScreen*)reg.ebp;
+			ZeroMemory(aScreen + 1, (gSeedCount - NUM_SEED_TYPES) * sizeof(ChosenSeed));
+		});
+
+		for (DWORD aSite : { 0x483DA7, 0x483E7A, 0x48499E, 0x484B31, 0x485ED6, 0x486344, 0x486C44 })
+			HookBegin((LPVOID)aSite, [](Register& reg) { reg.edx = AdjustSeedIndex(reg.edx); });
+		for (DWORD aSite : { 0x4841C0, 0x484882, 0x4850C2, 0x485DCD, 0x485E51 })
+			HookBegin((LPVOID)aSite, [](Register& reg) { reg.ecx = AdjustSeedIndex(reg.ecx); });
+		HookBegin((LPVOID)0x485231, [](Register& reg) { reg.eax = AdjustSeedIndex(reg.eax); });
+
+		// MouseDown 按指针顺序让飞行中的卡片落位，进入扩展数组时只跳一次。
+		HookBegin((LPVOID)0x4867B3, [](Register& reg) {
+			if (reg.ebx == gSeedCount - NUM_SEED_TYPES)
+				reg.edi += SEED_ARRAY_GAP;
+		});
+
+		for (DWORD aSite : { 0x4852C2, 0x485E71, 0x484B80, 0x485E03 })
+			HookBegin((LPVOID)aSite, [](Register& reg) { reg.eflags = Asm_Cmp(reg.ebx, gSeedCount); });
+		for (DWORD aSite : { 0x484ADE, 0x483E03 })
+			HookBegin((LPVOID)aSite, [](Register& reg) { reg.eflags = Asm_Cmp(reg.esi, gSeedCount); });
+	}
 }
 
 void SeedChooserScreenHook::InitHooks()
 {
-	// The maximum seed type is fixed once all mods registered their objects.
-	gMaxSeedType = (int)gModManager->getINewSpecialSeedCards().size() +
-		(int)gModManager->getINewPlants().size() + SEED_ZOMBIE_IMP + 1;
+	ExpandChosenSeeds();
 
-	// SeedChooserScreen ctor / dtor.
-	HookBegin((LPVOID)0x00483D16, [](Register& reg) {
-		CreatePageButton((SeedChooserScreen*)reg.ebp);
-		});
-	HookBegin((LPVOID)0x004845C3, [](Register& reg) {
-		DestroyPageButton();
-		});
+	HookBegin((LPVOID)0x483D16, [](Register& reg) { CreatePages((SeedChooserScreen*)reg.ebp); });
+	HookBegin((LPVOID)0x4845C3, [](Register&) { DestroyPages(); });
+	HookBegin((LPVOID)0x48531F, [](Register& reg) { UpdatePages((SeedChooserScreen*)reg.ebp); });
+	HookBegin((LPVOID)0x484BC9, [](Register& reg) { DrawPages((Sexy::Graphics*)reg.edi); });
+	HookBegin((LPVOID)0x485172, [](Register& reg) {
+		if (GetPageDirection())
+			reg.eip = 0x485181;
+	});
+	HookBegin((LPVOID)0x486A6B, [](Register& reg) {
+		if (ClickPageButton((SeedChooserScreen*)reg.esi))
+			reg.eip = 0x486A56;
+	});
 
-	// Draw / cursor / update / click for the hand drawn page button.
-	HookBegin((LPVOID)0x00484BC9, [](Register& reg) {
-		if (gNextPageButton != nullptr)
-		{
-			gNextPageButton->Draw((Sexy::Graphics*)reg.edi);
-		}
-		});
-	HookBegin((LPVOID)0x00485172, [](Register& reg) {
-		if (gNextPageButton != nullptr && gNextPageButton->IsMouseOver())
-		{
-			reg.eip = 0x00485181;
-		}
-		});
-	HookBegin((LPVOID)0x0048531F, [](Register& reg) {
-		if (gNextPageButton != nullptr)
-		{
-			gNextPageButton->Update();
-		}
-		UpdatePageCursor();
-		});
-	HookBegin((LPVOID)0x00486A6B, [](Register& reg) {
-		if (gNextPageButton != nullptr && gNextPageButton->IsMouseOver())
-		{
-			TurnPage();
-		}
-		});
-
-	// Extended chosen-seed array: loop bounds, object size and zeroing.
-	WriteMemoryType(0x48481B, gMaxSeedType);	// vanilla shadow-card count
-	WriteMemoryType(0x453B0C, gMaxSeedType);
-	WriteMemoryType(0x4867AF, gMaxSeedType);
-	WriteMemoryType(0x44FDD9, gMaxSeedType * CHOSEN_SEED_BYTES + 0xD4);
-
-	for (size_t i = 0; i < sizeof(kTraverseCardHooks) / sizeof(kTraverseCardHooks[0]); i++)
-	{
-		const HookSite& aHook = kTraverseCardHooks[i];
-		HookBegin((LPVOID)aHook.mAddress, aHook.mHandler);
-	}
-
-	HookBegin((LPVOID)0x483D82, [](Register& reg) {
-		int aBytes = gMaxSeedType * CHOSEN_SEED_BYTES - VANILLA_CHOSEN_SEED_BYTES;
-		if (aBytes > 0)
-		{
-			ZeroMemory((void*)(reg.ebp + CHOSEN_SEED_OBJECT_END), aBytes);
-		}
-		});
-
-	for (size_t i = 0; i < sizeof(kChosenSeedHooks) / sizeof(kChosenSeedHooks[0]); i++)
-	{
-		const HookSite& aHook = kChosenSeedHooks[i];
-		if (aHook.mWithoutOriginalCode)
-		{
-			HookBegin((LPVOID)aHook.mAddress, aHook.mHandler, OriginalCodeLocation_Without);
-		}
-		else
-		{
-			HookBegin((LPVOID)aHook.mAddress, aHook.mHandler);
-		}
-	}
-
-	HookBegin((LPVOID)0x484425, HandleGetSeedPosition);
-	HookBegin((LPVOID)0x00484844, HandleDrawCardBackground);
-	HookBegin((LPVOID)0x4849CA, HandleDrawCard);
-	HookBegin((LPVOID)0x485DDE, HandleCardClick);
+	// 沿用原版行距、选中底图、卡片绘制和命中检测，只提供页内位置及可见性。
+	HookBegin((LPVOID)0x484425, [](Register& reg) {
+		reg.ecx = gPages.GetPageSlot(reg.ecx);
+	});
+	HookBegin((LPVOID)0x484844, [](Register& reg) {
+		if (!gPages.IsOnPage(reg.esi))
+			reg.eip = 0x4848DD;
+	});
+	HookBegin((LPVOID)0x4849CA, [](Register& reg) {
+		if (!gPages.IsVisible(reg.esi, (ChosenSeedState)reg.eax))
+			reg.eip = 0x484AD8;
+	});
+	HookBegin((LPVOID)0x485DDE, [](Register& reg) {
+		ChosenSeed* aSeed = (ChosenSeed*)reg.eax;
+		if (!gPages.IsVisible(reg.ebx, aSeed->mSeedState))
+			reg.eip = 0x485DFD;
+	});
 }

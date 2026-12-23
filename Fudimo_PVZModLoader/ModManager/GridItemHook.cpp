@@ -13,11 +13,22 @@ static INewGridItem* GetNewGridItem(GridItem* theGridItem)
 	return aType >= (GRIDITEM_IZOMBIE_BRAIN + 1) ? gModManager->getNewGridItem(aType - (GRIDITEM_IZOMBIE_BRAIN + 1)) : nullptr;
 }
 
+void GridItem::GridItemInitialize(int theGridX, int theGridY, GridItemType theType)
+{
+	mGridItemType = theType;
+	mGridX = theGridX;
+	mGridY = theGridY;
+	mPosX = (float)mBoard->GridToPixelX(theGridX, theGridY);
+	mPosY = (float)mBoard->GridToPixelY(theGridX, theGridY);
+	mRenderOrder = Board::MakeRenderOrder(RENDER_LAYER_PLANT, theGridY, 800);
+	GridItemHook::Initialize(this);
+}
+
 void GridItemHook::Initialize(GridItem* aGridItem)
 {
 	if (aGridItem->mBoard != nullptr)
 	{
-		gModManager->getGridItemExtraClass().Clear(ExtraClassManager::GetObjectIndex(aGridItem->mBoard->mGridItems, aGridItem));
+		gModManager->getGridItemExtraClass().Clear(aGridItem->mBoard->mGridItems, aGridItem);
 	}
 	INewGridItem* aNewGridItem = GetNewGridItem(aGridItem);
 	if (aNewGridItem != nullptr)

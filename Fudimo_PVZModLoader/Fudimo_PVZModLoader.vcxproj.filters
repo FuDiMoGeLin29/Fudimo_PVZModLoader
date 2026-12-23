@@ -1013,7 +1013,19 @@
     <ClInclude Include="ModManager\ChallengeHook.h">
       <Filter>ModManager</Filter>
     </ClInclude>
+    <ClInclude Include="ModManager\ChallengeDefinitions.h">
+      <Filter>ModManager</Filter>
+    </ClInclude>
+    <ClInclude Include="ModManager\ChallengePageTabs.h">
+      <Filter>ModManager</Filter>
+    </ClInclude>
     <ClInclude Include="ModManager\MiniGameManager.h">
+      <Filter>ModManager</Filter>
+    </ClInclude>
+    <ClInclude Include="ModManager\MiniGameMapHooks.inl">
+      <Filter>ModManager</Filter>
+    </ClInclude>
+    <ClInclude Include="ModManager\MiniGameMap.h">
       <Filter>ModManager</Filter>
     </ClInclude>
     <ClInclude Include="ModManager\BoardTypeSave.h">
@@ -1104,6 +1116,9 @@
       <Filter>ModManager</Filter>
     </ClInclude>
     <ClInclude Include="ModManager\SeedCardHook.h">
+      <Filter>ModManager</Filter>
+    </ClInclude>
+    <ClInclude Include="ModManager\SeedChooserPages.h">
       <Filter>ModManager</Filter>
     </ClInclude>
     <ClInclude Include="ModManager\SeedChooserScreenHook.h">
@@ -1485,6 +1500,9 @@
       <Filter>ModInterface</Filter>
     </ClInclude>
     <ClInclude Include="ModInterface\INewMiniGame.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\IMiniGameMap.h">
       <Filter>ModInterface</Filter>
     </ClInclude>
     <ClInclude Include="ModInterface\INewLawnMower.h">

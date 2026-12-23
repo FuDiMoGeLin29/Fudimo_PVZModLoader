@@ -128,7 +128,7 @@ void ZombieHook::InitHooks()
 		}
 		if (aZombie->mBoard != nullptr)
 		{
-			gModManager->getZombieExtraClass().Clear(ExtraClassManager::GetObjectIndex(aZombie->mBoard->mZombies, aZombie));
+			gModManager->getZombieExtraClass().Clear(aZombie->mBoard->mZombies, aZombie);
 		}
 		INewZombie* aNewZombie = GetNewZombie(aZombie);
 		if (aNewZombie != nullptr)

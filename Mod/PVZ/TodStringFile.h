@@ -4,6 +4,7 @@
 #include "Rect.h"
 #include "Color.h"
 #include "Common.h"
+#include "TodCommon.h"
 
 namespace Sexy
 {
@@ -17,19 +18,16 @@ enum TodStringFormatFlag
 	TOD_FORMAT_HIDE_UNTIL_MAGNETSHROOM
 };
 
-//class TodStringListFormat
-//{
-//public:
-//	const SexyChar*			mFormatName;
-//	Sexy::Font**			mNewFont;
-//	Sexy::Color				mNewColor;
-//	int						mLineSpacingOffset;
-//	unsigned int			mFormatFlags;
-//
-//public:
-//	TodStringListFormat();
-//	TodStringListFormat(const SexyChar* theFormatName, Sexy::Font** theFont, const Sexy::Color& theColor, int theLineSpacingOffset, unsigned int theFormatFlags);
-//};
+class TodStringListFormat
+{
+public:
+	const SexyChar*		mFormatName;			//+0x00
+	Sexy::Font**		mNewFont;				//+0x04
+	Sexy::Color			mNewColor;				//+0x08
+	int					mLineSpacingOffset;		//+0x18
+	unsigned int		mFormatFlags;			//+0x1C
+};
+
 //extern int gTodStringFormatCount;				//[0x69DE4C]
 //extern TodStringListFormat* gTodStringFormats;	//[0x69DA34]
 //extern TodStringListFormat gTodDefaultStringFormats[2];  //0x6A5190

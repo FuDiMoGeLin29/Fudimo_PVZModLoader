@@ -14,6 +14,8 @@
 constexpr int VTABLE_WITH_REANIMATION_DRAW_CALLBACKS = 1;
 constexpr int VTABLE_WITH_REANIMATION_EVENT_DRAW_CALLBACKS = 1;
 static std::vector<ObjectTypeRange> gReanimationTypes;
+static ReanimationSave::MissingTracks gMissingAnimations;
+static ReanimationSave::PendingReads gPendingAnimationReads;
 static bool gTypeLoadFailed = false;
 static_assert(sizeof(ReanimatorDefinition) == 0x10 && offsetof(Reanimation, mDefinition) == 0xC);
 static_assert(offsetof(SaveGameContext, mFailed) == 0x20);
@@ -32,7 +34,7 @@ static void LoadReanimationDefinition(int theType)
 
 static void ShowTypeLoadError(LawnApp* theApp)
 {
-	MessageBoxA(nullptr, "无法恢复场地存档，请检查新增类型和 Mod 版本。原存档已保留。", "Fudimo", MB_ICONWARNING);
+	if (!HasWarning::Cancelled()) MessageBoxA(nullptr, "无法恢复场地存档，请检查新增类型和 Mod 版本。原存档已保留。", "Fudimo", MB_ICONWARNING);
 	uintptr_t func = 0x44F8E0;
 	_asm
 	{
@@ -47,7 +49,7 @@ void ReanimationHook::InitHooks()
 		Reanimation* aReanim = (Reanimation*)reg.ebp;
 		if (aReanim->mReanimationHolder != nullptr)
 		{
-			gModManager->getReanimationExtraClass().Clear(ExtraClassManager::GetObjectIndex(aReanim->mReanimationHolder->mReanimations, aReanim));
+			gModManager->getReanimationExtraClass().Clear(aReanim->mReanimationHolder->mReanimations, aReanim);
 		}
 		auto& aINewReanims = gModManager->getINewReanimations();
 		auto& aIReanimEvents = gModManager->getIReanimationEvents();
@@ -161,6 +163,7 @@ void ReanimationHook::InitHooks()
 		Board* aBoard = (Board*)reg.ebp;
 		SaveGameContext* aSave = (SaveGameContext*)reg.ebx;
 		gTypeLoadFailed = false;
+		gPendingAnimationReads.clear();
 		if (!BoardTypeSave::SyncTypes(aSave, aBoard))
 		{
 			aSave->mFailed = true;
@@ -171,7 +174,7 @@ void ReanimationHook::InitHooks()
 		MiniGameManager::SyncGame(aSave, aBoard);
 		auto& aAnimations = aBoard->mApp->mEffectSystem->mReanimationHolder->mReanimations;
 		if (aSave->mFailed || !ReanimationSave::SyncTypes(aSave, aAnimations, gReanimationParamArray,
-			*(ReanimatorDefinition**)0x6A9EE8, LoadReanimationDefinition, gReanimationTypes))
+			*(ReanimatorDefinition**)0x6A9EE8, LoadReanimationDefinition, gReanimationTypes, &gMissingAnimations))
 		{
 			aSave->mFailed = true;
 			gTypeLoadFailed = aSave->mReading;
@@ -195,6 +198,7 @@ void ReanimationHook::InitHooks()
 			ShowTypeLoadError(aApp);
 			reg.eip = 0x44F5DE;
 		}
+		HasWarning::Reset();
 		});
 	//原版 LawnSaveGame 没有检查 SyncBoard 的失败标记，不能把失败的缓冲区写回磁盘。
 	InstallSaveHook((LPVOID)0x48213F, [](Register& reg) {
@@ -211,21 +215,30 @@ void ReanimationHook::InitHooks()
 		Board* aBoard = (Board*)reg.ebp;
 		SaveGameContext* aSaveGame = (SaveGameContext*)reg.ebx;
 		auto& aReanimations = aBoard->mApp->mEffectSystem->mReanimationHolder->mReanimations;
+		if (aSaveGame->mReading) ReanimationSave::MarkRemoved(aReanimations, gMissingAnimations);
 		SyncBoardObjectTypes(aSaveGame, aBoard, aReanimations, &Reanimation::mReanimationType,
 			&ModInformation::mNewReanimationStartType, &ModInformation::mNewReanimationCount, NUM_REANIMS, &gReanimationTypes);
 		SyncObjectExtraClassData<Reanimation>(aSaveGame, &aReanimations,
-			gModManager->getReanimationExtraClass(), gModManager->getReanimationSaves(), ObjectSaveFormat::Original);
+			gModManager->getReanimationExtraClass(), gModManager->getReanimationSaves(), ObjectSaveFormat::Original,
+			&gPendingAnimationReads);
 		});
-	InstallSaveHook((LPVOID)0x4814F1, [](Register& reg) {
-		if ((unsigned int)reg.esi >= NUM_REANIMS)
-		{
-			int aType = GetNewObjectType(gReanimationTypes, reg.esi);
-			if (aType < 0)
-			{
-				((SaveGameContext*)reg.edi)->mFailed = true;
-				aType = 0;
-			}
-			reg.esi = aType;
-		}
+	// 1051 SyncReanimation 调用 SyncReanimationDef 的位置。写档仍由原版负责。
+	InstallSaveHook((LPVOID)0x481902, [](Register& reg) {
+		auto* aSave = (SaveGameContext*)reg.ebx;
+		if (!aSave->mReading) return;
+		auto* aItem = (DataArray<Reanimation>::DataArrayItem*)reg.ebp;
+		ReanimationSave::ReadDefinition(aSave, &aItem->mItem,
+			*(ReanimatorDefinition**)0x6A9EE8, gReanimationParamArraySize, LoadReanimationDefinition, gReanimationTypes, gMissingAnimations, aItem->mID);
+		reg.eip = 0x481907;
+		});
+	// 读档尾部：所有动画、轨道和覆盖贴图已恢复，并且原版已经检查存档结束标记。
+	InstallSaveHook((LPVOID)0x481C95, [](Register& reg) {
+		auto* aSave = (SaveGameContext*)reg.ebx;
+		if (!aSave->mReading) return;
+		auto* aBoard = (Board*)reg.ebp;
+		auto& aAnimations = aBoard->mApp->mEffectSystem->mReanimationHolder->mReanimations;
+		if (HasWarning::Cancelled()) aSave->mFailed = true;
+		ReanimationSave::FinishRead(aSave, aAnimations, gPendingAnimationReads);
+		if (aSave->mFailed) gTypeLoadFailed = true;
 		});
 }

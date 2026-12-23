@@ -1,5 +1,6 @@
 // Win32 offline test. Only the callbacks run. No game functions are called.
 #include "ModManager/ExtraClassManager.cpp"
+#include "ModManager/FudimoIExtraClass.cpp"
 #include "ModManager/ExtraClassSyncFuncs.h"
 #include "ModManager/ModLoaderLogger.h"
 #include <cstdio>
@@ -14,7 +15,14 @@
 		}                                                                                                         \
 	} while (0)
 ModManager* gModManager;
-bool gHasWarning = true;
+void AttachmentDie(AttachmentID& id) { id = ATTACHMENTID_NULL; }
+static int cleanupPrompts = 0;
+static bool acceptCleanup = false;
+bool HasWarning::AskCleanup()
+{
+	++cleanupPrompts;
+	return acceptCleanup;
+}
 ModLoaderLogger::ModLoaderLogger()
 {
 }
@@ -131,13 +139,31 @@ std::vector<INewCoin*>& ModManager::getINewCoins() { return mNewCoins; }
 std::vector<INewLawnMower*>& ModManager::getINewLawnMowers() { return mNewLawnMowers; }
 #include "ModManager/BoardTypeSave.cpp"
 #include "ModManager/ModResourceManager.cpp"
+#include "ModManager/ChallengeDefinitions.h"
+#include "ModManager/GameCalls.h"
+namespace TestGameCalls
+{
+	void KillChallengeScreen(LawnApp* app) { app->mChallengeScreen = nullptr; }
+	void PreNewGame(LawnApp* app, GameMode mode, bool load)
+	{
+		CHECK(!app->mChallengeScreen && load);
+		app->mGameMode = mode;
+	}
+}
+#define GameCalls TestGameCalls
 #include "ModManager/MiniGameManager.cpp"
+#undef GameCalls
 #include "ModManager/ReanimationSave.h"
+static std::vector<Sexy::GraphicsState> graphicsStack;
 void Sexy::Graphics::PushState()
 {
+	graphicsStack.push_back(*this);
 }
 void Sexy::Graphics::PopState()
 {
+	CHECK(!graphicsStack.empty());
+	static_cast<GraphicsState&>(*this) = graphicsStack.back();
+	graphicsStack.pop_back();
 }
 void Sexy::Graphics::DrawImage(Image*, int, int)
 {
@@ -166,6 +192,20 @@ void Board::ZombiesWon(Zombie* theZombie)
 {
 	CHECK(!theZombie);
 	losses++;
+}
+static float mapRoll = 0;
+static GridItem* mapRake = nullptr;
+static Plant* mapSleepingPlant = nullptr;
+void Board::GetPlantsOnLawn(int x, int y, PlantsOnLawn* plants)
+{
+	if (mapSleepingPlant && mapSleepingPlant->mPlantCol == x && mapSleepingPlant->mRow == y)
+		plants->mNormalPlant = mapSleepingPlant;
+}
+float Sexy::Rand(float range) { return range * mapRoll; }
+GridItem* Board::GetRake() { return mapRake; }
+bool Board::RowCanHaveZombieType(int row, ZombieType)
+{
+	return row >= 0;
 }
 bool Board::HasConveyorBeltSeedBank()
 {
@@ -236,9 +276,95 @@ template<typename T>
 static T& MakeItem(DataArray<T>& array)
 {
 	array.mBlock = (typename DataArray<T>::DataArrayItem*)calloc(1, sizeof(*array.mBlock));
-	array.mMaxSize = array.mMaxUsedCount = 1;
+	array.mSize = array.mFreeListHead = array.mMaxSize = array.mMaxUsedCount = 1;
 	array.mBlock->mID = DATA_ARRAY_KEY_FIRST << DATA_ARRAY_KEY_SHIFT;
 	return array.mBlock->mItem;
+}
+
+ModInformation* ModManager::getCurrentMod(LPVOID)
+{
+	return getModInformation("ExampleMod");
+}
+bool ModManager::IsInitializing()
+{
+	return false;
+}
+bool ModManager::IsMainThread()
+{
+	return true;
+}
+
+// KillBoard schedules deferred deletion. The next Board can be ready before
+// the old destructor runs. Exercise the real allocation and release callbacks.
+static void TestProjectileExtraClass(ModManager& mgr)
+{
+	const char* id = "ExampleMod";
+	auto& extra = mgr.getProjectileExtraClass();
+	mgr.getMods().emplace_back().mModId = id;
+	extra.RegisterExtraClass(id, sizeof(float));
+	ExtraClassManager::Init();
+
+	auto createBoard = []() {
+		auto board = (Board*)calloc(1, sizeof(Board));
+		auto& pea = MakeItem(board->mProjectiles);
+		pea.mBoard = board;
+		pea.mProjectileType = PROJECTILE_PEA;
+		Register reg = {};
+		reg.ebp = (uintptr_t)board;
+		registered.at(0x407D40)(reg);
+		return board;
+	};
+	auto destroyBoard = [](Board* board) {
+		free(board->mProjectiles.mBlock);
+		board->mProjectiles.mBlock = nullptr;
+		Register reg = {};
+		reg.ebp = (uintptr_t)board;
+		registered.at(0x4087FA)(reg);
+		free(board);
+	};
+	FudimoIExtraClass api;
+	auto getAngle = [&](Board* board) {
+		auto* pea = &board->mProjectiles.mBlock->mItem;
+		return (float*)api.getProjectileExtraClassPointer(pea);
+	};
+
+	auto oldBoard = createBoard();
+	CHECK(getAngle(oldBoard) != nullptr);
+	CHECK(!oldBoard->mProjectiles.CanAlloc());
+	// A full pool can allocate again only if a real free-list slot exists.
+	DataArray<int> slots;
+	CHECK(!slots.CanAlloc());
+	slots.mBlock = new DataArray<int>::DataArrayItem[1]();
+	slots.mMaxSize = 1;
+	CHECK(slots.CanAlloc());
+	int* first = slots.DataArrayAlloc();
+	CHECK(!slots.CanAlloc());
+	slots.DataArrayFree(first);
+	CHECK(slots.CanAlloc() && slots.DataArrayAlloc() == first);
+	CHECK(!slots.CanAlloc());
+	*getAngle(oldBoard) = 2.0f;
+	auto board = createBoard();
+	CHECK(getAngle(board) != nullptr && *getAngle(board) == 0.0f);
+	CHECK(getAngle(oldBoard) == nullptr);
+	*getAngle(board) = 0.1f;
+	auto* oldPea = &oldBoard->mProjectiles.mBlock->mItem;
+	extra.Clear(oldBoard->mProjectiles, oldPea);
+	float changed = 1.0f;
+	api.setProjectileExtraClassData(oldPea, &changed, sizeof(changed), id);
+	CHECK(api.getProjectileExtraClassPointer(oldPea, id) == nullptr);
+	destroyBoard(oldBoard);
+	CHECK(getAngle(board) != nullptr && *getAngle(board) == 0.1f);
+	auto& item = *board->mProjectiles.mBlock;
+	item.mID = 0;
+	CHECK(getAngle(board) == nullptr);
+	item.mID = 2 << DATA_ARRAY_KEY_SHIFT;
+	extra.Clear(board->mProjectiles, &item.mItem);
+	CHECK(getAngle(board) != nullptr && *getAngle(board) == 0.0f);
+	destroyBoard(board);
+	CHECK(extra.getPointer(0, id) == nullptr);
+	extra.setSize(id, 0);
+	mgr.getMods().pop_back();
+	puts("PASS: pea extra data, deferred Board destruction, stale access, slot reuse and release");
 }
 
 static void TestBoardTypes(ModManager& mgr)
@@ -317,9 +443,9 @@ static void TestBoardTypes(ModManager& mgr)
 	auto objects = [&](SaveGameContext& save) {
 		SyncBoardObjectTypes(&save, b, b->mZombies, &Zombie::mZombieType, &ModInformation::mNewZombieStartType,
 			&ModInformation::mNewZombieCount, NUM_ZOMBIE_TYPES);
-		SyncBoardObjectTypes(&save, b, b->mPlants, &Plant::mSeedType, &ModInformation::mNewPlantStartType,
+		SyncBoardObjectTypes(&save, nullptr, b->mPlants, &Plant::mSeedType, &ModInformation::mNewPlantStartType,
 			&ModInformation::mNewPlantCount, seed);
-		SyncBoardObjectTypes(&save, b, b->mProjectiles, &Projectile::mProjectileType, &ModInformation::mNewProjectileStartType,
+		SyncBoardObjectTypes(&save, nullptr, b->mProjectiles, &Projectile::mProjectileType, &ModInformation::mNewProjectileStartType,
 			&ModInformation::mNewProjectileCount, NUM_PROJECTILES);
 		SyncBoardObjectTypes(&save, b, b->mCoins, &Coin::mType, &ModInformation::mNewCoinStartType,
 			&ModInformation::mNewCoinCount, drop);
@@ -386,6 +512,34 @@ static void TestBoardTypes(ModManager& mgr)
 	CHECK(bank->mSeedPackets[0].mPacketType == seed + 3 && bank->mSeedPackets[0].mImitaterType == seed + 2);
 	CHECK(bank->mSeedPackets[0].mSlotMachiningNextSeed == SEED_SUNFLOWER);
 	CHECK(cursor->mType == seed + 2 && cursor->mImitaterType == seed && c->mLastConveyorSeedType == seed + 3);
+	// Save a second time after reordering, then unload the entire owner.
+	bytes.clear();
+	b->mZombiesInWave[0][1] = ZOMBIE_NORMAL;
+	b->mZombiesInWave[0][2] = ZOMBIE_INVALID;
+	CHECK(BoardTypeSave::SyncTypes(&save, b));
+	objects(save);
+	CHECK(!save.mFailed);
+	auto originalBytes = bytes;
+	mgr.getMods().clear();
+	HasWarning::Reset();
+	cleanupPrompts = 0;
+	acceptCleanup = false;
+	read = Reader();
+	CHECK(!BoardTypeSave::SyncTypes(&read, b) && HasWarning::Cancelled());
+	CHECK(cleanupPrompts == 1 && bytes == originalBytes && b->mPlants.mSize == 1);
+	HasWarning::Reset();
+	acceptCleanup = true;
+	read = Reader();
+	CHECK(BoardTypeSave::SyncTypes(&read, b));
+	objects(read);
+	CHECK(!read.mFailed && read.mBuffer.mReadBitPos == read.mBuffer.mDataBitSize);
+	CHECK(cleanupPrompts == 2 && bytes == originalBytes);
+	CHECK(!b->mPlants.mSize && !b->mProjectiles.mSize && !b->mZombies.mSize);
+	CHECK(!b->mLawnMowers.mSize && !b->mCoins.mSize && !b->mGridItems.mSize);
+	CHECK(b->mZombiesInWave[0][0] == ZOMBIE_NORMAL && b->mZombiesInWave[0][1] == ZOMBIE_INVALID);
+	CHECK(bank->mSeedPackets[0].mPacketType == SEED_NONE && cursor->mType == SEED_NONE);
+	HasWarning::Reset();
+	puts("PASS: missing Mod cancel/accept, six object pools, cards, cursor and wave compaction");
 	bytes.clear();
 	int oldHeader = 0x564C;
 	save.SyncInt(oldHeader);
@@ -414,6 +568,35 @@ static void TestBoardTypes(ModManager& mgr)
 	puts("PASS: seven types reordered, 100 boundary, waves, secondary references, missing and duplicate keys");
 }
 
+#include "ModManager/NewImageSaveHook.cpp"
+Sexy::Color::Color() : mRed(0), mGreen(0), mBlue(0), mAlpha(0) {}
+int* res_map_int_int::op_find(int&) { CHECK(false); return nullptr; }
+static ChallengeDefinition testChallengeTable[NUM_CHALLENGE_MODES] = {};
+static ChallengeDefinition* testDefs = testChallengeTable;
+ChallengeDefinition* const& gChallengeDefs = testDefs;
+std::vector<NewImage>& ModManager::getNewImages()
+{
+	return mNewImages;
+}
+
+struct AnimationReader : IObjectSave<Reanimation>
+{
+	int calls = 0;
+	ReanimatorDefinition* expected = nullptr;
+	void SavingData(uint8_t*& data, int& size, Reanimation*, IExtraClass*) override
+	{
+		size = 1;
+		data = new uint8_t[1]{ 42 };
+	}
+	void SavingDataFree(uint8_t* data) override { delete[] data; }
+	void ReadingData(uint8_t* data, int size, Reanimation* animation, IExtraClass*) override
+	{
+		CHECK(size == 1 && data[0] == 42 && animation->mDefinition == expected);
+		CHECK(animation->mTrackInstances && animation->mFrameStart == 3);
+		calls++;
+	}
+};
+
 struct Animation : INewReanimation
 {
 	const char* id;
@@ -439,21 +622,24 @@ static void TestAnimations(ModManager& mgr)
 	ReanimationParams params[first + 3] = {};
 	params[first + 2].mReanimFileName = "reanim/test.reanim";
 	ReanimatorDefinition defs[first + 3] = {};
+	ReanimatorTrackInstance trackInstances[5] = {};
 	defs[first].mTrackCount = 3;
 	defs[first + 1].mTrackCount = 4;
 	defs[first + 2].mTrackCount = 5;
 	DataArray<Reanimation> array = {};
 	array.mBlock = (DataArray<Reanimation>::DataArrayItem*)calloc(3, sizeof(*array.mBlock));
-	array.mMaxSize = array.mMaxUsedCount = 3;
+	array.mSize = array.mFreeListHead = array.mMaxSize = array.mMaxUsedCount = 3;
 	for (int i = 0; i < 3; i++)
 	{
 		array.mBlock[i].mID = DATA_ARRAY_KEY_FIRST << DATA_ARRAY_KEY_SHIFT | i;
 		array.mBlock[i].mItem.mReanimationType = (ReanimationType)(first + i);
 		array.mBlock[i].mItem.mDefinition = defs + first + i;
+		array.mBlock[i].mItem.mTrackInstances = trackInstances;
 	}
 	std::vector<ObjectTypeRange> types;
+	ReanimationSave::MissingTracks missing;
 	auto sync = [&](SaveGameContext& save) {
-		return ReanimationSave::SyncTypes(&save, array, params, defs, [](int) {}, types);
+		return ReanimationSave::SyncTypes(&save, array, params, defs, [](int) {}, types, &missing);
 	};
 	auto syncObjects = [&](SaveGameContext& save) {
 		SyncBoardObjectTypes(&save, nullptr, array, &Reanimation::mReanimationType,
@@ -488,6 +674,113 @@ static void TestAnimations(ModManager& mgr)
 	defs[first + 2].mTrackCount++;
 	CHECK(!sync(read));
 	defs[first + 2].mTrackCount--;
+	auto savedTypes = bytes;
+	read = Reader();
+	CHECK(sync(read));
+	ReanimatorTrack tracks[5] = {};
+	for (int i = first; i < first + 3; i++) defs[i].mTracks = tracks;
+	auto& slot = array.mBlock[0];
+	auto& instance = slot.mItem;
+	instance.mFrameStart = 3;
+	AnimationReader callback;
+	callback.expected = defs + first + 1;
+	std::map<std::string, std::vector<IObjectSave<Reanimation>*>> handlers = {{"A", { &callback }}};
+	ReanimationSave::PendingReads pending;
+	auto syncExtra = [&](SaveGameContext& ctx) {
+		SyncObjectExtraClassData(&ctx, &array, mgr.getReanimationExtraClass(), handlers,
+			ObjectSaveFormat::Original, &pending);
+	};
+	bytes.clear();
+	syncExtra(save);
+	int oldDef = first + 1; // Different from the animation's own type.
+	save.SyncInt(oldDef);
+	instance.mDefinition = (ReanimatorDefinition*)1;
+	instance.mTrackInstances = (ReanimatorTrackInstance*)1;
+	read = Reader();
+	syncExtra(read);
+	CHECK(!read.mFailed && !callback.calls && pending.size() == 3);
+	ReanimationSave::ReadDefinition(&read, &instance, defs, first + 3, [](int) {}, types, missing, slot.mID);
+	CHECK(!read.mFailed && instance.mDefinition == callback.expected && instance.mReanimationType == first + 2);
+	CHECK(!instance.mTrackInstances && instance.mFrameStart == 3);
+	instance.mTrackInstances = trackInstances;
+	array.mBlock[1].mID += 1 << DATA_ARRAY_KEY_SHIFT;
+	array.mBlock[2].mID += 1 << DATA_ARRAY_KEY_SHIFT;
+	ReanimationSave::FinishRead(&read, array, pending);
+	CHECK(callback.calls == 1 && pending.empty());
+	bytes = savedTypes;
+	// B was uninstalled. Its previously used type is now A's type.
+	mods.resize(1);
+	mods[0].mNewReanimationStartType = first;
+	animations = { &b, &a };
+	defs[first].mTrackCount = 4;
+	defs[first + 1].mTrackCount = 3;
+	acceptCleanup = false;
+	cleanupPrompts = 0;
+	HasWarning::Reset();
+	read = Reader();
+	CHECK(!sync(read) && HasWarning::Cancelled() && cleanupPrompts == 1);
+	acceptCleanup = true;
+	HasWarning::Reset();
+	read = Reader();
+	CHECK(sync(read) && missing.at(first + 2) == 5);
+	for (int i = 0; i < 3; i++) array.mBlock[i].mItem.mReanimationType = (ReanimationType)(first + i);
+	ReanimationSave::MarkRemoved(array, missing);
+	syncObjects(read);
+	CHECK(!read.mFailed && array.mBlock[0].mItem.mReanimationType == first + 1);
+	bytes.clear();
+	int removed = first + 2;
+	save.SyncInt(removed);
+	save.SyncBytes(trackInstances, sizeof(trackInstances));
+	Sexy::Image* imgA = (Sexy::Image*)11;
+	Sexy::Image* imgB = (Sexy::Image*)12;
+	Sexy::Image* restored = nullptr;
+	std::vector<NewImage> images = {{false, "B", "same", &imgB}, {false, "A", "same", &imgA}};
+	auto writeImage = [&](int imageId) {
+		CHECK(!SyncModImage(&save, restored, images));
+		save.SyncInt(imageId);
+	};
+	for (int id : {626, 627, 3, 628, 626}) writeImage(id);
+	int retained = first;
+	save.SyncInt(retained);
+	writeImage(628);
+	writeImage(627);
+	mgr.getNewImages() = {images[1]};
+	read = Reader();
+	auto& gone = array.mBlock[2];
+	ReanimationSave::ReadDefinition(&read, &gone.mItem, defs, first + 2, [](int) {}, types, missing, gone.mID);
+	CHECK(!read.mFailed && gone.mItem.mDead && !gone.mItem.mTrackInstances);
+	ReanimationSave::ReadDefinition(&read, &instance, defs, first + 2, [](int) {}, types, missing, slot.mID);
+	CHECK(!read.mFailed && instance.mDefinition == defs + first + 1);
+	CHECK(SyncModImage(&read, restored, mgr.getNewImages()) && restored == imgA);
+	CHECK(SyncModImage(&read, restored, mgr.getNewImages()) && !restored);
+	CHECK(!read.mFailed && read.mBuffer.mReadBitPos == read.mBuffer.mDataBitSize && cleanupPrompts == 2);
+	ReanimationSave::FinishRead(&read, array, pending);
+	CHECK(array.mSize == 2 && !(gone.mID >> 16) && array.mFreeListHead == 2);
+	CHECK(array.CanAlloc() && !HasWarning::Cancelled());
+	// A malformed image table must not resolve an ID left over from a previous track.
+	bytes.clear();
+	int invalid = -1;
+	save.SyncInt(invalid);
+	read = Reader();
+	CHECK(SyncModImage(&read, restored, mgr.getNewImages()) && read.mFailed && !restored);
+	bytes.clear();
+	save.SyncInt(removed);
+	int trackSize = sizeof(trackInstances);
+	save.SyncInt(trackSize);
+	bytes.resize(11);
+	read = Reader();
+	ReanimationSave::ReadDefinition(&read, &instance, defs, first + 2, [](int) {}, types, missing, slot.mID);
+	CHECK(read.mFailed && !instance.mTrackInstances);
+	mgr.getNewImages().clear();
+	HasWarning::Reset();
+	puts("PASS: actual definition rebind, deferred callbacks, unloaded animations, track and image alignment");
+	bytes = savedTypes;
+	animations = { &c, &b, &a };
+	mods.resize(2);
+	mods[0].mNewReanimationStartType = first + 1;
+	mods[1].mModId = "B";
+	mods[1].mNewReanimationStartType = first;
+	mods[1].mNewReanimationCount = 1;
 	// A legacy save has no stable identifiers. Keep the relative index and do not eat the next field.
 	bytes.erase(bytes.begin(), bytes.begin() + header);
 	read = Reader();
@@ -578,10 +871,13 @@ struct Game : INewMiniGame, IMiniGameSave
 		return x < 3;
 	}
 };
+#include "MiniGameMapTests.inl"
+
 int main()
 {
 	ModManager mgr;
 	gModManager = &mgr;
+	TestProjectileExtraClass(mgr);
 	TestAnimations(mgr);
 	TestBoardTypes(mgr);
 	mgr.getINewZombies().resize(100);
@@ -623,7 +919,7 @@ int main()
 	auto bank = (SeedBank*)calloc(1, sizeof(SeedBank));
 	b->mApp = app;
 	app->mBoard = b;
-	app->mGameMode = (GameMode)game.mTemplateMode;
+	app->mGameMode = GAMEMODE_CHALLENGE_WAR_AND_PEAS;
 	app->mGameScene = SCENE_PLAYING;
 	b->mChallenge = c;
 	c->mBoard = b;
@@ -637,9 +933,78 @@ int main()
 		registered.at(a)(r);
 	};
 	CHECK(MiniGameManager::GetCurrentMiniGame(b) == -1);
-	gPending = &game;
+	ChallengeDefinition vanilla[NUM_CHALLENGE_MODES] = {};
+	vanilla[15].mChallengeName = "War and Peas";
+	ChallengeDefinitions defs;
+	defs.Build(vanilla, ModResourceManager::GetMiniGames());
+	auto table = defs.GetDefinitions();
+	CHECK(!strcmp(table[15].mChallengeName, "War and Peas"));
+	CHECK(defs.GetModPageCount() == 8);
+	CHECK(!ModResourceManager::GetMiniGame(NUM_GAME_MODES - 1));
+	CHECK(!ModResourceManager::GetMiniGame(NUM_GAME_MODES + 151));
+	for (int i = 0; i < 151; ++i)
+	{
+		auto mode = NUM_GAME_MODES + i;
+		auto info = ModResourceManager::GetMiniGame(mode);
+		CHECK(info && info->mGameMode == mode && table[mode - 1].mChallengeMode == mode);
+		CHECK(info->mName == table[mode - 1].mChallengeName);
+		CHECK(defs.GetEntryIndex(i / 20, i % 20) == i);
+	}
+	auto placements = ModResourceManager::GetMiniGames();
+	placements[0].mPage = 9;
+	placements[0].mRow = 3;
+	placements[0].mCol = 4;
+	placements[1].mPage = 9;
+	placements[1].mRow = 3;
+	placements[1].mCol = 4;
+	ChallengeDefinitions positioned;
+	positioned.Build(vanilla, placements);
+	CHECK(positioned.GetModPageCount() == 10 && positioned.GetEntryIndex(9, 19) == 0);
+	CHECK(positioned.GetEntryIndex(9, 0) == 1 && positioned.GetEntryIndex(0, 0) == 2);
+	CHECK(positioned.GetEntryIndex(8, 20) == -1 && positioned.GetEntryIndex(9, -1) == -1);
+	const auto& placed = positioned.GetDefinitions()[NUM_CHALLENGE_MODES];
+	CHECK(placed.mPage == 13 && placed.mRow == 3 && placed.mCol == 4);
+
+	auto launch = [&](int index) {
+		app->mChallengeScreen = (ChallengeScreen*)1;
+		MiniGameManager::StartGame(app, index);
+		CHECK(app->mGameMode == NUM_GAME_MODES + index);
+		fire(0x40af90);
+		CHECK(MiniGameManager::GetCurrentMiniGame(b) == app->mGameMode);
+	};
+	launch(150);
+	CHECK(!strcmp(table[app->mGameMode - 1].mChallengeName, "150"));
+	r.esi = (int)b;
+	b->mBackground = BACKGROUND_5_ROOF;
+	fire(0x40a635);
+	CHECK(b->mBackground == BACKGROUND_1_DAY);
+	PlayerInfo* player = (PlayerInfo*)calloc(1, sizeof(PlayerInfo));
+	app->mPlayerInfo = player;
+	player->mChallengeRecords[99] = 123;
+	gRecords[GetRecordKey(app, *gGame.mInfo)] = true;
+	r.ecx = (int)app;
+	r.eax = app->mGameMode;
+	fire(0x454120);
+	CHECK(r.eip && r.eax);
+	r.eax = (int)app;
+	fire(0x452310);
+	CHECK(r.eip && !r.eax && player->mChallengeRecords[99] == 123);
+	app->mPlayerInfo = nullptr;
+	free(player);
+	r.edi = (int)app;
+	fire(0x44f380);
+	app->mGameMode = GAMEMODE_CHALLENGE_WAR_AND_PEAS;
 	fire(0x40af90);
-	CHECK(!gPending && MiniGameManager::GetCurrentMiniGame(b) == NUM_GAME_MODES);
+	CHECK(MiniGameManager::GetCurrentMiniGame(b) == -1);
+	r.eax = app->mGameMode;
+	fire(0x454120);
+	CHECK(!r.eip && r.eax == GAMEMODE_CHALLENGE_WAR_AND_PEAS);
+	r.eax = (int)app;
+	fire(0x452310);
+	CHECK(!r.eip);
+	puts("PASS: native GameMode 73..223, title table, high ID records, vanilla fallback");
+	launch(0);
+	CHECK(MiniGameManager::GetCurrentMiniGame(b) == NUM_GAME_MODES);
 	r.edi = (int)b;
 	fire(0x4094cb);
 	CHECK(b->mNumWaves == 100 && b->mZombieAllowed[0] && gExtraZombieAllowed[b][20]);
@@ -679,10 +1044,16 @@ int main()
 	gGame.mNativeBackground = BACKGROUND_3_POOL;
 	b->mBackground = (BackgroundType)0x1001;
 	MiniGameManager::SyncGame(&save, b);
-	CHECK(!save.mFailed && g.freed == 2 && !bytes.empty());
+	CHECK(!save.mFailed && g.freed == 2 && bytes.size() >= 8);
+	int legacyHeader[2];
+	memcpy(legacyHeader, bytes.data(), sizeof(legacyHeader));
+	CHECK(legacyHeader[0] == 0x3130474D && legacyHeader[1] == GAMEMODE_CHALLENGE_WAR_AND_PEAS);
 	frame[0] = 0;
 	frame[1] = 7;
-	frame[2] = game.mTemplateMode;
+	frame[2] = GAMEMODE_CHALLENGE_WAR_AND_PEAS;
+	fire(0x4568fd);
+	CHECK(frame[0] == 0 && frame[2] == GAMEMODE_CHALLENGE_WAR_AND_PEAS);
+	frame[2] = game.mGameMode;
 	fire(0x4568fd);
 	CHECK(!strcmp((const char*)frame[0], "userdata\\fudimo_%d_%s.dat"));
 	CHECK(frame[1] == 7 && (const char*)frame[2] == game.mSaveId);
@@ -691,11 +1062,19 @@ int main()
 	fire(0x44f380);
 	CHECK(!gGame.mInfo);
 	g.ticks = 0;
-	ModMiniGameInfo changed = game;
+	auto& changed = gMiniGames[8];
+	changed = game;
 	changed.mGameMode += 8;
 	changed.mBackground = 0x100C;
 	changed.mName = "renamed";
-	gPending = &changed;
+	defs.Build(vanilla, ModResourceManager::GetMiniGames());
+	CHECK(!strcmp(defs.GetDefinitions()[changed.mGameMode - 1].mChallengeName, "renamed"));
+	app->mGameMode = (GameMode)changed.mGameMode;
+	frame[1] = 7;
+	frame[2] = changed.mGameMode;
+	fire(0x4568fd);
+	CHECK((const char*)frame[2] == game.mSaveId);
+	frame[0] = 0;
 	mods[0].mNewPlantStartType += 3;
 	r.ebp = (int)app;
 	fire(0x44f804);
@@ -731,9 +1110,10 @@ int main()
 	r.ebp = (int)app;
 	fire(0x44f817);
 	CHECK(g.restored == 1 && g.loaded == 1 && g.started == 1 && g.ticks == 2579);
-	CHECK(gGame.mStarted && gGame.mSeedIndex == 1 && !gPending && !gLoad.mBoard);
+	CHECK(gGame.mStarted && gGame.mSeedIndex == 1 && !gLoad.mInfo && !gLoad.mBoard);
 	CHECK((int)b->mBackground == changed.mBackground);
 	CHECK(MiniGameManager::GetCurrentMiniGame(b) == changed.mGameMode);
+	CHECK(app->mGameMode == changed.mGameMode);
 	puts("PASS: gameplay data roundtrip, seed remap, no double start, truncated data, wrong ID/version");
 	r.ecx = (int)c;
 	r.ebx = 3;
@@ -755,13 +1135,13 @@ int main()
 	CHECK(gGame.mWon && r.eip == 0x452620);
 	r.edi = (int)app;
 	fire(0x44f380);
-	CHECK(g.won == 1 && !gPending && !gGame.mInfo);
-	gPending = &game;
+	CHECK(g.won == 1 && !gGame.mInfo);
+	app->mGameMode = (GameMode)game.mGameMode;
 	frame[1] = (int)b;
 	fire(0x40af90);
 	frame[0] = 0x45151E;
 	fire(0x44f380);
-	CHECK(gPending == &game && !gGame.mInfo);
+	CHECK(!gGame.mInfo && app->mGameMode == game.mGameMode);
 	fire(0x40af90);
 	CHECK(gGame.mInfo == &game && !gGame.mWon);
 	b->mLevelComplete = false;
@@ -774,7 +1154,8 @@ int main()
 	r.edi = (int)app;
 	frame[0] = 0;
 	fire(0x44f380);
-	CHECK(!gPending && !gGame.mInfo);
+	CHECK(!gGame.mInfo);
+	app->mGameMode = GAMEMODE_CHALLENGE_WAR_AND_PEAS;
 	fire(0x40af90);
 	CHECK(MiniGameManager::GetCurrentMiniGame(b) == -1);
 	r.edi = (int)b;
@@ -785,7 +1166,10 @@ int main()
 	save = {};
 	MiniGameManager::SyncGame(&save, b);
 	CHECK(!save.mFailed && bytes.empty());
-	ModMiniGameInfo basic = game;
+	auto& basic = gMiniGames[20];
+	basic = game;
+	basic.mGameMode += 20;
+	app->mGameMode = (GameMode)basic.mGameMode;
 	basic.mMiniGame = nullptr;
 	basic.mSave = nullptr;
 	basic.mSaveVersion = 0;
@@ -794,7 +1178,6 @@ int main()
 	MiniGameManager::SyncGame(&save, b);
 	CHECK(!save.mFailed && !bytes.empty());
 	gGame = {};
-	gPending = &basic;
 	r.ebp = (int)app;
 	fire(0x44f804);
 	read = Reader();
@@ -803,6 +1186,7 @@ int main()
 	fire(0x44f817);
 	CHECK(gGame.mInfo == &basic && gGame.mStarted && g.restored == 1);
 	fire(0x44f380);
+	TestMap(b, app);
 	free(bank);
 	free(c);
 	free(b);

@@ -23,7 +23,7 @@ void CoinHook::InitHooks()
 		}
 		if (aCoin->mBoard != nullptr)
 		{
-			gModManager->getCoinExtraClass().Clear(ExtraClassManager::GetObjectIndex(aCoin->mBoard->mCoins, aCoin));
+			gModManager->getCoinExtraClass().Clear(aCoin->mBoard->mCoins, aCoin);
 		}
 		INewCoin* aNewCoin = GetNewCoin(aCoin);
 		if (aNewCoin != nullptr)

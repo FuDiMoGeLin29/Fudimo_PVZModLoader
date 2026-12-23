@@ -162,7 +162,7 @@ registry->RegisterLawnMowerSave(new MyLawnMowerSave());
 
 ### 2.6 新增小游戏关卡
 
-在 ModInit 中先注册需要的植物和僵尸。只需要静态参数时用 `RegisterMiniGame(const MiniGameDefinition&)`，需要编排波次和玩法时用 `RegisterNewMiniGame(INewMiniGame*)`。调用新增接口前确认 `registry->GetVTableVersion() >= 3`。注册失败返回 -1。
+在 ModInit 中先注册需要的植物和僵尸。只需要静态参数时用 `RegisterMiniGame(const MiniGameDefinition&)`，需要编排波次和玩法时用 `RegisterNewMiniGame(INewMiniGame*)`。调用新增接口前确认 `registry->GetVTableVersion() >= 5`。注册失败返回 -1。
 
 ```cpp
 class MyLevel : public INewMiniGame
@@ -208,26 +208,26 @@ public:
 |---|---|
 | 名称和封面 | `mName` 必填，`mIconIndex` 选用原版缩略图，也可以传入长期有效的 `mCoverImage`。 |
 | 位置 | `mUseCustomPlacement = 1` 后用 `mPage/mRow/mCol`，均从 0 开始，每页 4 行 5 列。空缺和冲突的位置自动分配。 |
-| 模板和地形 | `mTemplateMode = 0` 默认使用 War and Peas。原版 `mBackground` 在载入场景前应用。已注册的自定义图片沿用模板地形。 |
+| 模式和地形 | 新关卡直接使用注册返回的 `GameMode`。`mTemplateMode` 仅保留 MG01 存档兼容性，旧 Mod 应显式配置所需玩法。未指定背景和自定义图片默认使用白天草地地形。 |
 | 卡槽 | `mConveyorBelt` 取 -1、0、1，分别为继承、普通卡槽、传送带。`mSeedTypes/mSeedCount` 最多 10 项，用于预设卡槽或循环发卡。主动选卡不能同时指定固定卡组或开启传送带。 |
-| 出怪 | `mZombieTypes/mZombieTypeCount` 指定候选池，`mWaveCount` 取 0 继承或 1 到 100。每波上限 50。新僵尸使用注册后的类型编号，模板内置但不在池中的类型会替换为池中的类型。 |
+| 出怪 | `mZombieTypes/mZombieTypeCount` 指定候选池，`mWaveCount` 取 0 沿用通用波数或 1 到 100。每波上限 50。新僵尸使用注册后的类型编号，原版生成但不在池中的类型会替换为池中的类型。 |
 | 阳光和规则 | `mStartingSun` 为 -1 或 0 到 9990。`mFlags` 可组合 `MINIGAME_NO_SUN`、`MINIGAME_NO_MOWERS`、`MINIGAME_MANUAL_SPAWN`。手动出怪必须实现关卡回调，自行生成僵尸和判定胜负。 |
 
 `GetLevelSettings` 在注册时调用，字段默认 -1 表示继承，开关用 0 或 1。计时单位是游戏更新次数。
 
 - 用 `mSeedSlots/mChooseSeeds` 设置选卡，用 `mConveyorBeltCounter/mConveyorDelay/mLastConveyorSeedType` 设置初始发卡倒计时、间隔和前一张卡。
-- 用 `mFirstWaveDelay/mWaveInterval/mWavesPerFlag` 设置首波、后续波次和旗帜间隔。间隔须为正数。旗帜提示等模板流程仍可能增加等待时间。
+- 用 `mFirstWaveDelay/mWaveInterval/mWavesPerFlag` 设置首波、后续波次和旗帜间隔。间隔须为正数。旗帜提示等原版流程仍可能增加等待时间。
 - 用 `mSunCountDown/mNumSunsFallen/mMaxSunPlants` 设置阳光进度。用 `mShowShovel/mShowBowlingLine/mGraveStones/mFog` 设置场地。`mMusicTune` 支持原版曲目 1 到 13。
-- 用 `mChallengeState/mChallengeStateCounter/mChallengeScore/mSurvivalStage` 设置挑战状态。老虎机、砸罐子、雨天等专属字段仅适用于对应玩法。计时、随机种子、彩蛋模式等见 `INewMiniGame.h`。状态必须与模板已创建的对象匹配。
+- 用 `mChallengeState/mChallengeStateCounter/mChallengeScore/mSurvivalStage` 设置挑战状态。老虎机、砸罐子、雨天等专属字段仅适用于对应玩法。计时、随机种子、彩蛋模式等见 `INewMiniGame.h`。专属对象需要由玩法自行初始化。
 
 #### 运行顺序
 
 1. `Initialize` 在选好背景后、生成波次前执行。每波先让原版选怪，再调用 `PickZombieWave`。波次从 0 开始，调用 `Clear` 和 `Add` 可重排，越界添加返回 false。
-2. `InitLevel` 在原版 Challenge 初始化后执行，可以设置预置植物、格子和挑战专用数据。模板启动时会重新写入部分字段，所以框架在 `StartLevel` 回调前再次应用显式设置。每次重开都应重置 Mod 自身计时。
+2. `InitLevel` 在原版 Challenge 初始化后执行，可以设置预置植物、格子和挑战专用数据。原版启动时会重新写入部分字段，所以框架在 `StartLevel` 回调前再次应用显式设置。每次重开都应重置 Mod 自身计时。
 3. `OnWave` 在实际出波时调用。`PickConveyorSeed` 可修改下一张卡和间隔，返回 `SEED_NONE` 跳过本次。`Update` 返回 `MINIGAME_PLAYING/WIN/LOSE`。暂停和选卡不推进计时。`Draw` 用于叠加绘制。
 4. `CanPlantAt` 返回 false 追加禁种条件，返回 true 仍需通过原版判断。`MouseDown/MouseUp/KeyDown` 返回 true 消费输入，`MouseMove` 仅通知。`EndLevel` 在清理场地前执行，退出、重开也会调用。
 
-通过 `GetCurrentMiniGame(board)` 查询注册编号，原版关卡返回 -1。原版仍使用模板 GameMode。通关标记保存在 `%LOCALAPPDATA%\\Fudimo_PVZModLoader\\MiniGames.ini`，按玩家、Mod 和 `GetLevelId()` 区分，未提供时用关卡名称。同一 Mod 的标识不可重复。请保持标识稳定。
+通过 `GetCurrentMiniGame(board)` 查询注册编号，原版关卡返回 -1。新增编号从 `NUM_GAME_MODES` 开始，局内 `board->mApp->mGameMode` 等于该编号。用 `GetChallengeDefinition(mode - 1)` 获取关卡名称、图标和位置。原版 `mChallengeButtons`、`mChallengeRecords` 的长度不变，禁止用新增编号索引这两个数组。通关标记保存在 `%LOCALAPPDATA%\\Fudimo_PVZModLoader\\MiniGames.ini`，按玩家、Mod 和 `GetLevelId()` 区分，未提供时用关卡名称。同一 Mod 的标识不可重复。请保持标识稳定。
 
 #### 2.6.1 中途存档和继续
 
@@ -237,7 +237,7 @@ public:
 - 有自定义进度时，实现 `IMiniGameSave`，即 `IObjectSave<Board>`，并在 `GetMiniGameSave()` 返回该接口。加载器在注册时获取接口，关卡和回调实例必须一直有效。
 - `SavingData` 返回字节指针和大小，每关上限 4 MiB。指针非空时，框架在复制后调用 `SavingDataFree`，超限拒绝保存时也会释放。不要把进程指针、临时类型编号或包含这类字段的整个对象写入档案。
 - `ReadingData` 在原版修复场地指针后调用。前两个参数为框架拥有的临时缓冲区及字节数，零长度时指针为空。需要长期使用的内容应在回调内复制。之后调用 `OnLoaded`，可以重新绑定场地对象。继续游戏不重复执行 `Initialize`、`InitLevel` 和 `StartLevel`。重新开始仍走新局初始化。
-- `GetSaveVersion()` 默认返回 1。数据结构发生不兼容变化时提高版本号。关卡标识、模板、玩法版本或存档接口有无不匹配时拒绝读取，返回选关页并保留原文件。若要舍弃不兼容的进度，可先将该关的 dat 文件移出 userdata 备份。
+- `GetSaveVersion()` 默认返回 1。数据结构发生不兼容变化时提高版本号。关卡标识、旧版存档兼容字段、玩法版本或存档接口有无不匹配时拒绝读取，返回选关页并保留原文件。若要舍弃不兼容的进度，可先将该关的 dat 文件移出 userdata 备份。
 
 模板 `MySurvivalGame` 同时实现两个接口，只保存 `mTicks`。通过注册重新获取僵尸类型。进入「坚守六十秒」玩到进度条约一半后返回主菜单，重新进关点继续，进度条和出怪计时应接着走。选择重新开始应恢复满进度条。
 
@@ -303,13 +303,23 @@ auto coinType = (CoinType)info->getNewCoinStartType();
 auto gridType = (GridItemType)info->getNewGridItemStartType();
 ```
 
-保存类型号，在场地建立后的主线程回调中按需创建。下面每一行都是独立示例，创建失败返回 nullptr。行列从 0 开始，掉落物使用像素坐标。
+注册器版本 5 已移除四个创建接口，后续虚函数的位置有变化，请同步更新头文件、导入库和加载器，并重新编译 Mod。保存注册时分配的类型号，在当前场地的主线程回调中使用。行列从 0 开始，掉落物使用像素坐标。
 
 ```cpp
-registry->AddLawnMower(board, 2, mowerType);
-registry->AddCoin(board, 300, 200, coinType, COIN_MOTION_COIN);
-registry->AddGridItem(board, 3, 2, gridType);
-registry->AddZombieInRow(board, (ZombieType)firstType, 2, -1);
+if (board->mLawnMowers.CanAlloc())
+{
+    LawnMower* mower = board->mLawnMowers.DataArrayAlloc();
+    mower->LawnMowerInitialize(2, mowerType);
+}
+if (board->mGridItems.CanAlloc())
+{
+    GridItem* item = board->mGridItems.DataArrayAlloc();
+    item->GridItemInitialize(3, 2, gridType);
+}
+if (board->mCoins.CanAlloc())
+    board->AddCoin(300, 200, coinType, COIN_MOTION_COIN);
+if (board->mZombies.CanAlloc())
+    board->AddZombieInRow((ZombieType)firstType, 2, -1);
 ```
 
 - 注册本身不会在关卡中额外放置小推车、掉落物或场地物品。自定义场地物品在 Initialize 中可以修改位置和绘制顺序。

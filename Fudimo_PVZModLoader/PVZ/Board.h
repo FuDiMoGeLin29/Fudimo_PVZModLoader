@@ -501,6 +501,13 @@ public:
 	void Draw(Sexy::Graphics* g) override;
 	void Update() override;
 
+	/// <summary>
+	/// 在场地上创建掉落物，原版和新增类型使用同一入口。
+	/// </summary>
+	/// <param name="theX">起始位置的像素横坐标</param>
+	/// <param name="theY">起始位置的像素纵坐标</param>
+	/// <param name="theCoinType">掉落物类型</param>
+	/// <param name="theCoinMotion">掉落物生成时的运动方式</param>
 	Coin* AddCoin(int theX, int theY, CoinType theCoinType, CoinMotion theCoinMotion);
 	Plant* AddPlant(int theGridX, int theGridY, SeedType theSeedType, SeedType theImitaterType = SEED_NONE);
 	bool IteratePlants(Plant*& thePlant);
@@ -509,10 +516,24 @@ public:
 	bool IterateReanimations(Reanimation*& theReanimation);
 	Zombie* ZombieTryToGet(ZombieID theZombieID);
 	Plant* PlantTryToGet(PlantID thePlantID);
+	/// <summary>
+	/// 在指定行创建子弹。
+	/// </summary>
+	/// <param name="theX">起始位置的像素横坐标</param>
+	/// <param name="theY">起始位置的像素纵坐标</param>
+	/// <param name="theRenderOrder">子弹的绘制顺序</param>
+	/// <param name="theRow">子弹所在行，从 0 开始</param>
+	/// <param name="theProjectileType">原版或本次加载分配的子弹类型</param>
 	Projectile* AddProjectile(int theX, int theY, int theRenderOrder, int theRow, ProjectileType theProjectileType);
 	void KillAllZombiesInRadius(int theRow, int theX, int theY, int theRadius, int theRowRange, bool theBurn, int theDamageRangeFlags);
 	int	PixelToGridX(int theX, int theY);
 	int	PixelToGridY(int theX, int theY);
+	/// <summary>
+	/// 立即在指定行创建僵尸。
+	/// </summary>
+	/// <param name="theZombieType">原版或本次加载分配的僵尸类型</param>
+	/// <param name="theRow">出怪行，从 0 开始</param>
+	/// <param name="theFromWave">记录僵尸来源的波次或特殊标记，不控制生成时间</param>
 	Zombie* AddZombieInRow(ZombieType theZombieType, int theRow, int theFromWave);
 	ZombieID						ZombieGetID(Zombie* theZombie);
 	PlantID						    PlantGetID(Plant* thePlant);

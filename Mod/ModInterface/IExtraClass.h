@@ -8,6 +8,8 @@ class LawnMower;
 class Coin;
 class Zombie;
 
+// 未注册额外数据或找不到对应对象时，返回值可能为 nullptr，使用前请检查。
+// 额外数据随对象槽位复用。对象释放或切换场地后，请重新获取指针。
 class IExtraClass : public ModInterface
 {
 private:

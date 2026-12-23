@@ -1,4 +1,6 @@
 #include "ChallengeHook.h"
+#include "ChallengeDefinitions.h"
+#include "ChallengePageTabs.h"
 #include "GameCalls.h"
 #include "MiniGameManager.h"
 #include "ModResourceManager.h"
@@ -14,7 +16,6 @@
 #include "../HookAsm/HookAsm.h"
 #include "../PatchFunction.h"
 #include <stdio.h>
-#include <set>
 #include <string>
 #include <vector>
 
@@ -48,8 +49,7 @@ namespace
 	constexpr int CARD_LAST_ID = 271;
 	constexpr int PAGE_BUTTON_FIRST_ID = 300;
 	constexpr int PAGE_BUTTON_LAST_ID = 303;
-	constexpr int ENTRIES_PER_PAGE = 20;
-	constexpr int PAGE_NUMBER_OFFSET = 4;
+	constexpr int ENTRIES_PER_PAGE = ChallengeDefinitions::SLOTS;
 
 	// Vanilla card grid (ChallengeScreen ctor, challenge/limbo/puzzle pages).
 	constexpr int CARD_POS_X = 38;
@@ -59,25 +59,8 @@ namespace
 	constexpr int CARD_WIDTH = 104;
 	constexpr int CARD_HEIGHT = 115;
 
-	// Page tab row: the vanilla row only has four 100px buttons. Mod pages need
-	// one button per page, so up to seven 70px tabs are drawn and hit tested by
-	// hand (the vanilla buttons are hidden while the mod pages are active).
-	constexpr int TAB_X = 200;
-	constexpr int TAB_Y = 540;
-	constexpr int TAB_STEP_X = 70;
-	constexpr int TAB_WIDTH = 70;
-	constexpr int TAB_HEIGHT = 75;
-	// Only the label strip is clickable / hand-cursor; the area above it belongs
-	// to the card grid and must not react to the page tabs.
-	constexpr int TAB_HIT_Y = 566;
-	constexpr int TAB_HIT_HEIGHT = 34;
-	constexpr int VISIBLE_TABS = 7;
-	constexpr int VANILLA_PAGES = 4;
-
-	// Page arrow buttons, in the empty strip left/right of the page tabs.
-	constexpr int ARROW_LEFT_X = 140;
-	constexpr int ARROW_RIGHT_X = 700;
-	constexpr int ARROW_Y = 540;
+	constexpr int VANILLA_PAGES = ChallengePageTabs::VANILLA_PAGES;
+	static_assert(VANILLA_PAGES == MAX_CHALLANGE_PAGES);
 
 	// Region repainted with the vanilla background before custom text is drawn.
 	constexpr int TITLE_PAINT_X = 100;
@@ -92,7 +75,7 @@ namespace
 	uintptr_t gScreen = 0;
 	int gBank = 0;                    // 0 = vanilla pages, 1 = mod pages
 	int gModPage = 0;                 // global mod page index (0 based)
-	int gTabStart = 0;                // first tab shown in the tab row (0..3 vanilla, 4+ mod)
+	ChallengePageTabs gPageTabs;
 	int gSavedVanillaPage = (int)CHALLENGE_PAGE_CHALLENGE;
 	int gPageFirst[VANILLA_PAGES] = { -1, -1, -1, -1 };
 	int gPageCount[VANILLA_PAGES] = { 0, 0, 0, 0 };
@@ -128,136 +111,52 @@ namespace
 		return (int)ModResourceManager::GetMiniGames().size();
 	}
 
-	// Card placement mirrors ChallengeDefinition::mPage/mRow/mCol:
-	//   mPage >= 0, mRow/mCol valid -> exact cell on that mod page
-	//   mPage >= 0, row/col invalid -> first free cell on that page
-	//   all -1                      -> sequential placement (old behaviour)
-	struct ModCardPlacement
-	{
-		int mEntry;
-		int mPage;
-		int mSlot;
-	};
-	std::vector<ModCardPlacement> gPlacements;
-	std::set<int> gOccupiedSlots;	// key = page * ENTRIES_PER_PAGE + slot
-	int gModPageCount = 0;
-	bool gPlacementsBuilt = false;
+	ChallengeDefinitions gDefinitions;
 
-	void BuildPlacements()
+	bool InitChallengeDefinitions()
 	{
-		if (gPlacementsBuilt)
+		// 1051 按 GameMode 查定义时以表前一项为基址，选关按钮按下标从 0 开始。
+		// 原版四页的按钮和奖杯遍历仍只处理前 72 项，避免越过固定大小的控件数组。
+		static_assert(sizeof(ChallengeDefinition) == 0x18 && offsetof(ChallengeDefinition, mChallengeName) == 0x14);
+		constexpr int aStride = sizeof(ChallengeDefinition);
+		constexpr int aPage = offsetof(ChallengeDefinition, mPage);
+		constexpr int aEnd = NUM_CHALLENGE_MODES * aStride;
+		struct TableReference
 		{
-			return;
-		}
-		gPlacementsBuilt = true;
-		gPlacements.clear();
-		gOccupiedSlots.clear();
-
-		const std::vector<ModMiniGameInfo>& aGames = ModResourceManager::GetMiniGames();
-		int aCount = (int)aGames.size();
-		std::vector<bool> aPlaced((size_t)aCount, false);
-
-		auto Place = [&](int theEntry, int thePage, int theSlot) {
-			ModCardPlacement aPlacement;
-			aPlacement.mEntry = theEntry;
-			aPlacement.mPage = thePage;
-			aPlacement.mSlot = theSlot;
-			gPlacements.push_back(aPlacement);
-			gOccupiedSlots.insert(thePage * ENTRIES_PER_PAGE + theSlot);
-			aPlaced[theEntry] = true;
+			DWORD mAddress;
+			int mOffset;
 		};
-
-		// 1) Explicit cell.
-		for (int i = 0; i < aCount; i++)
+		constexpr TableReference aReferences[] = {
+			// Board::DrawLevel、CutScene::StartLevelIntro、LawnGetCurrentLevelName、GameOverDialog
+			{ 0x417F10, -aStride }, { 0x417F38, -aStride }, { 0x41802D, -aStride },
+			{ 0x43B0ED, -aStride }, { 0x43B180, -aStride }, { 0x457D0E, -aStride },
+			{ 0x417F09, -4 }, { 0x43B0E6, -4 }, { 0x45602E, -4 }, { 0x457D07, -4 },
+			// ChallengeScreen、LawnApp::GetNumTrophies
+			{ 0x42DF7A, aPage }, { 0x42E066, aEnd + aPage },
+			{ 0x42E3E4, 0 }, { 0x42E425, aEnd }, { 0x42E459, 0 },
+			{ 0x42E515, 0 }, { 0x42E541, aEnd }, { 0x42E5AA, 0 }, { 0x42E5D1, aEnd },
+			{ 0x42E720, aPage + aStride }, { 0x42E7C9, aEnd + aPage + aStride },
+			{ 0x42E8B6, 0 }, { 0x42E965, 0 }, { 0x42F834, 0 }, { 0x42F963, aEnd },
+			{ 0x455BA6, 0 }, { 0x455C08, aEnd }
+		};
+		for (const auto& aRef : aReferences)
 		{
-			const ModMiniGameInfo& aInfo = aGames[i];
-			if (aInfo.mPage >= 0 && aInfo.mRow >= 0 && aInfo.mCol >= 0)
-			{
-				int aSlot = aInfo.mRow * 5 + aInfo.mCol;
-				int aKey = aInfo.mPage * ENTRIES_PER_PAGE + aSlot;
-				if (aSlot >= 0 && aSlot < ENTRIES_PER_PAGE && gOccupiedSlots.find(aKey) == gOccupiedSlots.end())
-				{
-					Place(i, aInfo.mPage, aSlot);
-				}
-			}
+			if (ReadMemoryType<DWORD>(aRef.mAddress) != 0x6A2BA0u + aRef.mOffset)
+				return false;
 		}
 
-		// 2) Explicit page, automatic cell on that page.
-		for (int i = 0; i < aCount; i++)
-		{
-			if (aPlaced[i] || aGames[i].mPage < 0)
-			{
-				continue;
-			}
-			for (int aSlot = 0; aSlot < ENTRIES_PER_PAGE; aSlot++)
-			{
-				int aKey = aGames[i].mPage * ENTRIES_PER_PAGE + aSlot;
-				if (gOccupiedSlots.find(aKey) == gOccupiedSlots.end())
-				{
-					Place(i, aGames[i].mPage, aSlot);
-					break;
-				}
-			}
-		}
-
-		// 3) Fully automatic: preserve the old sequential order.
-		int aPage = 0;
-		int aSlot = 0;
-		for (int i = 0; i < aCount; i++)
-		{
-			if (aPlaced[i])
-			{
-				continue;
-			}
-			while (gOccupiedSlots.find(aPage * ENTRIES_PER_PAGE + aSlot) != gOccupiedSlots.end())
-			{
-				aSlot++;
-				if (aSlot >= ENTRIES_PER_PAGE)
-				{
-					aSlot = 0;
-					aPage++;
-				}
-			}
-			Place(i, aPage, aSlot);
-			aSlot++;
-			if (aSlot >= ENTRIES_PER_PAGE)
-			{
-				aSlot = 0;
-				aPage++;
-			}
-		}
-
-		gModPageCount = 0;
-		for (size_t i = 0; i < gPlacements.size(); i++)
-		{
-			if (gPlacements[i].mPage + 1 > gModPageCount)
-			{
-				gModPageCount = gPlacements[i].mPage + 1;
-			}
-		}
-		if (gModPageCount <= 0)
-		{
-			gModPageCount = (aCount > 0) ? 1 : 0;
-		}
-	}
-
-	int GetModPageCount()
-	{
-		BuildPlacements();
-		return gModPageCount;
+		gDefinitions.Build(gChallengeDefs, ModResourceManager::GetMiniGames());
+		gPageTabs = ChallengePageTabs(gDefinitions.GetModPageCount());
+		DWORD aBase = (DWORD)gDefinitions.GetDefinitions();
+		for (const auto& aRef : aReferences)
+			WriteMemoryType(aRef.mAddress, aBase + aRef.mOffset);
+		FlushInstructionCache(GetCurrentProcess(), nullptr, 0);
+		return true;
 	}
 
 	int GetEntryIndex(int theSlot)
 	{
-		BuildPlacements();
-		for (size_t i = 0; i < gPlacements.size(); i++)
-		{
-			if (gPlacements[i].mPage == gModPage && gPlacements[i].mSlot == theSlot)
-			{
-				return gPlacements[i].mEntry;
-			}
-		}
-		return -1;
+		return gDefinitions.GetEntryIndex(gModPage, theSlot);
 	}
 
 	ChallengeScreen* GetChallengeScreen()
@@ -363,20 +262,7 @@ namespace
 		}
 	}
 
-	// -----------------------------------------------------------------------
-	// Tab row / page switching
-	//
-	// The tab row is a single list: index 0..3 are the four vanilla pages,
-	// index 4..4+N-1 are the mod pages (mod page 0 is labelled "page 4").
-	// The arrows only scroll this list; they never change the current page.
-	// Clicking a tab is what actually switches the page (vanilla or mod).
-	// -----------------------------------------------------------------------
-
-	int GetTabCount()
-	{
-		return VANILLA_PAGES + GetModPageCount();
-	}
-
+	// 原版页编号为 0 到 3，Mod 页从 4 开始。只有点击页码才切换上方关卡。
 	void EnterModMode(ChallengeScreen* theScreen)
 	{
 		if (theScreen == nullptr)
@@ -416,8 +302,7 @@ namespace
 		{
 			return;
 		}
-		int aTabCount = GetTabCount();
-		if (theTab < 0 || theTab >= aTabCount)
+		if (theTab < 0 || theTab >= gPageTabs.GetTabCount())
 		{
 			return;
 		}
@@ -426,40 +311,10 @@ namespace
 			ExitModMode(theScreen, theTab);
 			return;
 		}
-		int aPage = theTab - VANILLA_PAGES;
-		if (aPage < 0 || aPage >= GetModPageCount())
-		{
-			return;
-		}
 		EnterModMode(theScreen);
-		gModPage = aPage;
+		gModPage = theTab - VANILLA_PAGES;
 		GameCalls::UpdateChallengeScreenButtons(theScreen);
 		EnableCurrentPageButtons(theScreen);
-	}
-
-	void ScrollTabs(ChallengeScreen* theScreen, int theStep)
-	{
-		if (theScreen == nullptr)
-		{
-			return;
-		}
-		int aTabCount = GetTabCount();
-		if (aTabCount <= VISIBLE_TABS)
-		{
-			int aTab = gBank ? VANILLA_PAGES + gModPage : (int)theScreen->mPageIndex;
-			SelectTab(theScreen, (aTab + theStep + aTabCount) % aTabCount);
-			return;
-		}
-		int aStart = gTabStart + theStep * VISIBLE_TABS;
-		if (aStart >= aTabCount)
-		{
-			aStart = 0;
-		}
-		else if (aStart < 0)
-		{
-			aStart = ((aTabCount - 1) / VISIBLE_TABS) * VISIBLE_TABS;
-		}
-		gTabStart = aStart;
 	}
 
 	// -----------------------------------------------------------------------
@@ -598,15 +453,15 @@ namespace
 		{
 			return;
 		}
-		int aX = theLeft ? ARROW_LEFT_X : ARROW_RIGHT_X;
+		int aX = theLeft ? ChallengePageTabs::ARROW_LEFT_X : ChallengePageTabs::ARROW_RIGHT_X;
 		if (theLeft)
 		{
-			theGraphics->DrawImageMirror(aImage, Sexy::Rect(aX, ARROW_Y, aWidth, aHeight),
+			theGraphics->DrawImageMirror(aImage, Sexy::Rect(aX, ChallengePageTabs::ARROW_Y, aWidth, aHeight),
 				Sexy::Rect(0, 0, aWidth, aHeight), true);
 		}
 		else
 		{
-			theGraphics->DrawImage(aImage, aX, ARROW_Y);
+			theGraphics->DrawImage(aImage, aX, ChallengePageTabs::ARROW_Y);
 		}
 	}
 
@@ -616,25 +471,15 @@ namespace
 		{
 			return;
 		}
-		int aTabCount = GetTabCount();
-		int aVanillaPage = (int)theScreen->mPageIndex;
-		int aCurrentTab = (gBank == 0) ? aVanillaPage : (VANILLA_PAGES + gModPage);
-		for (int i = 0; i < VISIBLE_TABS; i++)
+		int aCurrentTab = gBank ? VANILLA_PAGES + gModPage : (int)theScreen->mPageIndex;
+		for (int i = 0; i < gPageTabs.GetVisibleCount(); i++)
 		{
-			int aTab = gTabStart + i;
-			if (aTab < 0 || aTab >= aTabCount)
-			{
-				continue;
-			}
-			int aX = TAB_X + i * TAB_STEP_X;
-			// Only repaint the label area: a full 70x34 strip cut a sliver out of
-			// the neighbouring cards/arrow buttons.
-			RepaintBackground(theGraphics, aX + 3, 574, TAB_WIDTH - 6, 22);
+			int aTab = gPageTabs.GetTab(i);
 			char aBuffer[48];
 			ModUiStrings::FormatPageTab(aBuffer, sizeof(aBuffer), aTab);
 			std_string_PVZ aLabel(aBuffer);
-			Sexy::Color aColor = (aTab == aCurrentTab) ? Sexy::Color(64, 64, 64) : Sexy::Color(255, 240, 0);
-			TodDrawString(theGraphics, aLabel, aX + TAB_WIDTH / 2, TAB_Y + 46, Sexy::FONT_BRIANNETOD12,
+			Sexy::Color aColor = aTab == aCurrentTab ? Sexy::Color(255, 240, 0) : Sexy::Color(115, 95, 20);
+			TodDrawString(theGraphics, aLabel, gPageTabs.GetCenterX(i), 581, Sexy::FONT_BRIANNETOD12,
 				aColor, DS_ALIGN_CENTER);
 		}
 	}
@@ -670,32 +515,12 @@ namespace
 		TodDrawString(theGraphics, aCount, 739, 73, FONT_DWARVENTODCRAFT12, Sexy::Color(255, 240, 0), DS_ALIGN_CENTER);
 	}
 
-	bool IsInPageArrow(int theX, int theY, bool& theLeft)
+	int GetArrowDirection(int theX, int theY)
 	{
 		Sexy::Image* aImage = Sexy::IMAGE_ZEN_NEXTGARDEN;
-		if (aImage == nullptr)
-		{
-			return false;
-		}
-		int aWidth = aImage->GetWidth();
-		int aHeight = aImage->GetHeight();
-		if (aWidth <= 0 || aHeight <= 0)
-		{
-			return false;
-		}
-		if (theX >= ARROW_LEFT_X && theX < ARROW_LEFT_X + aWidth &&
-			theY >= ARROW_Y && theY < ARROW_Y + aHeight)
-		{
-			theLeft = true;
-			return true;
-		}
-		if (theX >= ARROW_RIGHT_X && theX < ARROW_RIGHT_X + aWidth &&
-			theY >= ARROW_Y && theY < ARROW_Y + aHeight)
-		{
-			theLeft = false;
-			return true;
-		}
-		return false;
+		if (!aImage)
+			return 0;
+		return ChallengePageTabs::GetArrowDirection(theX, theY, aImage->GetWidth(), aImage->GetHeight());
 	}
 
 	void UpdatePageCursor(ChallengeScreen* theScreen)
@@ -708,27 +533,7 @@ namespace
 		int aX = aApp->mWidgetManager->mLastMouseX;
 		int aY = aApp->mWidgetManager->mLastMouseY;
 
-		bool aOver = false;
-		int aTabCount = GetTabCount();
-		for (int i = 0; i < VISIBLE_TABS; i++)
-		{
-			int aTab = gTabStart + i;
-			if (aTab < 0 || aTab >= aTabCount)
-			{
-				continue;
-			}
-			int aTabX = TAB_X + i * TAB_STEP_X;
-			if (aX >= aTabX && aX < aTabX + TAB_WIDTH && aY >= TAB_HIT_Y && aY < TAB_HIT_Y + TAB_HIT_HEIGHT)
-			{
-				aOver = true;
-				break;
-			}
-		}
-		if (!aOver)
-		{
-			bool aLeft = false;
-			aOver = IsInPageArrow(aX, aY, aLeft);
-		}
+		bool aOver = GetArrowDirection(aX, aY) != 0 || gPageTabs.HitTest(aX, aY) >= 0;
 		if (aOver)
 		{
 			aApp->SetCursor(Sexy::CURSOR_HAND);
@@ -783,12 +588,21 @@ namespace
 		{
 			return;
 		}
+		const auto aTabs = gPageTabs;
+		const int aPage = gModPage;
 		gScreen = 0;
 		gBank = 0;
 		gModPage = 0;
-		gTabStart = 0;
+		gPageTabs.Reset();
 		gButtonStatesSaved = false;
 		MiniGameManager::StartGame(aApp, theEntry);
+		// 取消清理或读档失败时，游戏已重新创建选关窗口。
+		if (aApp->mChallengeScreen && !aApp->mBoard)
+		{
+			gScreen = (uintptr_t)aApp->mChallengeScreen;
+			gPageTabs = aTabs;
+			SelectTab(aApp->mChallengeScreen, VANILLA_PAGES + aPage);
+		}
 	}
 }
 
@@ -802,11 +616,12 @@ void ChallengeHook::InitHooks()
 	char aDebugValue[8] = {};
 	gDebugUi = GetEnvironmentVariableA("FUDIMO_DEBUG_UI", aDebugValue, sizeof(aDebugValue)) > 0;
 
-	if (!MiniGameManager::InitHooks())
+	if (!InitChallengeDefinitions() || !MiniGameManager::InitHooks())
 	{
 		MessageBoxA(nullptr, "小游戏初始化失败，已停用 Mod 关卡。请检查游戏版本和其他 Mod。", "Fudimo", MB_ICONERROR);
 		return;
 	}
+
 
 	// ChallengeScreen::Update: remember the screen and refresh page state.
 	// A different screen pointer means the window was recreated (the old one was
@@ -818,7 +633,7 @@ void ChallengeHook::InitHooks()
 		{
 			gBank = 0;
 			gModPage = 0;
-			gTabStart = 0;
+			gPageTabs.Reset();
 			gButtonStatesSaved = false;
 		}
 		gScreen = aScreen;
@@ -844,7 +659,8 @@ void ChallengeHook::InitHooks()
 		{
 			gLaunchRequest = -1;
 			gScreen = 0;
-			gBank = gModPage = gTabStart = 0;
+			gBank = gModPage = 0;
+			gPageTabs.Reset();
 			gButtonStatesSaved = false;
 			return;
 		}
@@ -927,7 +743,8 @@ void ChallengeHook::InitHooks()
 	// ModListDialogWidget).
 	HookBegin((LPVOID)WIDGET_MOUSEDOWN, [](Register& reg) {
 		gDebugMouseDownCalls++;
-		if (!gScreen || (uintptr_t)reg.ecx != gScreen || GetLawnApp()->mChallengeScreen != GetChallengeScreen())
+		LawnApp* aApp = GetLawnApp();
+		if (!gScreen || (uintptr_t)reg.ecx != gScreen || !aApp || aApp->mChallengeScreen != GetChallengeScreen())
 		{
 			return;
 		}
@@ -935,41 +752,20 @@ void ChallengeHook::InitHooks()
 		int aX = *(int*)(reg.esp + 4);
 		int aY = *(int*)(reg.esp + 8);
 
-		// Hand drawn tab row: 0..3 vanilla pages, 4.. mod pages.
-		int aTabCount = GetTabCount();
-		for (int i = 0; i < VISIBLE_TABS; i++)
+		int aDirection = GetArrowDirection(aX, aY);
+		if (aDirection)
 		{
-			int aTab = gTabStart + i;
-			if (aTab < 0 || aTab >= aTabCount)
-			{
-				continue;
-			}
-			int aTabX = TAB_X + i * TAB_STEP_X;
-			if (aX >= aTabX && aX < aTabX + TAB_WIDTH && aY >= TAB_HIT_Y && aY < TAB_HIT_Y + TAB_HIT_HEIGHT)
-			{
-				LawnApp* aTabApp = GetLawnApp();
-				if (aTabApp != nullptr)
-				{
-					aTabApp->PlaySample(Sexy::SOUND_TAP);
-				}
-				SelectTab(GetChallengeScreen(), aTab);
-				reg.eip = Asm_Ret(0xC);
+			gDebugArrowHits++;
+			gPageTabs.Scroll(aDirection);
+		}
+		else
+		{
+			int aTab = gPageTabs.HitTest(aX, aY);
+			if (aTab < 0)
 				return;
-			}
+			SelectTab(GetChallengeScreen(), aTab);
 		}
-
-		bool aLeft = false;
-		if (!IsInPageArrow(aX, aY, aLeft))
-		{
-			return;
-		}
-		gDebugArrowHits++;
-		LawnApp* aApp = GetLawnApp();
-		if (aApp != nullptr)
-		{
-			aApp->PlaySample(Sexy::SOUND_TAP);
-		}
-		ScrollTabs(GetChallengeScreen(), aLeft ? -1 : 1);
+		aApp->PlaySample(Sexy::SOUND_TAP);
 		reg.eip = Asm_Ret(0xC);
 		});
 

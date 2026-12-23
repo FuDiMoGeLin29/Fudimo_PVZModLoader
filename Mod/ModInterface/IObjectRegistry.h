@@ -35,11 +35,13 @@ namespace Sexy
 	class Image;
 }
 
+// 在 ModInit 中注册类型。创建实例时，用本次加载的起始类型加上本 Mod 内同类对象的注册序号（从 0 开始）。
+// Mod 加载顺序改变后，起始类型可能变化，不能把运行时编号当作永久标识。
 class IObjectRegistry : public ModInterface
 {
 private:
 	//请不要随便修改此值！！！
-	constexpr static int VTableVersion = 4;
+	constexpr static int VTableVersion = 5;
 public:
 	virtual int GetVTableVersion() override { return VTableVersion; }
 public:
@@ -153,6 +155,7 @@ public:
 	/// <summary>
 	/// 注册新僵尸，起始类型通过 IModInformation::getNewZombieStartType 获取
 	/// </summary>
+	/// <remarks>调用 Board::AddZombieInRow 时可直接传入新增的 ZombieType。</remarks>
 	virtual void RegisterZombie(INewZombie* theNewZombie) = 0;
 
 	/// <summary>
@@ -203,21 +206,30 @@ public:
 	/// </summary>
 	virtual int RegisterMiniGame(const char* theName, int theIconIndex) = 0;
 	virtual int RegisterMiniGame(const MiniGameDefinition& theDefinition) = 0;
+	/// <summary>
+	/// 注册僵尸事件
+	/// </summary>
 	virtual void RegisterZombieEvent(IZombieEvent* theZombieEvent) = 0;
+	/// <summary>
+	/// 注册每只僵尸为本 Mod 预留的额外数据大小，单位为字节
+	/// </summary>
 	virtual void RegisterZombieExtraClass(size_t theExtraClassSize) = 0;
+	/// <summary>
+	/// 注册僵尸自定义存读档接口
+	/// </summary>
 	virtual void RegisterZombieSave(IZombieSave* theZombieSave) = 0;
 	//注册新小推车
+	// 用 IModInformation::getNewLawnMowerStartType 获取起始类型。
+	// 创建时从 Board::mLawnMowers 分配对象，再调用带类型参数的 LawnMowerInitialize。
 	virtual void RegisterLawnMower(INewLawnMower* theNewLawnMower) = 0;
 	//注册新掉落物
+	// 用 IModInformation::getNewCoinStartType 获取起始类型。
+	// 创建时将新增的 CoinType 直接传给 Board::AddCoin。
 	virtual void RegisterCoin(INewCoin* theNewCoin) = 0;
 	//注册新场地物品
+	// 用 IModInformation::getNewGridItemStartType 获取起始类型。
+	// 创建时从 Board::mGridItems 分配对象，再调用 GridItemInitialize。
 	virtual void RegisterGridItem(INewGridItem* theNewGridItem) = 0;
-
-	//在当前场地创建已注册的对象，类型或位置无效、对象池已满时返回 nullptr
-	virtual LawnMower* AddLawnMower(Board* theBoard, int theRow, LawnMowerType theType) = 0;
-	virtual Coin* AddCoin(Board* theBoard, int theX, int theY, CoinType theType, CoinMotion theMotion) = 0;
-	virtual GridItem* AddGridItem(Board* theBoard, int theGridX, int theGridY, GridItemType theType) = 0;
-	virtual Zombie* AddZombieInRow(Board* theBoard, ZombieType theType, int theRow, int theFromWave) = 0;
 
 	//只在 ModInit 注册。返回独立的关卡编号，失败返回 -1。
 	virtual int RegisterNewMiniGame(INewMiniGame* theMiniGame) = 0;

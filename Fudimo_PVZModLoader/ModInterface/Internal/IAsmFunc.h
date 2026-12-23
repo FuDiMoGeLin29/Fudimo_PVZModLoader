@@ -1,11 +1,10 @@
 #pragma once
 #include "IHookAsm.h"
 
-#ifdef MODLOADOR_EXPORTS
-#define MODLOADOR_API __declspec(dllexport)
-#else
+#include "ModLoaderAPI.h"
+
+#ifndef MODLOADOR_EXPORTS
 #pragma comment(lib, "Fudimo_PVZModLoader.lib")
-#define MODLOADOR_API __declspec(dllimport)
 #endif
 
 extern "C"

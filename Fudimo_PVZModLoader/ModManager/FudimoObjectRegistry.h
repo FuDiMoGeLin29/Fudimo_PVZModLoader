@@ -170,11 +170,6 @@ public:
 	virtual void RegisterLawnMower(INewLawnMower* theNewLawnMower) override;
 	virtual void RegisterCoin(INewCoin* theNewCoin) override;
 	virtual void RegisterGridItem(INewGridItem* theNewGridItem) override;
-	virtual LawnMower* AddLawnMower(Board* theBoard, int theRow, LawnMowerType theType) override;
-	virtual Coin* AddCoin(Board* theBoard, int theX, int theY, CoinType theType, CoinMotion theMotion) override;
-	virtual GridItem* AddGridItem(Board* theBoard, int theGridX, int theGridY, GridItemType theType) override;
-	virtual Zombie* AddZombieInRow(Board* theBoard, ZombieType theType, int theRow, int theFromWave) override;
-
 	int RegisterNewMiniGame(INewMiniGame* theMiniGame) override;
 	int GetCurrentMiniGame(Board* theBoard) override;
 };

@@ -613,7 +613,7 @@ public:
 	int								mStartingLevel;
 	int								mFirstAllowedWave;
 	int								mPickWeight;
-	SexyChar*					mZombieName;
+	const SexyChar*					mZombieName;
 };
 //extern ZombieDefinition gZombieDefs[NUM_ZOMBIE_TYPES];  //0x69DA80
 //

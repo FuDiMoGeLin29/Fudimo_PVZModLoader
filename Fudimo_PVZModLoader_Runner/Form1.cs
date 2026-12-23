@@ -18,43 +18,22 @@ namespace Fudimo_PVZModLoader_Runner
         [DllImport("RunGameAndInjectDll.dll")]
         public static extern bool RunGameAndInjectDll();
 
-        private const uint DontResolveDllReferences = 0x00000001;
         private const int EmSetCueBanner = 0x1501;
         private const int LvmSetExtendedListViewStyle = 0x1036;
         private const int LvsExDoubleBuffer = 0x00010000;
         private const int LvsExFullRowSelect = 0x00000020;
-        private const uint SemFailCriticalErrors = 0x0001;
-        private const uint SemNoOpenFileErrorBox = 0x8000;
 
         [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
         private static extern IntPtr LoadLibrary(string lpFileName);
 
         [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
-        private static extern IntPtr LoadLibraryEx(string lpFileName, IntPtr hFile, uint dwFlags);
-
-        [DllImport("kernel32.dll", SetLastError = true)]
-        private static extern IntPtr GetProcAddress(IntPtr hModule, string lpProcName);
-
-        [DllImport("kernel32.dll", SetLastError = true)]
-        private static extern bool FreeLibrary(IntPtr hModule);
-
-        [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
         private static extern bool SetDllDirectory(string lpPathName);
-
-        [DllImport("kernel32.dll")]
-        private static extern uint SetErrorMode(uint uMode);
 
         [DllImport("user32.dll", CharSet = CharSet.Unicode)]
         private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, string lParam);
 
         [DllImport("user32.dll", CharSet = CharSet.Unicode)]
         private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
-
-        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-        private delegate IntPtr ModStringExport();
-
-        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-        private delegate void ModDependenciesExport(out IntPtr outIds, out int outCount);
 
         #endregion
 
@@ -192,8 +171,6 @@ namespace Fudimo_PVZModLoader_Runner
             new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
 
         private static readonly Encoding sAnsiEncoding = CreateAnsiEncoding();
-
-        private static IntPtr sPreloadedLoader;
 
         private string mGameDirectory = string.Empty;
         private string mSavedGameDirectory = string.Empty;
@@ -606,16 +583,6 @@ namespace Fudimo_PVZModLoader_Runner
             mGameDirectory = full;
             mGamePathBox.Text = full;
 
-            try
-            {
-                // RunGameAndInjectDll.dll 用 GetCurrentDirectory 定位游戏与加载器，
-                // 所以切换目录后同步进程工作目录。
-                Directory.SetCurrentDirectory(full);
-            }
-            catch
-            {
-            }
-
             if (persist)
                 SaveSettings();
 
@@ -789,18 +756,10 @@ namespace Fudimo_PVZModLoader_Runner
                 string modsDirectory = ModsDirectoryPath;
                 if (!string.IsNullOrEmpty(modsDirectory) && Directory.Exists(modsDirectory))
                 {
-                    PreloadLoaderWithUnresolvedImports();
-                    try
-                    {
-                        string[] directories = Directory.GetDirectories(modsDirectory);
-                        Array.Sort(directories, StringComparer.OrdinalIgnoreCase);
-                        foreach (string directory in directories)
-                            AddModFromFolder(modsDirectory, Path.GetFileName(directory));
-                    }
-                    finally
-                    {
-                        ReleasePreloadedLoader();
-                    }
+                    string[] directories = Directory.GetDirectories(modsDirectory);
+                    Array.Sort(directories, StringComparer.OrdinalIgnoreCase);
+                    foreach (string directory in directories)
+                        AddModFromFolder(modsDirectory, Path.GetFileName(directory));
                 }
             }
             catch (Exception ex)
@@ -828,7 +787,7 @@ namespace Fudimo_PVZModLoader_Runner
                     ? "mods 文件夹中没有 Mod"
                     : "未找到 mods 文件夹（" + ModsDirectoryPath + "）";
             else
-                mStatusInfoLabel.Text = string.Format("已扫描 {0} 个 Mod · {1:HH:mm:ss}",
+                mStatusInfoLabel.Text = string.Format("已静态扫描 {0} 个 Mod · {1:HH:mm:ss}",
                     mMods.Count, DateTime.Now);
         }
 
@@ -877,129 +836,28 @@ namespace Fudimo_PVZModLoader_Runner
                 return info;
             }
 
-            IntPtr module = IntPtr.Zero;
             try
             {
-                // 损坏 / 位数不符的 DLL 会让 Windows 弹出“损坏的映像”系统对话框，
-                // 这里临时关闭错误弹窗，由我们自己的中文提示代替。
-                uint previousErrorMode = SetErrorMode(SemFailCriticalErrors | SemNoOpenFileErrorBox);
-                try
-                {
-                    module = LoadLibrary(info.DllPath);
-                }
-                finally
-                {
-                    SetErrorMode(previousErrorMode);
-                }
+                ModMetadata metadata = ModMetadata.Read(info.DllPath, sAnsiEncoding);
+                info.ModId = metadata.Id;
+                info.ModName = metadata.Name;
+                info.ModDescription = metadata.Description;
+                info.ModAuthor = metadata.Author;
+                info.ModVersion = metadata.Version;
 
-                if (module == IntPtr.Zero)
+                var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (string raw in metadata.Dependencies)
                 {
-                    int errorCode = Marshal.GetLastWin32Error();
-                    MarkLoadFailed(info, BuildLoadLibraryError(errorCode));
-                    return info;
-                }
-
-                List<string> missingExports = new List<string>();
-                info.ModId = (ReadStringExport(module, "ModId", missingExports) ?? string.Empty).Trim();
-                info.ModName = ReadStringExport(module, "ModName", missingExports);
-                info.ModDescription = ReadStringExport(module, "ModDescription", missingExports);
-                info.ModAuthor = ReadStringExport(module, "ModAuthor", missingExports);
-                info.ModVersion = (ReadStringExport(module, "ModVersion", missingExports) ?? string.Empty).Trim();
-                info.Dependencies = ReadDependenciesExport(module, missingExports);
-
-                if (missingExports.Count > 0)
-                {
-                    MarkLoadFailed(info,
-                        "缺少导出函数：" + string.Join("、", missingExports.ToArray()));
+                    DependencyRef dependency = ParseDependency(raw);
+                    if (dependency.ModId.Length > 0 && seen.Add(dependency.Raw))
+                        info.Dependencies.Add(dependency);
                 }
             }
             catch (Exception ex)
             {
-                MarkLoadFailed(info, "读取 DLL 元信息时发生异常：" + ex.Message);
+                MarkLoadFailed(info, "静态读取 Mod 信息失败：" + ex.Message);
             }
-            finally
-            {
-                if (module != IntPtr.Zero)
-                    FreeLibrary(module);
-            }
-
             return info;
-        }
-
-        private static string ReadStringExport(IntPtr module, string exportName, List<string> missingExports)
-        {
-            IntPtr address = GetProcAddress(module, exportName);
-            if (address == IntPtr.Zero)
-            {
-                missingExports.Add(exportName);
-                return string.Empty;
-            }
-
-            ModStringExport export = (ModStringExport)Marshal.GetDelegateForFunctionPointer(
-                address, typeof(ModStringExport));
-            IntPtr text = export();
-            if (text == IntPtr.Zero)
-                return string.Empty;
-
-            return Marshal.PtrToStringAnsi(text) ?? string.Empty;
-        }
-
-        private static List<DependencyRef> ReadDependenciesExport(IntPtr module, List<string> missingExports)
-        {
-            List<DependencyRef> result = new List<DependencyRef>();
-
-            IntPtr address = GetProcAddress(module, "DependModIds");
-            if (address == IntPtr.Zero)
-            {
-                missingExports.Add("DependModIds");
-                return result;
-            }
-
-            ModDependenciesExport export = (ModDependenciesExport)Marshal.GetDelegateForFunctionPointer(
-                address, typeof(ModDependenciesExport));
-
-            IntPtr ids;
-            int count;
-            export(out ids, out count);
-
-            if (count < 0 || count > 4096)
-                throw new InvalidOperationException("DependModIds 返回的依赖数量无效：" + count);
-
-            if (count == 0)
-                return result;
-
-            if (ids == IntPtr.Zero)
-                throw new InvalidOperationException("DependModIds 返回了空的依赖数组指针。");
-
-            for (int i = 0; i < count; i++)
-            {
-                IntPtr text = Marshal.ReadIntPtr(ids, i * IntPtr.Size);
-                if (text == IntPtr.Zero)
-                    continue;
-
-                string raw = Marshal.PtrToStringAnsi(text);
-                if (string.IsNullOrWhiteSpace(raw))
-                    continue;
-
-                DependencyRef dependency = ParseDependency(raw);
-                if (dependency.ModId.Length == 0)
-                    continue;
-
-                bool exists = false;
-                foreach (DependencyRef existing in result)
-                {
-                    if (string.Equals(existing.Raw, dependency.Raw, StringComparison.OrdinalIgnoreCase))
-                    {
-                        exists = true;
-                        break;
-                    }
-                }
-
-                if (!exists)
-                    result.Add(dependency);
-            }
-
-            return result;
         }
 
         private static void MarkLoadFailed(ModInfo info, string message)
@@ -1007,47 +865,6 @@ namespace Fudimo_PVZModLoader_Runner
             info.LoadFailed = true;
             info.ErrorMessage = message;
             info.ModDescription = "读取失败：" + message + Environment.NewLine + "DLL：" + info.DllPath;
-        }
-
-        private static string BuildLoadLibraryError(int errorCode)
-        {
-            string systemMessage;
-            try
-            {
-                systemMessage = new Win32Exception(errorCode).Message;
-            }
-            catch
-            {
-                systemMessage = "未知错误";
-            }
-
-            return "LoadLibrary 失败（错误 " + errorCode + "：" + systemMessage + "）。" +
-                   "请确认 Mod DLL 是 32 位，并且它依赖的文件（例如 " + LoaderDllName + "）都在游戏目录中。";
-        }
-
-        // Mod DLL 会导入 Fudimo_PVZModLoader.dll。该加载器的 DllMain 只适合在游戏进程里运行，
-        // 在启动器里正常 LoadLibrary 会触发它的初始化。这里先以 DONT_RESOLVE_DLL_REFERENCES
-        // 把加载器映射进来（不执行 DllMain），随后 LoadLibrary(mod) 就能解析 Mod 的导入表，
-        // 而不会运行加载器代码。读取完元信息后立即释放。
-        private void PreloadLoaderWithUnresolvedImports()
-        {
-            if (sPreloadedLoader != IntPtr.Zero)
-                return;
-
-            string loaderPath = LoaderDllPath;
-            if (string.IsNullOrEmpty(loaderPath) || !File.Exists(loaderPath))
-                return;
-
-            sPreloadedLoader = LoadLibraryEx(loaderPath, IntPtr.Zero, DontResolveDllReferences);
-        }
-
-        private static void ReleasePreloadedLoader()
-        {
-            if (sPreloadedLoader == IntPtr.Zero)
-                return;
-
-            FreeLibrary(sPreloadedLoader);
-            sPreloadedLoader = IntPtr.Zero;
         }
 
         #endregion
@@ -1561,8 +1378,13 @@ namespace Fudimo_PVZModLoader_Runner
 
             foreach (ModInfo info in mMods)
             {
-                if (info.LoadFailed || !info.Enabled)
+                if (!info.Enabled)
                     continue;
+                if (info.LoadFailed)
+                {
+                    problems.Add("• 「" + info.FolderName + "」无法读取元信息，依赖未知。");
+                    continue;
+                }
 
                 foreach (ModIssue issue in info.Issues)
                 {
@@ -1710,7 +1532,7 @@ namespace Fudimo_PVZModLoader_Runner
                 foreach (ModInfo info in GetVisibleSortedMods())
                 {
                     ListViewItem item = new ListViewItem(info.Enabled ? "启用" : "禁用");
-                    item.SubItems.Add(info.LoadFailed ? "读取失败" : info.DisplayName);
+                    item.SubItems.Add(info.DisplayName);
                     item.SubItems.Add(info.LoadFailed ? "—" : DisplayOrDash(info.ModVersion));
                     item.SubItems.Add(info.LoadFailed ? "—" : DisplayOrDash(info.ModAuthor));
                     item.SubItems.Add(info.LoadFailed ? "—" : DisplayOrDash(info.ModId));
@@ -2009,7 +1831,7 @@ namespace Fudimo_PVZModLoader_Runner
                 return;
             }
 
-            mDetailName.Text = info.LoadFailed ? "读取失败" : DisplayOrDash(info.ModName);
+            mDetailName.Text = info.DisplayName;
             mDetailVersion.Text = info.LoadFailed ? "—" : DisplayOrDash(info.ModVersion);
             mDetailAuthor.Text = info.LoadFailed ? "—" : DisplayOrDash(info.ModAuthor);
             mDetailId.Text = info.LoadFailed ? "—" : DisplayOrDash(info.ModId);
@@ -2270,7 +2092,7 @@ namespace Fudimo_PVZModLoader_Runner
                 return;
 
             item.Text = info.Enabled ? "启用" : "禁用";
-            item.SubItems[1].Text = info.LoadFailed ? "读取失败" : info.DisplayName;
+            item.SubItems[1].Text = info.DisplayName;
             item.SubItems[2].Text = info.LoadFailed ? "—" : DisplayOrDash(info.ModVersion);
             item.SubItems[3].Text = info.LoadFailed ? "—" : DisplayOrDash(info.ModAuthor);
             item.SubItems[4].Text = info.LoadFailed ? "—" : DisplayOrDash(info.ModId);
@@ -2481,7 +2303,7 @@ namespace Fudimo_PVZModLoader_Runner
             if (problems.Count > 0)
             {
                 StringBuilder message = new StringBuilder();
-                message.AppendLine("以下已启用 Mod 的依赖存在问题：");
+                message.AppendLine("以下已启用 Mod 的元信息或依赖需要检查：");
                 message.AppendLine();
 
                 int displayed = Math.Min(problems.Count, MaxDependencyProblemsShown);
@@ -2496,7 +2318,7 @@ namespace Fudimo_PVZModLoader_Runner
                 }
 
                 message.AppendLine();
-                message.AppendLine("仍要启动游戏吗？缺少依赖的 Mod 可能失效，或导致加载失败。");
+                message.AppendLine("启动游戏后，游戏进程会执行已启用的 Mod。请仅启用可信来源的 Mod。");
                 message.AppendLine("选择“是”仍然启动，选择“否”返回修改。");
 
                 DialogResult result = MessageBox.Show(this, message.ToString(), "依赖检查",
@@ -2537,7 +2359,7 @@ namespace Fudimo_PVZModLoader_Runner
 
             try
             {
-                // 加载器与游戏都按当前工作目录定位文件。
+                // 仅在用户点击启动游戏后，才为启动组件设置游戏目录。
                 Directory.SetCurrentDirectory(mGameDirectory);
                 SetDllDirectory(mGameDirectory);
 

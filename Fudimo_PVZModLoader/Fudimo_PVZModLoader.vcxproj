@@ -245,7 +245,11 @@
     <ClInclude Include="ModManager\ExtraClassSyncFuncs.h" />
     <ClInclude Include="ModManager\AlmanacHook.h" />
     <ClInclude Include="ModManager\ChallengeHook.h" />
+    <ClInclude Include="ModManager\ChallengeDefinitions.h" />
+    <ClInclude Include="ModManager\ChallengePageTabs.h" />
     <ClInclude Include="ModManager\MiniGameManager.h" />
+    <ClInclude Include="ModManager\MiniGameMapHooks.inl" />
+    <ClInclude Include="ModManager\MiniGameMap.h" />
     <ClInclude Include="ModManager\BoardTypeSave.h" />
     <ClInclude Include="ModManager\ModResourceManager.h" />
     <ClInclude Include="ModManager\FudimoIModResource.h" />
@@ -265,6 +269,7 @@
     <ClInclude Include="ModInterface\ICoinSave.h" />
     <ClInclude Include="ModInterface\INewZombie.h" />
     <ClInclude Include="ModInterface\INewMiniGame.h" />
+    <ClInclude Include="ModInterface\IMiniGameMap.h" />
     <ClInclude Include="ModInterface\INewLawnMower.h" />
     <ClInclude Include="ModInterface\INewCoin.h" />
     <ClInclude Include="ModInterface\INewGridItem.h" />
@@ -295,6 +300,7 @@
     <ClInclude Include="ModManager\ReanimationSave.h" />
     <ClInclude Include="ModManager\ReanimatorCacheHook.h" />
     <ClInclude Include="ModManager\SeedCardHook.h" />
+    <ClInclude Include="ModManager\SeedChooserPages.h" />
     <ClInclude Include="ModManager\SeedChooserScreenHook.h" />
     <ClInclude Include="PatchFunction.h" />
     <ClInclude Include="PtrAPI.h" />

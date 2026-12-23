@@ -1,7 +1,7 @@
 #include "ChallengeScreen.h"
 
-// 0x6A2BA0, NUM_CHALLENGE_MODES entries of ChallengeDefinition (0x18 bytes each).
-ChallengeDefinition* gChallengeDefs = (ChallengeDefinition*)0x6A2BA0;
+// 1051 的 SetUnlockChallengeIndex 使用的表指针。Mod 在扩容之前加载，必须引用当前表。
+ChallengeDefinition* const& gChallengeDefs = *(ChallengeDefinition**)0x42E3E4;
 
 ChallengeDefinition& GetChallengeDefinition(int theChallengeMode)
 {

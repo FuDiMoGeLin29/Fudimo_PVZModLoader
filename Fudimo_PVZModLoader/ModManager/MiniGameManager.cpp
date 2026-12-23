@@ -7,8 +7,10 @@
 #include "../PVZ/CursorObject.h"
 #include "../ModInterface/INewMiniGame.h"
 #include "../PVZ/PVZ.h"
+#include "../PVZ/CutScene.h"
 #include "../HookAsm/HookAsm.h"
 #include <algorithm>
+#include <cmath>
 #include <map>
 #include <string>
 
@@ -18,12 +20,15 @@ namespace
 	static_assert(offsetof(Board, mNumWaves) == 0x5564);
 	static_assert(offsetof(Board, mLevelComplete) == 0x55FC);
 	static_assert(offsetof(Challenge, mBoard) == 4);
+	static_assert(offsetof(CutScene, mBoard) == 4 && offsetof(CutScene, mCrazyDaveTime) == 0x20);
+	static_assert(offsetof(LawnMower, mVisible) == 0x31);
 	static_assert(offsetof(LawnApp, mGameMode) == 0x7F8);
 	static_assert(sizeof(SeedPacket) == 0x50 && SEEDBANK_MAX == 10);
 
 	//只有当前场地使用这些规则。重新开始时保留关卡编号，重新初始化场地数据。
 	struct MiniGameState
 	{
+		MiniGameMap mMap;
 		Board* mBoard = nullptr;
 		const ModMiniGameInfo* mInfo = nullptr;
 		int mSeedIndex = 0;
@@ -32,11 +37,12 @@ namespace
 		bool mWon = false;
 	};
 	MiniGameState gGame;
-	const ModMiniGameInfo* gPending = nullptr;
 
 	//读档时场地里的指针尚未修复，数据留到 Board::LoadGame 成功后再交给 Mod。
 	struct MiniGameLoad
 	{
+		MiniGameMap mMap;
+		const ModMiniGameInfo* mInfo = nullptr;
 		Board* mBoard = nullptr;
 		int mSeedIndex = 0;
 		int mNativeBackground = BACKGROUND_1_DAY;
@@ -50,6 +56,42 @@ namespace
 	{
 		return theBoard && theBoard == gGame.mBoard ? gGame.mInfo : nullptr;
 	}
+
+
+	MiniGameMap* ActiveMap(Board* b)
+	{
+		return GetGame(b) && gGame.mMap.Enabled() ? &gGame.mMap : nullptr;
+	}
+
+	// 旧档中扩展行的推车可能还停在初始化位置。只补入场，不创建或复活推车。
+	void FinishMapMowerIntro(Board* b, const MiniGameMap& map)
+	{
+		if (map.GetRows() <= MAX_GRID_SIZE_Y || !b->mLawnMowers.mBlock ||
+			(gGame.mInfo->mFlags & MINIGAME_NO_MOWERS)) return;
+
+		LawnMower* mower = nullptr;
+		while (b->mLawnMowers.IterateNext(mower))
+		{
+			int row = mower->mRow;
+			if (row < MAX_GRID_SIZE_Y || !map.Contains(0, row) || map.Row(row) == PLANTROW_DIRT ||
+				map.mMowered[row] >= 0 || mower->mDead || mower->mVisible ||
+				mower->mMowerState != MOWER_READY || mower->mPosX != -160.0f) continue;
+			mower->mVisible = true;
+			mower->mPosX = -21.0f;
+		}
+	}
+
+	void BindMap(Board* b, bool loading)
+	{
+		if (auto* map = ActiveMap(b))
+		{
+			map->Bind(b);
+			if (loading) FinishMapMowerIntro(b, *map);
+			gGame.mInfo->mMiniGame->OnMapReady(b, map, loading);
+		}
+	}
+
+#include "MiniGameMapHooks.inl"
 
 	//原版 mChallengeRecords 只有 100 项。单独按玩家、Mod 和关卡标识保存。
 	std::map<std::string, bool> gRecords;
@@ -361,14 +403,79 @@ namespace
 		}
 	}
 
+	// MG02 只用于新地图。旧关卡仍写 MG01，不能把另一种布局的数据交给原版 Board。
+	void SyncMap(SaveGameContext* save, const ModMiniGameInfo& info)
+	{
+		if (!info.mMap.Enabled() || save->mFailed) return;
+		auto& map = save->mReading ? gLoad.mMap : gGame.mMap;
+		if (save->mReading) map = info.mMap;
+		int version = map.mVersion, cols = map.GetColumns(), rows = map.GetRows();
+		int x = map.GetCameraX(), y = map.GetCameraY();
+		save->SyncInt(version);
+		save->SyncInt(cols);
+		save->SyncInt(rows);
+		save->SyncInt(x);
+		save->SyncInt(y);
+		if (save->mFailed || version != info.mMap.mVersion || cols != info.mMap.GetColumns() ||
+			rows != info.mMap.GetRows() || x < 0 || x > map.MaxX() || y < 0 || y > map.MaxY())
+		{
+			save->mFailed = true;
+			return;
+		}
+		map.SetCamera(x, y);
+		for (int row = 0; row < rows && !save->mFailed; row++)
+		{
+			auto& pick = map.mPicks[row];
+			save->SyncInt(pick.mLastPicked);
+			save->SyncInt(pick.mSecondLastPicked);
+			if (pick.mLastPicked < 0 || pick.mSecondLastPicked < 0) save->mFailed = true;
+			if (row >= MAX_GRID_SIZE_Y)
+			{
+				save->SyncInt(map.mMowered[row]);
+				save->SyncInt(map.mIceTimer[row]);
+				save->SyncInt(map.mIceMinX[row]);
+				if (map.mIceTimer[row] < 0 || map.mIceMinX[row] < -4096 || map.mIceMinX[row] > map.RightEdge())
+					save->mFailed = true;
+				for (int i = 0; i < 12 && !save->mFailed; i++)
+				{
+					auto& id = map.mFwoosh[row * 12 + i];
+					int value = id;
+					save->SyncInt(value);
+					id = (ReanimationID)value;
+				}
+			}
+			for (int col = 0; col < cols && !save->mFailed; col++)
+			{
+				auto tile = map.Tile(col, row);
+				int ground = tile.mGround;
+				int plant = tile.mCanPlant;
+				save->SyncInt(tile.mType);
+				save->SyncInt(ground);
+				save->SyncInt(plant);
+				tile.mGround = (GridSquareType)ground;
+				tile.mCanPlant = plant != 0;
+				if (plant < 0 || plant > 1 || !MiniGameMap::Valid(tile)) save->mFailed = true;
+				else if (save->mReading && !save->mFailed) map.SetTile(col, row, tile);
+			}
+		}
+	}
+
 	void ShowLoadError(LawnApp* theApp)
 	{
-		MessageBoxA(nullptr, "小游戏存档读取失败，请检查 Mod 和关卡版本。已保留原存档。", "Fudimo", MB_ICONWARNING);
+		if (!HasWarning::Cancelled())
+		{
+			MessageBoxA(nullptr, "小游戏存档读取失败，请检查 Mod 和关卡版本。已保留原存档。", "Fudimo", MB_ICONWARNING);
+		}
+		int aPage = CHALLENGE_PAGE_CHALLENGE;
+		if (theApp->mGameMode > GAMEMODE_ADVENTURE && theApp->mGameMode < NUM_GAME_MODES)
+		{
+			aPage = gChallengeDefs[(int)theApp->mGameMode - 1].mPage;
+		}
 		uintptr_t func = 0x44FC30;
 		_asm
 		{
 			mov esi, theApp
-			push 1
+			push aPage
 			call func
 		}
 	}
@@ -377,7 +484,7 @@ namespace
 void MiniGameManager::SyncGame(SaveGameContext* theSave, Board* theBoard)
 {
 	const bool aReading = theSave->mReading;
-	const auto* aInfo = aReading ? gPending : GetGame(theBoard);
+	const auto* aInfo = aReading ? gLoad.mInfo : GetGame(theBoard);
 	if (!aInfo || theSave->mFailed) return;
 	if (aReading && gLoad.mBoard != theBoard)
 	{
@@ -386,8 +493,10 @@ void MiniGameManager::SyncGame(SaveGameContext* theSave, Board* theBoard)
 	}
 
 	//MG01 位于原版 Board 数据之前。先验证关卡和玩法格式，避免把别的关卡读进当前场地。
-	int aMagic = 0x3130474D;
-	int aTemplate = aInfo->mTemplateMode;
+	const int aFormat = aInfo->mMap.Enabled() ? 0x3230474D : 0x3130474D;
+	int aMagic = aFormat;
+	// 保持旧 MG01 字段布局。关卡身份只依赖稳定标识，不写入本次注册的 GameMode。
+	int aTemplate = aInfo->mLegacyTemplate;
 	int aVersion = aInfo->mSaveVersion;
 	int aHasSave = aInfo->mSave != nullptr;
 	int aSeedIndex = gGame.mSeedIndex;
@@ -398,7 +507,7 @@ void MiniGameManager::SyncGame(SaveGameContext* theSave, Board* theBoard)
 	theSave->SyncInt(aHasSave);
 	theSave->SyncInt(aSeedIndex);
 	theSave->SyncInt(aBackground);
-	if (aMagic != 0x3130474D || aTemplate != aInfo->mTemplateMode || aVersion != aInfo->mSaveVersion ||
+	if (theSave->mFailed || aMagic != aFormat || aTemplate != aInfo->mLegacyTemplate || aVersion != aInfo->mSaveVersion ||
 		aHasSave != (aInfo->mSave != nullptr) || aSeedIndex < 0 ||
 		aBackground < BACKGROUND_1_DAY || aBackground > BACKGROUND_TREEOFWISDOM ||
 		(aSeedIndex && (size_t)aSeedIndex >= aInfo->mSeedTypes.size()) ||
@@ -412,6 +521,8 @@ void MiniGameManager::SyncGame(SaveGameContext* theSave, Board* theBoard)
 		gLoad.mSeedIndex = aSeedIndex;
 		gLoad.mNativeBackground = aBackground;
 	}
+	SyncMap(theSave, *aInfo);
+	if (theSave->mFailed) return;
 	SyncSeedRanges(theSave);
 	if (aReading) BoardTypeSave::SetLegacySeeds(gLoad.mSeedRanges);
 	auto aSave = aInfo->mSave;
@@ -479,16 +590,15 @@ void MiniGameManager::StartGame(LawnApp* theApp, int theIndex)
 		return;
 	}
 	gLoadFailed = false;
-	gPending = &aGames[theIndex];
+	GameMode aMode = (GameMode)aGames[theIndex].mGameMode;
 	GameCalls::KillChallengeScreen(theApp);
-	GameCalls::PreNewGame(theApp, (GameMode)gPending->mTemplateMode, true);
+	GameCalls::PreNewGame(theApp, aMode, true);
 }
 
 bool MiniGameManager::HandleLoadError(LawnApp* theApp)
 {
-	if (!gLoadFailed || !gPending) return false;
+	if (!gLoadFailed && !(HasWarning::Cancelled() && theApp->mGameMode != GAMEMODE_ADVENTURE)) return false;
 	gLoadFailed = false;
-	gPending = nullptr;
 	ShowLoadError(theApp);
 	return true;
 }
@@ -504,28 +614,51 @@ bool MiniGameManager::InitHooks()
 		}
 	};
 
-	//Board::InitLevel，必须早于 PickBackground 与 InitZombieWaves。
-	Install((LPVOID)0x40AF90, [](Register& reg) {
-		Board* aBoard = *(Board**)(reg.esp + 4);
-		if (gPending && aBoard->mApp->mBoard == aBoard && aBoard->mApp->mGameMode == gPending->mTemplateMode)
+	for (const auto& aGame : ModResourceManager::GetMiniGames())
+	{
+		if (!aGame.mMap.Enabled()) continue;
+		InstallMapHooks(Install);
+		break;
+	}
+
+	// 原版按 GameMode - 1 访问 PlayerInfo::mChallengeRecords[100]。
+	// 新关卡读取独立记录，通关写入由 CheckForGameEnd 统一处理。
+	Install((LPVOID)0x454120, [](Register& reg) {
+		if (reg.eax >= NUM_GAME_MODES)
 		{
-			gGame = {};
-			gGame.mBoard = aBoard;
-			gGame.mInfo = gPending;
-			const auto& aSettings = gPending->mSettings;
-			if (aSettings.mBoardRandSeed >= 0) aBoard->mBoardRandSeed = aSettings.mBoardRandSeed;
-			if (aSettings.mSurvivalStage >= 0) aBoard->mChallenge->mSurvivalStage = aSettings.mSurvivalStage;
+			reg.eax = HasBeaten((LawnApp*)reg.ecx, reg.eax - NUM_GAME_MODES);
+			reg.eip = Asm_Ret();
 		}
-		gPending = nullptr;
+		});
+	Install((LPVOID)0x452310, [](Register& reg) {
+		if (((LawnApp*)reg.eax)->mGameMode >= NUM_GAME_MODES)
+		{
+			reg.eax = false;
+			reg.eip = Asm_Ret();
+		}
 		});
 
-	//原版背景在加载资源、建立地形之前切换。自定义图片保留模板地形。
+	// 新开局和重开都由当前 GameMode 绑定场地，不依赖选关界面或重开的调用地址。
+	Install((LPVOID)0x40AF90, [](Register& reg) {
+		Board* aBoard = *(Board**)(reg.esp + 4);
+		if (aBoard->mApp->mBoard != aBoard) return;
+		gGame = {};
+		const auto* aInfo = ModResourceManager::GetMiniGame(aBoard->mApp->mGameMode);
+		if (!aInfo) return;
+		gGame.mBoard = aBoard;
+		gGame.mInfo = aInfo;
+		const auto& aSettings = aInfo->mSettings;
+		if (aSettings.mBoardRandSeed >= 0) aBoard->mBoardRandSeed = aSettings.mBoardRandSeed;
+		if (aSettings.mSurvivalStage >= 0) aBoard->mChallenge->mSurvivalStage = aSettings.mSurvivalStage;
+		});
+
+	// PickBackground 对新增编号直接跳到加载资源处。未指定地形或自定义图片使用白天草地。
 	Install((LPVOID)0x40A635, [](Register& reg) {
 		Board* aBoard = (Board*)reg.esi;
-		const auto* aInfo = GetGame(aBoard);
-		if (aInfo && aInfo->mBackground >= 0 && aInfo->mBackground <= BACKGROUND_6_BOSS)
+		if (const auto* aInfo = GetGame(aBoard))
 		{
-			aBoard->mBackground = (BackgroundType)aInfo->mBackground;
+			aBoard->mBackground = aInfo->mBackground >= 0 && aInfo->mBackground <= BACKGROUND_6_BOSS ?
+				(BackgroundType)aInfo->mBackground : BACKGROUND_1_DAY;
 		}
 		});
 	Install((LPVOID)0x40B00D, [](Register& reg) {
@@ -533,6 +666,8 @@ bool MiniGameManager::InitHooks()
 		const auto* aInfo = GetGame(aBoard);
 		if (aInfo && aInfo->mMiniGame)
 		{
+			gGame.mMap = aInfo->mMap;
+			BindMap(aBoard, false);
 			aInfo->mMiniGame->Initialize(aBoard);
 		}
 		});
@@ -622,8 +757,9 @@ bool MiniGameManager::InitHooks()
 		Board* aBoard = (Board*)reg.edi;
 		if (const auto* aInfo = GetGame(aBoard))
 		{
-			//部分原版模板在 Challenge::StartLevel 又写入了阳光和倒计时。
+			//Challenge::StartLevel 之后再次应用阳光和倒计时。
 			ApplySettings(aBoard, *aInfo);
+			if (auto map = ActiveMap(aBoard)) FinishMapMowerIntro(aBoard, *map);
 			gGame.mStarted = true;
 			if (aInfo->mMiniGame)
 			{
@@ -698,6 +834,7 @@ bool MiniGameManager::InitHooks()
 		{
 			return;
 		}
+		if (auto map = ActiveMap(aBoard)) map->UpdateIce();
 		MiniGameResult aResult = aInfo->mMiniGame->Update(aBoard);
 		if (aResult == MINIGAME_WIN || aResult == MINIGAME_LOSE)
 		{
@@ -731,7 +868,10 @@ bool MiniGameManager::InitHooks()
 	Install((LPVOID)0x425550, [](Register& reg) {
 		Board* aBoard = ((Challenge*)reg.ecx)->mBoard;
 		const auto* aInfo = GetGame(aBoard);
-		if (aInfo && aInfo->mMiniGame && !aInfo->mMiniGame->CanPlantAt(aBoard, reg.ebx, reg.edi, *(SeedType*)(reg.esp + 4)))
+		auto map = ActiveMap(aBoard);
+		if (aInfo && aInfo->mMiniGame && ((map && (!map->Contains(reg.ebx, reg.edi) ||
+			!map->Tile(reg.ebx, reg.edi).mCanPlant)) ||
+			!aInfo->mMiniGame->CanPlantAt(aBoard, reg.ebx, reg.edi, *(SeedType*)(reg.esp + 4))))
 		{
 			reg.eax = PLANTING_NOT_HERE;
 			reg.eip = Asm_Ret(4);
@@ -753,6 +893,15 @@ bool MiniGameManager::InitHooks()
 		int* aStack = (int*)reg.esp;
 		Board* aBoard = ((Challenge*)aStack[1])->mBoard;
 		const auto* aInfo = GetGame(aBoard);
+		auto map = ActiveMap(aBoard);
+		MiniGameCell cell;
+		if (map && gGame.mStarted && !aBoard->mPaused && map->ScreenToCell(aStack[2], aStack[3], cell) &&
+			aInfo->mMiniGame->MapMouseDown(aBoard, map, cell, aStack[4]))
+		{
+			reg.eax = 1;
+			reg.eip = Asm_Ret(16);
+			return;
+		}
 		if (gGame.mStarted && aInfo && aInfo->mMiniGame &&
 			aInfo->mMiniGame->MouseDown(aBoard, aStack[2], aStack[3], aStack[4], (HitResult*)reg.eax))
 		{
@@ -780,7 +929,10 @@ bool MiniGameManager::InitHooks()
 	Install((LPVOID)0x41B820, [](Register& reg) {
 		Board* aBoard = (Board*)reg.ecx;
 		const auto* aInfo = GetGame(aBoard);
-		if (gGame.mStarted && aInfo && aInfo->mMiniGame && aInfo->mMiniGame->KeyDown(aBoard, *(int*)(reg.esp + 4)))
+		int key = *(int*)(reg.esp + 4);
+		auto map = ActiveMap(aBoard);
+		if (gGame.mStarted && aInfo && aInfo->mMiniGame && (aInfo->mMiniGame->KeyDown(aBoard, key) ||
+			(map && !aBoard->mPaused && map->Scroll(key))))
 		{
 			reg.eip = Asm_Ret(4);
 		}
@@ -789,9 +941,8 @@ bool MiniGameManager::InitHooks()
 	//GetSavedGameName 调用 StrFormat 前，栈上依次为格式、玩家编号和模式。
 	//读、写、继续、重开和删除都走同一路径，不能使用会随注册顺序改变的 mGameMode。
 	Install((LPVOID)0x4568FD, [](Register& reg) {
-		const auto* aInfo = gPending ? gPending : gGame.mInfo;
 		int* aArgs = (int*)reg.esp;
-		if (aInfo && aArgs[2] == aInfo->mTemplateMode)
+		if (const auto* aInfo = ModResourceManager::GetMiniGame(aArgs[2]))
 		{
 			aArgs[0] = (int)"userdata\\fudimo_%d_%s.dat";
 			aArgs[2] = (int)aInfo->mSaveId.c_str();
@@ -804,7 +955,7 @@ bool MiniGameManager::InitHooks()
 			reg.eip = Asm_Ret(4);
 		}
 		});
-	//个别原版模板按模式禁用存档。保留场景和过关动画检查，跳过模板编号检查。
+	//保留场景和过关动画检查，使用 Mod 关卡的存档条件。
 	Install((LPVOID)0x408C85, [](Register& reg) {
 		if (GetGame((Board*)reg.ebp)) reg.eip = 0x408CB2;
 		});
@@ -823,16 +974,14 @@ bool MiniGameManager::InitHooks()
 	//TryLoadGame 只在找到文件后建立场地，不经过 Board::InitLevel。
 	Install((LPVOID)0x44F804, [](Register& reg) {
 		auto aApp = (LawnApp*)reg.ebp;
-		if (gPending && aApp->mGameMode == gPending->mTemplateMode)
-		{
-			gLoad = {};
-			gLoad.mBoard = aApp->mBoard;
-		}
+		gLoad = {};
+		gLoad.mInfo = ModResourceManager::GetMiniGame(aApp->mGameMode);
+		if (gLoad.mInfo) gLoad.mBoard = aApp->mBoard;
 		});
 	Install((LPVOID)0x481C57, [](Register& reg) {
 		auto aSave = (SaveGameContext*)reg.ebx;
 		auto aBoard = (Board*)reg.ebp;
-		if (aSave->mReading && !aSave->mFailed && gLoad.mBoard == aBoard && gPending)
+		if (aSave->mReading && !aSave->mFailed && gLoad.mBoard == aBoard && gLoad.mInfo)
 		{
 			//原版先按保存的地形加载资源。自定义图片编号由本次注册决定。
 			aBoard->mBackground = (BackgroundType)gLoad.mNativeBackground;
@@ -840,16 +989,17 @@ bool MiniGameManager::InitHooks()
 		}, OriginalCodeLocation_Front);
 	Install((LPVOID)0x44F817, [](Register& reg) {
 		Board* aBoard = ((LawnApp*)reg.ebp)->mBoard;
-		if (!gPending || gLoad.mBoard != aBoard) return;
+		if (!gLoad.mInfo || gLoad.mBoard != aBoard) return;
 		gGame = {};
 		gGame.mBoard = aBoard;
-		gGame.mInfo = gPending;
+		gGame.mInfo = gLoad.mInfo;
+		gGame.mMap = std::move(gLoad.mMap);
 		gGame.mStarted = true;
 		gGame.mSeedIndex = gLoad.mSeedIndex;
 		gGame.mNativeBackground = gLoad.mNativeBackground;
-		if (gPending->mBackground >= 0x1000) aBoard->mBackground = (BackgroundType)gPending->mBackground;
-		gPending = nullptr;
+		if (gLoad.mInfo->mBackground >= 0x1000) aBoard->mBackground = (BackgroundType)gLoad.mInfo->mBackground;
 		const auto* aInfo = gGame.mInfo;
+		BindMap(aBoard, true);
 		if (aInfo->mSave)
 		{
 			aInfo->mSave->ReadingData(gLoad.mData.empty() ? nullptr : gLoad.mData.data(),
@@ -868,7 +1018,7 @@ bool MiniGameManager::InitHooks()
 			gLoadFailed = true;
 		}
 		});
-	//CheckForGameEnd 已确认通关，跳过原版模板的解锁和计分，返回小游戏页。
+	//CheckForGameEnd 已确认通关，跳过原版的解锁和计分，返回小游戏页。
 	Install((LPVOID)0x452510, [](Register& reg) {
 		LawnApp* aApp = (LawnApp*)reg.esi;
 		if (GetGame(aApp->mBoard))
@@ -885,12 +1035,6 @@ bool MiniGameManager::InitHooks()
 		if (!aInfo)
 		{
 			return;
-		}
-		DWORD aReturn = *(DWORD*)reg.esp;
-		//暂停菜单重开、失败后重试、NewGame 直接替换场地。
-		if (aReturn == 0x45151E || aReturn == 0x43C92E || aReturn == 0x457EFE || aReturn == 0x44F60E)
-		{
-			gPending = aInfo;
 		}
 		if (aInfo->mMiniGame)
 		{

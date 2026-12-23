@@ -16,18 +16,20 @@ enum MiniGameFlags
 struct MiniGameDefinition
 {
 	const char* mName = nullptr;
+	// 原版小游戏缩略图表中的格子序号，从 0 开始，与关卡的 GameMode 无关。
 	int mIconIndex = 0;
+	// 非空时优先将这张图片缩放到选关界面的缩略图区域。关卡内的场景由 mBackground 指定。
 	Sexy::Image* mCoverImage = nullptr;
 	int mBackground = -1;	//-1 使用原版背景
 	int mStartingSun = -1;	//-1 使用原版初始阳光
-	int mConveyorBelt = -1; //-1 沿用模板，0 普通卡槽，1 传送带
+	int mConveyorBelt = -1; //-1 沿用标准小游戏规则，0 普通卡槽，1 传送带
 	const int* mSeedTypes = nullptr;
 	int mSeedCount = 0;
 	const int* mZombieTypes = nullptr;
 	int mZombieTypeCount = 0;
-	int mWaveCount = 0; //0 沿用模板，1 到 100 指定波数
+	int mWaveCount = 0; //0 沿用标准小游戏规则，1 到 100 指定波数
 	int mFlags = 0;
-	int mTemplateMode = 0;	//原版关卡类型，0 使用 GAMEMODE_CHALLENGE_WAR_AND_PEAS
+	int mTemplateMode = 0;	//仅保留旧版 MG01 存档校验，新增关卡使用注册返回的 GameMode
 	int mUseCustomPlacement = 0;	//1 指定位置，0 按注册顺序排列
 	int mPage = -1;	//Mod 页从 0 开始
 	int mRow = -1;	//0 到 3

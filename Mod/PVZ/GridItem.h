@@ -1,6 +1,7 @@
 #ifndef __GRIDITEM_H__
 #define __GRIDITEM_H__
 
+#include "../ModInterface/Internal/ModLoaderAPI.h"
 #define NUM_MOTION_TRAIL_FRAMES 12
 
 class LawnApp;
@@ -111,6 +112,13 @@ public:
 
 public:
 	GridItem();
+	/// <summary>
+	/// 对刚从 mGridItems 分配的物品调用一次。根据格子计算像素位置和绘制顺序，再触发初始化事件。
+	/// </summary>
+	/// <param name="theGridX">列号，从 0 开始</param>
+	/// <param name="theGridY">行号，从 0 开始</param>
+	/// <param name="theType">场地物品类型</param>
+	MODLOADOR_API void		GridItemInitialize(int theGridX, int theGridY, GridItemType theType);
 
 	void					DrawLadder(Sexy::Graphics* g);
 	void					DrawCrater(Sexy::Graphics* g);

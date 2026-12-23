@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <!-- 从同一份数据生成六个导出函数的返回值和启动器清单。整个过程不加载刚编译的 DLL。 -->
+  <UsingTask TaskName="GenerateFudimoMetadata" TaskFactory="CodeTaskFactory"
+             AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <Source ParameterType="System.String" Required="true" />
+      <Header ParameterType="System.String" Required="true" />
+      <Manifest ParameterType="System.String" Required="true" />
+    </ParameterGroup>
+    <Task>
+      <Reference Include="System.Xml.Linq" />
+      <Reference Include="System.Xml" />
+      <Using Namespace="System.IO" />
+      <Using Namespace="System.Linq" />
+      <Using Namespace="System.Text" />
+      <Using Namespace="System.Xml.Linq" />
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        var root = XDocument.Load(Source).Root;
+        string[] fields = { "ModId", "ModName", "ModDescription", "ModAuthor", "ModVersion" };
+        if (root.Name != "Mod" || root.Elements().Any(e => e.HasElements ||
+            (e.Name != "DependModId" && !fields.Any(f => e.Name == f))))
+            throw new InvalidDataException("Invalid ModMetadata.xml field.");
+
+        var gbk = Encoding.GetEncoding(936, EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback);
+        var ini = new StringBuilder();
+        var cpp = new StringBuilder("#pragma once\nnamespace ModMetadata\n{\n");
+        Func<string, string> literal = value => "\"" +
+            string.Concat(gbk.GetBytes(value).Select(b => "\\x" + b.ToString("X2"))) + "\"";
+
+        foreach (string field in fields)
+        {
+            if (root.Elements(field).Count() != 1)
+                throw new InvalidDataException("Expected exactly one " + field);
+            string value = root.Element(field).Value.Trim().Replace("\r\n", "\n").Replace('\r', '\n');
+            if ((field == "ModId" && value.Length == 0) ||
+                (field != "ModDescription" && value.Contains("\n")))
+                throw new InvalidDataException("Invalid " + field);
+            cpp.AppendLine("    constexpr char " + field + "[] = " + literal(value) + ";");
+            ini.AppendLine(field + "=" + value.Replace("\\", "\\\\").Replace("\n", "\\n"));
+        }
+
+        var ids = root.Elements("DependModId").Select(e => e.Value.Trim()).ToArray();
+        if (ids.Length > 4096 || ids.Any(id => id.Length == 0 || id.Contains("\n") || id.Contains("\r")))
+            throw new InvalidDataException("Invalid DependModId");
+        cpp.AppendLine("    static const char* DependModIds[] = {");
+        ini.AppendLine("DependModCount=" + ids.Length);
+        foreach (string id in ids)
+        {
+            cpp.AppendLine("        " + literal(id) + ",");
+            ini.AppendLine("DependModId=" + id.Replace("\\", "\\\\"));
+        }
+        cpp.AppendLine("        nullptr\n    };");
+        cpp.AppendLine("    constexpr int DependModCount = " + ids.Length + ";\n}");
+        var utf8 = new UTF8Encoding(false);
+        if (utf8.GetByteCount(ini.ToString()) > 65536)
+            throw new InvalidDataException("FudimoMod.ini exceeds 64 KiB.");
+        File.WriteAllText(Header, cpp.ToString(), Encoding.ASCII);
+        File.WriteAllText(Manifest, ini.ToString(), utf8);
+      ]]></Code>
+    </Task>
+  </UsingTask>
+
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <AdditionalIncludeDirectories>$(IntDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+  </ItemDefinitionGroup>
+
+  <!-- 让 VS 的 C++ 项目更新检查也能发现只改 XML 或删除输出清单的情况。 -->
+  <Target Name="TrackFudimoMetadata" Condition="'$(TrackFileAccess)' != 'false'">
+    <ItemGroup>
+      <FudimoMetadataSource Include="$(ProjectDir)ModMetadata.xml">
+        <AdditionalInputs>$(ProjectDir)ModMetadata.targets</AdditionalInputs>
+        <Outputs>$(IntDir)ModMetadata.generated.h;$(IntDir)FudimoMod.ini;$(TargetDir)FudimoMod.ini</Outputs>
+      </FudimoMetadataSource>
+    </ItemGroup>
+    <GetOutOfDateItems Sources="@(FudimoMetadataSource)" OutputsMetadataName="Outputs"
+                       DependenciesMetadataName="AdditionalInputs" TLogDirectory="$(TLogLocation)"
+                       TLogNamePrefix="FudimoMetadata" TrackFileAccess="$(TrackFileAccess)" />
+  </Target>
+
+  <Target Name="PrepareFudimoMetadata" BeforeTargets="ClCompile" DependsOnTargets="TrackFudimoMetadata"
+          Inputs="$(ProjectDir)ModMetadata.xml;$(ProjectDir)ModMetadata.targets"
+          Outputs="$(IntDir)ModMetadata.generated.h;$(IntDir)FudimoMod.ini">
+    <MakeDir Directories="$(IntDir)" />
+    <GenerateFudimoMetadata Source="$(ProjectDir)ModMetadata.xml"
+                            Header="$(IntDir)ModMetadata.generated.h"
+                            Manifest="$(IntDir)FudimoMod.ini" />
+  </Target>
+  <Target Name="PublishFudimoMetadata" AfterTargets="Link" DependsOnTargets="PrepareFudimoMetadata">
+    <Copy SourceFiles="$(IntDir)FudimoMod.ini" DestinationFolder="$(TargetDir)" SkipUnchangedFiles="true" />
+    <ItemGroup>
+      <FileWrites Include="$(IntDir)ModMetadata.generated.h;$(IntDir)FudimoMod.ini;$(TargetDir)FudimoMod.ini" />
+    </ItemGroup>
+  </Target>
+</Project>

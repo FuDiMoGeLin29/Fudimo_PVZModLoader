@@ -34,8 +34,9 @@ void* FudimoIExtraClass::getProjectileExtraClassPointer(Projectile* theProjectil
 	{
 		return nullptr;
 	}
-	int theProjectileIndex = ExtraClassManager::GetObjectIndex(theProjectile->mBoard->mProjectiles, theProjectile);
-	return gModManager->getProjectileExtraClass().getPointer(theProjectileIndex, theModId);
+	auto& aExtraClass = gModManager->getProjectileExtraClass();
+	int theProjectileIndex = aExtraClass.GetObjectIndex(theProjectile->mBoard->mProjectiles, theProjectile);
+	return aExtraClass.getPointer(theProjectileIndex, theModId);
 }
 
 size_t FudimoIExtraClass::getModProjectileExtraClassSize()
@@ -69,8 +70,9 @@ void FudimoIExtraClass::setProjectileExtraClassData(Projectile* theProjectile, c
 	{
 		return;
 	}
-	int theProjectileIndex = ExtraClassManager::GetObjectIndex(theProjectile->mBoard->mProjectiles, theProjectile);
-	gModManager->getProjectileExtraClass().setData(theProjectileIndex, theData, theSize, theModId);
+	auto& aExtraClass = gModManager->getProjectileExtraClass();
+	int theProjectileIndex = aExtraClass.GetObjectIndex(theProjectile->mBoard->mProjectiles, theProjectile);
+	aExtraClass.setData(theProjectileIndex, theData, theSize, theModId);
 }
 
 void FudimoIExtraClass::setModProjectileExtraClassSize(size_t theSize)
@@ -112,8 +114,9 @@ void* FudimoIExtraClass::getReanimationExtraClassPointer(Reanimation* theReanima
 	{
 		return nullptr;
 	}
-	int theReanimationIndex = ExtraClassManager::GetObjectIndex(theReanimation->mReanimationHolder->mReanimations, theReanimation);
-	return gModManager->getReanimationExtraClass().getPointer(theReanimationIndex, theModId);
+	auto& aExtraClass = gModManager->getReanimationExtraClass();
+	int theReanimationIndex = aExtraClass.GetObjectIndex(theReanimation->mReanimationHolder->mReanimations, theReanimation);
+	return aExtraClass.getPointer(theReanimationIndex, theModId);
 }
 
 size_t FudimoIExtraClass::getModReanimationExtraClassSize()
@@ -147,8 +150,9 @@ void FudimoIExtraClass::setReanimationExtraClassData(Reanimation* theReanimation
 	{
 		return;
 	}
-	int theReanimationIndex = ExtraClassManager::GetObjectIndex(theReanimation->mReanimationHolder->mReanimations, theReanimation);
-	gModManager->getReanimationExtraClass().setData(theReanimationIndex, theData, theSize, theModId);
+	auto& aExtraClass = gModManager->getReanimationExtraClass();
+	int theReanimationIndex = aExtraClass.GetObjectIndex(theReanimation->mReanimationHolder->mReanimations, theReanimation);
+	aExtraClass.setData(theReanimationIndex, theData, theSize, theModId);
 }
 
 void FudimoIExtraClass::setModReanimationExtraClassSize(size_t theSize)
@@ -190,8 +194,9 @@ void* FudimoIExtraClass::getPlantExtraClassPointer(Plant* thePlant, const char* 
 	{
 		return nullptr;
 	}
-	int thePlantIndex = ExtraClassManager::GetObjectIndex(thePlant->mBoard->mPlants, thePlant);
-	return gModManager->getPlantExtraClass().getPointer(thePlantIndex, theModId);
+	auto& aExtraClass = gModManager->getPlantExtraClass();
+	int thePlantIndex = aExtraClass.GetObjectIndex(thePlant->mBoard->mPlants, thePlant);
+	return aExtraClass.getPointer(thePlantIndex, theModId);
 }
 
 size_t FudimoIExtraClass::getModPlantExtraClassSize()
@@ -225,8 +230,9 @@ void FudimoIExtraClass::setPlantExtraClassData(Plant* thePlant, const void* theD
 	{
 		return;
 	}
-	int thePlantIndex = ExtraClassManager::GetObjectIndex(thePlant->mBoard->mPlants, thePlant);
-	gModManager->getPlantExtraClass().setData(thePlantIndex, theData, theSize, theModId);
+	auto& aExtraClass = gModManager->getPlantExtraClass();
+	int thePlantIndex = aExtraClass.GetObjectIndex(thePlant->mBoard->mPlants, thePlant);
+	aExtraClass.setData(thePlantIndex, theData, theSize, theModId);
 }
 
 void FudimoIExtraClass::setModPlantExtraClassSize(size_t theSize)
@@ -260,8 +266,9 @@ void* FudimoIExtraClass::getGridItemExtraClassPointer(GridItem* theGridItem, con
 	{
 		return nullptr;
 	}
-	int theGridItemIndex = ExtraClassManager::GetObjectIndex(theGridItem->mBoard->mGridItems, theGridItem);
-	return gModManager->getGridItemExtraClass().getPointer(theGridItemIndex, theModId);
+	auto& aExtraClass = gModManager->getGridItemExtraClass();
+	int theGridItemIndex = aExtraClass.GetObjectIndex(theGridItem->mBoard->mGridItems, theGridItem);
+	return aExtraClass.getPointer(theGridItemIndex, theModId);
 }
 
 size_t FudimoIExtraClass::getModGridItemExtraClassSize(const char* theModId)
@@ -283,8 +290,9 @@ void FudimoIExtraClass::setGridItemExtraClassData(GridItem* theGridItem, const v
 	{
 		return;
 	}
-	int theGridItemIndex = ExtraClassManager::GetObjectIndex(theGridItem->mBoard->mGridItems, theGridItem);
-	gModManager->getGridItemExtraClass().setData(theGridItemIndex, theData, theSize, theModId);
+	auto& aExtraClass = gModManager->getGridItemExtraClass();
+	int theGridItemIndex = aExtraClass.GetObjectIndex(theGridItem->mBoard->mGridItems, theGridItem);
+	aExtraClass.setData(theGridItemIndex, theData, theSize, theModId);
 }
 
 void* FudimoIExtraClass::getLawnMowerExtraClassPointer(int theLawnMowerIndex, const char* theModId)
@@ -300,8 +308,9 @@ void* FudimoIExtraClass::getLawnMowerExtraClassPointer(LawnMower* theLawnMower, 
 	{
 		return nullptr;
 	}
-	int theLawnMowerIndex = ExtraClassManager::GetObjectIndex(theLawnMower->mBoard->mLawnMowers, theLawnMower);
-	return gModManager->getLawnMowerExtraClass().getPointer(theLawnMowerIndex, theModId);
+	auto& aExtraClass = gModManager->getLawnMowerExtraClass();
+	int theLawnMowerIndex = aExtraClass.GetObjectIndex(theLawnMower->mBoard->mLawnMowers, theLawnMower);
+	return aExtraClass.getPointer(theLawnMowerIndex, theModId);
 }
 
 size_t FudimoIExtraClass::getModLawnMowerExtraClassSize(const char* theModId)
@@ -323,8 +332,9 @@ void FudimoIExtraClass::setLawnMowerExtraClassData(LawnMower* theLawnMower, cons
 	{
 		return;
 	}
-	int theLawnMowerIndex = ExtraClassManager::GetObjectIndex(theLawnMower->mBoard->mLawnMowers, theLawnMower);
-	gModManager->getLawnMowerExtraClass().setData(theLawnMowerIndex, theData, theSize, theModId);
+	auto& aExtraClass = gModManager->getLawnMowerExtraClass();
+	int theLawnMowerIndex = aExtraClass.GetObjectIndex(theLawnMower->mBoard->mLawnMowers, theLawnMower);
+	aExtraClass.setData(theLawnMowerIndex, theData, theSize, theModId);
 }
 
 void* FudimoIExtraClass::getCoinExtraClassPointer(int theCoinIndex, const char* theModId)
@@ -340,8 +350,9 @@ void* FudimoIExtraClass::getCoinExtraClassPointer(Coin* theCoin, const char* the
 	{
 		return nullptr;
 	}
-	int theCoinIndex = ExtraClassManager::GetObjectIndex(theCoin->mBoard->mCoins, theCoin);
-	return gModManager->getCoinExtraClass().getPointer(theCoinIndex, theModId);
+	auto& aExtraClass = gModManager->getCoinExtraClass();
+	int theCoinIndex = aExtraClass.GetObjectIndex(theCoin->mBoard->mCoins, theCoin);
+	return aExtraClass.getPointer(theCoinIndex, theModId);
 }
 
 size_t FudimoIExtraClass::getModCoinExtraClassSize(const char* theModId)
@@ -363,8 +374,9 @@ void FudimoIExtraClass::setCoinExtraClassData(Coin* theCoin, const void* theData
 	{
 		return;
 	}
-	int theCoinIndex = ExtraClassManager::GetObjectIndex(theCoin->mBoard->mCoins, theCoin);
-	gModManager->getCoinExtraClass().setData(theCoinIndex, theData, theSize, theModId);
+	auto& aExtraClass = gModManager->getCoinExtraClass();
+	int theCoinIndex = aExtraClass.GetObjectIndex(theCoin->mBoard->mCoins, theCoin);
+	aExtraClass.setData(theCoinIndex, theData, theSize, theModId);
 }
 
 void* FudimoIExtraClass::getZombieExtraClassPointer(int theZombieIndex, const char* theModId)
@@ -380,8 +392,9 @@ void* FudimoIExtraClass::getZombieExtraClassPointer(Zombie* theZombie, const cha
 	{
 		return nullptr;
 	}
-	int theZombieIndex = ExtraClassManager::GetObjectIndex(theZombie->mBoard->mZombies, theZombie);
-	return gModManager->getZombieExtraClass().getPointer(theZombieIndex, theModId);
+	auto& aExtraClass = gModManager->getZombieExtraClass();
+	int theZombieIndex = aExtraClass.GetObjectIndex(theZombie->mBoard->mZombies, theZombie);
+	return aExtraClass.getPointer(theZombieIndex, theModId);
 }
 
 size_t FudimoIExtraClass::getModZombieExtraClassSize(const char* theModId)
@@ -403,6 +416,7 @@ void FudimoIExtraClass::setZombieExtraClassData(Zombie* theZombie, const void* t
 	{
 		return;
 	}
-	int theZombieIndex = ExtraClassManager::GetObjectIndex(theZombie->mBoard->mZombies, theZombie);
-	gModManager->getZombieExtraClass().setData(theZombieIndex, theData, theSize, theModId);
+	auto& aExtraClass = gModManager->getZombieExtraClass();
+	int theZombieIndex = aExtraClass.GetObjectIndex(theZombie->mBoard->mZombies, theZombie);
+	aExtraClass.setData(theZombieIndex, theData, theSize, theModId);
 }

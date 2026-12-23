@@ -1,7 +1,14 @@
 #pragma once
 #include <vector>
 
+template<typename T> class DataArray;
 class Board;
+class Plant;
+class Zombie;
+class Projectile;
+class LawnMower;
+class Coin;
+class GridItem;
 class SaveGameContext;
 class PottedPlant;
 
@@ -44,5 +51,15 @@ namespace BoardTypeSave
 	int Resolve(Group theGroup, int theType);
 	const PottedPlant* PreparePottedPlant(const PottedPlant* thePlant);
 	void RestorePottedPlant(PottedPlant* thePlant);
+	bool IsMissing(Group theGroup, int theType);
+	void RemoveMissingObjects(DataArray<Plant>& theObjects);
+	void RemoveMissingObjects(DataArray<Projectile>& theObjects);
+	void RemoveMissingObjects(DataArray<Zombie>& theObjects);
+	void RemoveMissingObjects(DataArray<Coin>& theObjects);
+	void RemoveMissingObjects(DataArray<LawnMower>& theObjects);
+	void RemoveMissingObjects(DataArray<GridItem>& theObjects);
+	bool DiscardAnimation(unsigned int theId);
+	void RemoveAttachment(unsigned int theId);
+	void RemoveAnimation(unsigned int theId);
 	void RestoreCards(SaveGameContext* theSave, Board* theBoard);
 }

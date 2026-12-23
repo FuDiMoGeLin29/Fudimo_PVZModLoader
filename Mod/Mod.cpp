@@ -29,34 +29,38 @@
 //    return;
 //}
 
+// 编辑 ModMetadata.xml，构建时同时生成导出数据和启动器的 FudimoMod.ini。
+#include "ModMetadata.generated.h"
+
 MOD_API const char* ModId()
 {
-	return "ExampleMod";
+	return ModMetadata::ModId;
 }
+
 MOD_API const char* ModName()
 {
-	return "测试模组";
+	return ModMetadata::ModName;
 }
+
 MOD_API const char* ModDescription()
 {
-	return "这是一个测试模组";
+	return ModMetadata::ModDescription;
 }
+
 MOD_API const char* ModAuthor()
 {
-	return "Johnson";
+	return ModMetadata::ModAuthor;
 }
+
 MOD_API const char* ModVersion()
 {
-	return "114.514.1919.810";
+	return ModMetadata::ModVersion;
 }
 
 MOD_API void DependModIds(const char*** outIds, int* outCount)
 {
-	//static const char* theDependModIds[] = {
-	//	//"ModA","ModB","ModC"
-	//};
-	//*outIds = theDependModIds;
-	*outCount = 0;
+	*outIds = ModMetadata::DependModIds;
+	*outCount = ModMetadata::DependModCount;
 }
 
 int gNewProjectileStartType = -1;
@@ -113,6 +117,12 @@ struct MyProjectileExtraClass
 
 class MyProjectileEvent : public IProjectileEvent
 {
+private:
+	static MyProjectileExtraClass* GetExtraClass(Projectile* theProjectile, IExtraClass* theIExtraClass)
+	{
+		return (MyProjectileExtraClass*)theIExtraClass->getProjectileExtraClassPointer(theProjectile, ModId());
+	}
+
 public:
 	virtual int getProjectileType() override
 	{
@@ -121,23 +131,33 @@ public:
 
 	virtual void Initialize(Projectile* theProjectile, IExtraClass* theIExtraClass) override
 	{
-		MyProjectileExtraClass* theExtraClass = (MyProjectileExtraClass*)theIExtraClass->getProjectileExtraClassPointer(theProjectile);
-        theExtraClass->mDrawMoneyAngle = 0;
+		MyProjectileExtraClass* aData = GetExtraClass(theProjectile, theIExtraClass);
+		if (aData != nullptr)
+		{
+			aData->mDrawMoneyAngle = 0.0f;
+		}
 	}
 
 	virtual void Update(Projectile* theProjectile, IExtraClass* theIExtraClass) override
 	{
-        MyProjectileExtraClass* theExtraClass = (MyProjectileExtraClass*)theIExtraClass->getProjectileExtraClassPointer(theProjectile);
-        theExtraClass->mDrawMoneyAngle += 0.1f;
+		MyProjectileExtraClass* aData = GetExtraClass(theProjectile, theIExtraClass);
+		if (aData != nullptr)
+		{
+			aData->mDrawMoneyAngle += 0.1f;
+		}
 	}
 
-	virtual void Draw(Projectile* theProjectile, IExtraClass* theIExtraClass, Sexy::Graphics* g)
+	virtual void Draw(Projectile* theProjectile, IExtraClass* theIExtraClass, Sexy::Graphics* g) override
 	{
-        MyProjectileExtraClass* theExtraClass = (MyProjectileExtraClass*)theIExtraClass->getProjectileExtraClassPointer(theProjectile);
+		MyProjectileExtraClass* aData = GetExtraClass(theProjectile, theIExtraClass);
+		if (aData == nullptr)
+		{
+			return;
+		}
 		for (size_t i = 0; i < 3; i++)
 		{
-			float aX = theProjectile->mWidth * 0.25f + cos(theExtraClass->mDrawMoneyAngle + i * 2 * M_PI / 3) * 30;
-			float aY = theProjectile->mHeight * 0.25f + -sin(theExtraClass->mDrawMoneyAngle + i * 2 * M_PI / 3) * 30;
+			float aX = theProjectile->mWidth * 0.25f + cos(aData->mDrawMoneyAngle + i * 2 * M_PI / 3) * 30;
+			float aY = theProjectile->mHeight * 0.25f + -sin(aData->mDrawMoneyAngle + i * 2 * M_PI / 3) * 30;
 			TodDrawImageScaledF(g, *(Sexy::Image**)0x6A77E4, aX, aY, 0.1f, 0.1f);
 		}
 	}
@@ -146,6 +166,7 @@ public:
 class MyReanimation :public INewReanimation
 {
 public:
+	// 存档用这个固定标识找到 TestPlant，即使其他 Mod 改变了它的动画编号。
 	const char* GetReanimationId() override { return "TestPlant"; }
 	ReanimationParams GetReanimationParams() override
 	{
@@ -220,8 +241,12 @@ public:
 	void StartMower(LawnMower* theLawnMower, IExtraClass* theIExtraClass) override
 	{
 		//启动时在原地留下一枚可拾取的测试掉落物。
-		gObjectRegistry->AddCoin(theLawnMower->mBoard, (int)theLawnMower->mPosX + 10,
-			(int)theLawnMower->mPosY, (CoinType)gNewCoinStartType, COIN_MOTION_COIN);
+		Board* aBoard = theLawnMower->mBoard;
+		if (aBoard->mCoins.CanAlloc())
+		{
+			aBoard->AddCoin((int)theLawnMower->mPosX + 10, (int)theLawnMower->mPosY,
+				(CoinType)gNewCoinStartType, COIN_MOTION_COIN);
+		}
 	}
 	void Draw(LawnMower* theLawnMower, IExtraClass* theIExtraClass, Sexy::Graphics* g) override
 	{
@@ -325,13 +350,18 @@ public:
 	}
 	bool OnPlanting(Board* theBoard, int theGridX, int theGridY) override
 	{
-		LawnMower* aMower = gObjectRegistry->AddLawnMower(theBoard, theGridY, (LawnMowerType)gNewLawnMowerStartType);
-		if (aMower == nullptr)
+		if (theGridX < 0 || theGridX >= MAX_GRID_SIZE_X || theGridY < 0 || theGridY >= MAX_GRID_SIZE_Y ||
+			!theBoard->mLawnMowers.CanAlloc() || !theBoard->mGridItems.CanAlloc())
 		{
 			return false;
 		}
+		// 小推车按行初始化，再把起点移到玩家选中的列。场地物品直接使用格子坐标。
+		LawnMower* aMower = theBoard->mLawnMowers.DataArrayAlloc();
+		aMower->LawnMowerInitialize(theGridY, (LawnMowerType)gNewLawnMowerStartType);
 		aMower->mPosX = (float)theBoard->GridToPixelX(theGridX, theGridY);
-		gObjectRegistry->AddGridItem(theBoard, theGridX, theGridY, (GridItemType)gNewGridItemStartType);
+		GridItem* aItem = theBoard->mGridItems.DataArrayAlloc();
+		aItem->GridItemInitialize(theGridX, theGridY, (GridItemType)gNewGridItemStartType);
+		// 两个对象都初始化完毕后再启动小推车，触发 MyNewLawnMower::StartMower 中的掉落逻辑。
 		aMower->StartMower();
 		return true;
 	}
@@ -386,9 +416,9 @@ public:
 	}
 	void OnWave(Board* theBoard, int theWave) override
 	{
-		if (theWave == 4 || theWave == 9)
+		if ((theWave == 4 || theWave == 9) && theBoard->mCoins.CanAlloc())
 		{
-			gObjectRegistry->AddCoin(theBoard, 200, 160, (CoinType)gNewCoinStartType, COIN_MOTION_COIN);
+			theBoard->AddCoin(200, 160, (CoinType)gNewCoinStartType, COIN_MOTION_COIN);
 		}
 	}
 };
@@ -422,7 +452,7 @@ public:
 	}
 	SeedType PickConveyorSeed(Board* theBoard, SeedType theSeed, int& theNextDelay) override
 	{
-		theNextDelay = theBoard->mCurrentWave < 5 ? 250 : 160;
+		theNextDelay = theBoard->mCurrentWave < 5 ? 2500 : 1600;
 		return theSeed;
 	}
 };
@@ -485,10 +515,11 @@ public:
 		{
 			return MINIGAME_WIN;
 		}
-		if (mTicks % 300 == 0)
+		if (mTicks % 300 == 0 && theBoard->mZombies.CanAlloc())
 		{
 			int aRow = (mTicks / 300 - 1) % 5;
-			gObjectRegistry->AddZombieInRow(theBoard, (ZombieType)mZombieType, aRow, Zombie::ZOMBIE_WAVE_DEBUG);
+			// 由上面的计时器控制出怪间隔，ZOMBIE_WAVE_DEBUG 仅标记这只僵尸的来源。
+			theBoard->AddZombieInRow((ZombieType)mZombieType, aRow, Zombie::ZOMBIE_WAVE_DEBUG);
 		}
 		return MINIGAME_PLAYING;
 	}
@@ -498,6 +529,138 @@ public:
 		g->FillRect(248, 567, 304, 12);
 		g->SetColor(Sexy::Color(40, 230, 255));
 		g->FillRect(250, 569, (6000 - mTicks) / 20, 8);
+	}
+};
+
+// 方向键移动镜头。演示用原版植物、僵尸、出怪和结算，地图本身不创建另一套战斗对象。
+class MyHillsGame : public INewMiniGame
+{
+	enum { COLS = 12, ROWS = 8, STONE = 1 };
+	enum { VIEW_X = 40, VIEW_Y = 80, VIEW_WIDTH = 720, VIEW_HEIGHT = 500 };
+	MiniGameTile mTiles[ROWS * COLS] = {};
+	IMiniGameMap* mMap = nullptr;
+
+public:
+	const char* GetLevelId() override { return "RollingHills"; }
+	MiniGameDefinition GetMiniGameDefinition() override
+	{
+		static const int aSeeds[] = { SEED_SUNFLOWER, SEED_PEASHOOTER, SEED_SNOWPEA, SEED_WALLNUT };
+		static const int aZombies[] = { ZOMBIE_NORMAL, ZOMBIE_TRAFFIC_CONE, ZOMBIE_PAIL };
+		MiniGameDefinition aDef;
+		aDef.mName = "起伏的草坪";
+		aDef.mIconIndex = 4;
+		aDef.mBackground = BACKGROUND_1_DAY;
+		aDef.mStartingSun = 3500;
+		aDef.mSeedTypes = aSeeds;
+		aDef.mSeedCount = _countof(aSeeds);
+		aDef.mZombieTypes = aZombies;
+		aDef.mZombieTypeCount = _countof(aZombies);
+		aDef.mWaveCount = 10;
+		return aDef;
+	}
+
+	void GetLevelSettings(MiniGameSettings& s) override
+	{
+		s.mFirstWaveDelay = 1500;
+		s.mWavesPerFlag = 5;
+	}
+
+	bool GetMapDefinition(MiniGameMapDefinition& d) override
+	{
+		static const int aWidths[COLS] = { 80, 80, 84, 84, 88, 88, 80, 80, 76, 76, 80, 80 };
+		static const int aHeights[ROWS] = { 104, 100, 94, 96, 96, 94, 100, 104 };
+		static const int aHill[COLS + 1] = { 0, 0, 8, 18, 30, 34, 26, 16, 8, 0, 8, 16, 16 };
+		mTiles[2 * COLS + 5] = { STONE, GRIDSQUARE_DIRT, false };
+		mTiles[6 * COLS + 9] = { STONE, GRIDSQUARE_DIRT, false };
+		d.mColumns = COLS;
+		d.mRows = ROWS;
+		d.mViewX = VIEW_X;
+		d.mViewY = VIEW_Y;
+		d.mViewWidth = VIEW_WIDTH;
+		d.mViewHeight = VIEW_HEIGHT;
+		d.mColumnWidths = aWidths;
+		d.mRowHeights = aHeights;
+		d.mElevation = aHill;
+		d.mTiles = mTiles;
+		d.mScrollStep = 0; // 本关在 Update 中连续移动，关闭框架的单次步进。
+		return true;
+	}
+
+	void OnMapReady(Board*, IMiniGameMap* theMap, bool) override { mMap = theMap; }
+	void EndLevel(Board*, bool) override { mMap = nullptr; }
+
+	bool KeyDown(Board* theBoard, int theKey) override
+	{
+		// 方向键由本关处理，其余按键继续交给游戏。
+		return mMap && !theBoard->mPaused && theKey >= Sexy::KEYCODE_LEFT && theKey <= Sexy::KEYCODE_DOWN;
+	}
+
+	MiniGameResult Update(Board* theBoard) override
+	{
+		auto aManager = theBoard->mApp->mWidgetManager;
+		if (!mMap || theBoard->mPaused || !aManager || !aManager->mHasFocus)
+			return MINIGAME_PLAYING;
+
+		// 直接读取原版按键状态。相反方向抵消，斜向移动时降低每个轴的速度。
+		const auto& aKeys = aManager->mKeyDown;
+		int dx = aKeys[Sexy::KEYCODE_RIGHT] - aKeys[Sexy::KEYCODE_LEFT];
+		int dy = aKeys[Sexy::KEYCODE_DOWN] - aKeys[Sexy::KEYCODE_UP];
+		if (dx || dy)
+		{
+			int aSpeed = dx && dy ? 3 : 4;
+			mMap->SetCamera(mMap->GetCameraX() + dx * aSpeed, mMap->GetCameraY() + dy * aSpeed);
+		}
+		return MINIGAME_PLAYING;
+	}
+
+	void DrawMap(Board*, IMiniGameMap* map, Sexy::Graphics* g) override
+	{
+		// DrawMap 已经平移到世界坐标。用小段矩形绘制相邻格共用的斜边。
+		// 在地图尽头把最外侧草皮延伸到画面边缘，避免镜头移到顶部时露出原版栅栏。
+		// 只补绘背景，格子的实际位置和可种植范围不变。
+		int right = map->GetWidth() + (800 - VIEW_X - VIEW_WIDTH);
+		int bottom = map->GetHeight() + (600 - VIEW_Y - VIEW_HEIGHT);
+		g->SetColor(Sexy::Color(77, 119, 54));
+		g->FillRect(-VIEW_X, -VIEW_Y, right + VIEW_X, bottom + VIEW_Y);
+		for (int y = 0; y < ROWS; y++)
+		{
+			for (int x = 0; x < COLS; x++)
+			{
+				MiniGameCell c;
+				if (!map->GetCell(x, y, c)) continue;
+				bool stone = c.mTile.mType == STONE;
+				g->SetColor(stone ? Sexy::Color(130, 107, 80) :
+					(x + y) % 2 ? Sexy::Color(123, 177, 67) : Sexy::Color(141, 193, 76));
+				for (int dx = 0; dx < c.mWidth; dx += 4)
+				{
+					int top = c.mY + (c.mRightY - c.mY) * dx / c.mWidth;
+					int x1 = x == 0 && dx == 0 ? -VIEW_X : c.mX + dx;
+					int x2 = x == COLS - 1 && dx + 4 >= c.mWidth ? right : c.mX + dx + 4;
+					int y1 = y == 0 ? -VIEW_Y : top + 1;
+					int y2 = y == ROWS - 1 ? bottom : top + c.mHeight - 1;
+					g->FillRect(x1, y1, x2 - x1, y2 - y1);
+				}
+				if (stone)
+				{
+					g->SetColor(Sexy::Color(78, 75, 69));
+					g->FillRect(c.mX + 17, c.mY + 35, 46, 30);
+					g->SetColor(Sexy::Color(172, 161, 137));
+					g->FillRect(c.mX + 20, c.mY + 30, 41, 26);
+				}
+			}
+		}
+	}
+
+	// Draw 使用固定屏幕坐标。底部小图显示镜头所覆盖的范围。
+	void Draw(Board*, Sexy::Graphics* g) override
+	{
+		if (!mMap) return;
+		g->SetColor(Sexy::Color(38, 56, 25));
+		g->FillRect(310, 582, 180, 14);
+		g->SetColor(Sexy::Color(247, 218, 93));
+		g->FillRect(310 + 180 * mMap->GetCameraX() / mMap->GetWidth(),
+			582 + 14 * mMap->GetCameraY() / mMap->GetHeight(),
+			180 * VIEW_WIDTH / mMap->GetWidth(), 14 * VIEW_HEIGHT / mMap->GetHeight());
 	}
 };
 
@@ -613,12 +776,13 @@ namespace ExampleHooks
 MOD_API bool ModInit(IObjectRegistry* registry)
 {
 	//MessageBoxA(nullptr, "ModInit", "ModInit", MB_OK);
-	if (!registry || registry->GetVTableVersion() < 4)
+	if (!registry || registry->GetVTableVersion() < 5)
 	{
 		return false;
 	}
 	gObjectRegistry = registry;
 	gIModInformation = registry->getIModInformation();
+	// 每次加载都重新获取本 Mod 的起始类型。只注册一种时，起始类型就是该对象的类型。
 	gNewProjectileStartType = gIModInformation->getNewProjectileStartType();
 	gNewReaimationStartType = gIModInformation->getNewReanimationStartType();
 	gNewPlantStartType = gIModInformation->getNewPlantStartType();
@@ -652,11 +816,13 @@ MOD_API bool ModInit(IObjectRegistry* registry)
 	//	TodParticleSystem* aParticle = aApp->AddTodParticle(projectile->mX, projectile->mY, projectile->mRenderOrder, ParticleEffect::PARTICLE_BUTTER_SPLAT);
 	//	aParticle->OverrideImage(nullptr, IMAGE_XIAOHUI);
 	//	});
+	// 注册序号从 0 开始，这里取上面循环中最后注册的僵尸。
 	int aZombieType = gIModInformation->getNewZombieStartType() + TEST_ZOMBIE_COUNT - 1;
 	registry->RegisterZombieEvent(new MyZombieEvent(aZombieType));
 	if (registry->RegisterNewMiniGame(new MyMiniGame(aZombieType)) < 0 ||
 		registry->RegisterNewMiniGame(new MyConveyorGame()) < 0 ||
-		registry->RegisterNewMiniGame(new MySurvivalGame(aZombieType)) < 0)
+		registry->RegisterNewMiniGame(new MySurvivalGame(aZombieType)) < 0 ||
+		registry->RegisterNewMiniGame(new MyHillsGame()) < 0)
 	{
 		return false;
 	}

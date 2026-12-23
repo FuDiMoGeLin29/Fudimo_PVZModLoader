@@ -23,5 +23,6 @@ public:
 	/// </summary>
 	virtual void OverrideMatrix(Reanimation* theReanim, IExtraClass* theIExtraClass, Sexy::SexyTransform2D& theMatrix) {}
 	//默认以动画文件名识别。同一 Mod 多次注册同一文件时，可分别指定稳定的标识。
+	// 读档时按 Mod ID 和动画标识查找当前类型。自定义标识应在本 Mod 内唯一，且不随加载顺序或版本改变。
 	virtual const char* GetReanimationId() { return nullptr; }
 };

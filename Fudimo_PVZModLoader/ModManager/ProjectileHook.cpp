@@ -84,7 +84,7 @@ void ProjectileHook::InitHooks()
 		Projectile* aProjectile = (Projectile*)reg.ebp;
 		if (aProjectile->mBoard != nullptr)
 		{
-			gModManager->getProjectileExtraClass().Clear(ExtraClassManager::GetObjectIndex(aProjectile->mBoard->mProjectiles, aProjectile));
+			gModManager->getProjectileExtraClass().Clear(aProjectile->mBoard->mProjectiles, aProjectile);
 		}
 		std::vector<INewProjectile*>& aINewProjectile = gModManager->getINewProjectiles();
 		if (aProjectile->mProjectileType >= NUM_PROJECTILES &&

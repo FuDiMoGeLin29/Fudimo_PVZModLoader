@@ -125,7 +125,7 @@ void PlantHook::InitHooks()
 		Plant* aPlant = (Plant*)reg.ebx;
 		if (aPlant->mBoard != nullptr)
 		{
-			gModManager->getPlantExtraClass().Clear(ExtraClassManager::GetObjectIndex(aPlant->mBoard->mPlants, aPlant));
+			gModManager->getPlantExtraClass().Clear(aPlant->mBoard->mPlants, aPlant);
 		}
 		auto& aINewPlants = gModManager->getINewPlants();
 		if (aPlant->mSeedType >= (SEED_ZOMBIE_IMP + 1) &&

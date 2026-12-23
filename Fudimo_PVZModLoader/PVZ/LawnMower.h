@@ -2,6 +2,7 @@
 #define __LAWNMOWER_H__
 
 #include "LawnCommon.h"
+#include "../ModInterface/Internal/ModLoaderAPI.h"
 #include "Rect.h"
 
 class Board;
@@ -62,6 +63,12 @@ public:
 
 public:
 	void						LawnMowerInitialize(int theRow);
+	/// <summary>
+	/// 对刚从 mLawnMowers 分配的小推车调用一次。先按原版规则初始化，再设置类型并触发初始化事件。需要立即出发时另行调用 StartMower。
+	/// </summary>
+	/// <param name="theRow">小推车所在行，从 0 开始</param>
+	/// <param name="theType">本次加载分配的小推车类型</param>
+	MODLOADOR_API void			LawnMowerInitialize(int theRow, LawnMowerType theType);
 	void						StartMower();
 	void						Update();
 	void						Draw(Sexy::Graphics* g);

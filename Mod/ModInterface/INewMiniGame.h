@@ -1,6 +1,7 @@
 #pragma once
 #include "Internal/ModInterface.h"
 #include "IObjectSave.h"
+#include "IMiniGameMap.h"
 #include "Internal/MiniGameDefinition.h"
 #include "../PVZ/Board.h"
 #include "../PVZ/SeedPacket.h"
@@ -9,7 +10,7 @@
 class HitResult;
 using IMiniGameSave = IObjectSave<Board>;
 
-//-1 继承模板。倒计时的单位是游戏更新次数。
+//-1 使用标准小游戏规则。倒计时的单位是游戏更新次数。
 struct MiniGameSettings
 {
 	int mSeedSlots = -1;
@@ -79,7 +80,7 @@ struct MiniGameWave
 class INewMiniGame : public ModInterface
 {
 public:
-	int GetVTableVersion() override { return 2; }
+	int GetVTableVersion() override { return 3; }
 	virtual MiniGameDefinition GetMiniGameDefinition() = 0;
 	//同一个 Mod 内保持唯一。返回空指针时用关卡名称识别存档和奖杯。
 	virtual const char* GetLevelId() { return nullptr; }
@@ -107,4 +108,12 @@ public:
 	virtual int GetSaveVersion() { return 1; }
 	//原版场地和自定义数据已恢复。续关不会重新调用 Initialize、InitLevel 和 StartLevel。
 	virtual void OnLoaded(Board* theBoard) {}
+
+	//第 3 版。返回 false 时沿用原版场地。地图接口由框架管理，仅在本局有效。
+	virtual bool GetMapDefinition(MiniGameMapDefinition& theMap) { return false; }
+	virtual void OnMapReady(Board* theBoard, IMiniGameMap* theMap, bool theLoading) {}
+	//在背景之后、单位之前绘制。g 已按镜头平移，保留游戏画面的裁剪范围，使用世界坐标。
+	virtual void DrawMap(Board* theBoard, IMiniGameMap* theMap, Sexy::Graphics* g) {}
+	//返回 true 消费点击，返回 false 继续原版的种植与工具处理。
+	virtual bool MapMouseDown(Board* theBoard, IMiniGameMap* theMap, const MiniGameCell& theCell, int theClickCount) { return false; }
 };

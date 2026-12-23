@@ -9,8 +9,6 @@
 #include "MiniGameManager.h"
 #include "../ModInterface/INewMiniGame.h"
 #include "../PVZ/PVZ.h"
-#include "LawnMowerHook.h"
-#include "GridItemHook.h"
 
 static_assert(sizeof(DataArray<Zombie>::DataArrayItem) == 0x15C);
 static_assert(sizeof(DataArray<Plant>::DataArrayItem) == 0x14C);
@@ -445,84 +443,9 @@ void FudimoObjectRegistry::RegisterGridItem(INewGridItem* theNewGridItem)
 	}
 }
 
-//原版构造函数从 LawnApp 取当前场地，不能把对象分配到另一个 Board。
-static bool IsCurrentBoard(Board* theBoard)
-{
-	if (!gModManager->IsMainThread() || theBoard == nullptr)
-	{
-		return false;
-	}
-	LawnApp* aApp = *(LawnApp**)0x6A9F38;
-	return aApp != nullptr && aApp->mBoard == theBoard;
-}
-
-template<typename T>
-static bool CanAddObject(const DataArray<T>& theObjects)
-{
-	return theObjects.mBlock != nullptr && theObjects.mSize < theObjects.mMaxSize &&
-		theObjects.mMaxUsedCount <= theObjects.mMaxSize && theObjects.mFreeListHead <= theObjects.mMaxUsedCount &&
-		theObjects.mFreeListHead < theObjects.mMaxSize;
-}
-
-LawnMower* FudimoObjectRegistry::AddLawnMower(Board* theBoard, int theRow, LawnMowerType theType)
-{
-	if (!IsCurrentBoard(theBoard) || theRow < 0 || theRow >= MAX_GRID_SIZE_Y ||
-		theType < NUM_MOWER_TYPES || !gModManager->getNewLawnMower(theType - NUM_MOWER_TYPES) ||
-		!CanAddObject(theBoard->mLawnMowers))
-	{
-		return nullptr;
-	}
-	LawnMower* aLawnMower = theBoard->mLawnMowers.DataArrayAlloc();
-	aLawnMower->LawnMowerInitialize(theRow);
-	aLawnMower->mMowerType = theType;
-	LawnMowerHook::Initialize(aLawnMower);
-	return aLawnMower;
-}
-
-Coin* FudimoObjectRegistry::AddCoin(Board* theBoard, int theX, int theY, CoinType theType, CoinMotion theMotion)
-{
-	if (!IsCurrentBoard(theBoard) || theMotion < COIN_MOTION_FROM_SKY ||
-		theMotion > COIN_MOTION_FROM_BOSS || theType <= COIN_PRESENT_SURVIVAL_MODE ||
-		!gModManager->getNewCoin(theType - COIN_PRESENT_SURVIVAL_MODE - 1) || !CanAddObject(theBoard->mCoins))
-	{
-		return nullptr;
-	}
-	return theBoard->AddCoin(theX, theY, theType, theMotion);
-}
-
-GridItem* FudimoObjectRegistry::AddGridItem(Board* theBoard, int theGridX, int theGridY, GridItemType theType)
-{
-	if (!IsCurrentBoard(theBoard) || theGridX < 0 || theGridX >= MAX_GRID_SIZE_X ||
-		theGridY < 0 || theGridY >= MAX_GRID_SIZE_Y || theType <= GRIDITEM_IZOMBIE_BRAIN ||
-		!gModManager->getNewGridItem(theType - GRIDITEM_IZOMBIE_BRAIN - 1) || !CanAddObject(theBoard->mGridItems))
-	{
-		return nullptr;
-	}
-	GridItem* aGridItem = theBoard->mGridItems.DataArrayAlloc();
-	aGridItem->mGridItemType = theType;
-	aGridItem->mGridX = theGridX;
-	aGridItem->mGridY = theGridY;
-	aGridItem->mPosX = (float)theBoard->GridToPixelX(theGridX, theGridY);
-	aGridItem->mPosY = (float)theBoard->GridToPixelY(theGridX, theGridY);
-	aGridItem->mRenderOrder = Board::MakeRenderOrder(RENDER_LAYER_PLANT, theGridY, 800);
-	GridItemHook::Initialize(aGridItem);
-	return aGridItem;
-}
-
-Zombie* FudimoObjectRegistry::AddZombieInRow(Board* theBoard, ZombieType theType, int theRow, int theFromWave)
-{
-	if (!IsCurrentBoard(theBoard) || theRow < 0 || theRow >= MAX_GRID_SIZE_Y ||
-		theType < NUM_ZOMBIE_TYPES || !gModManager->getNewZombie(theType - NUM_ZOMBIE_TYPES) ||
-		!CanAddObject(theBoard->mZombies))
-	{
-		return nullptr;
-	}
-	return theBoard->AddZombieInRow(theType, theRow, theFromWave);
-}
-
 int FudimoObjectRegistry::RegisterNewMiniGame(INewMiniGame* theMiniGame)
 {
-	if (theMiniGame == nullptr || theMiniGame->GetVTableVersion() < 1 || theMiniGame->GetVTableVersion() > 2)
+	if (theMiniGame == nullptr || theMiniGame->GetVTableVersion() < 1 || theMiniGame->GetVTableVersion() > 3)
 	{
 		return -1;
 	}

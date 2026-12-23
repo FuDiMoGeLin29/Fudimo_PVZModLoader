@@ -1,4 +1,5 @@
 #pragma once
+#include "MiniGameMap.h"
 #include <string>
 #include <vector>
 #include "../ModInterface/INewMiniGame.h"
@@ -14,8 +15,8 @@ struct ModMiniGameInfo
 	std::string mName;
 	int mIconIndex = 0;
 	Sexy::Image* mCoverImage = nullptr;
-	int mGameMode = 0;          // unique id assigned by the loader (73+); used for records / UI
-	int mTemplateMode = 0;      // vanilla GameMode that supplies the level logic
+	int mGameMode = 0;          // 注册后直接作为 LawnApp::mGameMode
+	int mLegacyTemplate = 0;    // 仅用于兼容 MG01 存档头
 	std::string mModId;
 	std::string mLevelId;
 	std::string mSaveId;
@@ -23,6 +24,7 @@ struct ModMiniGameInfo
 	int mSaveVersion = 0;
 	INewMiniGame* mMiniGame = nullptr;
 	MiniGameSettings mSettings;
+	MiniGameMap mMap;
 	int mBackground = -1;
 	int mStartingSun = -1;
 	int mConveyorBelt = -1;
@@ -46,5 +48,5 @@ public:
 	static const std::vector<ModMiniGameInfo>& GetMiniGames();
 	static int RegisterNewBackground(Sexy::Image* theImage, int theOffsetX);
 	static int RegisterMiniGame(const MiniGameDefinition& theDefinition, ModInformation* theMod, INewMiniGame* theMiniGame = nullptr);
-	static int GetMiniGameTemplateMode(int theIndex);
+	static const ModMiniGameInfo* GetMiniGame(int theGameMode);
 };

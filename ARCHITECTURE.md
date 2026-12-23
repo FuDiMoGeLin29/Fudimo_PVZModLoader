@@ -132,7 +132,7 @@ msbuild Fudimo_PVZModLoader\Fudimo_PVZModLoader.vcxproj /t:Build /p:Configuratio
 | 植物和僵尸图鉴翻页 | `ModManager/AlmanacHook.*` | — |
 | BGM 和音效 | `ModManager/FudimoIModResource.*` | `IModInformation::getIModResource()` |
 | 背景和小游戏 | `ModManager/ModResourceManager.*` | `IObjectRegistry` |
-| 小游戏选关（模板关卡 + 原版卡片网格 + 动态页签） | `ModManager/ChallengeHook.*` | — |
+| 小游戏选关（扩展关卡定义表 + 原版卡片网格 + 动态页签） | `ModManager/ChallengeHook.*` | — |
 | 选卡翻页（数据层页可见性） | `ModManager/SeedChooserScreenHook.*` | — |
 | 非 cdecl 游戏函数包装 | `ModManager/GameCalls.h` | — |
 | GridItem / LawnMower / Coin 注册、创建、额外类、事件与存档 | `ExtraClassManager`、`GridItemHook`、`LawnMowerHook`、`CoinHook` | `IExtraClass`、各类型的事件接口和 `IObjectSave<T>` |
@@ -146,7 +146,7 @@ Mod 在 ModInit 中通过 IObjectRegistry 注册对象、事件、额外数据�
 ### 6.1 小游戏页面的数据约定
 
 - ModResourceManager 在注册阶段复制关卡定义、出怪池和卡组，关闭注册后供 MiniGameManager 绑定到场地。IObjectRegistry 第 2 版追加 RegisterNewMiniGame 和 GetCurrentMiniGame。
-- 每页 20 个位置，先安排指定格子，再分配空位。ChallengeHook 在下一帧启动模板。新增编号从 NUM_GAME_MODES 开始，原版数组仍使用模板的编号。
+- 每页 20 个位置，先安排指定格子，再分配空位。ChallengeHook 在下一帧直接用注册编号启动。新增 GameMode 从 NUM_GAME_MODES 开始，扩展定义表按 GameMode - 1 索引，开场、局内及结算直接读取注册名。原版四页和奖杯遍历仍只处理 72 项，新增通关记录按稳定标识另存。旧模板字段仅供 MG01 存档兼容校验。
 - MiniGameManager 在 Board::InitLevel 绑定待启动的关卡。选背景、生成波次、初始化挑战、正式开局分别处理。重开保留关卡标识，退出释放场地绑定。
 - IObjectRegistry 第 4 版配套 INewMiniGame 和 INewReanimation 第 2 版。中途存档沿用原版 SaveGameContext，文件按玩家、Mod 和关卡隔离。详见 Mod/API_NOTES.md 第 2.6 节。
 - BoardTypeSave 先处理可选的 TID1 表，用 Mod 标识、类别和 GetTypeId 换算七类新增类型。旧档保留原类型区间。特殊卡和植物在运行时共享 SeedType，存档键分开。卡槽、鼠标和挑战记录在场地写回前统一换算。PlayerInfo 的盆栽另走 0x58 字节原版记录，使用空闲的末尾 8 字节保存标记。
@@ -318,7 +318,7 @@ MouseUp  : if (mButton->mIsDown && mButton->mIsOver) ButtonDepress(mButton->mId)
 
 ## 9. 待办与已知限制
 
-- 小游戏选关沿用原版卡片网格。最多显示 7 个页签，页数较少时箭头可直接切页，更多时滚动页签。
+- 小游戏选关沿用原版卡片网格。底栏第 0～3 页为原版组，Mod 页从第 4 页起每 7 页一组。左右箭头循环切换底栏页码组，点击具体页码才切换关卡列表。当前页码在可见时以黄色高亮。
 - 新僵尸：`INewZombie` + `IObjectRegistry::RegisterZombie` + `IModInformation::getNewZombieStartType`；`gZombieDefs`/`gZombieDefeated` 和关卡表统一扩容。原版 PickZombieWaves、PickZombieType 和 PlaceStreetZombies 的栈数组按原版 33 种加全部 Mod 注册数量分配。总数超过 127 时使用完整整数比较。Board 内的前 100 项出怪许可保留原布局，超出的部分按场地保存，长度由存档 TYP1 区间决定。图鉴第 2 页起每页容纳 25 个可见条目。原版 DrawZombies 使用模板类型绘制缓存头像，ZombieHitTest 返回实际注册类型供 SetupZombie 预览。自定义 reanim 肖像因 cached-zombie 枚举冲突暂未接入。
 - GridItem、LawnMower、Coin 和 Zombie 通过 IObjectRegistry 注册和创建。类型区间和额外类在原版对象数组之后分别使用可选 TYP1、OBJ1 块。绘制事件已接入，详见 Mod/API_NOTES.md。
 - 类还原进度：GridItem（18）、LawnMower（9）、Coin（25）、SeedPacket（8）、SeedBank（10）、CursorObject（3）、AlmanacDialog（17）已按函数表补全；`Zombie.h`/`LawnApp.h` 等 GBK 头文件受编码限制暂时不能直接用 UTF-8 工具编辑（需要 cp936 写回或另建 ASCII 头）。

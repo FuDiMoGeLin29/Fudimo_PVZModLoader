@@ -1,6 +1,9 @@
 #ifndef __CHALLENGE_H__
 #define __CHALLENGE_H__
 
+#include "LawnCommon.h"
+#include "Zombie.h"
+#include "SeedPacket.h"
 #include "FilterEffect.h"
 #include "Graphics.h"
 
@@ -16,16 +19,11 @@ constexpr const int		SURVIVAL_HARD_FLAGS			= 10;
 class LawnApp;
 class Board;
 class Plant;
-class Zombie;
 class GridItem;
-class SeedPacket;
 class HitResult;
 struct TodWeightedGridArray;
-enum SeedType;
-enum ZombieType;
 enum ScaryPotType;
 enum PlantingReason;
-enum ReanimationID;
 
 enum BeghouledUpgrade
 {

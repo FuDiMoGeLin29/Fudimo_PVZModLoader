@@ -13,17 +13,23 @@ void ExtraClassManager::RegisterExtraClass(const std::string& theModId, size_t t
 	}
 }
 
-void ExtraClassManager::Alloc(unsigned int theMaxSize)
+void ExtraClassManager::Alloc(unsigned int theMaxSize, const void* theOwner)
 {
-	Free();
+	mOwner = theOwner;
+	mData.clear();
 	if (mExtraClassAllSize != 0 && theMaxSize <= mData.max_size() / mExtraClassAllSize)
 	{
 		mData.resize(mExtraClassAllSize * theMaxSize);
 	}
 }
 
-void ExtraClassManager::Free()
+void ExtraClassManager::Free(const void* theOwner)
 {
+	if (mOwner != theOwner)
+	{
+		return;
+	}
+	mOwner = nullptr;
 	std::vector<uint8_t>().swap(mData);
 }
 
@@ -110,44 +116,45 @@ void ExtraClassManager::Init()
 {
 	HookBegin((LPVOID)0x00407CD2, [](Register& reg) {
 		Board* aBoard = (Board*)reg.ebp;
-		gModManager->getZombieExtraClass().Alloc(aBoard->mZombies.mMaxSize);
+		gModManager->getZombieExtraClass().Alloc(aBoard->mZombies);
 		});
 	HookBegin((LPVOID)0x00407D40, [](Register& reg) {
 		Board* aBoard = (Board*)reg.ebp;
-		gModManager->getProjectileExtraClass().Alloc(aBoard->mProjectiles.mMaxSize);
+		gModManager->getProjectileExtraClass().Alloc(aBoard->mProjectiles);
 		});
 	HookBegin((LPVOID)0x0044545E, [](Register& reg) {
 		ReanimationHolder* aReanimationHolder = (ReanimationHolder*)reg.esi;
-		gModManager->getReanimationExtraClass().Alloc(aReanimationHolder->mReanimations.mMaxSize);
+		gModManager->getReanimationExtraClass().Alloc(aReanimationHolder->mReanimations);
 		});
 	HookBegin((LPVOID)0x00407D13, [](Register& reg) {
 		Board* aBoard = (Board*)reg.ebp;
-		gModManager->getPlantExtraClass().Alloc(aBoard->mPlants.mMaxSize);
+		gModManager->getPlantExtraClass().Alloc(aBoard->mPlants);
 		});
 	HookBegin((LPVOID)0x00407DB3, [](Register& reg) {
 		Board* aBoard = (Board*)reg.ebp;
-		gModManager->getGridItemExtraClass().Alloc(aBoard->mGridItems.mMaxSize);
+		gModManager->getGridItemExtraClass().Alloc(aBoard->mGridItems);
 		});
 	HookBegin((LPVOID)0x00407D8A, [](Register& reg) {
 		Board* aBoard = (Board*)reg.ebp;
-		gModManager->getLawnMowerExtraClass().Alloc(aBoard->mLawnMowers.mMaxSize);
+		gModManager->getLawnMowerExtraClass().Alloc(aBoard->mLawnMowers);
 		});
 	HookBegin((LPVOID)0x00407D59, [](Register& reg) {
 		Board* aBoard = (Board*)reg.ebp;
-		gModManager->getCoinExtraClass().Alloc(aBoard->mCoins.mMaxSize);
+		gModManager->getCoinExtraClass().Alloc(aBoard->mCoins);
 		});
 	HookBegin((LPVOID)0x004087FA, [](Register& reg) {
-		NewZombieManager::FreeExtraZombieAllowed((Board*)reg.ebp);
-		gModManager->getZombieExtraClass().Free();
-		gModManager->getProjectileExtraClass().Free();
-		gModManager->getGridItemExtraClass().Free();
-		gModManager->getLawnMowerExtraClass().Free();
-		gModManager->getCoinExtraClass().Free();
+		Board* aBoard = (Board*)reg.ebp;
+		NewZombieManager::FreeExtraZombieAllowed(aBoard);
+		gModManager->getZombieExtraClass().Free(aBoard->mZombies);
+		gModManager->getProjectileExtraClass().Free(aBoard->mProjectiles);
+		gModManager->getGridItemExtraClass().Free(aBoard->mGridItems);
+		gModManager->getLawnMowerExtraClass().Free(aBoard->mLawnMowers);
+		gModManager->getCoinExtraClass().Free(aBoard->mCoins);
 		});
 	HookBegin((LPVOID)0x00473573, [](Register& reg) {
-		gModManager->getReanimationExtraClass().Free();
+		gModManager->getReanimationExtraClass().Free(((ReanimationHolder*)reg.ebx)->mReanimations);
 		});
 	HookBegin((LPVOID)0x0040879C, [](Register& reg) {
-		gModManager->getPlantExtraClass().Free();
+		gModManager->getPlantExtraClass().Free(((Board*)reg.ebp)->mPlants);
 		});
 }

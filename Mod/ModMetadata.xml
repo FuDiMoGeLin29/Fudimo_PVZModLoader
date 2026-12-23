@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Mod>
+  <ModId>ExampleMod</ModId>
+  <ModName>测试模组</ModName>
+  <ModDescription>这是一个测试模组</ModDescription>
+  <ModAuthor>Johnson</ModAuthor>
+  <ModVersion>114.514.1919.810</ModVersion>
+  <!-- 每个依赖写一行，例如 <DependModId>ModA</DependModId> -->
+</Mod>

@@ -126,6 +126,15 @@ public:
 		return false;
 	}
 
+	// 只检查当前是否有空位，不会预留槽位。调用 DataArrayAlloc 前应先检查容量。
+	bool CanAlloc() const
+	{
+		return mBlock && mSize < mMaxSize && mMaxUsedCount <= mMaxSize &&
+			mFreeListHead <= mMaxUsedCount && mFreeListHead < mMaxSize;
+	}
+
+	// 分配槽位并调用默认构造函数。数组已满时不能依靠返回 nullptr 判断失败。
+	// 槽位复用时会分配新的 ID。跨帧查找对象时，请保存完整 ID 并用 DataArrayTryToGet 校验。
 	T* DataArrayAlloc()
 	{
 		TOD_ASSERT(mSize < mMaxSize, "Data array full: %s", mName);

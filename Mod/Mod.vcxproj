@@ -189,6 +189,7 @@
     <ClInclude Include="ModInterface\ICoinSave.h" />
     <ClInclude Include="ModInterface\INewZombie.h" />
     <ClInclude Include="ModInterface\INewMiniGame.h" />
+    <ClInclude Include="ModInterface\IMiniGameMap.h" />
     <ClInclude Include="ModInterface\INewLawnMower.h" />
     <ClInclude Include="ModInterface\INewCoin.h" />
     <ClInclude Include="ModInterface\INewGridItem.h" />
@@ -372,8 +373,13 @@
     <MASM Include="PVZ\AlmanacDialogVFunc.asm" />
     <MASM Include="PVZ\BoardVFunc.asm" />
   </ItemGroup>
+  <Import Project="ModMetadata.targets" />
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
     <Import Project="$(VCTargetsPath)\BuildCustomizations\masm.targets" />
   </ImportGroup>
+  <ItemGroup>
+    <None Include="ModMetadata.xml" />
+    <None Include="ModMetadata.targets" />
+  </ItemGroup>
 </Project>

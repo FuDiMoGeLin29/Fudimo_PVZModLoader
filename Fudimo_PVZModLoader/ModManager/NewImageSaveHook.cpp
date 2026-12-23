@@ -4,121 +4,114 @@
 #include "ModManager.h"
 #include "../PtrAPI.h"
 #include <tchar.h>
-#include <map>
+#include "ExtraClassSyncFuncs.h"
 #include <string>
 #include <vector>
 #include "HasWarning.h"
 
-std::map<int, NewImage> gResourceIdToNewImage;
+namespace
+{
+	constexpr int IMAGE_NONE_ID = 626;
+	constexpr int FIRST_MOD_IMAGE = IMAGE_NONE_ID + 1;
+
+	// 原有格式每张覆盖贴图都带一份映射表，空贴图同样有表。只在当前记录内查找。
+	bool SyncImageString(SaveGameContext* theSave, std::string& theText, int theLimit)
+	{
+		int aSize = (int)theText.size();
+		theSave->SyncInt(aSize);
+		if (theSave->mFailed || aSize < 0 || aSize > theLimit) return false;
+		if (theSave->mReading) theText.resize(aSize);
+		theSave->SyncBytes(theText.data(), aSize);
+		return !theSave->mFailed;
+	}
+
+	// 返回 true 时，图片已经恢复或读取失败，无须再查原版资源表。
+	bool SyncModImage(SaveGameContext* theSave, Sexy::Image*& theImage, const std::vector<NewImage>& theImages)
+	{
+		int aCount = (int)theImages.size();
+		theSave->SyncInt(aCount);
+		if (aCount < 0 || aCount > DATA_ARRAY_MAX_SIZE) theSave->mFailed = true;
+		std::vector<NewImage> aSaved;
+		for (int i = 0; i < aCount && !theSave->mFailed; i++)
+		{
+			NewImage aRecord = theSave->mReading ? NewImage() : theImages[i];
+			uint8_t aFilename = aRecord.mIsUseFilename;
+			int aId = FIRST_MOD_IMAGE + i;
+			if (!SyncImageString(theSave, aRecord.mModId, MAX_SYNCED_MOD_ID_SIZE)) theSave->mFailed = true;
+			theSave->SyncBytes(&aFilename, sizeof(aFilename));
+			if (aFilename > 1 || !SyncImageString(theSave, aRecord.mImageIdOrFilename, 32768)) theSave->mFailed = true;
+			theSave->SyncInt(aId);
+			if (aId != FIRST_MOD_IMAGE + i) theSave->mFailed = true;
+			if (theSave->mReading)
+			{
+				aRecord.mIsUseFilename = aFilename != 0;
+				aSaved.push_back(aRecord);
+			}
+		}
+		if (!theSave->mReading) return theSave->mFailed;
+
+		theImage = nullptr;
+		int aPosition = theSave->mBuffer.mReadBitPos;
+		int aId = IMAGE_NONE_ID;
+		theSave->SyncInt(aId);
+		if (theSave->mFailed || aId < 0 || aId >= FIRST_MOD_IMAGE + (int)aSaved.size())
+		{
+			theSave->mFailed = true;
+			return true;
+		}
+		if (aId < IMAGE_NONE_ID)
+		{
+			// 原版图片仍由原版 SyncImage 处理。
+			theSave->mBuffer.mReadBitPos = aPosition;
+			return false;
+		}
+		if (aId == IMAGE_NONE_ID) return true;
+
+		const auto& aKey = aSaved[aId - FIRST_MOD_IMAGE];
+		for (const auto& aCurrent : theImages)
+		{
+			if (aCurrent.mIsUseFilename == aKey.mIsUseFilename &&
+				aCurrent.mImageIdOrFilename == aKey.mImageIdOrFilename && aCurrent.mModId == aKey.mModId &&
+				aCurrent.mReturnNewImage && *aCurrent.mReturnNewImage)
+			{
+				theImage = *aCurrent.mReturnNewImage;
+				return true;
+			}
+		}
+		HasWarning::ConfirmCleanup();
+		return true;
+	}
+}
+
+void NewImageSaveHook::SkipImage(SaveGameContext* theSave)
+{
+	Sexy::Image* aDiscard = nullptr;
+	if (!SyncModImage(theSave, aDiscard, gModManager->getNewImages()))
+	{
+		int aId = 0;
+		theSave->SyncInt(aId);
+	}
+}
 
 void NewImageSaveHook::Init()
 {
 	HookBegin((LPVOID)0x0047FC91, [](Register& reg) {
-		if (reg.esi == 626)
+		if (reg.esi != IMAGE_NONE_ID) return;
+		const auto& aImages = gModManager->getNewImages();
+		for (size_t i = 0; i < aImages.size(); i++)
 		{
-			std::vector<NewImage>& aNewImages = gModManager->getNewImages();
-			for (size_t i = 0; i < aNewImages.size(); i++)
+			auto aImage = aImages[i].mReturnNewImage;
+			if (aImage && *aImage)
 			{
-				*res_map_int_int::op_find(*(int*)aNewImages[i].mReturnNewImage) = 626 + 1 + i;
+				int aKey = (int)*aImage;
+				*res_map_int_int::op_find(aKey) = FIRST_MOD_IMAGE + (int)i;
 			}
 		}
 		});
-	//Hook SyncImage
 	HookBegin((LPVOID)0x481690, [](Register& reg) {
-		SaveGameContext* aSaveGameContext = (SaveGameContext*)reg.ebx;
-		Sexy::Image*& aImage = *(Sexy::Image**)reg.edi;
-		std::vector<NewImage>& aNewImages = gModManager->getNewImages();
-		if (!aSaveGameContext->mReading)
+		if (SyncModImage((SaveGameContext*)reg.ebx, *(Sexy::Image**)reg.edi, gModManager->getNewImages()))
 		{
-			int aImageCount = aNewImages.size();
-			aSaveGameContext->SyncInt(aImageCount);
-			for (int i = 0; i < aImageCount; i++)
-			{
-				int aModIdSize = aNewImages[i].mModId.size();
-				aSaveGameContext->SyncInt(aModIdSize);
-				char* aModId = new char[aModIdSize];
-				memcpy(aModId, aNewImages[i].mModId.c_str(), aModIdSize);
-				aSaveGameContext->SyncBytes(aModId, aModIdSize);
-				delete[] aModId;
-				aSaveGameContext->SyncBytes(&aNewImages[i].mIsUseFilename, sizeof(bool));
-				int aImageIdOrFilenameSize = aNewImages[i].mImageIdOrFilename.size();
-				aSaveGameContext->SyncInt(aImageIdOrFilenameSize);
-				char* aImageIdOrFilename = new char[aImageIdOrFilenameSize];
-				memcpy(aImageIdOrFilename, aNewImages[i].mImageIdOrFilename.c_str(), aImageIdOrFilenameSize);
-				aSaveGameContext->SyncBytes(aImageIdOrFilename, aImageIdOrFilenameSize);
-				delete[] aImageIdOrFilename;
-				int aResourceId = 626 + 1 + i;
-				aSaveGameContext->SyncInt(aResourceId);
-			}
+			reg.eip = Asm_Ret(0);
 		}
-		else
-		{ 
-			int aImageCount;
-			aSaveGameContext->SyncInt(aImageCount);
-			for (int i = 0; i < aImageCount; i++)
-			{
-				int aModIdSize;
-				aSaveGameContext->SyncInt(aModIdSize);
-				char* aModId = new char[aModIdSize + 1];
-				aSaveGameContext->SyncBytes(aModId, aModIdSize);
-				aModId[aModIdSize] = '\0';
-				bool aIsUseFilename;
-				aSaveGameContext->SyncBytes(&aIsUseFilename, sizeof(bool));
-				int aImageIdOrFilenameSize;
-				aSaveGameContext->SyncInt(aImageIdOrFilenameSize);
-				char* aImageIdOrFilename = new char[aImageIdOrFilenameSize + 1];
-				aSaveGameContext->SyncBytes(aImageIdOrFilename, aImageIdOrFilenameSize);
-				aImageIdOrFilename[aImageIdOrFilenameSize] = '\0';
-				int aResourceId;
-				aSaveGameContext->SyncInt(aResourceId);
-				ModInformation* aModInfo = gModManager->getModInformation(aModId);
-				if (aModInfo)
-				{
-					gResourceIdToNewImage[aResourceId] = NewImage(aIsUseFilename, aModId, aImageIdOrFilename, nullptr);
-				}
-				else
-				{
-					if (!gHasWarning)
-					{
-						gHasWarning = true;
-						MessageBox(0, _T("存在未知Mod的数据，已丢弃该数据的加载，若想保留数据，请在原版的\"继续游戏\"窗口点\"取消\""), _T("警告！"), MB_ICONWARNING);
-					}
-				}
-				delete[] aImageIdOrFilename;
-				delete[] aModId;
-			}
-		}
-		});
-	//Hook SyncImage Reading
-	HookBegin((LPVOID)0x004816BB,[](Register& reg) { 
-		Sexy::Image*& aImage = *(Sexy::Image**)reg.edi;
-		int aResourceId = (int)reg.eax;
-		std::vector<NewImage>& aNewImages = gModManager->getNewImages();
-		if (aResourceId > 626)
-		{
-			bool aIsAssignImage = false;
-			for (size_t i = 0; i < aNewImages.size(); i++)
-			{
-				if (gResourceIdToNewImage[aResourceId].mIsUseFilename == aNewImages[i].mIsUseFilename &&
-					gResourceIdToNewImage[aResourceId].mImageIdOrFilename == aNewImages[i].mImageIdOrFilename &&
-					gResourceIdToNewImage[aResourceId].mModId == aNewImages[i].mModId)
-				{
-					aImage = *aNewImages[i].mReturnNewImage;
-					aIsAssignImage = true;
-					break;
-				}
-			}
-			if (!aIsAssignImage)
-			{
-				aImage = nullptr;
-				if (!gHasWarning)
-				{
-					gHasWarning = true;
-					MessageBox(0, _T("存在未知Mod的数据，已丢弃该数据的加载，若想保留数据，请在原版的\"继续游戏\"窗口点\"取消\""), _T("警告！"), MB_ICONWARNING);
-				}
-			}
-			reg.eip = 0x004816C6;
-		}
-		gResourceIdToNewImage.clear();
 		});
 }

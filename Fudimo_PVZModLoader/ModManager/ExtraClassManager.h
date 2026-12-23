@@ -23,11 +23,32 @@ private:
 	std::map<std::string, ModExtraClass> mModExtraClasses;
 	size_t mExtraClassAllSize = 0;
 	std::vector<uint8_t> mData;
+	// 旧 Board 可能延迟到新关卡创建之后才析构。用数组本身标识所属关卡，
+	// 因为析构回调执行时 mBlock 可能已经被清空。
+	const void* mOwner = nullptr;
+	void Alloc(unsigned int theMaxSize, const void* theOwner);
+	void Free(const void* theOwner);
 public:
 	static void Init();
 	void RegisterExtraClass(const std::string& theModId, size_t theSize);
-	void Alloc(unsigned int theMaxSize);
-	void Free();
+	template<typename T>
+	void Alloc(const DataArray<T>& theObjects)
+	{
+		Alloc(theObjects.mMaxSize, &theObjects);
+	}
+
+	template<typename T>
+	void Free(const DataArray<T>& theObjects)
+	{
+		Free(&theObjects);
+	}
+
+	template<typename T>
+	void Clear(const DataArray<T>& theObjects, T* theObject)
+	{
+		Clear(GetObjectIndex(theObjects, theObject));
+	}
+
 	void Clear(int theIndex);
 	size_t getSize(const char* theModId) const;
 	void* getPointer(int theIndex, const char* theModId);
@@ -36,9 +57,9 @@ public:
 
 	//图鉴、选卡等临时对象不在关卡数组中，其末尾也没有 DataArray 的 ID。
 	template<typename T>
-	static int GetObjectIndex(const DataArray<T>& theObjects, T* theObject)
+	int GetObjectIndex(const DataArray<T>& theObjects, T* theObject) const
 	{
-		if (theObjects.mBlock == nullptr || theObjects.mMaxUsedCount > theObjects.mMaxSize)
+		if (mOwner != &theObjects || theObject == nullptr || theObjects.mBlock == nullptr || theObjects.mMaxUsedCount > theObjects.mMaxSize)
 		{
 			return -1;
 		}

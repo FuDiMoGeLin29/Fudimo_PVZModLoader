@@ -9,11 +9,16 @@
 #include "../ModInterface/INewCoin.h"
 #include "../ModInterface/INewGridItem.h"
 #include <map>
+#include <set>
 #include <string>
 
 namespace BoardTypeSave
 {
 	//一次 SyncBoard 中各对象数组共用。进入下一份存档前清空，旧档仍按原有区间换算。
+	static std::set<int> gMissing[NumGroups];
+	static std::set<unsigned int> gRemoved[NumGroups];
+	static std::set<unsigned int> gRemovedAnimations;
+	static std::set<unsigned int> gOrphanAttachments;
 	static bool gHasTypeIds = false;
 	static std::vector<ObjectTypeRange> gRanges[NumGroups];
 
@@ -238,6 +243,10 @@ namespace BoardTypeSave
 	bool SyncTypes(SaveGameContext* theSave, Board* theBoard)
 	{
 		gHasTypeIds = false;
+		for (auto& aTypes : gMissing) aTypes.clear();
+		for (auto& aIds : gRemoved) aIds.clear();
+		gRemovedAnimations.clear();
+		gOrphanAttachments.clear();
 		for (auto& aRanges : gRanges) aRanges.clear();
 		TypeTable aTables[NumGroups];
 		bool aWrite = false;
@@ -276,6 +285,13 @@ namespace BoardTypeSave
 					!SyncName(theSave, aKey.first) || !SyncName(theSave, aKey.second)) return false;
 				aPrevious = aOld;
 				auto aFound = aTable.mTypes.find(aKey);
+				if (aFound == aTable.mTypes.end() && theSave->mReading &&
+					!gModManager->getModInformation(aKey.first.c_str()))
+				{
+					if (!HasWarning::ConfirmCleanup()) return false;
+					gMissing[i].insert(aOld);
+					continue;
+				}
 				if (aFound == aTable.mTypes.end() && !aRequired) continue;
 				if (aFound == aTable.mTypes.end() || aFound->second < FIRST_TYPE[i]) return false;
 				if (!theSave->mReading) continue;
@@ -310,15 +326,208 @@ namespace BoardTypeSave
 		return GetNewObjectType(gRanges[theGroup], theType);
 	}
 
+	bool IsMissing(Group theGroup, int theType)
+	{
+		return gMissing[theGroup].count(theType) != 0;
+	}
+
+	void RemoveAttachment(unsigned int theId)
+	{
+		if (theId) gOrphanAttachments.insert(theId);
+	}
+
+	void RemoveAnimation(unsigned int theId)
+	{
+		if (theId) gRemovedAnimations.insert(theId);
+	}
+
+	bool DiscardAnimation(unsigned int theId)
+	{
+		return gRemovedAnimations.count(theId) != 0;
+	}
+
+	template<typename Action>
+	static void VisitAnimations(Plant& p, Action visit)
+	{
+		visit(p.mBodyReanimID);
+		visit(p.mHeadReanimID);
+		visit(p.mHeadReanimID2);
+		visit(p.mHeadReanimID3);
+		visit(p.mBlinkReanimID);
+		visit(p.mLightReanimID);
+		visit(p.mSleepingReanimID);
+	}
+
+	template<typename Action>
+	static void VisitAnimations(Zombie& z, Action visit)
+	{
+		visit(z.mBodyReanimID);
+		visit(z.mBossFireBallReanimID);
+		visit(z.mSpecialHeadReanimID);
+		visit(z.mMoweredReanimID);
+	}
+
+	// 此时场地指针尚未恢复。只回收数组槽位，不能调用依赖 mBoard 的游戏逻辑。
+	template<typename T, typename Predicate>
+	static void RemoveObjects(DataArray<T>& objects, Group group, Predicate missing)
+	{
+		T* p = nullptr;
+		while (objects.IterateNext(p))
+		{
+			if (!missing(*p)) continue;
+			if constexpr (std::is_same_v<T, Plant> || std::is_same_v<T, Zombie>) VisitAnimations(*p, RemoveAnimation);
+			if constexpr (std::is_same_v<T, GridItem>) RemoveAnimation(p->mGridItemReanimID);
+			if constexpr (std::is_same_v<T, LawnMower>) RemoveAnimation(p->mReanimID);
+			if constexpr (std::is_same_v<T, Zombie> || std::is_same_v<T, Projectile> || std::is_same_v<T, Coin>)
+			{
+				RemoveAttachment(p->mAttachmentID);
+			}
+			gRemoved[group].insert(objects.DataArrayGetID(p));
+			objects.DataArrayFree(p);
+		}
+	}
+
+	void RemoveMissingObjects(DataArray<Plant>& objects)
+	{
+		if (gMissing[Seeds].empty()) return;
+		RemoveObjects(objects, Seeds, [](Plant& p) {
+			return IsMissing(Seeds, p.mSeedType) || IsMissing(Seeds, p.mImitaterType);
+		});
+	}
+
+	void RemoveMissingObjects(DataArray<Projectile>& objects)
+	{
+		if (gMissing[Projectiles].empty()) return;
+		RemoveObjects(objects, Projectiles, [](Projectile& p) { return IsMissing(Projectiles, p.mProjectileType); });
+	}
+
+	void RemoveMissingObjects(DataArray<Zombie>& objects)
+	{
+		if (gMissing[Zombies].empty()) return;
+		RemoveObjects(objects, Zombies, [](Zombie& z) { return IsMissing(Zombies, z.mZombieType); });
+	}
+
+	void RemoveMissingObjects(DataArray<Coin>& objects)
+	{
+		if (gMissing[Coins].empty() && gMissing[Seeds].empty()) return;
+		RemoveObjects(objects, Coins, [](Coin& c) {
+			return IsMissing(Coins, c.mType) || IsMissing(Seeds, c.mUsableSeedType) || IsMissing(Seeds, c.mPottedPlantSpec.mSeedType);
+		});
+	}
+
+	void RemoveMissingObjects(DataArray<LawnMower>& objects)
+	{
+		if (gMissing[Mowers].empty()) return;
+		RemoveObjects(objects, Mowers, [](LawnMower& m) { return IsMissing(Mowers, m.mMowerType); });
+	}
+
+	void RemoveMissingObjects(DataArray<GridItem>& objects)
+	{
+		if (gMissing[GridItems].empty() && gMissing[Seeds].empty() && gMissing[Zombies].empty()) return;
+		RemoveObjects(objects, GridItems, [](GridItem& g) {
+			return IsMissing(GridItems, g.mGridItemType) || IsMissing(Seeds, g.mSeedType) || IsMissing(Zombies, g.mZombieType);
+		});
+	}
+
+	// 等各对象数组都读完，才能按已移除的 ID 清理其他对象和附件中的引用。
+	static void ClearRemovedReferences(Board* b)
+	{
+		if (b->mApp && b->mApp->mEffectSystem && b->mApp->mEffectSystem->mAttachmentHolder)
+		{
+			auto& aAttachments = b->mApp->mEffectSystem->mAttachmentHolder->mAttachments;
+			Attachment* a = nullptr;
+			while (aAttachments.IterateNext(a))
+			{
+				int aKept = 0;
+				for (int i = 0; i < a->mNumEffects && i < MAX_EFFECTS_PER_ATTACHMENT; i++)
+				{
+					auto& effect = a->mEffectArray[i];
+					if (effect.mEffectType == EFFECT_REANIM && DiscardAnimation(effect.mEffectID)) continue;
+					a->mEffectArray[aKept++] = effect;
+				}
+				if (!aKept && a->mNumEffects) a->mDead = true;
+				a->mNumEffects = aKept;
+			}
+			for (auto id : gOrphanAttachments)
+			{
+				AttachmentID aId = (AttachmentID)id;
+				AttachmentDie(aId);
+			}
+		}
+		auto clear = [](ReanimationID& id) { if (DiscardAnimation(id)) id = REANIMATIONID_NULL; };
+		Plant* p = nullptr;
+		while (b->mPlants.IterateNext(p))
+		{
+			VisitAnimations(*p, clear);
+			if (gRemoved[Zombies].count(p->mTargetZombieID)) p->mTargetZombieID = (ZombieID)0;
+		}
+		Zombie* z = nullptr;
+		while (b->mZombies.IterateNext(z))
+		{
+			VisitAnimations(*z, clear);
+			if (gRemoved[Seeds].count(z->mTargetPlantID)) z->mTargetPlantID = (PlantID)0;
+			if (gRemoved[Zombies].count(z->mRelatedZombieID)) z->mRelatedZombieID = (ZombieID)0;
+			for (auto& id : z->mFollowerZombieID) if (gRemoved[Zombies].count(id)) id = (ZombieID)0;
+		}
+		Projectile* shot = nullptr;
+		while (b->mProjectiles.IterateNext(shot))
+			if (gRemoved[Zombies].count(shot->mTargetZombieID)) shot->mTargetZombieID = (ZombieID)0;
+		GridItem* item = nullptr;
+		while (b->mGridItems.IterateNext(item)) clear(item->mGridItemReanimID);
+		LawnMower* mower = nullptr;
+		while (b->mLawnMowers.IterateNext(mower)) clear(mower->mReanimID);
+		for (auto& row : b->mFwooshID) for (auto& id : row) clear(id);
+		if (b->mChallenge)
+		{
+			clear(b->mChallenge->mReanimChallenge);
+			for (auto& id : b->mChallenge->mReanimClouds) clear(id);
+		}
+		if (auto* c = b->mCursorObject)
+		{
+			clear(c->mReanimCursorID);
+			if (gRemoved[Coins].count(c->mCoinID) || gRemoved[Seeds].count(c->mGlovePlantID) ||
+				gRemoved[Seeds].count(c->mDuplicatorPlantID) || gRemoved[Seeds].count(c->mCobCannonPlantID))
+			{
+				c->mCoinID = (CoinID)0;
+				c->mGlovePlantID = c->mDuplicatorPlantID = c->mCobCannonPlantID = (PlantID)0;
+				c->mCursorType = CURSOR_TYPE_NORMAL;
+			}
+		}
+	}
+
 	void RestoreCards(SaveGameContext* theSave, Board* theBoard)
 	{
 		if (!theSave->mReading || theSave->mFailed) return;
+		auto* bank = theBoard->mSeedBank;
+		if (bank && bank->mNumPackets >= 0 && bank->mNumPackets <= SEEDBANK_MAX)
+		{
+			for (int i = 0; i < bank->mNumPackets; i++)
+			{
+				auto& packet = bank->mSeedPackets[i];
+				if (!IsMissing(Seeds, packet.mPacketType) && !IsMissing(Seeds, packet.mImitaterType)) continue;
+				packet.mPacketType = packet.mImitaterType = SEED_NONE;
+				packet.mRefreshing = packet.mActive = false;
+			}
+		}
+		auto* cursor = theBoard->mCursorObject;
+		if (cursor && (IsMissing(Seeds, cursor->mType) || IsMissing(Seeds, cursor->mImitaterType)))
+		{
+			cursor->mCursorType = CURSOR_TYPE_NORMAL;
+			cursor->mType = cursor->mImitaterType = SEED_NONE;
+			cursor->mSeedBankIndex = -1;
+		}
 		bool aValid = ForEachCard(theBoard, [&](SeedType& aType) {
 			if (aType <= SEED_ZOMBIE_IMP) return;
+			if (IsMissing(Seeds, aType))
+			{
+				aType = SEED_NONE;
+				return;
+			}
 			int aNewType = Resolve(Seeds, aType);
 			if (aNewType < 0) theSave->mFailed = true;
 			aType = (SeedType)aNewType;
 		});
 		if (!aValid) theSave->mFailed = true;
+		if (!theSave->mFailed && HasWarning::Cleaning()) ClearRemovedReferences(theBoard);
 	}
 }

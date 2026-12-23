@@ -314,6 +314,9 @@
     <ClInclude Include="ModInterface\INewMiniGame.h">
       <Filter>ModInterface</Filter>
     </ClInclude>
+    <ClInclude Include="ModInterface\IMiniGameMap.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
     <ClInclude Include="ModInterface\INewLawnMower.h">
       <Filter>ModInterface</Filter>
     </ClInclude>
@@ -653,5 +656,9 @@
     <ClInclude Include="ModInterface\Internal\MiniGameDefinition.h">
       <Filter>ModInterface\Internal</Filter>
     </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="ModMetadata.xml" />
+    <None Include="ModMetadata.targets" />
   </ItemGroup>
 </Project>

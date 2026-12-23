@@ -26,7 +26,7 @@ static bool SyncReadModId(SaveGameContext* theSaveGameContext, std::string& theM
 {
 	int aModIdSize = 0;
 	theSaveGameContext->SyncInt(aModIdSize);
-	if (aModIdSize < 0 || aModIdSize > MAX_SYNCED_MOD_ID_SIZE)
+	if (theSaveGameContext->mFailed || aModIdSize < 0 || aModIdSize > MAX_SYNCED_MOD_ID_SIZE)
 	{
 		theSaveGameContext->mFailed = true;
 		return false;
@@ -36,7 +36,7 @@ static bool SyncReadModId(SaveGameContext* theSaveGameContext, std::string& theM
 	{
 		theSaveGameContext->SyncBytes(&theModId[0], aModIdSize);
 	}
-	return true;
+	return !theSaveGameContext->mFailed;
 }
 
 //可选块不存在时退回原读位置，旧档的下一项仍由原版读取。
@@ -66,11 +66,20 @@ static bool SyncOptionalHeader(SaveGameContext* theSave, int theMagic, bool theW
 	return true;
 }
 
+// 动画的扩展数据先于原版定义和轨道写入。保留对象 ID，等原版还原指针后再回调。
+template<typename T>
+struct PendingObjectRead
+{
+	unsigned int mId;
+	IObjectSave<T>* mSave;
+	std::vector<uint8_t> mData;
+};
+
 template<typename T>
 void SyncObjectExtraClassData(SaveGameContext* theSaveGameContext, DataArray<T>* theObjects,
 	ExtraClassManager& theExtraClass,
 	const std::map<std::string, std::vector<IObjectSave<T>*>>& theSaves,
-	ObjectSaveFormat theFormat
+	ObjectSaveFormat theFormat, std::vector<PendingObjectRead<T>>* thePending
 )
 {
 	if (theSaveGameContext == nullptr || theSaveGameContext->mFailed || theObjects == nullptr || theObjects->mBlock == nullptr)
@@ -138,13 +147,20 @@ void SyncObjectExtraClassData(SaveGameContext* theSaveGameContext, DataArray<T>*
 					theSaveGameContext->SyncBytes(aExtraClassData, aModExtraClassSize);
 				}
 				const std::vector<IObjectSave<T>*>& aObjectSaves = getObjectSaves(aCurrentMod.mModId);
-				int aObjectSaveCount = (int)aObjectSaves.size();
+				// 空槽仍保留原有的记录头，不能把已释放的对象交给 Mod。
+				int aObjectSaveCount = (theObjects->mBlock[j].mID >> DATA_ARRAY_KEY_SHIFT) ? (int)aObjectSaves.size() : 0;
 				theSaveGameContext->SyncInt(aObjectSaveCount);
 				for (int k = 0; k < aObjectSaveCount; k++)
 				{
 					uint8_t* aSaveData = nullptr;
 					int aSaveSize = 0;
 					aObjectSaves[k]->SavingData(aSaveData, aSaveSize, &theObjects->mBlock[j].mItem, gModManager->getIExtraClass());
+					if (aSaveSize < 0 || aSaveSize > MAX_SYNCED_OBJECT_SAVE_SIZE || (aSaveSize > 0 && !aSaveData))
+					{
+						aObjectSaves[k]->SavingDataFree(aSaveData);
+						theSaveGameContext->mFailed = true;
+						return;
+					}
 					if (aSaveData != nullptr && aSaveSize > 0)
 					{
 						theSaveGameContext->SyncInt(aSaveSize);
@@ -172,6 +188,7 @@ void SyncObjectExtraClassData(SaveGameContext* theSaveGameContext, DataArray<T>*
 		}
 		for (unsigned int j = 0; j < aObjectCount; j++)
 		{
+			theExtraClass.Clear((int)j);
 			for (int i = 0; i < aModCount; i++)
 			{
 				std::string aModId;
@@ -223,14 +240,13 @@ void SyncObjectExtraClassData(SaveGameContext* theSaveGameContext, DataArray<T>*
 				{
 					return;
 				}
+				auto& aSlot = theObjects->mBlock[j];
+				if ((aSlot.mID >> DATA_ARRAY_KEY_SHIFT) == 0) continue;
 				ModInformation* aCurrentMod = gModManager->getModInformation(aModId.c_str());
 				if (aCurrentMod == nullptr)
 				{
-					if (!aUseObjectHeader && !gHasWarning)
-					{
-						MessageBox(0, _T("存在未知Mod的数据，已丢弃该数据的加载，若想保留数据，请在原版的\"继续游戏\"窗口点\"取消\""), _T("警告！"), MB_ICONWARNING);
-						gHasWarning = true;
-					}
+					// 旧格式也为没有注册扩展的 Mod 写空记录，不因此弹窗。
+					if (aModExtraClassSize || aObjectSaveCount) HasWarning::ConfirmCleanup();
 					continue;
 				}
 
@@ -239,6 +255,8 @@ void SyncObjectExtraClassData(SaveGameContext* theSaveGameContext, DataArray<T>*
 				size_t aRegisteredSize = theExtraClass.getSize(aModId.c_str());
 				size_t aCopySize = (size_t)aModExtraClassSize < aRegisteredSize ? (size_t)aModExtraClassSize : aRegisteredSize;
 				//OBJ1 只恢复大小完全相同的额外类，自定义存档仍按顺序分发。
+				// 取消后仍按格式读完后续记录，但不再写入额外数据或调用 Mod 的读档接口。
+				if (HasWarning::Cancelled()) continue;
 				if (aCopySize > 0 && (!aUseObjectHeader || aRegisteredSize == (size_t)aModExtraClassSize))
 				{
 					theExtraClass.setData((int)j, aExtraClassData.data(), aCopySize, aModId.c_str());
@@ -248,7 +266,14 @@ void SyncObjectExtraClassData(SaveGameContext* theSaveGameContext, DataArray<T>*
 				size_t aSaveCount = aObjectSaves.size() < (size_t)aObjectSaveCount ? aObjectSaves.size() : (size_t)aObjectSaveCount;
 				for (size_t k = 0; k < aSaveCount; k++)
 				{
-					aObjectSaves[k]->ReadingData(aReadingDatas[k].data(), aReadingSizes[k], &theObjects->mBlock[j].mItem, gModManager->getIExtraClass());
+					if (thePending)
+					{
+						thePending->push_back({ aSlot.mID, aObjectSaves[k], std::move(aReadingDatas[k]) });
+					}
+					else
+					{
+						aObjectSaves[k]->ReadingData(aReadingDatas[k].data(), aReadingSizes[k], &aSlot.mItem, gModManager->getIExtraClass());
+					}
 				}
 			}
 		}
@@ -379,6 +404,9 @@ void SyncBoardObjectTypes(SaveGameContext* theSave, Board* theBoard, DataArray<T
 		return;
 	}
 
+	// 植物和子弹的存档入口仅提供对象数组，不能依赖 Board 指针。
+	if constexpr (!std::is_same_v<T, Reanimation>) BoardTypeSave::RemoveMissingObjects(theObjects);
+
 	//此时对象仍含旧进程的指针，不能调用 Die 或访问其 mBoard。
 	auto Remap = [&](Type& theType) {
 		if (theType >= theFirstType)
@@ -427,14 +455,16 @@ void SyncBoardObjectTypes(SaveGameContext* theSave, Board* theBoard, DataArray<T
 		}
 		for (int i = 0; i < theBoard->mNumWaves; i++)
 		{
-			for (ZombieType& aType : theBoard->mZombiesInWave[i])
+			auto& aWave = theBoard->mZombiesInWave[i];
+			int aKept = 0;
+			for (ZombieType aType : aWave)
 			{
-				if (aType == ZOMBIE_INVALID)
-				{
-					break;
-				}
+				if (aType == ZOMBIE_INVALID) break;
+				if (BoardTypeSave::IsMissing(BoardTypeSave::Zombies, aType)) continue;
 				Remap(aType);
+				aWave[aKept++] = aType;
 			}
+			if (aKept < (int)std::size(aWave)) aWave[aKept] = ZOMBIE_INVALID;
 		}
 		constexpr int aBoardCount = sizeof(Board::mZombieAllowed);
 		int aExtraSize = aSavedEnd > aBoardCount ? aSavedEnd - aBoardCount : 0;

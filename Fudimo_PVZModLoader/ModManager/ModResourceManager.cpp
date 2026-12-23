@@ -23,7 +23,7 @@ namespace
 	std::map<int, BackgroundEntry> gBackgrounds;
 	std::vector<ModMiniGameInfo> gMiniGames;
 	bool gRegistrationClosed = false;
-	constexpr int DEFAULT_MINI_GAME_TEMPLATE = (int)GAMEMODE_CHALLENGE_WAR_AND_PEAS;
+	constexpr int LEGACY_DEFAULT_TEMPLATE = (int)GAMEMODE_CHALLENGE_WAR_AND_PEAS;
 
 	//文件名只使用固定长度的十六进制字符。读档时另外核对完整的两个标识。
 	std::string MakeSaveId(const std::string& theModId, const std::string& theLevelId)
@@ -57,8 +57,8 @@ namespace
 		theInfo.mFirstSpecialSeed = aFirst;
 	}
 
-	//启动关卡用原版类型，Mod 的编号只用于记录和选关界面。
-	int SanitizeTemplateMode(int theTemplateMode)
+	//仅为 MG01 保留旧版模板字段，运行时不再用它作为关卡编号。
+	int LegacySaveTemplate(int theTemplateMode)
 	{
 		if (theTemplateMode >= (int)GAMEMODE_SURVIVAL_NORMAL_STAGE_1 &&
 			theTemplateMode <= (int)GAMEMODE_SCARY_POTTER_ENDLESS)
@@ -70,7 +70,7 @@ namespace
 		{
 			return theTemplateMode;
 		}
-		return DEFAULT_MINI_GAME_TEMPLATE;
+		return LEGACY_DEFAULT_TEMPLATE;
 	}
 }
 
@@ -93,13 +93,12 @@ const std::vector<ModMiniGameInfo>& ModResourceManager::GetMiniGames()
 	return gMiniGames;
 }
 
-int ModResourceManager::GetMiniGameTemplateMode(int theIndex)
+const ModMiniGameInfo* ModResourceManager::GetMiniGame(int theGameMode)
 {
-	if (theIndex < 0 || theIndex >= (int)gMiniGames.size())
-	{
-		return DEFAULT_MINI_GAME_TEMPLATE;
-	}
-	return SanitizeTemplateMode(gMiniGames[theIndex].mTemplateMode);
+	if (theGameMode < NUM_GAME_MODES)
+		return nullptr;
+	size_t anIndex = theGameMode - NUM_GAME_MODES;
+	return anIndex < gMiniGames.size() ? &gMiniGames[anIndex] : nullptr;
 }
 
 int ModResourceManager::RegisterMiniGame(const MiniGameDefinition& theDefinition, ModInformation* theMod, INewMiniGame* theMiniGame)
@@ -113,7 +112,7 @@ int ModResourceManager::RegisterMiniGame(const MiniGameDefinition& theDefinition
 		(d.mFlags & ~(MINIGAME_NO_SUN | MINIGAME_NO_MOWERS | MINIGAME_MANUAL_SPAWN)) ||
 		((d.mFlags & MINIGAME_MANUAL_SPAWN) && !theMiniGame) ||
 		(d.mUseCustomPlacement && (d.mPage < -1 || d.mPage >= (INT_MAX / 20) - 1)) ||
-		(d.mTemplateMode && d.mTemplateMode != SanitizeTemplateMode(d.mTemplateMode)) ||
+		(d.mTemplateMode && d.mTemplateMode != LegacySaveTemplate(d.mTemplateMode)) ||
 		d.mTemplateMode == GAMEMODE_TREE_OF_WISDOM || d.mTemplateMode == GAMEMODE_CHALLENGE_ZEN_GARDEN)
 	{
 		return -1;
@@ -142,7 +141,7 @@ int ModResourceManager::RegisterMiniGame(const MiniGameDefinition& theDefinition
 	anInfo.mIconIndex = theDefinition.mIconIndex;
 	anInfo.mCoverImage = theDefinition.mCoverImage;
 	anInfo.mGameMode = NUM_GAME_MODES + (int)gMiniGames.size();
-	anInfo.mTemplateMode = SanitizeTemplateMode(theDefinition.mTemplateMode);
+	anInfo.mLegacyTemplate = LegacySaveTemplate(theDefinition.mTemplateMode);
 	anInfo.mModId = theMod != nullptr ? theMod->mModId : std::string();
 	anInfo.mMiniGame = theMiniGame;
 	anInfo.mFirstSpecialSeed = SEED_ZOMBIE_IMP + 1 + (int)gModManager->getINewPlants().size();
@@ -150,6 +149,11 @@ int ModResourceManager::RegisterMiniGame(const MiniGameDefinition& theDefinition
 	{
 		auto& aSettings = anInfo.mSettings;
 		theMiniGame->GetLevelSettings(aSettings);
+		if (theMiniGame->GetVTableVersion() >= 3)
+		{
+			MiniGameMapDefinition aMap;
+			if (theMiniGame->GetMapDefinition(aMap) && !anInfo.mMap.Build(aMap, d.mBackground)) return -1;
+		}
 		if (theMiniGame->GetVTableVersion() >= 2)
 		{
 			anInfo.mSave = theMiniGame->GetMiniGameSave();
@@ -249,7 +253,7 @@ void ModResourceManager::Init()
 			anInfo.mName = aName;
 			anInfo.mIconIndex = i % 22;
 			anInfo.mGameMode = NUM_GAME_MODES + (int)gMiniGames.size();
-			anInfo.mTemplateMode = DEFAULT_MINI_GAME_TEMPLATE;
+			anInfo.mLegacyTemplate = LEGACY_DEFAULT_TEMPLATE;
 			anInfo.mModId = "debug";
 			anInfo.mLevelId = aName;
 			anInfo.mSaveId = MakeSaveId(anInfo.mModId, anInfo.mLevelId);

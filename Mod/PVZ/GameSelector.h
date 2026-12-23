@@ -1,11 +1,12 @@
 #pragma once
 #include "Widget.h"
 #include "ButtonListener.h"
+#include "GameButton.h"
+#include "Reanimator.h"
+#include "TodParticle.h"
 
-namespace Sexy
-{
-	class DialogButton;
-}
+class LawnApp;
+class ToolTipWidget;
 
 enum SelectorAnimState
 {
@@ -18,35 +19,43 @@ enum SelectorAnimState
 class GameSelector : public Sexy::Widget, public Sexy::ButtonListener
 {
 public:
-	LawnApp* mApp;
-	Sexy::DialogButton* mAdventureButton;
-	Sexy::DialogButton* mMinigameButton;
-	Sexy::DialogButton* mPuzzleButton;
-	Sexy::DialogButton* mOptionsButton;
-	Sexy::DialogButton* mQuitButton;
-	Sexy::DialogButton* mHelpButton;
-	Sexy::DialogButton* mStoreButton;
-	Sexy::DialogButton* mAlmanacButton;
-	Sexy::DialogButton* mZenGardenButton;
-	Sexy::DialogButton* mSurvivalButton;
-	Sexy::DialogButton* mChangeUserButton;
-	Sexy::Widget* mOverlayWidget;
-	bool mStartingGame;
-	int mStartingGameCounter;
-	bool mMinigamesLocked;
-	bool mPuzzleLocked;
-	bool mSurvivalLocked;
-	bool mShowStartButton;
-	ParticleSystemID mTrophyParticleID;
-	ReanimationID mSelectorReanimID;
-	ReanimationID mCloudReanimID[6];
-	int mCloudCounter[6];
-	ReanimationID mFlowerReanimID[3];
-	ReanimationID mLeafReanimID;
-	ReanimationID mHandReanimID;
-	int mLeafCounter;
-	SelectorAnimState mSelectorState;
-	int mLevel;
-	bool mLoading;
-	ToolTipWidget* mToolTip;
+	LawnApp*				mApp;						//+0x8C
+	NewLawnButton*			mAdventureButton;			//+0x90
+	NewLawnButton*			mMinigameButton;			//+0x94
+	NewLawnButton*			mPuzzleButton;				//+0x98
+	NewLawnButton*			mOptionsButton;				//+0x9C
+	NewLawnButton*			mQuitButton;				//+0xA0
+	NewLawnButton*			mHelpButton;				//+0xA4
+	NewLawnButton*			mStoreButton;				//+0xA8
+	NewLawnButton*			mAlmanacButton;				//+0xAC
+	NewLawnButton*			mZenGardenButton;			//+0xB0
+	NewLawnButton*			mSurvivalButton;			//+0xB4
+	NewLawnButton*			mChangeUserButton;			//+0xB8
+	Sexy::Widget*			mOverlayWidget;				//+0xBC
+	bool					mStartingGame;				//+0xC0
+	int						mStartingGameCounter;		//+0xC4
+	bool					mMinigamesLocked;			//+0xC8
+	bool					mPuzzleLocked;				//+0xC9
+	bool					mSurvivalLocked;			//+0xCA
+	bool					mShowStartButton;			//+0xCB
+	ParticleSystemID		mTrophyParticleID;			//+0xCC
+	ReanimationID			mSelectorReanimID;			//+0xD0
+	ReanimationID			mCloudReanimID[6];			//+0xD4
+	int						mCloudCounter[6];			//+0xEC
+	ReanimationID			mFlowerReanimID[3];			//+0x104
+	ReanimationID			mLeafReanimID;				//+0x110
+	ReanimationID			mHandReanimID;				//+0x114
+	int						mLeafCounter;				//+0x118
+	SelectorAnimState		mSelectorState;				//+0x11C
+	int						mLevel;						//+0x120
+	bool					mLoading;					//+0x124
+	ToolTipWidget*			mToolTip;					//+0x128
+	bool					mHasTrophy;					//+0x12C
+	bool					mUnlockSelectorCheat;		//+0x12D
+};
+
+class GameSelectorOverlay : public Sexy::Widget
+{
+public:
+	GameSelector*			mParent;					//+0x88
 };

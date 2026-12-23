@@ -6,13 +6,12 @@
 #include "Widget.h"
 #include "ButtonWidget.h"
 #include "ButtonListener.h"
-#include "LawnApp.h"
 
 class LawnApp;
 class ToolTipWidget;
 class NewLawnButton;
 
-enum ChallengePage
+enum ChallengePage : int
 {
 	CHALLENGE_PAGE_SURVIVAL,
 	CHALLENGE_PAGE_CHALLENGE,
@@ -87,8 +86,8 @@ public:
 	const SexyChar*				mChallengeName;
 };
 
-// The definition table lives at 0x6A2BA0 and holds NUM_CHALLENGE_MODES entries.
-extern ChallengeDefinition* gChallengeDefs;
+// 原版 72 项后接 Mod 注册的关卡，索引为 GameMode - 1。
+extern ChallengeDefinition* const& gChallengeDefs;
 
 ChallengeDefinition& GetChallengeDefinition(int theChallengeMode);
 

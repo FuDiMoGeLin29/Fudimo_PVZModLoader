@@ -13,11 +13,19 @@ static INewLawnMower* GetNewLawnMower(LawnMower* theLawnMower)
 	return aType >= NUM_MOWER_TYPES ? gModManager->getNewLawnMower(aType - NUM_MOWER_TYPES) : nullptr;
 }
 
+// 原版初始化会按地形指定小推车类型，完成后再写入注册类型。
+void LawnMower::LawnMowerInitialize(int theRow, LawnMowerType theType)
+{
+	LawnMowerInitialize(theRow);
+	mMowerType = theType;
+	LawnMowerHook::Initialize(this);
+}
+
 void LawnMowerHook::Initialize(LawnMower* aLawnMower)
 {
 	if (aLawnMower->mBoard != nullptr)
 	{
-		gModManager->getLawnMowerExtraClass().Clear(ExtraClassManager::GetObjectIndex(aLawnMower->mBoard->mLawnMowers, aLawnMower));
+		gModManager->getLawnMowerExtraClass().Clear(aLawnMower->mBoard->mLawnMowers, aLawnMower);
 	}
 	INewLawnMower* aNewLawnMower = GetNewLawnMower(aLawnMower);
 	if (aNewLawnMower != nullptr)
