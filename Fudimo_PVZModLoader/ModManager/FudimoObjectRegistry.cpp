@@ -341,7 +341,14 @@ void FudimoObjectRegistry::RegisterCoinSave(ICoinSave* theCoinSave)
 
 int FudimoObjectRegistry::RegisterNewBackground(Sexy::Image* theImage, int theOffsetX)
 {
-	return ModResourceManager::RegisterNewBackground(theImage, theOffsetX);
+	if (!gModManager->IsMainThread()) return -1;
+	return ModResourceManager::RegisterNewBackground(theImage, theOffsetX, gModManager->getCurrentMod(_ReturnAddress()));
+}
+
+int FudimoObjectRegistry::RegisterBackground(INewBackground* theNewBackground)
+{
+	if (!gModManager->IsMainThread() || !gModManager->IsInitializing()) return -1;
+	return ModResourceManager::RegisterBackground(theNewBackground, gModManager->getCurrentMod(_ReturnAddress()));
 }
 
 int FudimoObjectRegistry::RegisterMiniGame(const char* theName, int theIconIndex)

@@ -193,6 +193,7 @@
     <ClInclude Include="ModInterface\INewLawnMower.h" />
     <ClInclude Include="ModInterface\INewCoin.h" />
     <ClInclude Include="ModInterface\INewGridItem.h" />
+    <ClInclude Include="ModInterface\INewBackground.h" />
     <ClInclude Include="ModInterface\IPlantEvent.h" />
     <ClInclude Include="ModInterface\IPlantSave.h" />
     <ClInclude Include="ModInterface\IProjectileEvent.h" />

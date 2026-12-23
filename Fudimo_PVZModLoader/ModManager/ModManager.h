@@ -17,6 +17,7 @@ class INewZombie;
 class INewLawnMower;
 class INewCoin;
 class INewGridItem;
+class INewBackground;
 class FudimoIModResource;
 class IGridItemEvent;
 class ILawnMowerEvent;
@@ -99,6 +100,8 @@ private:
 	std::vector<IZombieEvent*> mZombieEvents;
 	std::map<std::string, std::vector<IZombieSave*>> mZombieSaves;
 	ExtraClassManager mZombieExtraClass;
+	//关卡背景
+	std::vector<INewBackground*> mNewBackgrounds;
 	//场地物品相关
 	std::vector<INewGridItem*> mNewGridItems;
 	std::vector<IGridItemEvent*> mGridItemEvents;
@@ -166,6 +169,8 @@ public:
 	std::vector<IZombieEvent*>& getIZombieEvents();
 	std::map<std::string, std::vector<IZombieSave*>>& getZombieSaves();
 	ExtraClassManager& getZombieExtraClass();
+	//关卡背景
+	std::vector<INewBackground*>& getINewBackgrounds();
 	//场地物品相关
 	INewGridItem* getNewGridItem(int theId);
 	std::vector<INewGridItem*>& getINewGridItems();

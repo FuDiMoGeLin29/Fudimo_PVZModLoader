@@ -3,6 +3,8 @@
 #include <vector>
 #include <Windows.h>
 
+constexpr int MAX_SYNCED_MOD_ID_SIZE = 512;
+
 class ModInformation
 {
 public:
@@ -22,11 +24,13 @@ public:
 	int mNewLawnMowerStartType;
 	int mNewCoinStartType;
 	int mNewGridItemStartType;
+	int mNewBackgroundStartType;
 	int mNewSpecialSeedCardStartType;
 	int mNewZombieCount = 0;
 	int mNewLawnMowerCount = 0;
 	int mNewCoinCount = 0;
 	int mNewGridItemCount = 0;
+	int mNewBackgroundCount = 0;
 	int mNewPlantCount = 0;
 	int mNewSpecialSeedCardCount = 0;
 	int mNewReanimationCount = 0;
@@ -49,6 +53,7 @@ public:
 		mNewLawnMowerStartType = -1;
 		mNewCoinStartType = -1;
 		mNewGridItemStartType = -1;
+		mNewBackgroundStartType = -1;
 		mNewSpecialSeedCardStartType = -1;
 	}
 };

@@ -71,6 +71,7 @@ int gNewPlantStartType = -1;
 int gNewLawnMowerStartType = -1;
 int gNewCoinStartType = -1;
 int gNewGridItemStartType = -1;
+int gNewBackgroundStartType = -1;
 
 IObjectRegistry* gObjectRegistry = nullptr;
 
@@ -685,8 +686,19 @@ public:
 namespace ExampleHooks
 {
 	IModResource* gModResource = nullptr;
-	Sexy::Image* gBackground = nullptr;
-	bool gBackgroundRegistered = false;
+	// ModInit 时只登记图片和背景定义，图片指针由加载器在资源加载后回填。
+	class MyNewBackground : public INewBackground
+	{
+		const char* mTypeId;
+		Sexy::Image* mImage = nullptr;
+	public:
+		MyNewBackground(IObjectRegistry* registry, const char* theId, const char* theFile) : mTypeId(theId)
+		{
+			registry->RegisterNewImageFromFilename(theFile, mImage);
+		}
+		const char* GetTypeId() override { return mTypeId; }
+		Sexy::Image* GetImage() override { return mImage; }
+	};
 
 	class ExampleReanimationEvent : public IReanimationEvent
 	{
@@ -701,28 +713,13 @@ namespace ExampleHooks
 		}
 	};
 
-	// Applies a custom background and plays an optional sound on the first
-	// peashooter, which verifies the background / sound registration APIs.
+	// 豌豆射手只测试音效，背景由关卡定义指定。
 	class ExamplePlantEvent : public IPlantEvent
 	{
 	public:
 		int getPlantType() override
 		{
 			return (int)SEED_PEASHOOTER;
-		}
-		void Initialize(Plant* thePlant, IExtraClass* theIExtraClass) override
-		{
-			if (gBackgroundRegistered || gBackground == nullptr ||
-				thePlant == nullptr || thePlant->mBoard == nullptr)
-			{
-				return;
-			}
-			gBackgroundRegistered = true;
-			int aBackgroundId = gObjectRegistry->RegisterNewBackground(gBackground, -220);
-			if (aBackgroundId >= 0)
-			{
-				thePlant->mBoard->mBackground = (BackgroundType)aBackgroundId;
-			}
 		}
 		void UpdateAbilities(Plant* thePlant, IExtraClass* theIExtraClass) override
 		{
@@ -741,12 +738,19 @@ namespace ExampleHooks
 		}
 	};
 
-	void Register(IObjectRegistry* registry)
+	bool Register(IObjectRegistry* registry)
 	{
 		gModResource = registry->getIModInformation()->getIModResource();
 
-		// Reuse an existing vanilla image so no extra asset is required.
-		registry->RegisterNewImageFromFilename("..\\images\\background1.jpg", gBackground);
+		// 测试包位于游戏的 mods\ModTemplete 下，复用游戏目录已有图片。
+		// 两个背景只改变底图，均使用白天草地的地形规则。
+		gNewBackgroundStartType = registry->getIModInformation()->getNewBackgroundStartType();
+		static MyNewBackground aDay(registry, "Meadow", "..\\..\\images\\background1.jpg");
+		static MyNewBackground aDusk(registry, "Dusk", "..\\..\\images\\background2.jpg");
+		if (gNewBackgroundStartType < NUM_BACKGROUND_TYPES ||
+			registry->RegisterBackground(&aDay) != gNewBackgroundStartType ||
+			registry->RegisterBackground(&aDusk) != gNewBackgroundStartType + 1)
+			return false;
 		registry->RegisterReanimationEvent(new ExampleReanimationEvent());
 		registry->RegisterPlantEvent(new ExamplePlantEvent());
 
@@ -765,18 +769,19 @@ namespace ExampleHooks
 			MiniGameDefinition aDef = {};
 			aDef.mName = aName;
 			aDef.mIconIndex = i % 22;
-			aDef.mBackground = -1;
+			aDef.mBackground = i < 2 ? gNewBackgroundStartType + i : -1;
 			aDef.mStartingSun = -1;
 			aDef.mConveyorBelt = -1;
 			aDef.mCoverImage = aCovers[i % 5];
-			registry->RegisterMiniGame(aDef);
+			if (registry->RegisterMiniGame(aDef) < 0) return false;
 		}
+		return true;
 	}
 }
 MOD_API bool ModInit(IObjectRegistry* registry)
 {
 	//MessageBoxA(nullptr, "ModInit", "ModInit", MB_OK);
-	if (!registry || registry->GetVTableVersion() < 5)
+	if (!registry || registry->GetVTableVersion() < 6 || registry->getIModInformation()->GetVTableVersion() < 2)
 	{
 		return false;
 	}
@@ -826,6 +831,5 @@ MOD_API bool ModInit(IObjectRegistry* registry)
 	{
 		return false;
 	}
-	ExampleHooks::Register(registry);
-	return true;
+	return ExampleHooks::Register(registry);
 }

@@ -29,5 +29,6 @@
 #include "INewLawnMower.h"
 #include "INewCoin.h"
 #include "INewGridItem.h"
+#include "INewBackground.h"
 #include "INewSpecialSeedCard.h"
 #include "INewMiniGame.h"

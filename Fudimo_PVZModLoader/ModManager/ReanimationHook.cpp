@@ -184,6 +184,7 @@ void ReanimationHook::InitHooks()
 	//卡槽、鼠标和挑战数据均已读入，所有模式都只在这里换算一次。
 	InstallSaveHook((LPVOID)0x481C44, [](Register& reg) {
 		auto aSave = (SaveGameContext*)reg.ebx;
+		BoardTypeSave::RestoreBackground(aSave, (Board*)reg.ebp);
 		BoardTypeSave::RestoreCards(aSave, (Board*)reg.ebp);
 		if (aSave->mReading && aSave->mFailed) gTypeLoadFailed = true;
 		});

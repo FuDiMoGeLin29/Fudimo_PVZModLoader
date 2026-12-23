@@ -253,3 +253,15 @@ int FudimoIModInformation::getNewGridItemStartType(const char* modId)
 	ModInformation* aMod = gModManager->getModInformation(modId);
 	return aMod != nullptr ? aMod->mNewGridItemStartType : -1;
 }
+
+int FudimoIModInformation::getNewBackgroundStartType()
+{
+	ModInformation* aMod = gModManager->getCurrentMod(_ReturnAddress());
+	return aMod != nullptr ? aMod->mNewBackgroundStartType : -1;
+}
+
+int FudimoIModInformation::getNewBackgroundStartType(const char* modId)
+{
+	ModInformation* aMod = gModManager->getModInformation(modId);
+	return aMod != nullptr ? aMod->mNewBackgroundStartType : -1;
+}

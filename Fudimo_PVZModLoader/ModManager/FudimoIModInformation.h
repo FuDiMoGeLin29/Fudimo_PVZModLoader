@@ -38,4 +38,7 @@ public:
 	virtual int getNewCoinStartType(const char* modId) override;
 	virtual int getNewGridItemStartType() override;
 	virtual int getNewGridItemStartType(const char* modId) override;
+	// 获取本 Mod 或指定 Mod 的背景起始类型，找不到 Mod 时返回 -1。
+	virtual int getNewBackgroundStartType() override;
+	virtual int getNewBackgroundStartType(const char* modId) override;
 };

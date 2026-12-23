@@ -156,7 +156,7 @@ public:
 	virtual void RegisterCoinSave(ICoinSave* theCoinSave) override;
 
 	/// <summary>
-	/// 图片加载后注册场景背景，返回背景编号，失败返回 -1
+	/// 注册已有图片，返回类型或 -1。ModInit 之后仅作临时背景。延迟加载请使用 RegisterBackground。
 	/// </summary>
 	virtual int RegisterNewBackground(Sexy::Image* theImage, int theOffsetX) override;
 	/// <summary>
@@ -172,4 +172,5 @@ public:
 	virtual void RegisterGridItem(INewGridItem* theNewGridItem) override;
 	int RegisterNewMiniGame(INewMiniGame* theMiniGame) override;
 	int GetCurrentMiniGame(Board* theBoard) override;
+	int RegisterBackground(INewBackground* theNewBackground) override;
 };

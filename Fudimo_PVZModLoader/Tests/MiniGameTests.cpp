@@ -134,6 +134,7 @@ std::vector<INewSpecialSeedCard*>& ModManager::getINewSpecialSeedCards()
 {
 	return mNewSpecialSeedCards;
 }
+std::vector<INewBackground*>& ModManager::getINewBackgrounds() { return mNewBackgrounds; }
 std::vector<INewGridItem*>& ModManager::getINewGridItems() { return mNewGridItems; }
 std::vector<INewCoin*>& ModManager::getINewCoins() { return mNewCoins; }
 std::vector<INewLawnMower*>& ModManager::getINewLawnMowers() { return mNewLawnMowers; }
@@ -165,8 +166,13 @@ void Sexy::Graphics::PopState()
 	static_cast<GraphicsState&>(*this) = graphicsStack.back();
 	graphicsStack.pop_back();
 }
-void Sexy::Graphics::DrawImage(Image*, int, int)
+static Sexy::Image* drawnBackground;
+static int backgroundX, backgroundY;
+void Sexy::Graphics::DrawImage(Image* image, int x, int y)
 {
+	drawnBackground = image;
+	backgroundX = x;
+	backgroundY = y;
 }
 void SeedBank::UpdateWidth()
 {
@@ -873,6 +879,152 @@ struct Game : INewMiniGame, IMiniGameSave
 };
 #include "MiniGameMapTests.inl"
 
+struct TestBackground : NamedType<INewBackground>
+{
+	using NamedType::NamedType;
+	Sexy::Image* image = nullptr;
+	Sexy::Image* GetImage() override { return image; }
+	int GetOffsetX() override { return -135; }
+	int GetOffsetY() override { return 11; }
+};
+
+static void TestBackgroundTypes(ModManager& mgr)
+{
+	const int first = NUM_BACKGROUND_TYPES;
+	auto& mods = mgr.getMods();
+	mods.resize(2);
+	mods[0].mModId = "A";
+	mods[0].mNewBackgroundStartType = first;
+	mods[1].mModId = "B";
+	mods[1].mNewBackgroundStartType = first + 2;
+	TestBackground meadow("meadow"), dusk("dusk"), other("meadow");
+	TestBackground tooLong;
+	tooLong.id.assign(MAX_SYNCED_MOD_ID_SIZE, 'a');
+	CHECK(ModResourceManager::RegisterBackground(&tooLong, &mods[0]) == -1);
+	CHECK(ModResourceManager::RegisterBackground(nullptr, &mods[0]) == -1);
+	CHECK(ModResourceManager::RegisterBackground(&meadow, &mods[0]) == first);
+	CHECK(ModResourceManager::RegisterBackground(&other, &mods[0]) == -1);
+	CHECK(ModResourceManager::RegisterBackground(&dusk, &mods[0]) == first + 1);
+	CHECK(ModResourceManager::RegisterBackground(&other, &mods[1]) == first + 2);
+	mods[0].mNewBackgroundCount = 2;
+	mods[1].mNewBackgroundCount = 1;
+	MiniGameDefinition level;
+	level.mName = "Background";
+	level.mBackground = first + 3;
+	CHECK(ModResourceManager::RegisterMiniGame(level, &mods[0]) == -1);
+	level.mBackground = first;
+	CHECK(ModResourceManager::RegisterMiniGame(level, &mods[0]) == NUM_GAME_MODES);
+	registered.clear();
+	ModResourceManager::Init();
+	CHECK(ModResourceManager::RegisterBackground(&other, &mods[1]) == -1);
+	CHECK(MiniGameManager::InitHooks());
+	auto b = (Board*)calloc(1, sizeof(Board));
+	auto app = (LawnApp*)calloc(1, sizeof(LawnApp));
+	auto canvas = (Sexy::Graphics*)calloc(1, sizeof(Sexy::Graphics));
+	app->mBoard = b;
+	b->mApp = app;
+	app->mGameMode = (GameMode)NUM_GAME_MODES;
+	Register reg = {};
+	int frame[] = { 0, (int)b };
+	auto fire = [&](int site) {
+		reg.esp = (int)frame;
+		reg.eip = 0;
+		registered.at(site)(reg);
+	};
+	fire(0x40AF90);
+	reg.esi = (int)b;
+	fire(0x40A635);
+	CHECK(b->mBackground == BACKGROUND_1_DAY);
+	reg.ebp = (int)b;
+	fire(0x40B00D);
+	CHECK(b->mBackground == first);
+	fire(0x40A175);
+	CHECK(reg.eip == 0x40A17B && reg.eax == BACKGROUND_1_DAY && b->mBackground == first);
+	reg.ebp = (int)canvas;
+	reg.eax = BACKGROUND_4_FOG;
+	fire(0x4162D2);
+	CHECK(!reg.eip);
+	reg.eax = first;
+	fire(0x4162D2);
+	CHECK(reg.eip == 0x4162DB);
+	meadow.image = (Sexy::Image*)1234;
+	fire(0x4162D2);
+	CHECK(reg.eip == 0x416527 && drawnBackground == meadow.image && backgroundX == -135 && backgroundY == 11);
+	reg.eax = INT_MAX;
+	fire(0x4162D2);
+	CHECK(reg.eip == 0x4162DB);
+	int temporary = ModResourceManager::RegisterNewBackground(meadow.image, -12, &mods[1]);
+	CHECK(temporary == first + 3 && mgr.getINewBackgrounds().size() == 3);
+	reg.eax = temporary;
+	fire(0x4162D2);
+	CHECK(reg.eip == 0x416527 && drawnBackground == meadow.image && backgroundX == -12 && !backgroundY);
+	b->mBackground = (BackgroundType)temporary;
+	SaveGameContext transient = {};
+	bytes.clear();
+	CHECK(BoardTypeSave::SyncTypes(&transient, b) && bytes.empty());
+	gTemporaryBackgrounds.clear();
+	// Switch away from the level default, then change both Mod order and local order.
+	b->mBackground = (BackgroundType)(first + 1);
+	bytes.clear();
+	SaveGameContext save = {};
+	CHECK(BoardTypeSave::SyncTypes(&save, b));
+	MiniGameManager::SyncGame(&save, b);
+	CHECK(!save.mFailed && !bytes.empty());
+	reg.edi = (int)app;
+	fire(0x44F380);
+	mgr.getINewBackgrounds() = { &other, &dusk, &meadow };
+	mods[1].mNewBackgroundStartType = first;
+	mods[0].mNewBackgroundStartType = first + 1;
+	gMiniGames.front().mBackground = first + 2;
+	// Insert one extra type before A to ensure the selected number also changes.
+	TestBackground extra("extra");
+	mgr.getINewBackgrounds().insert(mgr.getINewBackgrounds().begin()+1, &extra);
+	mods[1].mNewBackgroundCount = 2;
+	mods[0].mNewBackgroundStartType++;
+	gMiniGames.front().mBackground++;
+	reg.ebp = (int)app;
+	fire(0x44F804);
+	auto load = Reader();
+	CHECK(BoardTypeSave::SyncTypes(&load, b));
+	MiniGameManager::SyncGame(&load, b);
+	CHECK(!load.mFailed && load.mBuffer.mReadBitPos == load.mBuffer.mDataBitSize);
+	BoardTypeSave::RestoreBackground(&load, b);
+	CHECK(!load.mFailed && b->mBackground == first + 2);
+	reg.ebp = (int)b;
+	reg.ebx = (int)&load;
+	fire(0x481C57);
+	CHECK(b->mBackground == BACKGROUND_1_DAY);
+	reg.ebp = (int)app;
+	fire(0x44F817);
+	CHECK(ModResourceManager::GetBackground(b->mBackground) == &dusk);
+	fire(0x44F380);
+	mods.erase(mods.begin());
+	mgr.getINewBackgrounds().resize(2);
+	acceptCleanup = false;
+	HasWarning::Reset();
+	load = Reader();
+	CHECK(!BoardTypeSave::SyncTypes(&load, b) && HasWarning::Cancelled());
+	acceptCleanup = true;
+	HasWarning::Reset();
+	load = Reader();
+	CHECK(BoardTypeSave::SyncTypes(&load, b));
+	b->mBackground = (BackgroundType)(first + 1);
+	BoardTypeSave::RestoreBackground(&load, b);
+	CHECK(!load.mFailed && b->mBackground == BACKGROUND_1_DAY);
+	HasWarning::Reset();
+	acceptCleanup = false;
+	gMiniGames.clear();
+	gRegistrationClosed = false;
+	registered.clear();
+	mods.clear();
+	mgr.getINewBackgrounds().clear();
+	bytes.clear();
+	free(canvas);
+	free(b);
+	free(app);
+	puts("PASS: BackgroundType allocation, delayed image, draw fallback, reordered TID2, level and missing Mod");
+}
+
 int main()
 {
 	ModManager mgr;
@@ -880,6 +1032,9 @@ int main()
 	TestProjectileExtraClass(mgr);
 	TestAnimations(mgr);
 	TestBoardTypes(mgr);
+	TestBackgroundTypes(mgr);
+	TestBackground resumed("legacy");
+	mgr.getINewBackgrounds().push_back(&resumed);
 	mgr.getINewZombies().resize(100);
 	gZombieTypeCount = NUM_ZOMBIE_TYPES + 100;
 	Game g;
@@ -1065,7 +1220,7 @@ int main()
 	auto& changed = gMiniGames[8];
 	changed = game;
 	changed.mGameMode += 8;
-	changed.mBackground = 0x100C;
+	changed.mBackground = NUM_BACKGROUND_TYPES;
 	changed.mName = "renamed";
 	defs.Build(vanilla, ModResourceManager::GetMiniGames());
 	CHECK(!strcmp(defs.GetDefinitions()[changed.mGameMode - 1].mChallengeName, "renamed"));
@@ -1099,10 +1254,13 @@ int main()
 	bytes.push_back(last);
 	fire(0x44f804);
 	read = Reader();
+	CHECK(BoardTypeSave::SyncTypes(&read, b) && !read.mBuffer.mReadBitPos);
 	MiniGameManager::SyncGame(&read, b);
 	CHECK(!read.mFailed && !g.restored && read.mBuffer.mReadBitPos == read.mBuffer.mDataBitSize);
 	r.ebp = (int)b;
 	r.ebx = (int)&read;
+	BoardTypeSave::RestoreBackground(&read, b);
+	CHECK(b->mBackground == BACKGROUND_1_DAY);
 	BoardTypeSave::RestoreCards(&read, b);
 	fire(0x481c57);
 	CHECK(!read.mFailed && bank->mSeedPackets[0].mPacketType == SEED_ZOMBIE_IMP + 5);

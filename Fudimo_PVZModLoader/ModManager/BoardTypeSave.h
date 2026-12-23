@@ -42,7 +42,7 @@ namespace BoardTypeSave
 {
 	enum Group
 	{
-		Seeds, Projectiles, Zombies, Mowers, Coins, GridItems, NumGroups
+		Seeds, Projectiles, Zombies, Mowers, Coins, GridItems, Backgrounds, NumGroups
 	};
 
 	bool SyncTypes(SaveGameContext* theSave, Board* theBoard);
@@ -61,5 +61,6 @@ namespace BoardTypeSave
 	bool DiscardAnimation(unsigned int theId);
 	void RemoveAttachment(unsigned int theId);
 	void RemoveAnimation(unsigned int theId);
+	void RestoreBackground(SaveGameContext* theSave, Board* theBoard);
 	void RestoreCards(SaveGameContext* theSave, Board* theBoard);
 }

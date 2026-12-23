@@ -27,6 +27,7 @@ class INewMiniGame;
 class INewLawnMower;
 class INewCoin;
 class INewGridItem;
+class INewBackground;
 class IGridItemEvent;
 class ILawnMowerEvent;
 class ICoinEvent;
@@ -41,7 +42,7 @@ class IObjectRegistry : public ModInterface
 {
 private:
 	//请不要随便修改此值！！！
-	constexpr static int VTableVersion = 5;
+	constexpr static int VTableVersion = 6;
 public:
 	virtual int GetVTableVersion() override { return VTableVersion; }
 public:
@@ -198,7 +199,7 @@ public:
 	virtual void RegisterCoinSave(ICoinSave* theCoinSave) = 0;
 
 	/// <summary>
-	/// 图片加载后注册场景背景，返回背景编号，失败返回 -1
+	/// 注册已有图片，返回类型或 -1。ModInit 之后仅作临时背景。延迟加载请使用 RegisterBackground。
 	/// </summary>
 	virtual int RegisterNewBackground(Sexy::Image* theImage, int theOffsetX) = 0;
 	/// <summary>
@@ -235,4 +236,8 @@ public:
 	virtual int RegisterNewMiniGame(INewMiniGame* theMiniGame) = 0;
 	//非新增小游戏或场地不匹配时返回 -1。
 	virtual int GetCurrentMiniGame(Board* theBoard) = 0;
+
+	// 在 ModInit 中先注册背景再注册关卡。返回本次加载分配的 BackgroundType，失败返回 -1。
+	// 对象须在游戏运行期间有效。可用 getNewBackgroundStartType 查询本 Mod 的起始类型。
+	virtual int RegisterBackground(INewBackground* theNewBackground) = 0;
 };

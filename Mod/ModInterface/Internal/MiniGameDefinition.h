@@ -20,7 +20,7 @@ struct MiniGameDefinition
 	int mIconIndex = 0;
 	// 非空时优先将这张图片缩放到选关界面的缩略图区域。关卡内的场景由 mBackground 指定。
 	Sexy::Image* mCoverImage = nullptr;
-	int mBackground = -1;	//-1 使用原版背景
+	int mBackground = -1;	//填写原版 BackgroundType 或 RegisterBackground 的返回值，-1 使用默认背景
 	int mStartingSun = -1;	//-1 使用原版初始阳光
 	int mConveyorBelt = -1; //-1 沿用标准小游戏规则，0 普通卡槽，1 传送带
 	const int* mSeedTypes = nullptr;

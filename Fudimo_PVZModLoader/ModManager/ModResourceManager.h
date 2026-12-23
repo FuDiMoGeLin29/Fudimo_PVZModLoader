@@ -9,6 +9,7 @@ namespace Sexy { class Image; }
 class ModInformation;
 struct MiniGameDefinition;
 class INewMiniGame;
+class INewBackground;
 
 struct ModMiniGameInfo
 {
@@ -46,7 +47,9 @@ public:
 	static void Init();
 	static bool IsValidMiniGameSeed(int theType);
 	static const std::vector<ModMiniGameInfo>& GetMiniGames();
-	static int RegisterNewBackground(Sexy::Image* theImage, int theOffsetX);
+	static int RegisterBackground(INewBackground* theBackground, ModInformation* theMod);
+	static int RegisterNewBackground(Sexy::Image* theImage, int theOffsetX, ModInformation* theMod);
+	static INewBackground* GetBackground(int theType);
 	static int RegisterMiniGame(const MiniGameDefinition& theDefinition, ModInformation* theMod, INewMiniGame* theMiniGame = nullptr);
 	static const ModMiniGameInfo* GetMiniGame(int theGameMode);
 };

@@ -8,6 +8,7 @@
 #include "../ModInterface/INewLawnMower.h"
 #include "../ModInterface/INewCoin.h"
 #include "../ModInterface/INewGridItem.h"
+#include "../ModInterface/INewBackground.h"
 #include <map>
 #include <set>
 #include <string>
@@ -20,11 +21,12 @@ namespace BoardTypeSave
 	static std::set<unsigned int> gRemovedAnimations;
 	static std::set<unsigned int> gOrphanAttachments;
 	static bool gHasTypeIds = false;
+	static bool gHasBackgroundId = false;
 	static std::vector<ObjectTypeRange> gRanges[NumGroups];
 
 	static constexpr int FIRST_TYPE[NumGroups] = {
 		SEED_ZOMBIE_IMP + 1, NUM_PROJECTILES, NUM_ZOMBIE_TYPES, NUM_MOWER_TYPES,
-		COIN_PRESENT_SURVIVAL_MODE + 1, GRIDITEM_IZOMBIE_BRAIN + 1
+		COIN_PRESENT_SURVIVAL_MODE + 1, GRIDITEM_IZOMBIE_BRAIN + 1, NUM_BACKGROUND_TYPES
 	};
 
 	using TypeKey = std::pair<std::string, std::string>;
@@ -139,7 +141,9 @@ namespace BoardTypeSave
 				!theTables[Coins].Register(m, m.mNewCoinStartType, m.mNewCoinCount,
 					FIRST_TYPE[Coins], gModManager->getINewCoins(), 2) ||
 				!theTables[GridItems].Register(m, m.mNewGridItemStartType, m.mNewGridItemCount,
-					FIRST_TYPE[GridItems], gModManager->getINewGridItems(), 2))
+					FIRST_TYPE[GridItems], gModManager->getINewGridItems(), 2) ||
+				!theTables[Backgrounds].Register(m, m.mNewBackgroundStartType, m.mNewBackgroundCount,
+					FIRST_TYPE[Backgrounds], gModManager->getINewBackgrounds(), 1))
 			{
 				return false;
 			}
@@ -176,6 +180,9 @@ namespace BoardTypeSave
 		auto Add = [&](Group theGroup, int theType) {
 			if (theType >= FIRST_TYPE[theGroup]) theTables[theGroup].mUsed[theType] = true;
 		};
+		// 运行中才传入的临时图片没有稳定标识，续关时沿用关卡定义。
+		if (theBoard->mBackground < NUM_BACKGROUND_TYPES + (int)gModManager->getINewBackgrounds().size())
+			Add(Backgrounds, theBoard->mBackground);
 		if (!ForEachCard(theBoard, [&](SeedType aType) { Add(Seeds, aType); })) return false;
 		Plant* aPlant = nullptr;
 		while (theBoard->mPlants.IterateNext(aPlant))
@@ -255,14 +262,18 @@ namespace BoardTypeSave
 			if (!CollectTypes(theBoard, aTables)) return false;
 			for (const auto& aTable : aTables) aWrite |= !aTable.mUsed.empty();
 		}
-		if (!SyncOptionalHeader(theSave, 0x31444954, aWrite)) return !theSave->mFailed; // TID1
+		// 只有用到新增背景才写 TID2。TID1 仍只有原来的六组，不能多读一项。
+		gHasBackgroundId = SyncOptionalHeader(theSave, 0x32444954, !aTables[Backgrounds].mUsed.empty());
+		if (theSave->mFailed) return false;
+		if (!gHasBackgroundId && !SyncOptionalHeader(theSave, 0x31444954, aWrite)) return !theSave->mFailed;
 		if (!GetTypes(aTables)) return false;
-		for (int i = 0; i < NumGroups; i++)
+		int aGroups = gHasBackgroundId ? NumGroups : Backgrounds;
+		for (int i = 0; i < aGroups; i++)
 		{
 			auto& aTable = aTables[i];
 			int aCount = (int)aTable.mUsed.size();
 			theSave->SyncInt(aCount);
-			if (aCount < 0 || aCount > DATA_ARRAY_MAX_SIZE * 4) return false;
+			if (aCount < 0 || aCount > DATA_ARRAY_MAX_SIZE * 4 || (i == Backgrounds && aCount != 1)) return false;
 			auto aNext = aTable.mUsed.begin();
 			int aPrevious = FIRST_TYPE[i] - 1;
 			for (int j = 0; j < aCount; j++)
@@ -493,6 +504,26 @@ namespace BoardTypeSave
 				c->mCursorType = CURSOR_TYPE_NORMAL;
 			}
 		}
+	}
+
+	void RestoreBackground(SaveGameContext* theSave, Board* theBoard)
+	{
+		if (!theSave->mReading || theSave->mFailed) return;
+		int aType = theBoard->mBackground;
+		if (!gHasBackgroundId)
+		{
+			// 旧版临时图片编号没有所属 Mod 信息，不能直接当成本次注册的类型。
+			if ((unsigned)aType >= NUM_BACKGROUND_TYPES) theBoard->mBackground = BACKGROUND_1_DAY;
+			return;
+		}
+		if (IsMissing(Backgrounds, aType))
+		{
+			theBoard->mBackground = BACKGROUND_1_DAY;
+			return;
+		}
+		int aNewType = Resolve(Backgrounds, aType);
+		if (aNewType < NUM_BACKGROUND_TYPES) theSave->mFailed = true;
+		else theBoard->mBackground = (BackgroundType)aNewType;
 	}
 
 	void RestoreCards(SaveGameContext* theSave, Board* theBoard)

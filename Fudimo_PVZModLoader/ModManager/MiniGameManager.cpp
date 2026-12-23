@@ -46,6 +46,7 @@ namespace
 		Board* mBoard = nullptr;
 		int mSeedIndex = 0;
 		int mNativeBackground = BACKGROUND_1_DAY;
+		int mRestoredBackground = -1;
 		std::vector<uint8_t> mData;
 		std::vector<ObjectTypeRange> mSeedRanges;
 	};
@@ -264,11 +265,6 @@ namespace
 
 	void SetLevelData(Board* theBoard, const ModMiniGameInfo& theInfo)
 	{
-		gGame.mNativeBackground = theBoard->mBackground;
-		if (theInfo.mBackground >= 0x1000)
-		{
-			theBoard->mBackground = (BackgroundType)theInfo.mBackground;
-		}
 		ApplySettings(theBoard, theInfo);
 		SeedBank* aBank = theBoard->mSeedBank;
 		if (!aBank || (theInfo.mSeedTypes.empty() && theInfo.mConveyorBelt != 1))
@@ -659,11 +655,15 @@ bool MiniGameManager::InitHooks()
 		{
 			aBoard->mBackground = aInfo->mBackground >= 0 && aInfo->mBackground <= BACKGROUND_6_BOSS ?
 				(BackgroundType)aInfo->mBackground : BACKGROUND_1_DAY;
+			gGame.mNativeBackground = aBoard->mBackground;
 		}
 		});
 	Install((LPVOID)0x40B00D, [](Register& reg) {
 		Board* aBoard = (Board*)reg.ebp;
 		const auto* aInfo = GetGame(aBoard);
+		// 原版已按地形建立行列。让 Initialize 和后续事件都能读到分配的 BackgroundType。
+		if (aInfo && ModResourceManager::GetBackground(aInfo->mBackground))
+			aBoard->mBackground = (BackgroundType)aInfo->mBackground;
 		if (aInfo && aInfo->mMiniGame)
 		{
 			gGame.mMap = aInfo->mMap;
@@ -983,7 +983,9 @@ bool MiniGameManager::InitHooks()
 		auto aBoard = (Board*)reg.ebp;
 		if (aSave->mReading && !aSave->mFailed && gLoad.mBoard == aBoard && gLoad.mInfo)
 		{
-			//原版先按保存的地形加载资源。自定义图片编号由本次注册决定。
+			// 此时类型已经换算。先让原版按地形加载资源，成功后还原局中切换的背景。
+			if (ModResourceManager::GetBackground(aBoard->mBackground))
+				gLoad.mRestoredBackground = aBoard->mBackground;
 			aBoard->mBackground = (BackgroundType)gLoad.mNativeBackground;
 		}
 		}, OriginalCodeLocation_Front);
@@ -997,7 +999,8 @@ bool MiniGameManager::InitHooks()
 		gGame.mStarted = true;
 		gGame.mSeedIndex = gLoad.mSeedIndex;
 		gGame.mNativeBackground = gLoad.mNativeBackground;
-		if (gLoad.mInfo->mBackground >= 0x1000) aBoard->mBackground = (BackgroundType)gLoad.mInfo->mBackground;
+		int aBackground = gLoad.mRestoredBackground >= 0 ? gLoad.mRestoredBackground : gLoad.mInfo->mBackground;
+		if (ModResourceManager::GetBackground(aBackground)) aBoard->mBackground = (BackgroundType)aBackground;
 		const auto* aInfo = gGame.mInfo;
 		BindMap(aBoard, true);
 		if (aInfo->mSave)

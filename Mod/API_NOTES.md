@@ -28,7 +28,7 @@ public:
 };
 ```
 
-> 当前预发布接口的 VTableVersion 保持为 1。更新加载器后，请使用同一版头文件重新编译 Mod。旧版资源和额外类的独立导出已移除，原 RegisterNewZombie 改为 RegisterZombie。
+> 新增背景需要 IObjectRegistry 第 6 版和 IModInformation 第 2 版。更新加载器后，请使用同一版头文件重新编译 Mod。旧版资源和额外类的独立导出已移除，原 RegisterNewZombie 改为 RegisterZombie。
 
 ## 2. 额外资源接口（BGM / 音效 / 场景背景 / 小游戏）
 
@@ -70,21 +70,39 @@ gRes->StopNewMusic(bgm);
 
 ### 2.3 场景背景
 
+在 `ModInit` 中注册背景，随后用返回的类型注册关卡。示例中的图片路径相对于 Mod DLL 所在目录。
+
 ```cpp
-// 1) 先注册图片（和普通新图片一样，指针在资源加载完成后才有值）
-Sexy::Image* myBg = nullptr;
-registry->RegisterNewImageFromFilename("images\\bg_space.jpg", myBg);
+class MeadowBackground : public INewBackground
+{
+public:
+    Sexy::Image* mImage = nullptr;
+    const char* GetTypeId() override { return "Meadow"; }
+    Sexy::Image* GetImage() override { return mImage; }
+};
 
-// 2) 注册背景，拿到 id（>= 0x1000），-220 是 1400x600 背景的常规偏移
-int bgId = registry->RegisterNewBackground(myBg, -220);
+bool RegisterMeadow(IObjectRegistry* registry)
+{
+    if (registry->GetVTableVersion() < 6) return false;
+    auto info = registry->getIModInformation();
+    if (info->GetVTableVersion() < 2) return false;
 
-// 3) 在关卡里设置（Board::mBackground 是公开字段）
-aBoard->mBackground = (BackgroundType)bgId;
+    static MeadowBackground meadow;
+    registry->RegisterNewImageFromFilename("images\\meadow.jpg", meadow.mImage);
+    int type = registry->RegisterBackground(&meadow);
+    if (type < 0) return false;
+
+    MiniGameDefinition d;
+    d.mName = "草地测试";
+    d.mBackground = type;
+    return registry->RegisterMiniGame(d) >= 0;
+}
 ```
 
-- 绘制时会先画你的底图，再执行原版 `DrawBackdrop`，所以房门、泳池波纹等附加层仍然正常。
-- 自定义背景 id 会让 `StageIsNight/HasPool/HasRoof/HasFog` 这些谓词返回 false（按白天草地处理）；需要夜间/泳池语义时请自行在关卡逻辑里补。
-- `mBackground` 会被写进存档（`SyncBoard` 整体拷贝），读档后若对应背景尚未注册，画面会退回默认。
+- `BackgroundType` 从原版最后一个背景之后连续分配。调用 `info->getNewBackgroundStartType()` 获取本 Mod 的起始编号，或用 `info->getNewBackgroundStartType("OtherMod")` 查询已加载的其他 Mod。运行中可将注册结果转为 `BackgroundType` 赋给 `Board::mBackground`。
+- 背景对象和接收图片的变量须保持有效。绘制时才调用 `GetImage()`，返回空指针时尝试绘制原版白天草地。默认偏移为 (-220, 0)，可重写 `GetOffsetX()` 和 `GetOffsetY()`。新增背景默认按白天草地处理，夜景图片本身不会改变关卡规则。
+- `GetTypeId()` 在本 Mod 的背景中保持唯一且固定，最多 509 字节。存档用 Mod ID 和这个标识重新定位背景。没有指定时使用本 Mod 内的注册顺序。仅使用新增背景时写入 TID2 类型表，旧档仍可读取。
+- 传入现成图片的 `RegisterNewBackground(image, x)` 仍可用。在 `ModInit` 中调用时占用一个正式编号，初始化结束后调用只产生本次运行的临时背景，续关时回到关卡定义的背景。
 
 ### 2.5 GridItem / LawnMower / Coin 额外类
 
@@ -368,9 +386,9 @@ const char* GetTypeId() override { return "IcePea"; }
 
 | # | 验证点 | 示例行为 | 怎么看 |
 |---|---|---|---|
-| 1 | 小游戏分页 | 18 个分页示例和 3 个玩法示例 | 检查两页共 21 张卡。进入守住左三列验证禁种和第 5、10 波，进入夜间传送带验证发卡，进入坚守六十秒验证重开和 6000 次更新后的胜利。 |
+| 1 | 小游戏分页 | 18 个分页示例和 4 个玩法示例 | 检查两页共 22 张卡。进入守住左三列验证禁种和第 5、10 波，进入夜间传送带验证发卡，进入坚守六十秒验证重开和 6000 次更新后的胜利。 |
 | 2 | 动画显示回调 | `ExampleReanimationEvent` 对 `REANIM_PEASHOOTER` 设置 `FILTER_EFFECT_WASHED_OUT` | 场上豌豆射手动画变淡色（验证 `IReanimationEvent::OverrideColor` 与版本 guard） |
-| 3 | 自定义场景背景 | `ExamplePlantEvent`（豌豆射手）首次 Initialize 时把 `..\images\background1.jpg` 注册为背景并写入 `Board::mBackground` | 种下豌豆射手后关卡底图切到 1 号白天背景 |
+| 3 | 自定义场景背景 | 在 ModInit 中注册 Meadow 和 Dusk 两个背景 | 分别打开 Mod MiniGame 1 和 2，检查白天、夜间两张底图，再中途退出并续关。种下豌豆射手时不切换背景。 |
 | 4 | 音效接口（可选） | 种下豌豆射手时尝试加载 `sounds\example.ogg` 并播放一次 | 把任意 ogg 放到 `game\mods\ModTemplete\sounds\example.ogg` 即可听到；没有文件时静默返回 -1 |
 | 5 | 僵尸图鉴 | 默认注册 100 种，隐藏 002 | 仅启用本模板时，共 5 页。第 2 至 5 页首项依次是 001、027、052、077。第 5 页最后一格为空，前一格选中 Test Zombie 100。检查左右回绕、返回目录再进入、空格不改变选中项 |
 | 6 | 自然出怪 | 最后一种权重为 1000，其他测试种类权重为 0 | 普通冒险关按原版规则选怪，出现时有青色血条，初始本体生命值为 500。每波不保证出现 |

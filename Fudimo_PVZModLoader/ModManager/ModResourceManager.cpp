@@ -1,5 +1,6 @@
 #include "ModResourceManager.h"
 #include "../ModInterface/INewMiniGame.h"
+#include "../ModInterface/INewBackground.h"
 #include "ModManager.h"
 #include "ModInformation.h"
 #include "../PVZ/PVZ.h"
@@ -7,20 +8,26 @@
 #include <Windows.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <map>
+#include <deque>
+#include <cstring>
 #include <string>
 #include <vector>
 
 namespace
 {
-	int gNextBackgroundId = 0x1000;
-
-	struct BackgroundEntry
+	// 兼容直接传入图片的接口。deque 保证后续注册不会使已保存的对象地址失效。
+	class ImageBackground : public INewBackground
 	{
 		Sexy::Image* mImage;
 		int mOffsetX;
+	public:
+		ImageBackground(Sexy::Image* image, int x) : mImage(image), mOffsetX(x) {}
+		Sexy::Image* GetImage() override { return mImage; }
+		int GetOffsetX() override { return mOffsetX; }
 	};
-	std::map<int, BackgroundEntry> gBackgrounds;
+	std::deque<ImageBackground> gImageBackgrounds;
+	// 旧接口允许开局后才传入图片。临时背景排在所有正式类型之后，不占用 Mod 的类型段。
+	std::deque<ImageBackground> gTemporaryBackgrounds;
 	std::vector<ModMiniGameInfo> gMiniGames;
 	bool gRegistrationClosed = false;
 	constexpr int LEGACY_DEFAULT_TEMPLATE = (int)GAMEMODE_CHALLENGE_WAR_AND_PEAS;
@@ -74,18 +81,49 @@ namespace
 	}
 }
 
-int ModResourceManager::RegisterNewBackground(Sexy::Image* theImage, int theOffsetX)
+int ModResourceManager::RegisterBackground(INewBackground* theBackground, ModInformation* theMod)
 {
-	if (theImage == nullptr)
+	if (gRegistrationClosed || !theMod || !theBackground || theBackground->GetVTableVersion() != 1) return -1;
+	auto& aBackgrounds = gModManager->getINewBackgrounds();
+	int aStart = theMod->mNewBackgroundStartType;
+	int aType = NUM_BACKGROUND_TYPES + (int)aBackgrounds.size();
+	if (aStart < NUM_BACKGROUND_TYPES || aStart > aType) return -1;
+	const char* aId = theBackground->GetTypeId();
+	if (aId && strlen(aId) + 3 > MAX_SYNCED_MOD_ID_SIZE) return -1; // 存档键有 id: 前缀
+	for (int i = aStart; i < aType; ++i)
 	{
-		return -1;
+		auto aPrevious = GetBackground(i);
+		if (aPrevious == theBackground) return -1;
+		const char* aPreviousId = aPrevious->GetTypeId();
+		if (aId && *aId && aPreviousId && !strcmp(aPreviousId, aId)) return -1;
 	}
-	int aBackgroundId = gNextBackgroundId++;
-	BackgroundEntry anEntry;
-	anEntry.mImage = theImage;
-	anEntry.mOffsetX = theOffsetX;
-	gBackgrounds[aBackgroundId] = anEntry;
-	return aBackgroundId;
+	aBackgrounds.push_back(theBackground);
+	return aType;
+}
+
+int ModResourceManager::RegisterNewBackground(Sexy::Image* theImage, int theOffsetX, ModInformation* theMod)
+{
+	if (!theImage) return -1;
+	if (gRegistrationClosed)
+	{
+		int aType = NUM_BACKGROUND_TYPES + (int)gModManager->getINewBackgrounds().size() + (int)gTemporaryBackgrounds.size();
+		gTemporaryBackgrounds.emplace_back(theImage, theOffsetX);
+		return aType;
+	}
+	gImageBackgrounds.emplace_back(theImage, theOffsetX);
+	int aType = RegisterBackground(&gImageBackgrounds.back(), theMod);
+	if (aType < 0) gImageBackgrounds.pop_back();
+	return aType;
+}
+
+INewBackground* ModResourceManager::GetBackground(int theType)
+{
+	if (theType < NUM_BACKGROUND_TYPES) return nullptr;
+	const auto& aBackgrounds = gModManager->getINewBackgrounds();
+	size_t aIndex = theType - NUM_BACKGROUND_TYPES;
+	if (aIndex < aBackgrounds.size()) return aBackgrounds[aIndex];
+	aIndex -= aBackgrounds.size();
+	return aIndex < gTemporaryBackgrounds.size() ? &gTemporaryBackgrounds[aIndex] : nullptr;
 }
 
 const std::vector<ModMiniGameInfo>& ModResourceManager::GetMiniGames()
@@ -108,7 +146,7 @@ int ModResourceManager::RegisterMiniGame(const MiniGameDefinition& theDefinition
 		d.mWaveCount < 0 || d.mWaveCount > MAX_ZOMBIE_WAVES || d.mConveyorBelt < -1 || d.mConveyorBelt > 1 ||
 		d.mSeedCount < 0 || d.mSeedCount > SEEDBANK_MAX || (d.mSeedCount && !d.mSeedTypes) ||
 		d.mZombieTypeCount < 0 || (d.mZombieTypeCount && !d.mZombieTypes) ||
-		d.mBackground < -1 || (d.mBackground > BACKGROUND_6_BOSS && !gBackgrounds.count(d.mBackground)) ||
+		d.mBackground < -1 || (d.mBackground > BACKGROUND_6_BOSS && !GetBackground(d.mBackground)) ||
 		(d.mFlags & ~(MINIGAME_NO_SUN | MINIGAME_NO_MOWERS | MINIGAME_MANUAL_SPAWN)) ||
 		((d.mFlags & MINIGAME_MANUAL_SPAWN) && !theMiniGame) ||
 		(d.mUseCustomPlacement && (d.mPage < -1 || d.mPage >= (INT_MAX / 20) - 1)) ||
@@ -261,19 +299,32 @@ void ModResourceManager::Init()
 		}
 	}
 
-	//先画自定义背景，保留原版的水池等附加效果。
-	HookBegin((LPVOID)0x416290, [](Register& reg) {
-		Board* aBoard = *(Board**)(reg.esp + 4);
-		Sexy::Graphics* aGraphics = *(Sexy::Graphics**)(reg.esp + 8);
-		if (aBoard == nullptr || aGraphics == nullptr)
-		{
-			return;
-		}
-		auto anEntry = gBackgrounds.find((int)aBoard->mBackground);
-		if (anEntry == gBackgrounds.end() || anEntry->second.mImage == nullptr)
-		{
-			return;
-		}
-		aGraphics->DrawImage(anEntry->second.mImage, anEntry->second.mOffsetX, 0);
+	// LoadBackgroundImages 在续关时也会执行。只替换资源选择用的寄存器，保留场地上的真实类型。
+	auto aLoad = HookBegin((LPVOID)0x40A175, [](Register& reg) {
+		auto aBoard = (Board*)reg.esi;
+		if ((unsigned)aBoard->mBackground < NUM_BACKGROUND_TYPES) return;
+		reg.eax = BACKGROUND_1_DAY;
+		reg.eip = 0x40A17B;
 		});
+
+	// 1051 的 DrawBackdrop 对越界类型会把未初始化的栈数据当作图片。
+	// 替换底图分支，画完从原版后续图层继续。图片未就绪时走白天草地分支。
+	auto aDraw = HookBegin((LPVOID)0x4162D2, [](Register& reg) {
+		if ((unsigned)reg.eax < NUM_BACKGROUND_TYPES) return;
+		auto aBackground = GetBackground(reg.eax);
+		auto aImage = aBackground ? aBackground->GetImage() : nullptr;
+		if (!aImage)
+		{
+			reg.eip = 0x4162DB;
+			return;
+		}
+		auto g = (Sexy::Graphics*)reg.ebp;
+		g->DrawImage(aImage, aBackground->GetOffsetX(), aBackground->GetOffsetY());
+		reg.eip = 0x416527;
+		});
+	if (aLoad != ErrorOk || aDraw != ErrorOk)
+	{
+		MessageBoxA(nullptr, "关卡背景初始化失败，请检查游戏版本和其他 Mod。", "Fudimo", MB_ICONERROR);
+		exit(1);
+	}
 }

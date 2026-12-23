@@ -1514,6 +1514,9 @@
     <ClInclude Include="ModInterface\INewGridItem.h">
       <Filter>ModInterface</Filter>
     </ClInclude>
+    <ClInclude Include="ModInterface\INewBackground.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <Natvis Include="HookAsm\asmjit\asmjit.natvis" />

@@ -9,7 +9,7 @@ class IModInformation : public ModInterface
 {
 private:
 	//请不要随便修改此值！！！
-	constexpr static int VTableVersion = 1;
+	constexpr static int VTableVersion = 2;
 public:
 	virtual int GetVTableVersion() override { return VTableVersion; }
 public:
@@ -164,4 +164,7 @@ public:
 	//获取当前 Mod 或指定 Mod 的新场地物品起始类型
 	virtual int getNewGridItemStartType() = 0;
 	virtual int getNewGridItemStartType(const char* modId) = 0;
+	// 获取本 Mod 或指定 Mod 的背景起始类型，找不到 Mod 时返回 -1。
+	virtual int getNewBackgroundStartType() = 0;
+	virtual int getNewBackgroundStartType(const char* modId) = 0;
 };

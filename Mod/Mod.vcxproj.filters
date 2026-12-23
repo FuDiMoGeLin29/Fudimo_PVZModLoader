@@ -326,6 +326,9 @@
     <ClInclude Include="ModInterface\INewGridItem.h">
       <Filter>ModInterface</Filter>
     </ClInclude>
+    <ClInclude Include="ModInterface\INewBackground.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
     <ClInclude Include="ModInterface\IPlantEvent.h">
       <Filter>ModInterface</Filter>
     </ClInclude>

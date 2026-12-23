@@ -17,7 +17,6 @@
 // 存档里读出的尺寸都要先做上限检查：只要有一项离谱就说明数据流已经对不上了，
 // 继续解析只会越界/分配巨量内存，所以直接标记失败并退出。
 constexpr int MAX_SYNCED_MOD_COUNT = 4096;
-constexpr int MAX_SYNCED_MOD_ID_SIZE = 512;
 constexpr int MAX_SYNCED_EXTRA_CLASS_SIZE = 1 << 20;
 constexpr int MAX_SYNCED_OBJECT_SAVE_SIZE = 1 << 22;
 

@@ -258,6 +258,7 @@ void ModManager::InitModAndDependMod(ModInformation& modInfo, IObjectRegistry* r
 	modInfo.mNewZombieCount = (int)mNewZombies.size() + NUM_ZOMBIE_TYPES - modInfo.mNewZombieStartType;
 	modInfo.mNewLawnMowerCount = (int)mNewLawnMowers.size() + NUM_MOWER_TYPES - modInfo.mNewLawnMowerStartType;
 	modInfo.mNewCoinCount = (int)mNewCoins.size() + (COIN_PRESENT_SURVIVAL_MODE + 1) - modInfo.mNewCoinStartType;
+	modInfo.mNewBackgroundCount = (int)mNewBackgrounds.size() + NUM_BACKGROUND_TYPES - modInfo.mNewBackgroundStartType;
 	modInfo.mNewGridItemCount = (int)mNewGridItems.size() + (GRIDITEM_IZOMBIE_BRAIN + 1) - modInfo.mNewGridItemStartType;
 	modInfo.mNewSpecialSeedCardCount = (int)mNewSpecialSeedCards.size() - modInfo.mNewSpecialSeedCardStartType;
 	modInfo.mNewPlantCount = (int)mNewPlants.size() + (SEED_ZOMBIE_IMP + 1) - modInfo.mNewPlantStartType;
@@ -278,6 +279,7 @@ void ModManager::InitModStartTypes(ModInformation& modInfo)
 	modInfo.mNewZombieStartType = mNewZombies.size() + NUM_ZOMBIE_TYPES;
 	modInfo.mNewLawnMowerStartType = mNewLawnMowers.size() + NUM_MOWER_TYPES;
 	modInfo.mNewCoinStartType = mNewCoins.size() + (COIN_PRESENT_SURVIVAL_MODE + 1);
+	modInfo.mNewBackgroundStartType = (int)mNewBackgrounds.size() + NUM_BACKGROUND_TYPES;
 	modInfo.mNewGridItemStartType = mNewGridItems.size() + (GRIDITEM_IZOMBIE_BRAIN + 1);
 	modInfo.mNewSpecialSeedCardStartType = mNewSpecialSeedCards.size();
 }
@@ -466,6 +468,11 @@ std::vector<INewSpecialSeedCard*>& ModManager::getINewSpecialSeedCards()
 FudimoIModResource* ModManager::getIModResource()
 {
 	return mIModResource;
+}
+
+std::vector<INewBackground*>& ModManager::getINewBackgrounds()
+{
+	return mNewBackgrounds;
 }
 
 INewGridItem* ModManager::getNewGridItem(int theId)
