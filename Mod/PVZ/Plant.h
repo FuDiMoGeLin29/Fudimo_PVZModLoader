@@ -2,6 +2,9 @@
 #define __PLANT_H__
 
 #pragma once
+namespace Sexy { class Graphics; }
+class Coin;
+
 #include "GameObject.h"
 //#include "SeedPacket.h"
 #include "Rect.h"
@@ -212,17 +215,17 @@ public:
 	//
 	void					PlantInitialize(int theGridX, int theGridY, SeedType theSeedType, SeedType theImitaterType);
 	void					Update();
-	//	void					Animate();
+	void Animate();
 	void					Draw(Sexy::Graphics* g);
 	//	void					MouseDown(int x, int y, int theClickCount);
 	void					DoSpecial();
 		void					Fire(Zombie* theTargetZombie, int theRow, PlantWeapon thePlantWeapon = PlantWeapon::WEAPON_PRIMARY);
 	Zombie* FindTargetZombie(int theRow, PlantWeapon thePlantWeapon = PlantWeapon::WEAPON_PRIMARY);
 	void					Die();
-	//	void					UpdateProductionPlant();
-	//	void					UpdateShooter();
-	//	bool					FindTargetAndFire(int theRow, PlantWeapon thePlantWeapon = PlantWeapon::WEAPON_PRIMARY);
-	//	void					LaunchThreepeater();
+	void UpdateProductionPlant();
+	void UpdateShooter();
+	bool FindTargetAndFire(int theRow, PlantWeapon thePlantWeapon);
+	void LaunchThreepeater();
 	//	static Sexy::Image*		GetImage(SeedType theSeedType);
 	static int				GetCost(SeedType theSeedType, SeedType theImitaterType = SeedType::SEED_NONE);
 	static std_string_PVZ	GetNameString(SeedType theSeedType, SeedType theImitaterType = SeedType::SEED_NONE);
@@ -232,86 +235,86 @@ public:
 	//	static bool				IsAquatic(SeedType theSeedType);
 		static bool				IsFlying(SeedType theSeedtype);
 	//	static bool				IsUpgrade(SeedType theSeedtype);
-	//	void					UpdateAbilities();
+	void UpdateAbilities();
 	void					Squish();
 	//	void					DoRowAreaDamage(int theDamage, unsigned int theDamageFlags);
 	int						GetDamageRangeFlags(PlantWeapon thePlantWeapon = PlantWeapon::WEAPON_PRIMARY);
 	Sexy::Rect				GetPlantRect();
 	Sexy::Rect				OriginalGetPlantRect();
 	//	Sexy::Rect				GetPlantAttackRect(PlantWeapon thePlantWeapon = PlantWeapon::WEAPON_PRIMARY);
-	//	Zombie*					FindSquashTarget();
-	//	void					UpdateSquash();
+	Zombie* FindSquashTarget();
+	void UpdateSquash();
 		bool					NotOnGround();
 		bool					OriginalNotOnGround(); 
-	//	void					DoSquashDamage();
-	//	void					BurnRow(int theRow);
-	//	void					IceZombies();
+	void DoSquashDamage();
+	void BurnRow(int theRow);
+	void IceZombies();
 	//	void					BlowAwayFliers(int theX, int theRow);
-	//	void					UpdateGraveBuster();
-	//	TodParticleSystem*		AddAttachedParticle(int thePosX, int thePosY, int theRenderPosition, ParticleEffect theEffect);
+	void UpdateGraveBuster();
+	TodParticleSystem* AddAttachedParticle(int thePosX, int thePosY, int theRenderPosition, ParticleEffect theEffect);
 		void					GetPeaHeadOffset(int& theOffsetX, int& theOffsetY);
 	//	bool					MakesSun();
 	//	static void				DrawSeedType(Sexy::Graphics* g, SeedType theSeedType, SeedType theImitaterType, DrawVariation theDrawVariation, float thePosX, float thePosY);
-	//	void					KillAllPlantsNearDoom();
-	//	bool					IsOnHighGround();
-	//	void					UpdateTorchwood();
-	//	void					LaunchStarFruit();
-	//	bool					FindStarFruitTarget();
-	//	void					UpdateChomper();
-	//	void					DoBlink();
-	//	void					UpdateBlink();
+	void KillAllPlantsNearDoom();
+	bool IsOnHighGround();
+	void UpdateTorchwood();
+	void LaunchStarFruit();
+	bool FindStarFruitTarget();
+	void UpdateChomper();
+	void DoBlink();
+	void UpdateBlink();
 		void					PlayBodyReanim(const char* theTrackName, ReanimLoopType theLoopType, int theBlendTime, float theAnimRate);
-	//	void					UpdateMagnetShroom();
+	void UpdateMagnetShroom();
 		MagnetItem*				GetFreeMagnetItem();
-	//	void					DrawMagnetItems(Sexy::Graphics* g);
-	//	void					UpdateDoomShroom();
+	void DrawMagnetItems(Sexy::Graphics* g);
+	void UpdateDoomShroom();
 	//	void					UpdateIceShroom();
-	//	void					UpdatePotato();
-	//	int						CalcRenderOrder();
-	//	void					AnimateNuts();
+	void UpdatePotato();
+	int CalcRenderOrder();
+	void AnimateNuts();
 	//	void					SetSleeping(bool theIsAsleep);
-	//	void					UpdateShooting();
-	//	void					DrawShadow(Sexy::Graphics* g, float theOffsetX, float theOffsetY);
-	//	void					UpdateScaredyShroom();
-	//	int						DistanceToClosestZombie();
-	//	void					UpdateSpikeweed();
-	//	void					MagnetShroomAttactItem(Zombie* theZombie);
-	//	void					UpdateSunShroom();
-	//	void					UpdateBowling();
-	//	void					AnimatePumpkin();
-	//	void					UpdateBlover();
-	//	void					UpdateCactus();
+	void UpdateShooting();
+	void DrawShadow(Sexy::Graphics* g, float theOffsetX, float theOffsetY);
+	void UpdateScaredyShroom();
+	int DistanceToClosestZombie();
+	void UpdateSpikeweed();
+	void MagnetShroomAttactItem(Zombie* theZombie);
+	void UpdateSunShroom();
+	void UpdateBowling();
+	void AnimatePumpkin();
+	void UpdateBlover();
+	void UpdateCactus();
 	void					StarFruitFire();
-	//	void					UpdateTanglekelp();
-	//	Reanimation*			AttachBlinkAnim(Reanimation* theReanimBody);
-	//	void					UpdateReanimColor();
-	//	bool					IsUpgradableTo(SeedType theUpgradedType);
-	//	bool					IsPartOfUpgradableTo(SeedType theUpgradedType);
-	//	void					UpdateCobCannon();
-	//	void					CobCannonFire(int theTargetX, int theTargetY);
-	//	void					UpdateGoldMagnetShroom();
+	void UpdateTanglekelp();
+	Reanimation* AttachBlinkAnim(Reanimation* theReanimBody);
+	void UpdateReanimColor();
+	bool IsUpgradableTo(SeedType theUpgradedType);
+	bool IsPartOfUpgradableTo(SeedType theUpgradedType);
+	void UpdateCobCannon();
+	void CobCannonFire(int theTargetX, int theTargetY);
+	void UpdateGoldMagnetShroom();
 	bool					IsOnBoard();
-	//	void					RemoveEffects();
-	//	void					UpdateCoffeeBean();
-	//	void					UpdateUmbrella();
-	//	void					EndBlink();
-	//	void					AnimateGarlic();
-	//	Coin*					FindGoldMagnetTarget();
-	//	void					SpikeweedAttack();
-	//	void					ImitaterMorph();
-	//	void					UpdateImitater();
-	//	void					UpdateReanim();
-	//	void					SpikeRockTakeDamage();
+	void RemoveEffects();
+	void UpdateCoffeeBean();
+	void UpdateUmbrella();
+	void EndBlink();
+	void AnimateGarlic();
+	Coin* FindGoldMagnetTarget();
+	void SpikeweedAttack();
+	void ImitaterMorph();
+	void UpdateImitater();
+	void UpdateReanim();
+	void SpikeRockTakeDamage();
 	//	bool					IsSpiky();
 	//	static void				PreloadPlantResources(SeedType theSeedType);
 	bool					IsInPlay();
 	//	void					UpdateNeedsFood() { ; }
-	//	void					PlayIdleAnim(float theRate);
+	void PlayIdleAnim(float theRate);
 	//	void					UpdateFlowerPot();
 	//	void					UpdateLilypad();
 		void					GoldMagnetFindTargets();
-	//	bool					IsAGoldMagnetAboutToSuck();
-	//	bool					DrawMagnetItemsOnTop();
+	bool IsAGoldMagnetAboutToSuck();
+	bool DrawMagnetItemsOnTop();
 };
 
 //float						PlantDrawHeightOffset(Board* theBoard, Plant* thePlant, SeedType theSeedType, int theCol, int theRow);
@@ -334,6 +337,6 @@ public:
 extern PlantDefinition* gPlantDefs;
 //extern PlantDefinition gPlantDefs[SeedType::NUM_SEED_TYPES];
 
-//PlantDefinition& GetPlantDefinition(SeedType theSeedType);
+PlantDefinition& GetPlantDefinition(SeedType theSeedType);
 
 #endif

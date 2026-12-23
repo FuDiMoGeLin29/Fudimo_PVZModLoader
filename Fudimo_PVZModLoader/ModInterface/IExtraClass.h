@@ -3,6 +3,11 @@
 #include "../PVZ/Projectile.h"
 #include "../PVZ/Reanimator.h"
 
+class GridItem;
+class LawnMower;
+class Coin;
+class Zombie;
+
 class IExtraClass : public ModInterface
 {
 private:
@@ -49,5 +54,27 @@ public:
 	virtual void setPlantExtraClassData(Plant* thePlant, const void* theData, size_t theSize, const char* theModId) = 0;
 	virtual void setModPlantExtraClassSize(size_t theSize) = 0;
 	virtual void setModPlantExtraClassSize(size_t theSize, const char* theModId) = 0;
-};
 
+	virtual void* getGridItemExtraClassPointer(int theGridItemIndex, const char* theModId = nullptr) = 0;
+	virtual void* getGridItemExtraClassPointer(GridItem* theGridItem, const char* theModId = nullptr) = 0;
+	virtual size_t getModGridItemExtraClassSize(const char* theModId = nullptr) = 0;
+	virtual void setGridItemExtraClassData(int theGridItemIndex, const void* theData, size_t theSize, const char* theModId = nullptr) = 0;
+	virtual void setGridItemExtraClassData(GridItem* theGridItem, const void* theData, size_t theSize, const char* theModId = nullptr) = 0;
+
+	virtual void* getLawnMowerExtraClassPointer(int theLawnMowerIndex, const char* theModId = nullptr) = 0;
+	virtual void* getLawnMowerExtraClassPointer(LawnMower* theLawnMower, const char* theModId = nullptr) = 0;
+	virtual size_t getModLawnMowerExtraClassSize(const char* theModId = nullptr) = 0;
+	virtual void setLawnMowerExtraClassData(int theLawnMowerIndex, const void* theData, size_t theSize, const char* theModId = nullptr) = 0;
+	virtual void setLawnMowerExtraClassData(LawnMower* theLawnMower, const void* theData, size_t theSize, const char* theModId = nullptr) = 0;
+
+	virtual void* getCoinExtraClassPointer(int theCoinIndex, const char* theModId = nullptr) = 0;
+	virtual void* getCoinExtraClassPointer(Coin* theCoin, const char* theModId = nullptr) = 0;
+	virtual size_t getModCoinExtraClassSize(const char* theModId = nullptr) = 0;
+	virtual void setCoinExtraClassData(int theCoinIndex, const void* theData, size_t theSize, const char* theModId = nullptr) = 0;
+	virtual void setCoinExtraClassData(Coin* theCoin, const void* theData, size_t theSize, const char* theModId = nullptr) = 0;
+	virtual void* getZombieExtraClassPointer(int theZombieIndex, const char* theModId = nullptr) = 0;
+	virtual void* getZombieExtraClassPointer(Zombie* theZombie, const char* theModId = nullptr) = 0;
+	virtual size_t getModZombieExtraClassSize(const char* theModId = nullptr) = 0;
+	virtual void setZombieExtraClassData(int theZombieIndex, const void* theData, size_t theSize, const char* theModId = nullptr) = 0;
+	virtual void setZombieExtraClassData(Zombie* theZombie, const void* theData, size_t theSize, const char* theModId = nullptr) = 0;
+};

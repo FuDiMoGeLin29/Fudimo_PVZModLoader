@@ -1,0 +1,48 @@
+#pragma once
+#include <vector>
+
+class Board;
+class SaveGameContext;
+class PottedPlant;
+
+struct ObjectTypeRange
+{
+	int mOldStart;
+	int mNewStart;
+	int mCount;
+};
+
+inline int GetNewObjectType(const std::vector<ObjectTypeRange>& theRanges, int theType)
+{
+	//旧档不一定按依赖顺序保存，查找不超过旧类型的最大起始值。
+	const ObjectTypeRange* aOwner = nullptr;
+	for (const auto& aRange : theRanges)
+	{
+		if (theType >= aRange.mOldStart && (!aOwner || aRange.mOldStart > aOwner->mOldStart ||
+			(aRange.mOldStart == aOwner->mOldStart && aRange.mCount > 0)))
+		{
+			aOwner = &aRange;
+		}
+	}
+	if (!aOwner || theType - aOwner->mOldStart >= aOwner->mCount)
+	{
+		return -1;
+	}
+	return aOwner->mNewStart + (theType - aOwner->mOldStart);
+}
+
+namespace BoardTypeSave
+{
+	enum Group
+	{
+		Seeds, Projectiles, Zombies, Mowers, Coins, GridItems, NumGroups
+	};
+
+	bool SyncTypes(SaveGameContext* theSave, Board* theBoard);
+	void SetLegacySeeds(const std::vector<ObjectTypeRange>& theRanges);
+	void ResolveRanges(Group theGroup, std::vector<ObjectTypeRange>& theRanges);
+	int Resolve(Group theGroup, int theType);
+	const PottedPlant* PreparePottedPlant(const PottedPlant* thePlant);
+	void RestorePottedPlant(PottedPlant* thePlant);
+	void RestoreCards(SaveGameContext* theSave, Board* theBoard);
+}

@@ -3,6 +3,7 @@
 #include <Windows.h>
 
 class IExtraClass;
+class IModResource;
 
 class IModInformation : public ModInterface
 {
@@ -142,5 +143,25 @@ public:
 	/// <param name="theReturnStartType">返回的最开头的类型</param>
 	/// <returns>新特殊卡牌最开头的类型</returns>
 	virtual void getNewSpecialSeedCardStartType(const char* modId, int& theReturnStartType) = 0;
+	/// <summary>
+	/// 获取当前 Mod 的第一个僵尸类型，在 ModInit 注册前即可查询
+	/// </summary>
+	virtual int getNewZombieStartType() = 0;
+	/// <summary>
+	/// 获取指定 Mod 的第一个僵尸类型，未知 Mod 返回 -1
+	/// </summary>
+	virtual int getNewZombieStartType(const char* modId) = 0;
+	/// <summary>
+	/// 获取音效和背景音乐接口
+	/// </summary>
+	virtual IModResource* getIModResource() = 0;
+	//获取当前 Mod 或指定 Mod 的新小推车起始类型
+	virtual int getNewLawnMowerStartType() = 0;
+	virtual int getNewLawnMowerStartType(const char* modId) = 0;
+	//获取当前 Mod 或指定 Mod 的新掉落物起始类型
+	virtual int getNewCoinStartType() = 0;
+	virtual int getNewCoinStartType(const char* modId) = 0;
+	//获取当前 Mod 或指定 Mod 的新场地物品起始类型
+	virtual int getNewGridItemStartType() = 0;
+	virtual int getNewGridItemStartType(const char* modId) = 0;
 };
-

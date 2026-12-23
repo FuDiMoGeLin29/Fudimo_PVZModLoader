@@ -10,6 +10,10 @@ namespace Sexy
 {
 	extern Image*& IMAGE_REANIM_CORNPULT_BUTTER_SPLAT;
 	extern Font*& FONT_BRIANNETOD16;
+	extern Image*& IMAGE_CHALLENGE_WINDOW;                                 //0x6A72C8
+	extern Image*& IMAGE_CHALLENGE_WINDOW_HIGHLIGHT;                       //0x6A75AC
+	extern Image*& IMAGE_CHALLENGE_THUMBNAILS;                             //0x6A7614
+	extern Font*& FONT_BRIANNETOD12;                                       //0x6A77F8
 	extern Image*& IMAGE_REANIM_ZOMBIE_CATAPULT_BASKETBALL;
 	extern Image*& IMAGE_REANIM_ZOMBIE_CONE1;
 	extern Image*& IMAGE_BLANK;

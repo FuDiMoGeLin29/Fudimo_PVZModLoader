@@ -12,6 +12,7 @@ constexpr const int			ADVENTURE_AREAS = 5;
 constexpr const int			LEVELS_PER_AREA = 10;
 constexpr const int         NUM_LEVELS = ADVENTURE_AREAS * LEVELS_PER_AREA;
 constexpr const int			FINAL_LEVEL = NUM_LEVELS;
+constexpr const int			NUM_CHALLENGE_MODES = 72;
 
 // 取关卡序号(大关, 小关)
 // e.g. 第 17 关（即 2-7 关卡）-> LEVEL(2, 7)

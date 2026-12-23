@@ -29,4 +29,13 @@ public:
 	virtual int getNewPlantStartType(const char* modId) override;
 	virtual void getNewSpecialSeedCardStartType(int& theReturnStartType) override;
 	virtual void getNewSpecialSeedCardStartType(const char* modId, int& theReturnStartType) override;
+	virtual int getNewZombieStartType() override;
+	virtual int getNewZombieStartType(const char* modId) override;
+	virtual IModResource* getIModResource() override;
+	virtual int getNewLawnMowerStartType() override;
+	virtual int getNewLawnMowerStartType(const char* modId) override;
+	virtual int getNewCoinStartType() override;
+	virtual int getNewCoinStartType(const char* modId) override;
+	virtual int getNewGridItemStartType() override;
+	virtual int getNewGridItemStartType(const char* modId) override;
 };

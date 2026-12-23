@@ -125,6 +125,7 @@ Plant* Board::PlantTryToGet(PlantID thePlantID)
 Projectile* Board::AddProjectile(int theX, int theY, int theRenderOrder, int theRow, ProjectileType theProjectileType)
 {
 	uintptr_t func = 0x40D620;
+	Projectile* result;
 
 	_asm
 	{
@@ -135,7 +136,9 @@ Projectile* Board::AddProjectile(int theX, int theY, int theRenderOrder, int the
 		push theX;
 		mov eax, this;
 		call func;
+		mov result, eax;
 	}
+	return result;
 }
 
 void Board::KillAllZombiesInRadius(int theRow, int theX, int theY, int theRadius, int theRowRange, bool theBurn, int theDamageRangeFlags)
@@ -407,17 +410,6 @@ bool GetCircleRectOverlap(int theCircleX, int theCircleY, int theRadius, const S
 	return result;
 }
 
-void Board::Draw(Sexy::Graphics* g)
-{
-	uintptr_t func = 0x41ACF0;
-
-	_asm
-	{
-		push g;
-		mov ecx, this;
-		call func;
-	}
-}
 
 void Board::DrawUIBottom(Sexy::Graphics* g)
 {
@@ -467,16 +459,6 @@ void Board::DrawBackdrop(Sexy::Graphics* g)
 	}
 }
 
-void Board::Update()
-{
-    uintptr_t func = 0x415D40;
-
-	_asm
-	{
-		mov ecx, this;
-		call func;
-	}
-}
 
 void Board::LoadBackgroundImages()
 {
@@ -501,6 +483,1840 @@ GridItem* Board::AddACrater(int theGridX, int theGridY)
 		mov eax, this;
 		call func;
 		mov result, eax;
+	}
+	return result;
+}
+
+bool Board::TakeSunMoney(int theAmount)
+{
+	uintptr_t func = 0x41BA60;
+	bool result;
+	_asm
+	{
+		mov ebx, theAmount;
+		mov edi, this;
+		call func;
+		mov result, al;
+	}
+	return result;
+
+}
+
+bool Board::CanTakeSunMoney(int theAmount)
+{
+	uintptr_t func = 0x41BAB0;
+	bool result;
+	_asm
+	{
+		push theAmount;
+		mov edx, this;
+		call func;
+		mov result, al;
+	}
+	return result;
+}
+
+Board::Board(LawnApp* theApp)
+{
+	uintptr_t func = 0x407B50;
+	_asm
+	{
+		mov ecx, theApp
+		push this
+		call func
+	}
+}
+
+static_assert(sizeof(Board) == 0x57B0);
+
+void Board::DisposeBoard()
+{
+	uintptr_t func = 0x408A70;
+	_asm
+	{
+		mov esi, this
+		call func
+	}
+}
+
+bool Board::AreEnemyZombiesOnScreen()
+{
+	uintptr_t func = 0x408B00;
+	bool result;
+	_asm
+	{
+		mov edx, this
+		call func
+		mov result, al
+	}
+	return result;
+}
+
+int Board::CountUntriggerLawnMowers()
+{
+	uintptr_t func = 0x408BF0;
+	int result;
+	_asm
+	{
+		mov edx, this
+		call func
+		mov result, eax
+	}
+	return result;
+}
+
+void Board::TryToSaveGame()
+{
+	uintptr_t func = 0x408C30;
+	_asm
+	{
+		push this
+		call func
+	}
+}
+
+bool Board::NeedSaveGame()
+{
+	uintptr_t func = 0x408DA0;
+	bool result;
+	_asm
+	{
+		mov eax, this
+		call func
+		mov result, al
+	}
+	return result;
+}
+
+GridItem* Board::GetRake()
+{
+	uintptr_t func = 0x408E90;
+	GridItem* result;
+	_asm
+	{
+		mov edx, this
+		call func
+		mov result, eax
+	}
+	return result;
+}
+
+bool Board::CanAddGraveStoneAt(int theGridX, int theGridY)
+{
+	uintptr_t func = 0x408ED0;
+	bool result;
+	_asm
+	{
+		mov ebx, theGridY
+		mov edi, theGridX
+		mov edx, this
+		call func
+		mov result, al
+	}
+	return result;
+}
+
+GridItem* Board::AddALadder(int theGridX, int theGridY)
+{
+	uintptr_t func = 0x408F40;
+	GridItem* result;
+	_asm
+	{
+		mov edi, theGridY
+		mov eax, this
+		push theGridX
+		call func
+		mov result, eax
+	}
+	return result;
+}
+
+void Board::AddGraveStones(int theGridX, int theCount, Sexy::MTRand& theLevelRNG)
+{
+	uintptr_t func = 0x408FC0;
+	_asm
+	{
+		mov eax, theGridX
+		push theLevelRNG
+		push theCount
+		push this
+		call func
+	}
+}
+
+int Board::GetNumWavesPerFlag()
+{
+	uintptr_t func = 0x409050;
+	int result;
+	_asm
+	{
+		mov ecx, this
+		call func
+		mov result, eax
+	}
+	return result;
+}
+
+bool Board::IsFlagWave(int theWaveNumber)
+{
+	uintptr_t func = 0x409080;
+	bool result;
+	_asm
+	{
+		mov edx, this
+		push theWaveNumber
+		call func
+		mov result, al
+	}
+	return result;
+}
+
+void Board::PickZombieWaves()
+{
+	uintptr_t func = 0x4092E0;
+	_asm
+	{
+		mov edi, this
+		call func
+	}
+}
+
+int Board::GetLevelRandSeed()
+{
+	uintptr_t func = 0x40A110;
+	int result;
+	_asm
+	{
+		mov ecx, this
+		call func
+		mov result, eax
+	}
+	return result;
+}
+
+void Board::InitZombieWavesForLevel(int theForLevel)
+{
+	uintptr_t func = 0x40AB10;
+	_asm
+	{
+		mov edx, theForLevel
+		mov edi, this
+		call func
+	}
+}
+
+void Board::InitZombieWaves()
+{
+	uintptr_t func = 0x40ABB0;
+	_asm
+	{
+		mov eax, this
+		call func
+	}
+}
+
+void Board::FreezeEffectsForCutscene(bool theFreeze)
+{
+	uintptr_t func = 0x40ACB0;
+	_asm
+	{
+		mov bl, theFreeze
+		mov edi, this
+		call func
+	}
+}
+
+void Board::InitSurvivalStage()
+{
+	uintptr_t func = 0x40AD60;
+	_asm
+	{
+		push this
+		call func
+	}
+}
+
+void Board::InitLevel()
+{
+	uintptr_t func = 0x40AF90;
+	_asm
+	{
+		push this
+		call func
+	}
+}
+
+void Board::PlaceRake()
+{
+	uintptr_t func = 0x40B9C0;
+	_asm
+	{
+		push this
+		call func
+	}
+}
+
+void Board::InitLawnMowers()
+{
+	uintptr_t func = 0x40BC70;
+	_asm
+	{
+		push this
+		call func
+	}
+}
+
+bool Board::ChooseSeedsOnCurrentLevel()
+{
+	uintptr_t func = 0x40BD30;
+	bool result;
+	_asm
+	{
+		mov edi, this
+		call func
+		mov result, al
+	}
+	return result;
+}
+
+void Board::StartLevel()
+{
+	uintptr_t func = 0x40BE00;
+	_asm
+	{
+		mov eax, this
+		call func
+	}
+}
+
+LawnMower* Board::GetBottomLawnMower()
+{
+	uintptr_t func = 0x40BF10;
+	LawnMower* result;
+	_asm
+	{
+		mov edx, this
+		call func
+		mov result, eax
+	}
+	return result;
+}
+
+void Board::UpdateLevelEndSequence()
+{
+	uintptr_t func = 0x40BF60;
+	_asm
+	{
+		push this
+		call func
+	}
+}
+
+void Board::CompleteEndLevelSequenceForSaving()
+{
+	uintptr_t func = 0x40C2C0;
+	_asm
+	{
+		push this
+		call func
+	}
+}
+
+void Board::FadeOutLevel()
+{
+	uintptr_t func = 0x40C3E0;
+	_asm
+	{
+		mov ecx, this
+		call func
+	}
+}
+
+void Board::ClearAdviceImmediately()
+{
+	uintptr_t func = 0x40CA50;
+	_asm
+	{
+		mov esi, this
+		call func
+	}
+}
+
+void Board::ClearAdvice(AdviceType theHelpIndex)
+{
+	uintptr_t func = 0x40CAB0;
+	_asm
+	{
+		mov eax, theHelpIndex
+		mov esi, this
+		call func
+	}
+}
+
+bool Board::IsPlantInCursor()
+{
+	uintptr_t func = 0x40CCE0;
+	bool result;
+	_asm
+	{
+		mov eax, this
+		call func
+		mov result, al
+	}
+	return result;
+}
+
+SeedType Board::GetSeedTypeInCursor()
+{
+	uintptr_t func = 0x40CD10;
+	SeedType result;
+	_asm
+	{
+		mov eax, this
+		call func
+		mov result, eax
+	}
+	return result;
+}
+
+void Board::RefreshSeedPacketFromCursor()
+{
+	uintptr_t func = 0x40CD80;
+	_asm
+	{
+		mov eax, this
+		call func
+	}
+}
+
+bool Board::IsPoolSquare(int theGridX, int theGridY)
+{
+	uintptr_t func = 0x40CE00;
+	bool result;
+	_asm
+	{
+		mov ecx, theGridY
+		mov eax, theGridX
+		mov edx, this
+		call func
+		mov result, al
+	}
+	return result;
+}
+
+void Board::DoPlantingEffects(int theGridX, int theGridY, Plant* thePlant)
+{
+	uintptr_t func = 0x40CE60;
+	_asm
+	{
+		mov eax, theGridY
+		mov ecx, theGridX
+		mov edx, this
+		push thePlant
+		call func
+	}
+}
+
+Plant* Board::GetPumpkinAt(int theGridX, int theGridY)
+{
+	uintptr_t func = 0x40D1A0;
+	Plant* result;
+	_asm
+	{
+		mov ebx, theGridY
+		mov edx, this
+		push theGridX
+		call func
+		mov result, eax
+	}
+	return result;
+}
+
+int Board::CountSunFlowers()
+{
+	uintptr_t func = 0x40D3A0;
+	int result;
+	_asm
+	{
+		mov edx, this
+		call func
+		mov result, eax
+	}
+	return result;
+}
+
+int Board::CountPlantByType(SeedType theSeedType)
+{
+	uintptr_t func = 0x40D3F0;
+	int result;
+	_asm
+	{
+		mov ebx, theSeedType
+		mov edx, this
+		call func
+		mov result, eax
+	}
+	return result;
+}
+
+bool Board::IsValidCobCannonSpot(int theGridX, int theGridY)
+{
+	uintptr_t func = 0x40D550;
+	bool result;
+	_asm
+	{
+		mov ecx, this
+		push theGridY
+		push theGridX
+		call func
+		mov result, al
+	}
+	return result;
+}
+
+bool Board::HasValidCobCannonSpot()
+{
+	uintptr_t func = 0x40D5C0;
+	bool result;
+	_asm
+	{
+		mov edi, this
+		call func
+		mov result, al
+	}
+	return result;
+}
+
+ZombieType Board::GetIntroducedZombieType()
+{
+	uintptr_t func = 0x40D6F0;
+	ZombieType result;
+	_asm
+	{
+		mov eax, this
+		call func
+		mov result, eax
+	}
+	return result;
+}
+
+bool Board::RowCanHaveZombieType(int theRow, ZombieType theZombieType)
+{
+	uintptr_t func = 0x40DB20;
+	bool result;
+	_asm
+	{
+		mov esi, this
+		push theZombieType
+		push theRow
+		call func
+		mov result, al
+	}
+	return result;
+}
+
+int Board::PickRowForNewZombie(ZombieType theZombieType)
+{
+	uintptr_t func = 0x40DC50;
+	int result;
+	_asm
+	{
+		mov eax, this
+		push theZombieType
+		call func
+		mov result, eax
+	}
+	return result;
+}
+
+bool Board::CanAddBobSled()
+{
+	uintptr_t func = 0x40DD90;
+	bool result;
+	_asm
+	{
+		mov eax, this
+		call func
+		mov result, al
+	}
+	return result;
+}
+
+void Board::RemoveAllZombies()
+{
+	uintptr_t func = 0x40DEA0;
+	_asm
+	{
+		mov edi, this
+		call func
+	}
+}
+
+void Board::RemoveZombiesForRepick()
+{
+	uintptr_t func = 0x40DF00;
+	_asm
+	{
+		mov edi, this
+		call func
+	}
+}
+
+void Board::RemoveCutsceneZombies()
+{
+	uintptr_t func = 0x40DF70;
+	_asm
+	{
+		mov ebx, this
+		call func
+	}
+}
+
+bool Board::IsIceAt(int theGridX, int theGridY)
+{
+	uintptr_t func = 0x40DFC0;
+	bool result;
+	_asm
+	{
+		mov eax, theGridY
+		mov esi, this
+		push theGridX
+		call func
+		mov result, al
+	}
+	return result;
+}
+
+PlantingReason Board::CanPlantAt(int theGridX, int theGridY, SeedType theSeedType)
+{
+	uintptr_t func = 0x40E020;
+	PlantingReason result;
+	_asm
+	{
+		mov eax, theGridY
+		push theSeedType
+		push theGridX
+		push this
+		call func
+		mov result, eax
+	}
+	return result;
+}
+
+void Board::UpdateCursor()
+{
+	uintptr_t func = 0x40E520;
+	_asm
+	{
+		mov edi, this
+		call func
+	}
+}
+
+Zombie* Board::ZombieHitTest(int theMouseX, int theMouseY)
+{
+	uintptr_t func = 0x40E780;
+	Zombie* result;
+	_asm
+	{
+		push theMouseY
+		push theMouseX
+		push this
+		call func
+		mov result, eax
+	}
+	return result;
+}
+
+bool Board::IsPlantInGoldWateringCanRange(int theMouseX, int theMouseY, Plant* thePlant)
+{
+	uintptr_t func = 0x40E880;
+	bool result;
+	_asm
+	{
+		mov eax, theMouseY
+		mov ecx, theMouseX
+		mov edx, this
+		push thePlant
+		call func
+		mov result, al
+	}
+	return result;
+}
+
+void Board::HighlightPlantsForMouse(int theMouseX, int theMouseY)
+{
+	uintptr_t func = 0x40E940;
+	_asm
+	{
+		mov edi, this
+		push theMouseY
+		push theMouseX
+		call func
+	}
+}
+
+void Board::UpdateMousePosition()
+{
+	uintptr_t func = 0x40EAB0;
+	_asm
+	{
+		mov eax, this
+		call func
+	}
+}
+
+void Board::UpdateToolTip()
+{
+	uintptr_t func = 0x40EF00;
+	_asm
+	{
+		push this
+		call func
+	}
+}
+
+void Board::MouseDownCobcannonFire(int x, int y, int theClickCount)
+{
+	uintptr_t func = 0x40FC70;
+	_asm
+	{
+		mov eax, this
+		push theClickCount
+		push y
+		push x
+		call func
+	}
+}
+
+void Board::MouseDownWithPlant(int x, int y, int theClickCount)
+{
+	uintptr_t func = 0x40FD30;
+	_asm
+	{
+		mov ecx, theClickCount
+		push y
+		push x
+		push this
+		call func
+	}
+}
+
+Plant* Board::ToolHitTestHelper(HitResult* theHitResult)
+{
+	uintptr_t func = 0x410F70;
+	Plant* result;
+	_asm
+	{
+		mov eax, theHitResult
+		mov ecx, this
+		call func
+		mov result, eax
+	}
+	return result;
+}
+
+void Board::TutorialArrowRemove()
+{
+	uintptr_t func = 0x411020;
+	_asm
+	{
+		mov esi, this
+		call func
+	}
+}
+
+void Board::MouseDownWithTool(int x, int y, int theClickCount, CursorType theCursorType)
+{
+	uintptr_t func = 0x411060;
+	_asm
+	{
+		mov ecx, y
+		mov edx, x
+		mov eax, this
+		push theCursorType
+		push theClickCount
+		call func
+	}
+}
+
+Plant* Board::SpecialPlantHitTest(int x, int y)
+{
+	uintptr_t func = 0x411280;
+	Plant* result;
+	_asm
+	{
+		mov edi, this
+		push y
+		push x
+		call func
+		mov result, eax
+	}
+	return result;
+}
+
+bool Board::CanInteractWithBoardButtons()
+{
+	uintptr_t func = 0x412490;
+	bool result;
+	_asm
+	{
+		mov esi, this
+		call func
+		mov result, al
+	}
+	return result;
+}
+
+void Board::Pause(bool thePause)
+{
+	uintptr_t func = 0x4127A0;
+	_asm
+	{
+		mov al, thePause
+		mov ecx, this
+		call func
+	}
+}
+
+int Board::GetGraveStonesCount()
+{
+	uintptr_t func = 0x412850;
+	int result;
+	_asm
+	{
+		mov edx, this
+		call func
+		mov result, eax
+	}
+	return result;
+}
+
+void Board::PickSpecialGraveStone()
+{
+	uintptr_t func = 0x412890;
+	_asm
+	{
+		mov edx, this
+		call func
+	}
+}
+
+void Board::SpawnZombiesFromPool()
+{
+	uintptr_t func = 0x4128F0;
+	_asm
+	{
+		push this
+		call func
+	}
+}
+
+void Board::BungeeDropZombie(BungeeDropGrid* theBungeeDropGrid, ZombieType theZombieType)
+{
+	uintptr_t func = 0x412B60;
+	_asm
+	{
+		mov eax, theBungeeDropGrid
+		push theZombieType
+		push this
+		call func
+	}
+}
+
+void Board::SpawnZombiesFromSky()
+{
+	uintptr_t func = 0x412C30;
+	_asm
+	{
+		mov ebx, this
+		call func
+	}
+}
+
+void Board::SpawnZombiesFromGraves()
+{
+	uintptr_t func = 0x412CE0;
+	_asm
+	{
+		mov edi, this
+		call func
+	}
+}
+
+void Board::SpawnZombieWave()
+{
+	uintptr_t func = 0x412EE0;
+	_asm
+	{
+		mov edi, this
+		call func
+	}
+}
+
+void Board::UpdateGameObjects()
+{
+	uintptr_t func = 0x4130D0;
+	_asm
+	{
+		mov ebx, this
+		call func
+	}
+}
+
+void Board::StopAllZombieSounds()
+{
+	uintptr_t func = 0x413220;
+	_asm
+	{
+		mov edi, this
+		call func
+	}
+}
+
+void Board::SurvivalSaveScore()
+{
+	uintptr_t func = 0x413320;
+	_asm
+	{
+		mov eax, this
+		call func
+	}
+}
+
+void Board::PuzzleSaveStreak()
+{
+	uintptr_t func = 0x413390;
+	_asm
+	{
+		mov edx, this
+		call func
+	}
+}
+
+void Board::ZombiesWon(Zombie* theZombie)
+{
+	uintptr_t func = 0x413400;
+	_asm
+	{
+		push theZombie
+		push this
+		call func
+	}
+}
+
+bool Board::IsFinalScaryPotterStage()
+{
+	uintptr_t func = 0x4138D0;
+	bool result;
+	_asm
+	{
+		mov edx, this
+		call func
+		mov result, al
+	}
+	return result;
+}
+
+bool Board::IsFinalSurvivalStage()
+{
+	uintptr_t func = 0x413920;
+	bool result;
+	_asm
+	{
+		mov edi, this
+		call func
+		mov result, al
+	}
+	return result;
+}
+
+bool Board::IsSurvivalStageWithRepick()
+{
+	uintptr_t func = 0x4139E0;
+	bool result;
+	_asm
+	{
+		mov eax, this
+		call func
+		mov result, al
+	}
+	return result;
+}
+
+bool Board::IsLastStandStageWithRepick()
+{
+	uintptr_t func = 0x413A10;
+	bool result;
+	_asm
+	{
+		mov eax, this
+		call func
+		mov result, al
+	}
+	return result;
+}
+
+bool Board::HasLevelAwardDropped()
+{
+	uintptr_t func = 0x413A40;
+	bool result;
+	_asm
+	{
+		mov eax, this
+		call func
+		mov result, al
+	}
+	return result;
+}
+
+void Board::UpdateSunSpawning()
+{
+	uintptr_t func = 0x413A70;
+	_asm
+	{
+		mov esi, this
+		call func
+	}
+}
+
+void Board::NextWaveComing()
+{
+	uintptr_t func = 0x413C00;
+	_asm
+	{
+		mov eax, this
+		call func
+	}
+}
+
+void Board::UpdateZombieSpawning()
+{
+	uintptr_t func = 0x413D00;
+	_asm
+	{
+		mov ecx, this
+		call func
+	}
+}
+
+void Board::UpdateIce()
+{
+	uintptr_t func = 0x414100;
+	_asm
+	{
+		push this
+		call func
+	}
+}
+
+void Board::UpdateProgressMeter()
+{
+	uintptr_t func = 0x414270;
+	_asm
+	{
+		mov eax, this
+		call func
+	}
+}
+
+void Board::UpdateTutorial()
+{
+	uintptr_t func = 0x4144E0;
+	_asm
+	{
+		push this
+		call func
+	}
+}
+
+void Board::SetTutorialState(TutorialState theTutorialState)
+{
+	uintptr_t func = 0x414CB0;
+	_asm
+	{
+		push theTutorialState
+		push this
+		call func
+	}
+}
+
+void Board::UpdateGame()
+{
+	uintptr_t func = 0x415920;
+	_asm
+	{
+		mov ecx, this
+		call func
+	}
+}
+
+void Board::UpdateLayers()
+{
+	uintptr_t func = 0x416080;
+	_asm
+	{
+		push this
+		call func
+	}
+}
+
+bool Board::RowCanHaveZombies(int theRow)
+{
+	uintptr_t func = 0x416110;
+	bool result;
+	_asm
+	{
+		mov eax, theRow
+		mov ecx, this
+		call func
+		mov result, al
+	}
+	return result;
+}
+
+void Board::AddBossRenderItem(RenderItem* theRenderList, int& theCurRenderItem, Zombie* theBossZombie)
+{
+	uintptr_t func = 0x4166C0;
+	_asm
+	{
+		mov eax, theRenderList
+		push theCurRenderItem
+		push theBossZombie
+		push this
+		call func
+	}
+}
+
+void Board::DrawGameObjects(Sexy::Graphics* g)
+{
+	uintptr_t func = 0x416880;
+	_asm
+	{
+		push g
+		push this
+		call func
+	}
+}
+
+bool Board::HasProgressMeter()
+{
+	uintptr_t func = 0x4173C0;
+	bool result;
+	_asm
+	{
+		mov edx, this
+		call func
+		mov result, al
+	}
+	return result;
+}
+
+bool Board::ProgressMeterHasFlags()
+{
+	uintptr_t func = 0x417450;
+	bool result;
+	_asm
+	{
+		mov edx, this
+		call func
+		mov result, al
+	}
+	return result;
+}
+
+void Board::DrawProgressMeter(Sexy::Graphics* g)
+{
+	uintptr_t func = 0x417500;
+	_asm
+	{
+		push g
+		push this
+		call func
+	}
+}
+
+void Board::DrawHouseDoorBottom(Sexy::Graphics* g)
+{
+	uintptr_t func = 0x417C80;
+	_asm
+	{
+		mov eax, g
+		mov ecx, this
+		call func
+	}
+}
+
+void Board::DrawHouseDoorTop(Sexy::Graphics* g)
+{
+	uintptr_t func = 0x417CF0;
+	_asm
+	{
+		mov eax, g
+		mov ecx, this
+		call func
+	}
+}
+
+void Board::DrawLevel(Sexy::Graphics* g)
+{
+	uintptr_t func = 0x417DA0;
+	_asm
+	{
+		push g
+		push this
+		call func
+	}
+}
+
+void Board::DrawZenWheelBarrowButton(Sexy::Graphics* g, int theOffsetY)
+{
+	uintptr_t func = 0x4182D0;
+	_asm
+	{
+		push theOffsetY
+		push g
+		push this
+		call func
+	}
+}
+
+void Board::DrawZenButtons(Sexy::Graphics* g)
+{
+	uintptr_t func = 0x418500;
+	_asm
+	{
+		push g
+		push this
+		call func
+	}
+}
+
+void Board::DrawShovel(Sexy::Graphics* g)
+{
+	uintptr_t func = 0x418B70;
+	_asm
+	{
+		push g
+		push this
+		call func
+	}
+}
+
+void Board::DrawDebugText(Sexy::Graphics* g)
+{
+	uintptr_t func = 0x418C70;
+	_asm
+	{
+		mov edi, this
+		push g
+		call func
+	}
+}
+
+void Board::DrawDebugObjectRects(Sexy::Graphics* g)
+{
+	uintptr_t func = 0x419AE0;
+	_asm
+	{
+		push g
+		push this
+		call func
+	}
+}
+
+void Board::DrawFadeOut(Sexy::Graphics* g)
+{
+	uintptr_t func = 0x419EB0;
+	_asm
+	{
+		mov ebx, g
+		mov eax, this
+		call func
+	}
+}
+
+void Board::DrawTopRightUI(Sexy::Graphics* g)
+{
+	uintptr_t func = 0x419F60;
+	_asm
+	{
+		mov ebx, this
+		push g
+		call func
+	}
+}
+
+void Board::ClearFogAroundPlant(Plant* thePlant, int theSize)
+{
+	uintptr_t func = 0x41A430;
+	_asm
+	{
+		mov ebx, theSize
+		push thePlant
+		push this
+		call func
+	}
+}
+
+void Board::UpdateFog()
+{
+	uintptr_t func = 0x41A5D0;
+	_asm
+	{
+		push this
+		call func
+	}
+}
+
+void Board::DrawFog(Sexy::Graphics* g)
+{
+	uintptr_t func = 0x41A730;
+	_asm
+	{
+		push g
+		push this
+		call func
+	}
+}
+
+bool Board::IsScaryPotterDaveTalking()
+{
+	uintptr_t func = 0x41AA00;
+	bool result;
+	_asm
+	{
+		mov edx, this
+		call func
+		mov result, al
+	}
+	return result;
+}
+
+void Board::SetMustacheMode(bool theEnableMustache)
+{
+	uintptr_t func = 0x41AE60;
+	_asm
+	{
+		mov bl, theEnableMustache
+		mov edi, this
+		call func
+	}
+}
+
+void Board::SetFutureMode(bool theEnableFuture)
+{
+	uintptr_t func = 0x41AF00;
+	_asm
+	{
+		mov bl, theEnableFuture
+		mov edi, this
+		call func
+	}
+}
+
+void Board::SetPinataMode(bool theEnablePinata)
+{
+	uintptr_t func = 0x41AF60;
+	_asm
+	{
+		mov bl, theEnablePinata
+		mov esi, this
+		call func
+	}
+}
+
+void Board::SetDanceMode(bool theEnableDance)
+{
+	uintptr_t func = 0x41AFD0;
+	_asm
+	{
+		mov bl, theEnableDance
+		push this
+		call func
+	}
+}
+
+void Board::SetSuperMowerMode(bool theEnableSuperMower)
+{
+	uintptr_t func = 0x41B0D0;
+	_asm
+	{
+		mov bl, theEnableSuperMower
+		mov edi, this
+		call func
+	}
+}
+
+void Board::DoTypingCheck(Sexy::KeyCode theKey)
+{
+	uintptr_t func = 0x41B1D0;
+	_asm
+	{
+		mov ecx, theKey
+		mov edx, this
+		call func
+	}
+}
+
+void Board::AddSunMoney(int theAmount)
+{
+	uintptr_t func = 0x41B960;
+	_asm
+	{
+		mov ecx, theAmount
+		mov eax, this
+		call func
+	}
+}
+
+int Board::CountSunBeingCollected()
+{
+	uintptr_t func = 0x41B980;
+	int result;
+	_asm
+	{
+		mov edx, this
+		call func
+		mov result, eax
+	}
+	return result;
+}
+
+int Board::CountCoinsBeingCollected()
+{
+	uintptr_t func = 0x41B9F0;
+	int result;
+	_asm
+	{
+		mov edx, this
+		call func
+		mov result, eax
+	}
+	return result;
+}
+
+void Board::ProcessDeleteQueue()
+{
+	uintptr_t func = 0x41BAD0;
+	_asm
+	{
+		mov esi, this
+		call func
+	}
+}
+
+bool Board::HasConveyorBeltSeedBank()
+{
+	uintptr_t func = 0x41BE50;
+	bool result;
+	_asm
+	{
+		mov eax, this
+		call func
+		mov result, al
+	}
+	return result;
+}
+
+int Board::GetNumSeedsInBank()
+{
+	uintptr_t func = 0x41BEE0;
+	int result;
+	_asm
+	{
+		mov edi, this
+		call func
+		mov result, eax
+	}
+	return result;
+}
+
+bool Board::StageIsNight()
+{
+	uintptr_t func = 0x41C010;
+	bool result;
+	_asm
+	{
+		mov eax, this
+		call func
+		mov result, al
+	}
+	return result;
+}
+
+bool Board::StageHasGraveStones()
+{
+	uintptr_t func = 0x41C040;
+	bool result;
+	_asm
+	{
+		mov edx, this
+		call func
+		mov result, al
+	}
+	return result;
+}
+
+bool Board::StageHasRoof()
+{
+	uintptr_t func = 0x41C0B0;
+	bool result;
+	_asm
+	{
+		mov eax, this
+		call func
+		mov result, al
+	}
+	return result;
+}
+
+bool Board::StageHasZombieWalkInFromRight()
+{
+	uintptr_t func = 0x41C0F0;
+	bool result;
+	_asm
+	{
+		mov eax, this
+		call func
+		mov result, al
+	}
+	return result;
+}
+
+bool Board::StageHasFog()
+{
+	uintptr_t func = 0x41C170;
+	bool result;
+	_asm
+	{
+		mov edx, this
+		call func
+		mov result, al
+	}
+	return result;
+}
+
+int Board::LeftFogColumn()
+{
+	uintptr_t func = 0x41C1C0;
+	int result;
+	_asm
+	{
+		mov ecx, this
+		call func
+		mov result, eax
+	}
+	return result;
+}
+
+int Board::GetSeedPacketPositionX(int theIndex)
+{
+	uintptr_t func = 0x41C210;
+	int result;
+	_asm
+	{
+		mov edi, theIndex
+		mov eax, this
+		call func
+		mov result, eax
+	}
+	return result;
+}
+
+int Board::GetSeedBankExtraWidth()
+{
+	uintptr_t func = 0x41C290;
+	int result;
+	_asm
+	{
+		mov eax, this
+		call func
+		mov result, eax
+	}
+	return result;
+}
+
+int Board::PlantingPixelToGridX(int theX, int theY, SeedType theSeedType)
+{
+	uintptr_t func = 0x41C2D0;
+	int result;
+	_asm
+	{
+		mov edx, theY
+		mov eax, theSeedType
+		mov ecx, this
+		push theX
+		call func
+		mov result, eax
+	}
+	return result;
+}
+
+int Board::PlantingPixelToGridY(int theX, int theY, SeedType theSeedType)
+{
+	uintptr_t func = 0x41C320;
+	int result;
+	_asm
+	{
+		mov eax, theSeedType
+		mov esi, this
+		push theY
+		push theX
+		call func
+		mov result, eax
+	}
+	return result;
+}
+
+int Board::PixelToGridXKeepOnBoard(int theX, int theY)
+{
+	uintptr_t func = 0x41C530;
+	int result;
+	_asm
+	{
+		mov eax, theY
+		mov esi, theX
+		mov ebx, this
+		call func
+		mov result, eax
+	}
+	return result;
+}
+
+int Board::PixelToGridYKeepOnBoard(int theX, int theY)
+{
+	uintptr_t func = 0x41C650;
+	int result;
+	_asm
+	{
+		mov edi, theY
+		mov eax, theX
+		mov ebx, this
+		call func
+		mov result, eax
+	}
+	return result;
+}
+
+bool Board::IterateCoins(Coin*& theCoin)
+{
+	uintptr_t func = 0x41CA10;
+	bool result;
+	_asm
+	{
+		mov esi, theCoin
+		mov edx, this
+		call func
+		mov result, al
+	}
+	return result;
+}
+
+bool Board::IterateLawnMowers(LawnMower*& theLawnMower)
+{
+	uintptr_t func = 0x41CA70;
+	bool result;
+	_asm
+	{
+		mov esi, theLawnMower
+		mov edx, this
+		call func
+		mov result, al
+	}
+	return result;
+}
+
+unsigned int Board::SeedNotRecommendedForLevel(SeedType theSeedType)
+{
+	uintptr_t func = 0x41CC60;
+	unsigned int result;
+	_asm
+	{
+		mov esi, theSeedType
+		mov edx, this
+		call func
+		mov result, eax
+	}
+	return result;
+}
+
+int Board::CountCoinByType(CoinType theCoinType)
+{
+	uintptr_t func = 0x41CD70;
+	int result;
+	_asm
+	{
+		mov ebx, theCoinType
+		mov edx, this
+		call func
+		mov result, eax
+	}
+	return result;
+}
+
+void Board::DropLootPiece(int thePosX, int thePosY, int theDropFactor)
+{
+	uintptr_t func = 0x41CDB0;
+	_asm
+	{
+		mov edi, this
+		push theDropFactor
+		push thePosY
+		push thePosX
+		call func
+	}
+}
+
+bool Board::CanDropLoot()
+{
+	uintptr_t func = 0x41D2C0;
+	bool result;
+	_asm
+	{
+		mov edx, this
+		call func
+		mov result, al
+	}
+	return result;
+}
+
+bool Board::BungeeIsTargetingCell(int theGridX, int theGridY)
+{
+	uintptr_t func = 0x41D320;
+	bool result;
+	_asm
+	{
+		mov edi, theGridY
+		mov ebx, theGridX
+		mov edx, this
+		call func
+		mov result, al
+	}
+	return result;
+}
+
+Zombie* Board::GetBossZombie()
+{
+	uintptr_t func = 0x41D390;
+	Zombie* result;
+	_asm
+	{
+		mov edx, this
+		call func
+		mov result, eax
+	}
+	return result;
+}
+
+void Board::DoFwoosh(int theRow)
+{
+	uintptr_t func = 0x41D450;
+	_asm
+	{
+		mov ebx, this
+		push theRow
+		call func
+	}
+}
+
+void Board::UpdateFwoosh()
+{
+	uintptr_t func = 0x41D630;
+	_asm
+	{
+		mov ebx, this
+		call func
+	}
+}
+
+void Board::UpdateGridItems()
+{
+	uintptr_t func = 0x41D730;
+	_asm
+	{
+		mov edi, this
+		call func
+	}
+}
+
+bool Board::PlantingRequirementsMet(SeedType theSeedType)
+{
+	uintptr_t func = 0x41D7D0;
+	bool result;
+	_asm
+	{
+		mov eax, theSeedType
+		mov edx, this
+		call func
+		mov result, al
+	}
+	return result;
+}
+
+int Board::GetNumWavesPerSurvivalStage()
+{
+	uintptr_t func = 0x41DA10;
+	int result;
+	_asm
+	{
+		mov eax, this
+		call func
+		mov result, eax
+	}
+	return result;
+}
+
+void Board::RemoveParticleByType(ParticleEffect theEffectType)
+{
+	uintptr_t func = 0x41DA50;
+	_asm
+	{
+		mov edi, theEffectType
+		mov ebx, this
+		call func
+	}
+}
+
+bool Board::PlantUsesAcceleratedPricing(SeedType theSeedType)
+{
+	uintptr_t func = 0x41DA90;
+	bool result;
+	_asm
+	{
+		mov eax, theSeedType
+		push this
+		call func
+		mov result, al
+	}
+	return result;
+}
+
+int Board::GetCurrentPlantCost(SeedType theSeedType, SeedType theImitaterType)
+{
+	uintptr_t func = 0x41DAE0;
+	int result;
+	_asm
+	{
+		mov edx, theImitaterType
+		mov eax, theSeedType
+		mov edi, this
+		call func
+		mov result, eax
+	}
+	return result;
+}
+
+bool Board::CanUseGameObject(GameObjectType theGameObject)
+{
+	uintptr_t func = 0x41DB40;
+	bool result;
+	_asm
+	{
+		mov ecx, theGameObject
+		mov eax, this
+		call func
+		mov result, al
 	}
 	return result;
 }

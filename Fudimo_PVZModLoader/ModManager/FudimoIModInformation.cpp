@@ -1,6 +1,8 @@
 #include "FudimoIModInformation.h"
 #include "ModManager.h"
 #include "FudimoIExtraClass.h"
+#include "FudimoIModResource.h"
+#include <intrin.h>
 
 int FudimoIModInformation::getModCount()
 {
@@ -138,84 +140,116 @@ IExtraClass* FudimoIModInformation::getIExtraClass()
 
 int FudimoIModInformation::getNewProjectileStartType()
 {
-	return gModManager->getCurrentMod(_ReturnAddress())->mNewProjectileStartType;
+	ModInformation* aMod = gModManager->getCurrentMod(_ReturnAddress());
+	return aMod != nullptr ? aMod->mNewProjectileStartType : -1;
 }
 
 int FudimoIModInformation::getNewProjectileStartType(const char* modId)
 {
-	for (size_t i = 0; i < gModManager->getMods().size(); i++)
-	{
-		if (gModManager->getMods()[i].mModId == modId)
-		{
-			return gModManager->getMods()[i].mNewProjectileStartType;
-		}
-	}
-	return -1;
+	ModInformation* aMod = gModManager->getModInformation(modId);
+	return aMod != nullptr ? aMod->mNewProjectileStartType : -1;
 }
 
 int FudimoIModInformation::getNewReanimationStartType()
 {
-	return gModManager->getCurrentMod(_ReturnAddress())->mNewReanimationStartType;
+	ModInformation* aMod = gModManager->getCurrentMod(_ReturnAddress());
+	return aMod != nullptr ? aMod->mNewReanimationStartType : -1;
 }
 
 int FudimoIModInformation::getNewReanimationStartType(const char* modId)
 {
-	for (size_t i = 0; i < gModManager->getMods().size(); i++)
-	{
-		if (gModManager->getMods()[i].mModId == modId)
-		{
-			return gModManager->getMods()[i].mNewReanimationStartType;
-		}
-	}
-	return -1;
+	ModInformation* aMod = gModManager->getModInformation(modId);
+	return aMod != nullptr ? aMod->mNewReanimationStartType : -1;
 }
 
 int FudimoIModInformation::getNewPlantStartType()
 {
-	return gModManager->getCurrentMod(_ReturnAddress())->mNewPlantStartType;
+	ModInformation* aMod = gModManager->getCurrentMod(_ReturnAddress());
+	return aMod != nullptr ? aMod->mNewPlantStartType : -1;
 }
 
 int FudimoIModInformation::getNewPlantStartType(const char* modId)
 {
-	for (size_t i = 0; i < gModManager->getMods().size(); i++)
+	ModInformation* aMod = gModManager->getModInformation(modId);
+	return aMod != nullptr ? aMod->mNewPlantStartType : -1;
+}
+
+static void GetSpecialSeedCardStartType(ModInformation* theMod, int& theReturnStartType)
+{
+	if (!theMod)
 	{
-		if (gModManager->getMods()[i].mModId == modId)
-		{
-			return gModManager->getMods()[i].mNewPlantStartType;
-		}
+		theReturnStartType = -1;
+		return;
 	}
-	return -1;
+	if (gModManager->Initialized())
+	{
+		theReturnStartType = theMod->mNewSpecialSeedCardStartType;
+		return;
+	}
+	//保留初始化结束时回填最终编号的约定，未完成注册时不能把 0 当作有效卡牌。
+	theReturnStartType = -1;
+	theMod->mReturnNewSpecialSeedCardTypes.push_back(&theReturnStartType);
 }
 
 void FudimoIModInformation::getNewSpecialSeedCardStartType(int& theReturnStartType)
 {
-	if (gModManager->Initialized())
-	{
-		theReturnStartType = gModManager->getCurrentMod(_ReturnAddress())->mNewSpecialSeedCardStartType;
-	}
-	else
-	{
-		gModManager->getCurrentMod(_ReturnAddress())->mReturnNewSpecialSeedCardTypes.push_back(&theReturnStartType);
-	}
+	GetSpecialSeedCardStartType(gModManager->getCurrentMod(_ReturnAddress()), theReturnStartType);
 }
 
 void FudimoIModInformation::getNewSpecialSeedCardStartType(const char* modId, int& theReturnStartType)
 {
-	for (size_t i = 0; i < gModManager->getMods().size(); i++)
-	{
-		if (gModManager->getMods()[i].mModId == modId)
-		{
-			if (gModManager->Initialized())
-			{
-                theReturnStartType = gModManager->getMods()[i].mNewSpecialSeedCardStartType;
-			}
-			else
-			{
-				gModManager->getMods()[i].mReturnNewSpecialSeedCardTypes.push_back(&theReturnStartType);
-			}
-			return;
-		}
-	}
-	theReturnStartType = -1;
-	return;
+	GetSpecialSeedCardStartType(gModManager->getModInformation(modId), theReturnStartType);
+}
+
+int FudimoIModInformation::getNewZombieStartType()
+{
+	ModInformation* aMod = gModManager->getCurrentMod(_ReturnAddress());
+	return aMod != nullptr ? aMod->mNewZombieStartType : -1;
+}
+
+int FudimoIModInformation::getNewZombieStartType(const char* modId)
+{
+	ModInformation* aMod = gModManager->getModInformation(modId);
+	return aMod != nullptr ? aMod->mNewZombieStartType : -1;
+}
+
+IModResource* FudimoIModInformation::getIModResource()
+{
+	return gModManager->getIModResource();
+}
+
+int FudimoIModInformation::getNewLawnMowerStartType()
+{
+	ModInformation* aMod = gModManager->getCurrentMod(_ReturnAddress());
+	return aMod != nullptr ? aMod->mNewLawnMowerStartType : -1;
+}
+
+int FudimoIModInformation::getNewLawnMowerStartType(const char* modId)
+{
+	ModInformation* aMod = gModManager->getModInformation(modId);
+	return aMod != nullptr ? aMod->mNewLawnMowerStartType : -1;
+}
+
+int FudimoIModInformation::getNewCoinStartType()
+{
+	ModInformation* aMod = gModManager->getCurrentMod(_ReturnAddress());
+	return aMod != nullptr ? aMod->mNewCoinStartType : -1;
+}
+
+int FudimoIModInformation::getNewCoinStartType(const char* modId)
+{
+	ModInformation* aMod = gModManager->getModInformation(modId);
+	return aMod != nullptr ? aMod->mNewCoinStartType : -1;
+}
+
+int FudimoIModInformation::getNewGridItemStartType()
+{
+	ModInformation* aMod = gModManager->getCurrentMod(_ReturnAddress());
+	return aMod != nullptr ? aMod->mNewGridItemStartType : -1;
+}
+
+int FudimoIModInformation::getNewGridItemStartType(const char* modId)
+{
+	ModInformation* aMod = gModManager->getModInformation(modId);
+	return aMod != nullptr ? aMod->mNewGridItemStartType : -1;
 }

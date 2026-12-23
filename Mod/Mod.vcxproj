@@ -30,7 +30,7 @@
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'" Label="Configuration">
     <ConfigurationType>DynamicLibrary</ConfigurationType>
     <UseDebugLibraries>true</UseDebugLibraries>
-    <PlatformToolset>v143</PlatformToolset>
+    <PlatformToolset>v145</PlatformToolset>
     <CharacterSet>Unicode</CharacterSet>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'" Label="Configuration">
@@ -44,13 +44,13 @@
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
     <ConfigurationType>DynamicLibrary</ConfigurationType>
     <UseDebugLibraries>true</UseDebugLibraries>
-    <PlatformToolset>v143</PlatformToolset>
+    <PlatformToolset>v145</PlatformToolset>
     <CharacterSet>Unicode</CharacterSet>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
     <ConfigurationType>DynamicLibrary</ConfigurationType>
     <UseDebugLibraries>false</UseDebugLibraries>
-    <PlatformToolset>v143</PlatformToolset>
+    <PlatformToolset>v145</PlatformToolset>
     <WholeProgramOptimization>true</WholeProgramOptimization>
     <CharacterSet>Unicode</CharacterSet>
   </PropertyGroup>
@@ -178,6 +178,20 @@
     <ClInclude Include="ModInterface\Internal\NewSpecialSeedCardDefinition.h" />
     <ClInclude Include="ModInterface\IObjectRegistry.h" />
     <ClInclude Include="ModInterface\IObjectSave.h" />
+    <ClInclude Include="ModInterface\IModResource.h" />
+    <ClInclude Include="ModInterface\IGridItemEvent.h" />
+    <ClInclude Include="ModInterface\IZombieEvent.h" />
+    <ClInclude Include="ModInterface\IGridItemSave.h" />
+    <ClInclude Include="ModInterface\IZombieSave.h" />
+    <ClInclude Include="ModInterface\ILawnMowerEvent.h" />
+    <ClInclude Include="ModInterface\ILawnMowerSave.h" />
+    <ClInclude Include="ModInterface\ICoinEvent.h" />
+    <ClInclude Include="ModInterface\ICoinSave.h" />
+    <ClInclude Include="ModInterface\INewZombie.h" />
+    <ClInclude Include="ModInterface\INewMiniGame.h" />
+    <ClInclude Include="ModInterface\INewLawnMower.h" />
+    <ClInclude Include="ModInterface\INewCoin.h" />
+    <ClInclude Include="ModInterface\INewGridItem.h" />
     <ClInclude Include="ModInterface\IPlantEvent.h" />
     <ClInclude Include="ModInterface\IPlantSave.h" />
     <ClInclude Include="ModInterface\IProjectileEvent.h" />
@@ -231,9 +245,11 @@
     <ClInclude Include="PVZ\MemoryImage.h" />
     <ClInclude Include="PVZ\PakInterface.h" />
     <ClInclude Include="PVZ\Plant.h" />
+    <ClInclude Include="PVZ\ChallengeScreen.h" />
     <ClInclude Include="PVZ\PlayerInfo.h" />
     <ClInclude Include="PVZ\Point.h" />
     <ClInclude Include="PVZ\Projectile.h" />
+    <ClInclude Include="ModInterface\Internal\MiniGameDefinition.h" />
     <ClInclude Include="PVZ\PVZ.h" />
     <ClInclude Include="PVZ\Ratio.h" />
     <ClInclude Include="PVZ\ReanimationLawn.h" />
@@ -314,6 +330,8 @@
     <ClCompile Include="PVZ\MemoryImage.cpp" />
     <ClCompile Include="PVZ\PakInterface.cpp" />
     <ClCompile Include="PVZ\Plant.cpp" />
+    <ClCompile Include="PVZ\SeedPacket.cpp" />
+    <ClCompile Include="PVZ\ChallengeScreen.cpp" />
     <ClCompile Include="PVZ\Projectile.cpp" />
     <ClCompile Include="PVZ\Ratio.cpp" />
     <ClCompile Include="PVZ\ReanimationLawn.cpp" />
@@ -348,6 +366,11 @@
     <MASM Include="PVZ\ReanimationWidgetVFunc.asm" />
     <MASM Include="PVZ\WidgetContainerVFunc.asm" />
     <MASM Include="PVZ\WidgetVFunc.asm" />
+    <MASM Include="PVZ\FontVFunc.asm" />
+    <MASM Include="PVZ\SeedChooserScreenVFunc.asm" />
+    <MASM Include="PVZ\ChallengeScreenVFunc.asm" />
+    <MASM Include="PVZ\AlmanacDialogVFunc.asm" />
+    <MASM Include="PVZ\BoardVFunc.asm" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

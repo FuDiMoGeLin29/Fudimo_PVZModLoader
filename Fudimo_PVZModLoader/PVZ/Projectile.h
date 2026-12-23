@@ -1,6 +1,8 @@
 #ifndef __PROJECTILE_H__
 #define __PROJECTILE_H__
 
+namespace Sexy { class Graphics; }
+
 #include "GameObject.h"
 #include "Rect.h"
 
@@ -88,30 +90,30 @@ public:
 //	Projectile();
 //	~Projectile();
 //
-//	void					ProjectileInitialize(int theX, int theY, int theRenderOrder, int theRow, ProjectileType theProjectileType);
-//	void					Update();
-//	void					Draw(Sexy::Graphics* g);
-//	void					DrawShadow(Sexy::Graphics* g);
+	void ProjectileInitialize(int theX, int theY, int theRenderOrder, int theRow, ProjectileType theProjectileType);
+	void Update();
+	void Draw(Sexy::Graphics* g);
+	void DrawShadow(Sexy::Graphics* g);
 	void					Die();
 	void					DoImpact(Zombie* theZombie);
-//	void					UpdateMotion();
-//	void					CheckForCollision();
-//	Zombie*					FindCollisionTarget();
-//	void					UpdateLobMotion();
-//	void					CheckForHighGround();
-//	bool					CantHitHighGround();
-//	void					DoSplashDamage(Zombie* theZombie);
+	void UpdateMotion();
+	void CheckForCollision();
+	Zombie* FindCollisionTarget();
+	void UpdateLobMotion();
+	void CheckForHighGround();
+	bool CantHitHighGround();
+	void DoSplashDamage(Zombie* theZombie);
 	ProjectileDefinition&   GetProjectileDef();
-//	unsigned int			GetDamageFlags(Zombie* theZombie);
+	unsigned int GetDamageFlags(Zombie* theZombie);
 	Sexy::Rect				GetProjectileRect();
-//	void					UpdateNormalMotion();
+	void UpdateNormalMotion();
 	Plant*					FindCollisionTargetPlant();
 	void					ConvertToFireball(int theGridX);
-//	void					ConvertToPea(int theGridX);
-//	bool					IsSplashDamage(Zombie* theZombie);
-//	void					PlayImpactSound(Zombie* theZombie);
-//	bool					IsZombieHitBySplash(Zombie* theZombie);
-//	bool					PeaAboutToHitTorchwood();
+	void ConvertToPea(int theGridX);
+	bool IsSplashDamage(Zombie* theZombie);
+	void PlayImpactSound(Zombie* theZombie);
+	bool IsZombieHitBySplash(Zombie* theZombie);
+	bool PeaAboutToHitTorchwood();
 
 };
 

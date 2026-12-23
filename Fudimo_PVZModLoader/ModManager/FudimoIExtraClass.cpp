@@ -3,203 +3,406 @@
 #include "../PVZ/PVZ.h"
 #include "ExtraClassManager.h"
 
+static const char* GetModId(const char* theModId, LPVOID theReturnAddress)
+{
+	if (theModId != nullptr)
+	{
+		return theModId;
+	}
+	ModInformation* aMod = gModManager->getCurrentMod(theReturnAddress);
+	return aMod != nullptr ? aMod->mModId.c_str() : nullptr;
+}
+
 void* FudimoIExtraClass::getProjectileExtraClassPointer(int theProjectileIndex)
 {
-	return getProjectileExtraClassPointer(theProjectileIndex, gModManager->getCurrentMod(_ReturnAddress())->mModId.c_str());
+	return getProjectileExtraClassPointer(theProjectileIndex, GetModId(nullptr, _ReturnAddress()));
 }
 
 void* FudimoIExtraClass::getProjectileExtraClassPointer(int theProjectileIndex, const char* theModId)
 {
-	uint8_t* aNowPosProjectileExtraClass = (gExtraClassManager->getProjectileExtraClassData() + gModManager->getProjectileExtraClassAllSize() * theProjectileIndex);
-	return (aNowPosProjectileExtraClass + gModManager->getModProjectileExtraClassOffsets()[theModId]);
+	return gModManager->getProjectileExtraClass().getPointer(theProjectileIndex, theModId);
 }
 
 void* FudimoIExtraClass::getProjectileExtraClassPointer(Projectile* theProjectile)
 {
-	return getProjectileExtraClassPointer(theProjectile, gModManager->getCurrentMod(_ReturnAddress())->mModId.c_str());
+	return getProjectileExtraClassPointer(theProjectile, GetModId(nullptr, _ReturnAddress()));
 }
 
 void* FudimoIExtraClass::getProjectileExtraClassPointer(Projectile* theProjectile, const char* theModId)
 {
-	Board* theBoard = theProjectile->mBoard;
-	int theProjectileIndex = theBoard->mProjectiles.DataArrayGetID(theProjectile) & DATA_ARRAY_INDEX_MASK;
-	return getProjectileExtraClassPointer(theProjectileIndex, theModId);
+	if (theProjectile == nullptr || theProjectile->mBoard == nullptr)
+	{
+		return nullptr;
+	}
+	int theProjectileIndex = ExtraClassManager::GetObjectIndex(theProjectile->mBoard->mProjectiles, theProjectile);
+	return gModManager->getProjectileExtraClass().getPointer(theProjectileIndex, theModId);
 }
 
 size_t FudimoIExtraClass::getModProjectileExtraClassSize()
 {
-	return getModProjectileExtraClassSize(gModManager->getCurrentMod(_ReturnAddress())->mModId.c_str());
+	return getModProjectileExtraClassSize(GetModId(nullptr, _ReturnAddress()));
 }
 
 size_t FudimoIExtraClass::getModProjectileExtraClassSize(const char* theModId)
 {
-	return gModManager->getModProjectileExtraClassSizes()[theModId];
+	return gModManager->getProjectileExtraClass().getSize(theModId);
 }
 
 void FudimoIExtraClass::setProjectileExtraClassData(int theProjectileIndex, const void* theData, size_t theSize)
 {
-	setProjectileExtraClassData(theProjectileIndex, theData, theSize, gModManager->getCurrentMod(_ReturnAddress())->mModId.c_str());
+	setProjectileExtraClassData(theProjectileIndex, theData, theSize, GetModId(nullptr, _ReturnAddress()));
 }
 
 void FudimoIExtraClass::setProjectileExtraClassData(int theProjectileIndex, const void* theData, size_t theSize, const char* theModId)
 {
-	uint8_t* aNowPosProjectileExtraClass = (gExtraClassManager->getProjectileExtraClassData() + gModManager->getProjectileExtraClassAllSize() * theProjectileIndex);
-	uint8_t* aProjectileExtraClassDataPtr = (aNowPosProjectileExtraClass + gModManager->getModProjectileExtraClassOffsets()[theModId]);
-	memcpy(aProjectileExtraClassDataPtr, theData, theSize);
+	gModManager->getProjectileExtraClass().setData(theProjectileIndex, theData, theSize, theModId);
 }
 
 void FudimoIExtraClass::setProjectileExtraClassData(Projectile* theProjectile, const void* theData, size_t theSize)
 {
-	setProjectileExtraClassData(theProjectile, theData, theSize, gModManager->getCurrentMod(_ReturnAddress())->mModId.c_str());
+	setProjectileExtraClassData(theProjectile, theData, theSize, GetModId(nullptr, _ReturnAddress()));
 }
 
 void FudimoIExtraClass::setProjectileExtraClassData(Projectile* theProjectile, const void* theData, size_t theSize, const char* theModId)
 {
-	Board* theBoard = theProjectile->mBoard;
-	int theProjectileIndex = theBoard->mProjectiles.DataArrayGetID(theProjectile) & DATA_ARRAY_INDEX_MASK;
-	setProjectileExtraClassData(theProjectileIndex, theData, theSize, theModId);
+	if (theProjectile == nullptr || theProjectile->mBoard == nullptr)
+	{
+		return;
+	}
+	int theProjectileIndex = ExtraClassManager::GetObjectIndex(theProjectile->mBoard->mProjectiles, theProjectile);
+	gModManager->getProjectileExtraClass().setData(theProjectileIndex, theData, theSize, theModId);
 }
 
 void FudimoIExtraClass::setModProjectileExtraClassSize(size_t theSize)
 {
-	gModManager->getModProjectileExtraClassSizes()[gModManager->getCurrentMod(_ReturnAddress())->mModId] = theSize;
+	setModProjectileExtraClassSize(theSize, GetModId(nullptr, _ReturnAddress()));
 }
 
 void FudimoIExtraClass::setModProjectileExtraClassSize(size_t theSize, const char* theModId)
 {
-	gModManager->getModProjectileExtraClassSizes()[theModId] = theSize;
+	if (theModId == nullptr || !gModManager->IsMainThread() || !gModManager->IsInitializing())
+	{
+		return;
+	}
+	ModInformation* aMod = gModManager->getCurrentMod(_ReturnAddress());
+	if (aMod != nullptr && aMod->mModId == theModId)
+	{
+		gModManager->getProjectileExtraClass().setSize(theModId, theSize);
+	}
 }
 
 void* FudimoIExtraClass::getReanimationExtraClassPointer(int theReanimationIndex)
 {
-	return getReanimationExtraClassPointer(theReanimationIndex, gModManager->getCurrentMod(_ReturnAddress())->mModId.c_str());
+	return getReanimationExtraClassPointer(theReanimationIndex, GetModId(nullptr, _ReturnAddress()));
 }
 
 void* FudimoIExtraClass::getReanimationExtraClassPointer(int theReanimationIndex, const char* theModId)
 {
-	uint8_t* aNowPosReanimationExtraClass = (gExtraClassManager->getReanimationExtraClassData() + gModManager->getReanimationExtraClassAllSize() * theReanimationIndex);
-	return (aNowPosReanimationExtraClass + gModManager->getModReanimationExtraClassOffsets()[theModId]);
+	return gModManager->getReanimationExtraClass().getPointer(theReanimationIndex, theModId);
 }
 
 void* FudimoIExtraClass::getReanimationExtraClassPointer(Reanimation* theReanimation)
 {
-	return getReanimationExtraClassPointer(theReanimation, gModManager->getCurrentMod(_ReturnAddress())->mModId.c_str());
+	return getReanimationExtraClassPointer(theReanimation, GetModId(nullptr, _ReturnAddress()));
 }
 
 void* FudimoIExtraClass::getReanimationExtraClassPointer(Reanimation* theReanimation, const char* theModId)
 {
-	ReanimationHolder* theReanimationHolder = theReanimation->mReanimationHolder;
-	int theReanimationIndex = theReanimationHolder->mReanimations.DataArrayGetID(theReanimation) & DATA_ARRAY_INDEX_MASK;
-	return getReanimationExtraClassPointer(theReanimationIndex, theModId);
+	if (theReanimation == nullptr || theReanimation->mReanimationHolder == nullptr)
+	{
+		return nullptr;
+	}
+	int theReanimationIndex = ExtraClassManager::GetObjectIndex(theReanimation->mReanimationHolder->mReanimations, theReanimation);
+	return gModManager->getReanimationExtraClass().getPointer(theReanimationIndex, theModId);
 }
 
 size_t FudimoIExtraClass::getModReanimationExtraClassSize()
 {
-	return getModReanimationExtraClassSize(gModManager->getCurrentMod(_ReturnAddress())->mModId.c_str());
+	return getModReanimationExtraClassSize(GetModId(nullptr, _ReturnAddress()));
 }
 
 size_t FudimoIExtraClass::getModReanimationExtraClassSize(const char* theModId)
 {
-	return gModManager->getModReanimationExtraClassSizes()[theModId];
+	return gModManager->getReanimationExtraClass().getSize(theModId);
 }
 
 void FudimoIExtraClass::setReanimationExtraClassData(int theReanimationIndex, const void* theData, size_t theSize)
 {
-	setReanimationExtraClassData(theReanimationIndex, theData, theSize, gModManager->getCurrentMod(_ReturnAddress())->mModId.c_str());
+	setReanimationExtraClassData(theReanimationIndex, theData, theSize, GetModId(nullptr, _ReturnAddress()));
 }
 
 void FudimoIExtraClass::setReanimationExtraClassData(int theReanimationIndex, const void* theData, size_t theSize, const char* theModId)
 {
-	uint8_t* aNowPosReanimationExtraClass = (gExtraClassManager->getReanimationExtraClassData() + gModManager->getReanimationExtraClassAllSize() * theReanimationIndex);
-	uint8_t* aReanimationExtraClassDataPtr = (aNowPosReanimationExtraClass + gModManager->getModReanimationExtraClassOffsets()[theModId]);
-	memcpy(aReanimationExtraClassDataPtr, theData, theSize);
+	gModManager->getReanimationExtraClass().setData(theReanimationIndex, theData, theSize, theModId);
 }
 
 void FudimoIExtraClass::setReanimationExtraClassData(Reanimation* theReanimation, const void* theData, size_t theSize)
 {
-	setReanimationExtraClassData(theReanimation, theData, theSize, gModManager->getCurrentMod(_ReturnAddress())->mModId.c_str());
+	setReanimationExtraClassData(theReanimation, theData, theSize, GetModId(nullptr, _ReturnAddress()));
 }
 
 void FudimoIExtraClass::setReanimationExtraClassData(Reanimation* theReanimation, const void* theData, size_t theSize, const char* theModId)
 {
-	ReanimationHolder* theReanimationHolder = theReanimation->mReanimationHolder;
-	int theReanimationIndex = theReanimationHolder->mReanimations.DataArrayGetID(theReanimation) & DATA_ARRAY_INDEX_MASK;
-	setReanimationExtraClassData(theReanimationIndex, theData, theSize, theModId);
+	if (theReanimation == nullptr || theReanimation->mReanimationHolder == nullptr)
+	{
+		return;
+	}
+	int theReanimationIndex = ExtraClassManager::GetObjectIndex(theReanimation->mReanimationHolder->mReanimations, theReanimation);
+	gModManager->getReanimationExtraClass().setData(theReanimationIndex, theData, theSize, theModId);
 }
 
 void FudimoIExtraClass::setModReanimationExtraClassSize(size_t theSize)
 {
-	gModManager->getModReanimationExtraClassSizes()[gModManager->getCurrentMod(_ReturnAddress())->mModId] = theSize;
+	setModReanimationExtraClassSize(theSize, GetModId(nullptr, _ReturnAddress()));
 }
 
 void FudimoIExtraClass::setModReanimationExtraClassSize(size_t theSize, const char* theModId)
 {
-	gModManager->getModReanimationExtraClassSizes()[theModId] = theSize;
+	if (theModId == nullptr || !gModManager->IsMainThread() || !gModManager->IsInitializing())
+	{
+		return;
+	}
+	ModInformation* aMod = gModManager->getCurrentMod(_ReturnAddress());
+	if (aMod != nullptr && aMod->mModId == theModId)
+	{
+		gModManager->getReanimationExtraClass().setSize(theModId, theSize);
+	}
 }
 
 void* FudimoIExtraClass::getPlantExtraClassPointer(int thePlantIndex)
 {
-	return getPlantExtraClassPointer(thePlantIndex, gModManager->getCurrentMod(_ReturnAddress())->mModId.c_str());
+	return getPlantExtraClassPointer(thePlantIndex, GetModId(nullptr, _ReturnAddress()));
 }
 
 void* FudimoIExtraClass::getPlantExtraClassPointer(int thePlantIndex, const char* theModId)
 {
-	uint8_t* aNowPosPlantExtraClass = (gExtraClassManager->getPlantExtraClassData() + gModManager->getPlantExtraClassAllSize() * thePlantIndex);
-	return (aNowPosPlantExtraClass + gModManager->getModPlantExtraClassOffsets()[theModId]);
+	return gModManager->getPlantExtraClass().getPointer(thePlantIndex, theModId);
 }
 
 void* FudimoIExtraClass::getPlantExtraClassPointer(Plant* thePlant)
 {
-	return getPlantExtraClassPointer(thePlant, gModManager->getCurrentMod(_ReturnAddress())->mModId.c_str());
+	return getPlantExtraClassPointer(thePlant, GetModId(nullptr, _ReturnAddress()));
 }
 
 void* FudimoIExtraClass::getPlantExtraClassPointer(Plant* thePlant, const char* theModId)
 {
-	Board* theBoard = thePlant->mBoard;
-	int thePlantIndex = theBoard->mPlants.DataArrayGetID(thePlant) & DATA_ARRAY_INDEX_MASK;
-	return getPlantExtraClassPointer(thePlantIndex, theModId);
+	if (thePlant == nullptr || thePlant->mBoard == nullptr)
+	{
+		return nullptr;
+	}
+	int thePlantIndex = ExtraClassManager::GetObjectIndex(thePlant->mBoard->mPlants, thePlant);
+	return gModManager->getPlantExtraClass().getPointer(thePlantIndex, theModId);
 }
 
 size_t FudimoIExtraClass::getModPlantExtraClassSize()
 {
-	return getModPlantExtraClassSize(gModManager->getCurrentMod(_ReturnAddress())->mModId.c_str());
+	return getModPlantExtraClassSize(GetModId(nullptr, _ReturnAddress()));
 }
 
 size_t FudimoIExtraClass::getModPlantExtraClassSize(const char* theModId)
 {
-	return gModManager->getModPlantExtraClassSizes()[theModId];
+	return gModManager->getPlantExtraClass().getSize(theModId);
 }
 
 void FudimoIExtraClass::setPlantExtraClassData(int thePlantIndex, const void* theData, size_t theSize)
 {
-	setPlantExtraClassData(thePlantIndex, theData, theSize, gModManager->getCurrentMod(_ReturnAddress())->mModId.c_str());
+	setPlantExtraClassData(thePlantIndex, theData, theSize, GetModId(nullptr, _ReturnAddress()));
 }
 
 void FudimoIExtraClass::setPlantExtraClassData(int thePlantIndex, const void* theData, size_t theSize, const char* theModId)
 {
-	uint8_t* aNowPosPlantExtraClass = (gExtraClassManager->getPlantExtraClassData() + gModManager->getPlantExtraClassAllSize() * thePlantIndex);
-	uint8_t* aPlantExtraClassDataPtr = (aNowPosPlantExtraClass + gModManager->getModPlantExtraClassOffsets()[theModId]);
-	memcpy(aPlantExtraClassDataPtr, theData, theSize);
+	gModManager->getPlantExtraClass().setData(thePlantIndex, theData, theSize, theModId);
 }
 
 void FudimoIExtraClass::setPlantExtraClassData(Plant* thePlant, const void* theData, size_t theSize)
 {
-	setPlantExtraClassData(thePlant, theData, theSize, gModManager->getCurrentMod(_ReturnAddress())->mModId.c_str());
+	setPlantExtraClassData(thePlant, theData, theSize, GetModId(nullptr, _ReturnAddress()));
 }
 
 void FudimoIExtraClass::setPlantExtraClassData(Plant* thePlant, const void* theData, size_t theSize, const char* theModId)
 {
-	Board* theBoard = thePlant->mBoard;
-	int thePlantIndex = theBoard->mPlants.DataArrayGetID(thePlant) & DATA_ARRAY_INDEX_MASK;
-	setPlantExtraClassData(thePlantIndex, theData, theSize, theModId);
+	if (thePlant == nullptr || thePlant->mBoard == nullptr)
+	{
+		return;
+	}
+	int thePlantIndex = ExtraClassManager::GetObjectIndex(thePlant->mBoard->mPlants, thePlant);
+	gModManager->getPlantExtraClass().setData(thePlantIndex, theData, theSize, theModId);
 }
 
 void FudimoIExtraClass::setModPlantExtraClassSize(size_t theSize)
 {
-	gModManager->getModPlantExtraClassSizes()[gModManager->getCurrentMod(_ReturnAddress())->mModId] = theSize;
+	setModPlantExtraClassSize(theSize, GetModId(nullptr, _ReturnAddress()));
 }
 
 void FudimoIExtraClass::setModPlantExtraClassSize(size_t theSize, const char* theModId)
 {
-	gModManager->getModPlantExtraClassSizes()[theModId] = theSize;
+	if (theModId == nullptr || !gModManager->IsMainThread() || !gModManager->IsInitializing())
+	{
+		return;
+	}
+	ModInformation* aMod = gModManager->getCurrentMod(_ReturnAddress());
+	if (aMod != nullptr && aMod->mModId == theModId)
+	{
+		gModManager->getPlantExtraClass().setSize(theModId, theSize);
+	}
+}
+
+void* FudimoIExtraClass::getGridItemExtraClassPointer(int theGridItemIndex, const char* theModId)
+{
+	theModId = GetModId(theModId, _ReturnAddress());
+	return gModManager->getGridItemExtraClass().getPointer(theGridItemIndex, theModId);
+}
+
+void* FudimoIExtraClass::getGridItemExtraClassPointer(GridItem* theGridItem, const char* theModId)
+{
+	theModId = GetModId(theModId, _ReturnAddress());
+	if (theGridItem == nullptr || theGridItem->mBoard == nullptr)
+	{
+		return nullptr;
+	}
+	int theGridItemIndex = ExtraClassManager::GetObjectIndex(theGridItem->mBoard->mGridItems, theGridItem);
+	return gModManager->getGridItemExtraClass().getPointer(theGridItemIndex, theModId);
+}
+
+size_t FudimoIExtraClass::getModGridItemExtraClassSize(const char* theModId)
+{
+	theModId = GetModId(theModId, _ReturnAddress());
+	return gModManager->getGridItemExtraClass().getSize(theModId);
+}
+
+void FudimoIExtraClass::setGridItemExtraClassData(int theGridItemIndex, const void* theData, size_t theSize, const char* theModId)
+{
+	theModId = GetModId(theModId, _ReturnAddress());
+	gModManager->getGridItemExtraClass().setData(theGridItemIndex, theData, theSize, theModId);
+}
+
+void FudimoIExtraClass::setGridItemExtraClassData(GridItem* theGridItem, const void* theData, size_t theSize, const char* theModId)
+{
+	theModId = GetModId(theModId, _ReturnAddress());
+	if (theGridItem == nullptr || theGridItem->mBoard == nullptr)
+	{
+		return;
+	}
+	int theGridItemIndex = ExtraClassManager::GetObjectIndex(theGridItem->mBoard->mGridItems, theGridItem);
+	gModManager->getGridItemExtraClass().setData(theGridItemIndex, theData, theSize, theModId);
+}
+
+void* FudimoIExtraClass::getLawnMowerExtraClassPointer(int theLawnMowerIndex, const char* theModId)
+{
+	theModId = GetModId(theModId, _ReturnAddress());
+	return gModManager->getLawnMowerExtraClass().getPointer(theLawnMowerIndex, theModId);
+}
+
+void* FudimoIExtraClass::getLawnMowerExtraClassPointer(LawnMower* theLawnMower, const char* theModId)
+{
+	theModId = GetModId(theModId, _ReturnAddress());
+	if (theLawnMower == nullptr || theLawnMower->mBoard == nullptr)
+	{
+		return nullptr;
+	}
+	int theLawnMowerIndex = ExtraClassManager::GetObjectIndex(theLawnMower->mBoard->mLawnMowers, theLawnMower);
+	return gModManager->getLawnMowerExtraClass().getPointer(theLawnMowerIndex, theModId);
+}
+
+size_t FudimoIExtraClass::getModLawnMowerExtraClassSize(const char* theModId)
+{
+	theModId = GetModId(theModId, _ReturnAddress());
+	return gModManager->getLawnMowerExtraClass().getSize(theModId);
+}
+
+void FudimoIExtraClass::setLawnMowerExtraClassData(int theLawnMowerIndex, const void* theData, size_t theSize, const char* theModId)
+{
+	theModId = GetModId(theModId, _ReturnAddress());
+	gModManager->getLawnMowerExtraClass().setData(theLawnMowerIndex, theData, theSize, theModId);
+}
+
+void FudimoIExtraClass::setLawnMowerExtraClassData(LawnMower* theLawnMower, const void* theData, size_t theSize, const char* theModId)
+{
+	theModId = GetModId(theModId, _ReturnAddress());
+	if (theLawnMower == nullptr || theLawnMower->mBoard == nullptr)
+	{
+		return;
+	}
+	int theLawnMowerIndex = ExtraClassManager::GetObjectIndex(theLawnMower->mBoard->mLawnMowers, theLawnMower);
+	gModManager->getLawnMowerExtraClass().setData(theLawnMowerIndex, theData, theSize, theModId);
+}
+
+void* FudimoIExtraClass::getCoinExtraClassPointer(int theCoinIndex, const char* theModId)
+{
+	theModId = GetModId(theModId, _ReturnAddress());
+	return gModManager->getCoinExtraClass().getPointer(theCoinIndex, theModId);
+}
+
+void* FudimoIExtraClass::getCoinExtraClassPointer(Coin* theCoin, const char* theModId)
+{
+	theModId = GetModId(theModId, _ReturnAddress());
+	if (theCoin == nullptr || theCoin->mBoard == nullptr)
+	{
+		return nullptr;
+	}
+	int theCoinIndex = ExtraClassManager::GetObjectIndex(theCoin->mBoard->mCoins, theCoin);
+	return gModManager->getCoinExtraClass().getPointer(theCoinIndex, theModId);
+}
+
+size_t FudimoIExtraClass::getModCoinExtraClassSize(const char* theModId)
+{
+	theModId = GetModId(theModId, _ReturnAddress());
+	return gModManager->getCoinExtraClass().getSize(theModId);
+}
+
+void FudimoIExtraClass::setCoinExtraClassData(int theCoinIndex, const void* theData, size_t theSize, const char* theModId)
+{
+	theModId = GetModId(theModId, _ReturnAddress());
+	gModManager->getCoinExtraClass().setData(theCoinIndex, theData, theSize, theModId);
+}
+
+void FudimoIExtraClass::setCoinExtraClassData(Coin* theCoin, const void* theData, size_t theSize, const char* theModId)
+{
+	theModId = GetModId(theModId, _ReturnAddress());
+	if (theCoin == nullptr || theCoin->mBoard == nullptr)
+	{
+		return;
+	}
+	int theCoinIndex = ExtraClassManager::GetObjectIndex(theCoin->mBoard->mCoins, theCoin);
+	gModManager->getCoinExtraClass().setData(theCoinIndex, theData, theSize, theModId);
+}
+
+void* FudimoIExtraClass::getZombieExtraClassPointer(int theZombieIndex, const char* theModId)
+{
+	theModId = GetModId(theModId, _ReturnAddress());
+	return gModManager->getZombieExtraClass().getPointer(theZombieIndex, theModId);
+}
+
+void* FudimoIExtraClass::getZombieExtraClassPointer(Zombie* theZombie, const char* theModId)
+{
+	theModId = GetModId(theModId, _ReturnAddress());
+	if (theZombie == nullptr || theZombie->mBoard == nullptr)
+	{
+		return nullptr;
+	}
+	int theZombieIndex = ExtraClassManager::GetObjectIndex(theZombie->mBoard->mZombies, theZombie);
+	return gModManager->getZombieExtraClass().getPointer(theZombieIndex, theModId);
+}
+
+size_t FudimoIExtraClass::getModZombieExtraClassSize(const char* theModId)
+{
+	theModId = GetModId(theModId, _ReturnAddress());
+	return gModManager->getZombieExtraClass().getSize(theModId);
+}
+
+void FudimoIExtraClass::setZombieExtraClassData(int theZombieIndex, const void* theData, size_t theSize, const char* theModId)
+{
+	theModId = GetModId(theModId, _ReturnAddress());
+	gModManager->getZombieExtraClass().setData(theZombieIndex, theData, theSize, theModId);
+}
+
+void FudimoIExtraClass::setZombieExtraClassData(Zombie* theZombie, const void* theData, size_t theSize, const char* theModId)
+{
+	theModId = GetModId(theModId, _ReturnAddress());
+	if (theZombie == nullptr || theZombie->mBoard == nullptr)
+	{
+		return;
+	}
+	int theZombieIndex = ExtraClassManager::GetObjectIndex(theZombie->mBoard->mZombies, theZombie);
+	gModManager->getZombieExtraClass().setData(theZombieIndex, theData, theSize, theModId);
 }

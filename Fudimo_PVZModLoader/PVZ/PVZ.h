@@ -38,6 +38,7 @@
 #include "SaveGame.h"
 #include "res_map.h"
 #include "Challenge.h"
+#include "ChallengeScreen.h"
 #include "TodStringFile.h"
 #include "SeedChooserScreen.h"
 #include "Cutscene.h"

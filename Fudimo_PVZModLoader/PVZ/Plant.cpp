@@ -6,6 +6,11 @@
 
 PlantDefinition* gPlantDefs = (PlantDefinition*)0x69F2B0;
 
+PlantDefinition& GetPlantDefinition(SeedType theSeedType)
+{
+	return (*(PlantDefinition**)0x467C29)[theSeedType];
+}
+
 Plant::Plant()
 {
 	uintptr_t func = 0x401B20;
@@ -416,3 +421,660 @@ void Plant::GoldMagnetFindTargets()
 //		mShootingCounter = 100;
 //	}
 //}
+
+int Plant::CalcRenderOrder()
+{
+	uintptr_t func = 0x45E7C0;
+	int result;
+	_asm
+	{
+		mov esi, this
+		call func
+		mov result, eax
+	}
+	return result;
+}
+
+bool Plant::IsOnHighGround()
+{
+	uintptr_t func = 0x45EBD0;
+	bool result;
+	_asm
+	{
+		mov ecx, this
+		call func
+		mov result, al
+	}
+	return result;
+}
+
+void Plant::SpikeRockTakeDamage()
+{
+	uintptr_t func = 0x45EC00;
+	_asm
+	{
+		mov esi, this
+		call func
+	}
+}
+
+TodParticleSystem* Plant::AddAttachedParticle(int thePosX, int thePosY, int theRenderPosition, ParticleEffect theEffect)
+{
+	uintptr_t func = 0x45EEA0;
+	TodParticleSystem* result;
+	_asm
+	{
+		mov edi, this
+		push theEffect
+		push theRenderPosition
+		push thePosY
+		push thePosX
+		call func
+		mov result, eax
+	}
+	return result;
+}
+
+bool Plant::FindTargetAndFire(int theRow, PlantWeapon thePlantWeapon)
+{
+	uintptr_t func = 0x45EF10;
+	bool result;
+	_asm
+	{
+		mov eax, this
+		push thePlantWeapon
+		push theRow
+		call func
+		mov result, al
+	}
+	return result;
+}
+
+void Plant::LaunchThreepeater()
+{
+	uintptr_t func = 0x45F2A0;
+	_asm
+	{
+		mov edi, this
+		call func
+	}
+}
+
+bool Plant::FindStarFruitTarget()
+{
+	uintptr_t func = 0x45F470;
+	bool result;
+	_asm
+	{
+		push this
+		call func
+		mov result, al
+	}
+	return result;
+}
+
+void Plant::LaunchStarFruit()
+{
+	uintptr_t func = 0x45F6E0;
+	_asm
+	{
+		mov esi, this
+		call func
+	}
+}
+
+void Plant::UpdateShooter()
+{
+	uintptr_t func = 0x45F8A0;
+	_asm
+	{
+		mov eax, this
+		call func
+	}
+}
+
+void Plant::UpdateProductionPlant()
+{
+	uintptr_t func = 0x45F9A0;
+	_asm
+	{
+		mov edi, this
+		call func
+	}
+}
+
+void Plant::UpdateSunShroom()
+{
+	uintptr_t func = 0x45FB70;
+	_asm
+	{
+		mov eax, this
+		call func
+	}
+}
+
+void Plant::UpdateGraveBuster()
+{
+	uintptr_t func = 0x45FC70;
+	_asm
+	{
+		push this
+		call func
+	}
+}
+
+void Plant::UpdatePotato()
+{
+	uintptr_t func = 0x45FE20;
+	_asm
+	{
+		mov eax, this
+		call func
+	}
+}
+
+void Plant::UpdateTanglekelp()
+{
+	uintptr_t func = 0x460060;
+	_asm
+	{
+		push this
+		call func
+	}
+}
+
+void Plant::SpikeweedAttack()
+{
+	uintptr_t func = 0x460320;
+	_asm
+	{
+		mov esi, this
+		call func
+	}
+}
+
+void Plant::UpdateSpikeweed()
+{
+	uintptr_t func = 0x460370;
+	_asm
+	{
+		mov eax, this
+		call func
+	}
+}
+
+void Plant::UpdateScaredyShroom()
+{
+	uintptr_t func = 0x460420;
+	_asm
+	{
+		push this
+		call func
+	}
+}
+
+void Plant::UpdateTorchwood()
+{
+	uintptr_t func = 0x460610;
+	_asm
+	{
+		push this
+		call func
+	}
+}
+
+void Plant::DoSquashDamage()
+{
+	uintptr_t func = 0x4606F0;
+	_asm
+	{
+		push this
+		call func
+	}
+}
+
+Zombie* Plant::FindSquashTarget()
+{
+	uintptr_t func = 0x4607E0;
+	Zombie* result;
+	_asm
+	{
+		push this
+		call func
+		mov result, eax
+	}
+	return result;
+}
+
+void Plant::UpdateSquash()
+{
+	uintptr_t func = 0x4609D0;
+	_asm
+	{
+		push this
+		call func
+	}
+}
+
+void Plant::UpdateDoomShroom()
+{
+	uintptr_t func = 0x460DD0;
+	_asm
+	{
+		mov eax, this
+		call func
+	}
+}
+
+void Plant::UpdateBlover()
+{
+	uintptr_t func = 0x460F00;
+	_asm
+	{
+		mov edi, this
+		call func
+	}
+}
+
+void Plant::UpdateCoffeeBean()
+{
+	uintptr_t func = 0x460F60;
+	_asm
+	{
+		mov ecx, this
+		call func
+	}
+}
+
+void Plant::UpdateUmbrella()
+{
+	uintptr_t func = 0x460FA0;
+	_asm
+	{
+		mov eax, this
+		call func
+	}
+}
+
+void Plant::UpdateCobCannon()
+{
+	uintptr_t func = 0x461020;
+	_asm
+	{
+		mov eax, this
+		call func
+	}
+}
+
+void Plant::UpdateCactus()
+{
+	uintptr_t func = 0x4611F0;
+	_asm
+	{
+		mov eax, this
+		call func
+	}
+}
+
+void Plant::UpdateChomper()
+{
+	uintptr_t func = 0x461320;
+	_asm
+	{
+		mov eax, this
+		call func
+	}
+}
+
+void Plant::MagnetShroomAttactItem(Zombie* theZombie)
+{
+	uintptr_t func = 0x461610;
+	_asm
+	{
+		mov ebx, theZombie
+		push this
+		call func
+	}
+}
+
+bool Plant::DrawMagnetItemsOnTop()
+{
+	uintptr_t func = 0x461CD0;
+	bool result;
+	_asm
+	{
+		mov ebx, this
+		call func
+		mov result, al
+	}
+	return result;
+}
+
+void Plant::UpdateMagnetShroom()
+{
+	uintptr_t func = 0x461D90;
+	_asm
+	{
+		push this
+		call func
+	}
+}
+
+Coin* Plant::FindGoldMagnetTarget()
+{
+	uintptr_t func = 0x462390;
+	Coin* result;
+	_asm
+	{
+		mov edi, this
+		call func
+		mov result, eax
+	}
+	return result;
+}
+
+bool Plant::IsAGoldMagnetAboutToSuck()
+{
+	uintptr_t func = 0x4625D0;
+	bool result;
+	_asm
+	{
+		mov edi, this
+		call func
+		mov result, al
+	}
+	return result;
+}
+
+void Plant::UpdateGoldMagnetShroom()
+{
+	uintptr_t func = 0x462680;
+	_asm
+	{
+		mov eax, this
+		call func
+	}
+}
+
+void Plant::RemoveEffects()
+{
+	uintptr_t func = 0x4629F0;
+	_asm
+	{
+		mov esi, this
+		call func
+	}
+}
+
+void Plant::UpdateBowling()
+{
+	uintptr_t func = 0x462CE0;
+	_asm
+	{
+		mov edi, this
+		call func
+	}
+}
+
+void Plant::UpdateAbilities()
+{
+	uintptr_t func = 0x463150;
+	_asm
+	{
+		mov eax, this
+		call func
+	}
+}
+
+bool Plant::IsPartOfUpgradableTo(SeedType theUpgradedType)
+{
+	uintptr_t func = 0x463420;
+	bool result;
+	_asm
+	{
+		mov eax, theUpgradedType
+		mov esi, this
+		call func
+		mov result, al
+	}
+	return result;
+}
+
+bool Plant::IsUpgradableTo(SeedType theUpgradedType)
+{
+	uintptr_t func = 0x463470;
+	bool result;
+	_asm
+	{
+		mov ecx, this
+		push theUpgradedType
+		call func
+		mov result, al
+	}
+	return result;
+}
+
+void Plant::UpdateReanimColor()
+{
+	uintptr_t func = 0x4635C0;
+	_asm
+	{
+		push this
+		call func
+	}
+}
+
+void Plant::UpdateReanim()
+{
+	uintptr_t func = 0x463920;
+	_asm
+	{
+		mov ebx, this
+		call func
+	}
+}
+
+Reanimation* Plant::AttachBlinkAnim(Reanimation* theReanimBody)
+{
+	uintptr_t func = 0x463F30;
+	Reanimation* result;
+	_asm
+	{
+		mov edi, theReanimBody
+		mov eax, this
+		call func
+		mov result, eax
+	}
+	return result;
+}
+
+void Plant::DoBlink()
+{
+	uintptr_t func = 0x464230;
+	_asm
+	{
+		mov eax, this
+		call func
+	}
+}
+
+void Plant::EndBlink()
+{
+	uintptr_t func = 0x464390;
+	_asm
+	{
+		mov esi, this
+		call func
+	}
+}
+
+void Plant::UpdateBlink()
+{
+	uintptr_t func = 0x464410;
+	_asm
+	{
+		mov eax, this
+		call func
+	}
+}
+
+void Plant::AnimateNuts()
+{
+	uintptr_t func = 0x464480;
+	_asm
+	{
+		mov edi, this
+		call func
+	}
+}
+
+void Plant::AnimateGarlic()
+{
+	uintptr_t func = 0x464680;
+	_asm
+	{
+		mov eax, this
+		call func
+	}
+}
+
+void Plant::AnimatePumpkin()
+{
+	uintptr_t func = 0x464760;
+	_asm
+	{
+		mov eax, this
+		call func
+	}
+}
+
+void Plant::UpdateShooting()
+{
+	uintptr_t func = 0x464820;
+	_asm
+	{
+		mov eax, this
+		call func
+	}
+}
+
+void Plant::Animate()
+{
+	uintptr_t func = 0x464DB0;
+	_asm
+	{
+		mov eax, this
+		call func
+	}
+}
+
+void Plant::DrawMagnetItems(Sexy::Graphics* g)
+{
+	uintptr_t func = 0x465460;
+	_asm
+	{
+		mov ebx, this
+		push g
+		call func
+	}
+}
+
+void Plant::DrawShadow(Sexy::Graphics* g, float theOffsetX, float theOffsetY)
+{
+	uintptr_t func = 0x465680;
+	_asm
+	{
+		mov eax, this
+		push theOffsetY
+		push theOffsetX
+		push g
+		call func
+	}
+}
+
+void Plant::IceZombies()
+{
+	uintptr_t func = 0x466420;
+	_asm
+	{
+		mov edi, this
+		call func
+	}
+}
+
+void Plant::BurnRow(int theRow)
+{
+	uintptr_t func = 0x4664B0;
+	_asm
+	{
+		mov edi, this
+		push theRow
+		call func
+	}
+}
+
+void Plant::KillAllPlantsNearDoom()
+{
+	uintptr_t func = 0x466650;
+	_asm
+	{
+		mov edi, this
+		call func
+	}
+}
+
+void Plant::ImitaterMorph()
+{
+	uintptr_t func = 0x466B80;
+	_asm
+	{
+		mov esi, this
+		call func
+	}
+}
+
+void Plant::UpdateImitater()
+{
+	uintptr_t func = 0x466CA0;
+	_asm
+	{
+		mov edi, this
+		call func
+	}
+}
+
+void Plant::CobCannonFire(int theTargetX, int theTargetY)
+{
+	uintptr_t func = 0x466D50;
+	_asm
+	{
+		mov eax, this
+		push theTargetY
+		push theTargetX
+		call func
+	}
+}
+
+int Plant::DistanceToClosestZombie()
+{
+	uintptr_t func = 0x4678B0;
+	int result;
+	_asm
+	{
+		push this
+		call func
+		mov result, eax
+	}
+	return result;
+}
+
+void Plant::PlayIdleAnim(float theRate)
+{
+	uintptr_t func = 0x468280;
+	_asm
+	{
+		mov edi, this
+		push theRate
+		call func
+	}
+}

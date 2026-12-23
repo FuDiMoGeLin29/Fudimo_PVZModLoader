@@ -96,45 +96,49 @@ public:
 	int						mViewLawnTime;						//+0xD3C
 
 public:
-	//SeedChooserScreen();
-	//~SeedChooserScreen();
+	SeedChooserScreen();
+	~SeedChooserScreen() override;
+	using Sexy::Widget::MouseDown;
+	using Sexy::Widget::MouseUp;
+	void Update() override;
+	void Draw(Sexy::Graphics* g) override;
+	void MouseUp(int x, int y, int theClickCount) override;
+	void MouseDown(int x, int y, int theClickCount) override;
+	void KeyChar(SexyChar theChar) override;
+	void KeyDown(Sexy::KeyCode theKey) override;
+	virtual void ButtonPress(int theId);
+	virtual void ButtonDepress(int theId);
+
 
 	//static int				PickFromWeightedArrayUsingSpecialRandSeed(TodWeightedArray* theArray, int theCount, Sexy::MTRand& theLevelRNG);
-	//void					CrazyDavePickSeeds();
-	//bool					Has7Rows();
-	//void					GetSeedPositionInChooser(int theIndex, int& x, int& y);
-	//void					GetSeedPositionInBank(int theIndex, int& x, int& y);
-	//unsigned int			SeedNotRecommendedToPick(SeedType theSeedType);
+	void CrazyDavePickSeeds();
+	bool Has7Rows();
+	void GetSeedPositionInChooser(int theIndex, int& x, int& y);
+	void GetSeedPositionInBank(int theIndex, int& x, int& y);
+	unsigned int SeedNotRecommendedToPick(SeedType theSeedType);
 	//bool					SeedNotAllowedToPick(SeedType theSeedType);
-	//bool					SeedNotAllowedDuringTrial(SeedType theSeedType);
-	//virtual void			Draw(Sexy::Graphics* g);
-	//void					UpdateViewLawn();
-	//void					LandFlyingSeed(ChosenSeed& theChosenSeed);
-	//void					UpdateCursor();
-	//virtual void			Update();
+	bool SeedNotAllowedDuringTrial(SeedType theSeedType);
+	void UpdateViewLawn();
+	void LandFlyingSeed(ChosenSeed& theChosenSeed);
+	void UpdateCursor();
 	bool					DisplayRepickWarningDialog(const char* theMessage);
-	//bool					FlyersAreComming();
-	//bool					FlyProtectionCurrentlyPlanted();
-	//bool					CheckSeedUpgrade(SeedType theSeedTypeTo, SeedType theSeedTypeFrom);
-	//void					OnStartButton();
-	//void					PickRandomSeeds();
-	//virtual void			ButtonDepress(int theId);
-	//SeedType				SeedHitTest(int x, int y);
-	//SeedType				FindSeedInBank(int theIndexInBank);
+	bool FlyersAreComming();
+	bool FlyProtectionCurrentlyPlanted();
+	bool CheckSeedUpgrade(SeedType theSeedTypeTo, SeedType theSeedTypeFrom);
+	void OnStartButton();
+	void PickRandomSeeds();
+	SeedType SeedHitTest(int x, int y);
+	SeedType FindSeedInBank(int theIndexInBank);
 	//void					EnableStartButton(bool theEnabled);
-	//void					ClickedSeedInBank(ChosenSeed& theChosenSeed);
-	//void					ClickedSeedInChooser(ChosenSeed& theChosenSeed);
+	void ClickedSeedInBank(ChosenSeed& theChosenSeed);
+	void ClickedSeedInChooser(ChosenSeed& theChosenSeed);
 	//void					ShowToolTip();
 	//void					RemoveToolTip();
-	//void					CancelLawnView();
-	//virtual void			MouseUp(int x, int y, int theClickCount);
-	//void					UpdateImitaterButton();
-	//virtual void			MouseDown(int x, int y, int theClickCount);
+	void CancelLawnView();
+	void UpdateImitaterButton();
 	bool					PickedPlantType(SeedType theSeedType);
-	//void					CloseSeedChooser();
-	//virtual void			KeyDown(Sexy::KeyCode theKey);
-	//virtual void			KeyChar(SexyChar theChar);
-	//void					UpdateAfterPurchase();
+	void CloseSeedChooser();
+	void UpdateAfterPurchase();
 };
 
 #endif

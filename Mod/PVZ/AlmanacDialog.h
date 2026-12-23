@@ -1,11 +1,12 @@
 #pragma once
-#include <stdint.h>
+#include "LawnDialog.h"
 
 class Plant;
 class Zombie;
 class LawnApp;
 class GameButton;
 class Reanimation;
+namespace Sexy { class Graphics; }
 enum SeedType;
 enum ZombieType;
 
@@ -16,7 +17,7 @@ enum AlmanacPage
 	ALMANAC_PAGE_ZOMBIES
 };
 
-class AlmanacDialog
+class AlmanacDialog : public LawnDialog
 {
 private:
 	enum
@@ -26,9 +27,6 @@ private:
 		ALMANAC_BUTTON_ZOMBIE = 2,
 		ALMANAC_BUTTON_INDEX = 3
 	};
-
-public:
-	uint8_t data[0x16C];
 
 public:
 	LawnApp* mApp;						//+0x16C
@@ -43,4 +41,26 @@ public:
 	Plant* mPlant;						//+0x19C
 	Zombie* mZombie;					//+0x1A0
 	Zombie* mZombiePerfTest[400];		//+0x1A4
+
+public:
+	AlmanacDialog(LawnApp* theApp);
+	~AlmanacDialog() override;
+	using Sexy::Widget::MouseDown;
+	using Sexy::Widget::MouseUp;
+	void RemovedFromManager(Sexy::WidgetManager* theWidgetManager) override;
+	void Update() override;
+	void Draw(Sexy::Graphics* g) override;
+	void MouseUp(int x, int y, int theClickCount) override;
+	void MouseDown(int x, int y, int theClickCount) override;
+	void ClearPlantsAndZombies();
+	void					SetupPlant();
+	void					SetupZombie();
+	void					SetPage(AlmanacPage thePage);
+	void					DrawIndex(Sexy::Graphics* g);
+	void					DrawPlants(Sexy::Graphics* g);
+	void					DrawZombies(Sexy::Graphics* g);
+	SeedType				SeedHitTest(int x, int y);
+	bool					ZombieIsShown(ZombieType theZombieType);
+	bool					ZombieHasDescription(ZombieType theZombieType);
+	ZombieType				ZombieHitTest(int x, int y);
 };

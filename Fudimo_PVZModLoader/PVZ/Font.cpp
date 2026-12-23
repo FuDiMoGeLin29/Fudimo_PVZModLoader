@@ -1,15 +1,7 @@
 #include "Font.h"
-#include <stdio.h>
 
-//int Sexy::Font::GetHeight()
-//{
-//    uintptr_t func = 0x586820;
-//    int result;
-//    _asm
-//    {
-//        mov ecx, this;
-//        call func;
-//        mov result, eax;
-//    }
-//    return result;
-//}
+static_assert(sizeof(Sexy::Font) == 0x14);
+
+Sexy::Font::Font() : mAscent(0), mAscentPadding(0), mHeight(0), mLineSpacingOffset(0)
+{
+}

@@ -1,378 +1,1130 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
-    <Filter Include="源文件">
-      <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
-      <Extensions>cpp;c;cc;cxx;c++;cppm;ixx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
-    </Filter>
-    <Filter Include="头文件">
-      <UniqueIdentifier>{93995380-89BD-4b04-88EB-625FBE52EBFB}</UniqueIdentifier>
-      <Extensions>h;hh;hpp;hxx;h++;hm;inl;inc;ipp;xsd</Extensions>
-    </Filter>
-    <Filter Include="资源文件">
-      <UniqueIdentifier>{67DA6AB6-F800-4c08-8B7A-83BB121AAD01}</UniqueIdentifier>
-      <Extensions>rc;ico;cur;bmp;dlg;rc2;rct;bin;rgs;gif;jpg;jpeg;jpe;resx;tiff;tif;png;wav;mfcribbon-ms</Extensions>
-    </Filter>
-    <Filter Include="HookAsm">
-      <UniqueIdentifier>{19cbcf81-6131-43ed-bc60-4baa45bdbc4b}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="HookAsm\asmtk">
-      <UniqueIdentifier>{0ed67902-6a16-4316-9549-9b30112d7352}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="HookAsm\asmtk\asmjit">
-      <UniqueIdentifier>{4f97f966-a39e-400b-8349-00fac723fe6a}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="HookAsm\asmtk\asmjit\arm">
-      <UniqueIdentifier>{ff254924-775a-4e72-b7b9-bf729f973a8f}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="HookAsm\asmtk\asmjit\core">
-      <UniqueIdentifier>{e36800ae-8b35-4497-8cc8-a354c1dbcfce}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="HookAsm\asmtk\asmjit\x86">
-      <UniqueIdentifier>{a5a6ed30-9dd0-4953-9fc3-4014201acb1e}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="HookAsm\capstone">
-      <UniqueIdentifier>{2c2f1c85-4952-42a6-972c-ef1387270c40}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="PVZ">
-      <UniqueIdentifier>{d231ba51-7a64-4bdb-a6b2-f9e4c5ddb7e5}</UniqueIdentifier>
-    </Filter>
     <Filter Include="Docs">
-      <UniqueIdentifier>{dc8b4d5d-b98b-4689-8202-211ca1cf66da}</UniqueIdentifier>
+      <UniqueIdentifier>{E32C37FD-7DBD-D292-0550-2A38F4DFC390}</UniqueIdentifier>
     </Filter>
     <Filter Include="FudimoLib">
-      <UniqueIdentifier>{73edffa6-9bfd-4359-b92d-644ce72f8a02}</UniqueIdentifier>
+      <UniqueIdentifier>{A57B2E07-FB4F-D8AE-7A5A-326C6168C983}</UniqueIdentifier>
     </Filter>
-    <Filter Include="PVZMessageSystem">
-      <UniqueIdentifier>{248e00a9-f732-40b2-8aac-b2057834a6c4}</UniqueIdentifier>
+    <Filter Include="HookAsm">
+      <UniqueIdentifier>{49C5E315-FFC6-6328-8CC0-2DBAB9BCA626}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="HookAsm\asmjit">
+      <UniqueIdentifier>{C84A1CB5-D9D1-B829-93E6-92C6D5B43CA0}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="HookAsm\Zydis">
+      <UniqueIdentifier>{A23A8D63-D19E-61D7-E5E4-FCCADB6A7C34}</UniqueIdentifier>
     </Filter>
     <Filter Include="ModInterface">
-      <UniqueIdentifier>{b2a4e4b6-baea-477b-bb25-4112475cd2a8}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="ModManager">
-      <UniqueIdentifier>{7af2ecef-2e4a-4837-b9c6-dbefcf84f9e5}</UniqueIdentifier>
+      <UniqueIdentifier>{7BB6A70A-4EF6-CF15-BFF7-CE79707D93F2}</UniqueIdentifier>
     </Filter>
     <Filter Include="ModInterface\Internal">
-      <UniqueIdentifier>{301d66c9-c51a-4d0d-a847-7fc95fe46abc}</UniqueIdentifier>
+      <UniqueIdentifier>{08DFD75C-27D0-70AF-E22B-47C9DAEB43D2}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ModManager">
+      <UniqueIdentifier>{60C76904-E014-44EA-FC9E-EE8B1FD0425F}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="PVZ">
+      <UniqueIdentifier>{DBF4085A-54B2-846A-24CD-8A07D2E4A6D3}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="PVZMessageSystem">
+      <UniqueIdentifier>{A29F7981-4666-A368-FF82-51315B25E978}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="头文件">
+      <UniqueIdentifier>{70D00F27-31DA-16AF-423F-E07DE7A76F1F}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="源文件">
+      <UniqueIdentifier>{9940FF7E-5120-2AF5-D0C2-3A62CDDB02DA}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="资源文件">
+      <UniqueIdentifier>{45964D4A-528E-9CA1-B9BA-2AC183A67DC9}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="framework.h">
-      <Filter>头文件</Filter>
+    <ClCompile Include="HookAsm\asmjit\arm\a64_assembler.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\arm\a64_builder.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\arm\a64_compiler.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\arm\a64_emit_helper.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\arm\a64_formatter.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\arm\a64_func.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\arm\a64_inst_api.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\arm\a64_inst_db.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\arm\a64_inst_test.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\arm\a64_operand_test.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\arm\a64_ra_pass.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\arm\arm_formatter.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\axl\algorithm_test.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\axl\arena.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\axl\arena_bit_set.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\axl\arena_bit_set_test.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\axl\arena_hash.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\axl\arena_hash_test.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\axl\arena_list_test.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\axl\arena_test.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\axl\arena_tree_test.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\axl\arena_vector.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\axl\arena_vector_test.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\axl\bit_set_utils_test.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\axl\commons_test.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\axl\string_index_test.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\axl\string_utils_test.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\core\arch_traits.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\core\assembler.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\core\builder.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\core\code_holder.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\core\code_holder_test.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\core\code_writer.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\core\compiler.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\core\const_pool.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\core\const_pool_test.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\core\cpu_info.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\core\debug_utils.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\core\emitter.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\core\emitter_utils.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\core\emit_helper.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\core\environment.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\core\error.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\core\error_handler.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\core\formatter.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\core\func.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\core\func_args_context.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\core\func_test.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\core\inst.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\core\inst_db.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\core\jit_allocator.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\core\jit_allocator_test.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\core\jit_runtime.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\core\logger.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\core\operand_test.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\core\os_utils.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\core\pauth.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\core\ra_local.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\core\ra_pass.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\core\ra_stack.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\core\string.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\core\string_test.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\core\target.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\core\type.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\core\virt_mem.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\core\virt_mem_test.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\ujit\uni_compiler_a64.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\ujit\uni_compiler_x86.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\ujit\vec_const_table.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\x86\x86_assembler.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\x86\x86_builder.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\x86\x86_compiler.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\x86\x86_emit_helper.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\x86\x86_formatter.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\x86\x86_func.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\x86\x86_inst_api.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\x86\x86_inst_db.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\x86\x86_inst_test.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\x86\x86_operand_test.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\asmjit\x86\x86_ra_pass.cpp">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\HookAsm.cpp">
+      <Filter>HookAsm</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\HookRelocator32.cpp">
+      <Filter>HookAsm</Filter>
+    </ClCompile>
+    <ClCompile Include="HookAsm\Zydis\Zydis.c">
+      <Filter>HookAsm\Zydis</Filter>
+    </ClCompile>
+    <ClCompile Include="AsmExtra.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
+    <ClCompile Include="dllmain.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
+    <ClCompile Include="FudimoLib\GraphicsEx.cpp">
+      <Filter>FudimoLib</Filter>
+    </ClCompile>
+    <ClCompile Include="ModInterface\Internal\IAsmFunc.cpp">
+      <Filter>ModInterface\Internal</Filter>
+    </ClCompile>
+    <ClCompile Include="ModManager\ExtraClassSyncFuncs.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
+    <ClCompile Include="ModManager\AlmanacHook.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
+    <ClCompile Include="ModManager\ChallengeHook.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
+    <ClCompile Include="ModManager\MiniGameManager.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
+    <ClCompile Include="ModManager\BoardTypeSave.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
+    <ClCompile Include="ModManager\ModResourceManager.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
+    <ClCompile Include="ModManager\FudimoIExtraClass.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
+    <ClCompile Include="ModManager\FudimoIModInformation.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
+    <ClCompile Include="ModManager\FudimoObjectRegistry.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
+    <ClCompile Include="ModManager\HasWarning.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
+    <ClCompile Include="ModManager\LoadImageHook.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
+    <ClCompile Include="ModManager\ModListDialogWidget.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
+    <ClCompile Include="ModManager\ModLoaderLogger.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
+    <ClCompile Include="main.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
+    <ClCompile Include="ModManager\ModInformation.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
+    <ClCompile Include="ModManager\ModManager.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
+    <ClCompile Include="ModManager\NewImageSaveHook.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
+    <ClCompile Include="ModManager\NewPlantManager.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
+    <ClCompile Include="ModManager\NewProjectileManager.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
+    <ClCompile Include="ModManager\ExtraClassManager.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
+    <ClCompile Include="ModManager\NewReanimationManager.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
+    <ClCompile Include="ModManager\PlantHook.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
+    <ClCompile Include="ModManager\ProjectileHook.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
+    <ClCompile Include="ModManager\ReanimationHook.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
+    <ClCompile Include="ModManager\ReanimatorCacheHook.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
+    <ClCompile Include="ModManager\SeedCardHook.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
+    <ClCompile Include="ModManager\SeedChooserScreenHook.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZMessageSystem\PVZMessageSystem.cpp">
+      <Filter>PVZMessageSystem</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\AlmanacDialog.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\Attachment.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\Board.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\Buffer.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\ButtonWidget.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\ChallengeScreen.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\Challenge.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\Checkbox.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\Coin.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\Color.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\Common.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\CritSect.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\CutScene.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\DDImage.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\Dialog.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\DialogButton.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\FilterEffect.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\Flags.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\Font.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\GameButton.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\GameObject.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\Graphics.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\GridItem.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\Image.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\Insets.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\KeyCodes.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\LawnApp.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\LawnCommon.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\LawnDialog.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\LawnMower.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\ListWidget.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\MemoryImage.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\PakInterface.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\Plant.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\Projectile.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\Ratio.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\ReanimationLawn.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\Reanimator.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\ResourceManager.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\Resources.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\res_map.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\SaveGame.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\SeedChooserScreen.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\SeedPacket.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\SexyAppBase.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\SexyCommon.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\SexyMatrix.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\SharedImage.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\Slider.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\std_string_PVZ.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\TodCommon.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\TodParticle.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\TodStringFile.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\ToolTipWidget.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\Widget.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\WidgetContainer.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\WidgetManager.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\Zombie.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="HookAsm\asmjit\a64.h">
+      <Filter>HookAsm\asmjit</Filter>
     </ClInclude>
-    <ClInclude Include="main.h">
-      <Filter>头文件</Filter>
+    <ClInclude Include="HookAsm\asmjit\arm.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\arm\a64_arch_traits_p.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\arm\a64_assembler.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\arm\a64_builder.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\arm\a64_compiler.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\arm\a64_emitter.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\arm\a64_emit_helper_p.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\arm\a64_formatter_p.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\arm\a64_func_p.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\arm\a64_globals.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\arm\a64_inst_api_p.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\arm\a64_inst_db.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\arm\a64_inst_db_p.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\arm\a64_operand.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\arm\a64_ra_pass_p.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\arm\arm_formatter_p.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\arm\arm_globals.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\arm\arm_utils.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\asmjit.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\axl\algorithm.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\axl\arena.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\axl\arena_bit_set_p.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\axl\arena_hash.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\axl\arena_list.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\axl\arena_pool.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\axl\arena_string.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\axl\arena_tree.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\axl\arena_vector.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\axl\bit_set_utils.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\axl\build_integration.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\axl\commons.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\axl\inplace_array.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\axl\inplace_bit_set.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\axl\inplace_queue.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\axl\inplace_stack.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\axl\inplace_storage.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\axl\inplace_string.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\axl\span.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\axl\string_index.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\axl\string_utils.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\axl\support_p.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\build_scope_begin.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\build_scope_end.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\core.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\core\arch_commons.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\core\arch_traits.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\core\assembler.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\core\builder.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\core\builder_p.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\core\build_defs.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\core\build_export_p.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\core\code_buffer.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\core\code_holder.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\core\code_writer_p.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\core\compiler.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\core\compiler_defs.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\core\const_pool.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\core\cpu_info.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\core\debug_utils.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\core\emitter.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\core\emitter_utils_p.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\core\emit_helper_p.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\core\environment.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\core\error.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\core\error_handler.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\core\fixup.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\core\formatter.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\core\formatter_p.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\core\func.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\core\func_args_context_p.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\core\globals.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\core\inst.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\core\inst_db_p.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\core\jit_allocator.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\core\jit_runtime.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\core\logger.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\core\misc_p.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\core\operand.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\core\os_utils.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\core\os_utils_p.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\core\pauth.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\core\pauth_utils_p.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\core\ra_assignment_p.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\core\ra_cfg_block_p.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\core\ra_cfg_builder_p.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\core\ra_constraints_p.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\core\ra_defs_p.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\core\ra_inst_p.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\core\ra_local_p.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\core\ra_pass_p.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\core\ra_reg_p.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\core\ra_stack_p.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\core\string.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\core\target.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\core\type.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\core\virt_mem.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\host.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\ujit.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\ujit\ujit_base.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\ujit\uni_compiler.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\ujit\uni_compiler_utils_p.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\ujit\uni_condition.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\ujit\uni_op.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\ujit\vec_const_table.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\x86.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\x86\x86_arch_traits_p.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\x86\x86_assembler.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\x86\x86_builder.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\x86\x86_compiler.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\x86\x86_emitter.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\x86\x86_emit_helper_p.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\x86\x86_formatter_p.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\x86\x86_func_p.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\x86\x86_globals.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\x86\x86_inst_api_p.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\x86\x86_inst_db.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\x86\x86_inst_db_p.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\x86\x86_opcode_p.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\x86\x86_operand.h">
+      <Filter>HookAsm\asmjit</Filter>
+    </ClInclude>
+    <ClInclude Include="HookAsm\asmjit\x86\x86_ra_pass_p.h">
+      <Filter>HookAsm\asmjit</Filter>
     </ClInclude>
     <ClInclude Include="HookAsm\HookAsm.h">
       <Filter>HookAsm</Filter>
     </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmparser.h">
-      <Filter>HookAsm\asmtk</Filter>
+    <ClInclude Include="HookAsm\HookAsmCompat.h">
+      <Filter>HookAsm</Filter>
     </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmtk.h">
-      <Filter>HookAsm\asmtk</Filter>
+    <ClInclude Include="HookAsm\HookRelocator32.h">
+      <Filter>HookAsm</Filter>
     </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmtokenizer.h">
-      <Filter>HookAsm\asmtk</Filter>
+    <ClInclude Include="HookAsm\Zydis\Zydis.h">
+      <Filter>HookAsm\Zydis</Filter>
     </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\elfdefs.h">
-      <Filter>HookAsm\asmtk</Filter>
+    <ClInclude Include="AsmExtra.h">
+      <Filter>头文件</Filter>
     </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\globals.h">
-      <Filter>HookAsm\asmtk</Filter>
+    <ClInclude Include="Config.h">
+      <Filter>头文件</Filter>
     </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\parserutils.h">
-      <Filter>HookAsm\asmtk</Filter>
+    <ClInclude Include="framework.h">
+      <Filter>头文件</Filter>
     </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\strtod.h">
-      <Filter>HookAsm\asmtk</Filter>
+    <ClInclude Include="FudimoLib\FudimoCommon.h">
+      <Filter>FudimoLib</Filter>
     </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\a64.h">
-      <Filter>HookAsm\asmtk\asmjit</Filter>
+    <ClInclude Include="FudimoLib\GraphicsEx.h">
+      <Filter>FudimoLib</Filter>
     </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\arm.h">
-      <Filter>HookAsm\asmtk\asmjit</Filter>
+    <ClInclude Include="FudimoLib\MathEx.h">
+      <Filter>FudimoLib</Filter>
     </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\asmjit.h">
-      <Filter>HookAsm\asmtk\asmjit</Filter>
+    <ClInclude Include="FudimoLib\RectEx.h">
+      <Filter>FudimoLib</Filter>
     </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\asmjit-scope-begin.h">
-      <Filter>HookAsm\asmtk\asmjit</Filter>
+    <ClInclude Include="GameNewOperator.h">
+      <Filter>头文件</Filter>
     </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\asmjit-scope-end.h">
-      <Filter>HookAsm\asmtk\asmjit</Filter>
+    <ClInclude Include="ModInterface\INewReanimation.h">
+      <Filter>ModInterface</Filter>
     </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\core.h">
-      <Filter>HookAsm\asmtk\asmjit</Filter>
+    <ClInclude Include="ModInterface\INewSpecialSeedCard.h">
+      <Filter>ModInterface</Filter>
     </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\x86.h">
-      <Filter>HookAsm\asmtk\asmjit</Filter>
+    <ClInclude Include="ModInterface\Internal\IAsmFunc.h">
+      <Filter>ModInterface\Internal</Filter>
     </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\arm\a64archtraits_p.h">
-      <Filter>HookAsm\asmtk\asmjit\arm</Filter>
+    <ClInclude Include="ModInterface\Internal\NewSpecialSeedCardDefinition.h">
+      <Filter>ModInterface\Internal</Filter>
     </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\arm\a64assembler.h">
-      <Filter>HookAsm\asmtk\asmjit\arm</Filter>
+    <ClInclude Include="ModInterface\IObjectSave.h">
+      <Filter>ModInterface</Filter>
     </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\arm\a64builder.h">
-      <Filter>HookAsm\asmtk\asmjit\arm</Filter>
+    <ClInclude Include="ModInterface\IPlantEvent.h">
+      <Filter>ModInterface</Filter>
     </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\arm\a64compiler.h">
-      <Filter>HookAsm\asmtk\asmjit\arm</Filter>
+    <ClInclude Include="ModInterface\IPlantSave.h">
+      <Filter>ModInterface</Filter>
     </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\arm\a64emithelper_p.h">
-      <Filter>HookAsm\asmtk\asmjit\arm</Filter>
+    <ClInclude Include="ModInterface\IProjectileEvent.h">
+      <Filter>ModInterface</Filter>
     </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\arm\a64emitter.h">
-      <Filter>HookAsm\asmtk\asmjit\arm</Filter>
+    <ClInclude Include="ModInterface\IProjectileSave.h">
+      <Filter>ModInterface</Filter>
     </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\arm\a64formatter_p.h">
-      <Filter>HookAsm\asmtk\asmjit\arm</Filter>
+    <ClInclude Include="ModInterface\IReanimationEvent.h">
+      <Filter>ModInterface</Filter>
     </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\arm\a64func_p.h">
-      <Filter>HookAsm\asmtk\asmjit\arm</Filter>
+    <ClInclude Include="ModInterface\IReanimationSave.h">
+      <Filter>ModInterface</Filter>
     </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\arm\a64globals.h">
-      <Filter>HookAsm\asmtk\asmjit\arm</Filter>
+    <ClInclude Include="ModInterface\ModInterfaceIncludes.h">
+      <Filter>ModInterface</Filter>
     </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\arm\a64instapi_p.h">
-      <Filter>HookAsm\asmtk\asmjit\arm</Filter>
+    <ClInclude Include="ModInterface\IExtraClass.h">
+      <Filter>ModInterface</Filter>
     </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\arm\a64instdb.h">
-      <Filter>HookAsm\asmtk\asmjit\arm</Filter>
+    <ClInclude Include="ModInterface\Internal\IHookAsm.h">
+      <Filter>ModInterface\Internal</Filter>
     </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\arm\a64instdb_p.h">
-      <Filter>HookAsm\asmtk\asmjit\arm</Filter>
+    <ClInclude Include="ModManager\ExtraClassSyncFuncs.h">
+      <Filter>ModManager</Filter>
     </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\arm\a64operand.h">
-      <Filter>HookAsm\asmtk\asmjit\arm</Filter>
+    <ClInclude Include="ModManager\AlmanacHook.h">
+      <Filter>ModManager</Filter>
     </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\arm\a64rapass_p.h">
-      <Filter>HookAsm\asmtk\asmjit\arm</Filter>
+    <ClInclude Include="ModManager\ChallengeHook.h">
+      <Filter>ModManager</Filter>
     </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\arm\a64utils.h">
-      <Filter>HookAsm\asmtk\asmjit\arm</Filter>
+    <ClInclude Include="ModManager\MiniGameManager.h">
+      <Filter>ModManager</Filter>
     </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\arm\armformatter_p.h">
-      <Filter>HookAsm\asmtk\asmjit\arm</Filter>
+    <ClInclude Include="ModManager\BoardTypeSave.h">
+      <Filter>ModManager</Filter>
     </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\arm\armglobals.h">
-      <Filter>HookAsm\asmtk\asmjit\arm</Filter>
+    <ClInclude Include="ModManager\ModResourceManager.h">
+      <Filter>ModManager</Filter>
     </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\arm\armoperand.h">
-      <Filter>HookAsm\asmtk\asmjit\arm</Filter>
+    <ClInclude Include="ModInterface\IModResource.h">
+      <Filter>ModInterface</Filter>
     </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\api-build_p.h">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
+    <ClInclude Include="ModManager\FudimoIExtraClass.h">
+      <Filter>ModManager</Filter>
     </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\api-config.h">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
+    <ClInclude Include="ModManager\FudimoIModInformation.h">
+      <Filter>ModManager</Filter>
     </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\archcommons.h">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
+    <ClInclude Include="ModManager\FudimoObjectRegistry.h">
+      <Filter>ModManager</Filter>
     </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\archtraits.h">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
+    <ClInclude Include="ModManager\HasWarning.h">
+      <Filter>ModManager</Filter>
     </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\assembler.h">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
+    <ClInclude Include="ModManager\LoadImageHook.h">
+      <Filter>ModManager</Filter>
     </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\builder.h">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
+    <ClInclude Include="ModManager\ModListDialogWidget.h">
+      <Filter>ModManager</Filter>
     </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\codebuffer.h">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
+    <ClInclude Include="ModManager\ModLoaderLogger.h">
+      <Filter>ModManager</Filter>
     </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\codeholder.h">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
+    <ClInclude Include="main.h">
+      <Filter>头文件</Filter>
     </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\codewriter_p.h">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
+    <ClInclude Include="ModInterface\IModInformation.h">
+      <Filter>ModInterface</Filter>
     </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\compiler.h">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
+    <ClInclude Include="ModInterface\INewPlant.h">
+      <Filter>ModInterface</Filter>
     </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\compilerdefs.h">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
+    <ClInclude Include="ModInterface\INewProjectile.h">
+      <Filter>ModInterface</Filter>
     </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\constpool.h">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
+    <ClInclude Include="ModInterface\Internal\ColorOverrider.h">
+      <Filter>ModInterface\Internal</Filter>
     </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\cpuinfo.h">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
+    <ClInclude Include="ModInterface\Internal\ModInterface.h">
+      <Filter>ModInterface\Internal</Filter>
     </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\emithelper_p.h">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
+    <ClInclude Include="ModManager\ModInformation.h">
+      <Filter>ModManager</Filter>
     </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\emitter.h">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
+    <ClInclude Include="ModManager\ModManager.h">
+      <Filter>ModManager</Filter>
     </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\emitterutils_p.h">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
+    <ClInclude Include="ModInterface\IObjectRegistry.h">
+      <Filter>ModInterface</Filter>
     </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\environment.h">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
+    <ClInclude Include="ModManager\NewImageSaveHook.h">
+      <Filter>ModManager</Filter>
     </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\errorhandler.h">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
+    <ClInclude Include="ModManager\NewPlantManager.h">
+      <Filter>ModManager</Filter>
     </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\formatter.h">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
+    <ClInclude Include="ModManager\NewProjectileManager.h">
+      <Filter>ModManager</Filter>
     </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\formatter_p.h">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
+    <ClInclude Include="ModManager\ExtraClassManager.h">
+      <Filter>ModManager</Filter>
     </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\func.h">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
+    <ClInclude Include="ModManager\NewReanimationManager.h">
+      <Filter>ModManager</Filter>
     </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\funcargscontext_p.h">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
+    <ClInclude Include="ModManager\PlantHook.h">
+      <Filter>ModManager</Filter>
     </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\globals.h">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
+    <ClInclude Include="ModManager\ProjectileHook.h">
+      <Filter>ModManager</Filter>
     </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\inst.h">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
+    <ClInclude Include="ModManager\ReanimationHook.h">
+      <Filter>ModManager</Filter>
     </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\jitallocator.h">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
+    <ClInclude Include="ModManager\ReanimationSave.h">
+      <Filter>ModManager</Filter>
     </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\jitruntime.h">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
+    <ClInclude Include="ModManager\ReanimatorCacheHook.h">
+      <Filter>ModManager</Filter>
     </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\logger.h">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
+    <ClInclude Include="ModManager\SeedCardHook.h">
+      <Filter>ModManager</Filter>
     </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\misc_p.h">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
+    <ClInclude Include="ModManager\SeedChooserScreenHook.h">
+      <Filter>ModManager</Filter>
     </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\operand.h">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
+    <ClInclude Include="PatchFunction.h">
+      <Filter>头文件</Filter>
     </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\osutils.h">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
+    <ClInclude Include="PtrAPI.h">
+      <Filter>头文件</Filter>
     </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\osutils_p.h">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
-    </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\raassignment_p.h">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
-    </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\rabuilders_p.h">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
-    </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\radefs_p.h">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
-    </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\ralocal_p.h">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
-    </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\rapass_p.h">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
-    </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\rastack_p.h">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
-    </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\string.h">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
-    </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\support.h">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
-    </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\target.h">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
-    </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\type.h">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
-    </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\virtmem.h">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
-    </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\zone.h">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
-    </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\zonehash.h">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
-    </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\zonelist.h">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
-    </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\zonestack.h">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
-    </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\zonestring.h">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
-    </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\zonetree.h">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
-    </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\zonevector.h">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
-    </ClInclude>
-    <ClInclude Include="HookAsm\capstone\arm.h">
-      <Filter>HookAsm\capstone</Filter>
-    </ClInclude>
-    <ClInclude Include="HookAsm\capstone\arm64.h">
-      <Filter>HookAsm\capstone</Filter>
-    </ClInclude>
-    <ClInclude Include="HookAsm\capstone\bpf.h">
-      <Filter>HookAsm\capstone</Filter>
-    </ClInclude>
-    <ClInclude Include="HookAsm\capstone\capstone.h">
-      <Filter>HookAsm\capstone</Filter>
-    </ClInclude>
-    <ClInclude Include="HookAsm\capstone\evm.h">
-      <Filter>HookAsm\capstone</Filter>
-    </ClInclude>
-    <ClInclude Include="HookAsm\capstone\m68k.h">
-      <Filter>HookAsm\capstone</Filter>
-    </ClInclude>
-    <ClInclude Include="HookAsm\capstone\m680x.h">
-      <Filter>HookAsm\capstone</Filter>
-    </ClInclude>
-    <ClInclude Include="HookAsm\capstone\mips.h">
-      <Filter>HookAsm\capstone</Filter>
-    </ClInclude>
-    <ClInclude Include="HookAsm\capstone\mos65xx.h">
-      <Filter>HookAsm\capstone</Filter>
-    </ClInclude>
-    <ClInclude Include="HookAsm\capstone\platform.h">
-      <Filter>HookAsm\capstone</Filter>
-    </ClInclude>
-    <ClInclude Include="HookAsm\capstone\ppc.h">
-      <Filter>HookAsm\capstone</Filter>
-    </ClInclude>
-    <ClInclude Include="HookAsm\capstone\riscv.h">
-      <Filter>HookAsm\capstone</Filter>
-    </ClInclude>
-    <ClInclude Include="HookAsm\capstone\sh.h">
-      <Filter>HookAsm\capstone</Filter>
-    </ClInclude>
-    <ClInclude Include="HookAsm\capstone\sparc.h">
-      <Filter>HookAsm\capstone</Filter>
-    </ClInclude>
-    <ClInclude Include="HookAsm\capstone\systemz.h">
-      <Filter>HookAsm\capstone</Filter>
-    </ClInclude>
-    <ClInclude Include="HookAsm\capstone\tms320c64x.h">
-      <Filter>HookAsm\capstone</Filter>
-    </ClInclude>
-    <ClInclude Include="HookAsm\capstone\tricore.h">
-      <Filter>HookAsm\capstone</Filter>
-    </ClInclude>
-    <ClInclude Include="HookAsm\capstone\wasm.h">
-      <Filter>HookAsm\capstone</Filter>
-    </ClInclude>
-    <ClInclude Include="HookAsm\capstone\x86.h">
-      <Filter>HookAsm\capstone</Filter>
-    </ClInclude>
-    <ClInclude Include="HookAsm\capstone\xcore.h">
-      <Filter>HookAsm\capstone</Filter>
+    <ClInclude Include="PVZMessageSystem\PVZMessageSystem.h">
+      <Filter>PVZMessageSystem</Filter>
     </ClInclude>
     <ClInclude Include="PVZ\AlmanacDialog.h">
       <Filter>PVZ</Filter>
     </ClInclude>
     <ClInclude Include="PVZ\Attachment.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\AutoCrit.h">
       <Filter>PVZ</Filter>
     </ClInclude>
     <ClInclude Include="PVZ\Board.h">
@@ -390,6 +1142,9 @@
     <ClInclude Include="PVZ\Challenge.h">
       <Filter>PVZ</Filter>
     </ClInclude>
+    <ClInclude Include="PVZ\ChallengeScreen.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
     <ClInclude Include="PVZ\Checkbox.h">
       <Filter>PVZ</Filter>
     </ClInclude>
@@ -405,13 +1160,22 @@
     <ClInclude Include="PVZ\Common.h">
       <Filter>PVZ</Filter>
     </ClInclude>
+    <ClInclude Include="PVZ\CritSect.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
     <ClInclude Include="PVZ\CursorObject.h">
       <Filter>PVZ</Filter>
     </ClInclude>
     <ClInclude Include="PVZ\Cutscene.h">
       <Filter>PVZ</Filter>
     </ClInclude>
+    <ClInclude Include="PVZ\DataArray.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
     <ClInclude Include="PVZ\DDImage.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\Definition.h">
       <Filter>PVZ</Filter>
     </ClInclude>
     <ClInclude Include="PVZ\Dialog.h">
@@ -420,10 +1184,16 @@
     <ClInclude Include="PVZ\DialogButton.h">
       <Filter>PVZ</Filter>
     </ClInclude>
+    <ClInclude Include="PVZ\DialogListener.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
     <ClInclude Include="PVZ\EffectSystem.h">
       <Filter>PVZ</Filter>
     </ClInclude>
     <ClInclude Include="PVZ\FilterEffect.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\Flags.h">
       <Filter>PVZ</Filter>
     </ClInclude>
     <ClInclude Include="PVZ\Font.h">
@@ -447,6 +1217,9 @@
     <ClInclude Include="PVZ\Image.h">
       <Filter>PVZ</Filter>
     </ClInclude>
+    <ClInclude Include="PVZ\Insets.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
     <ClInclude Include="PVZ\KeyCodes.h">
       <Filter>PVZ</Filter>
     </ClInclude>
@@ -462,7 +1235,16 @@
     <ClInclude Include="PVZ\LawnMower.h">
       <Filter>PVZ</Filter>
     </ClInclude>
+    <ClInclude Include="PVZ\ListListener.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\ListWidget.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
     <ClInclude Include="PVZ\MemoryImage.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\PakInterface.h">
       <Filter>PVZ</Filter>
     </ClInclude>
     <ClInclude Include="PVZ\Plant.h">
@@ -480,6 +1262,9 @@
     <ClInclude Include="PVZ\PVZ.h">
       <Filter>PVZ</Filter>
     </ClInclude>
+    <ClInclude Include="PVZ\Ratio.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
     <ClInclude Include="PVZ\ReanimationLawn.h">
       <Filter>PVZ</Filter>
     </ClInclude>
@@ -489,22 +1274,31 @@
     <ClInclude Include="PVZ\Rect.h">
       <Filter>PVZ</Filter>
     </ClInclude>
-    <ClInclude Include="PVZ\res_map.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
     <ClInclude Include="PVZ\ResourceManager.h">
       <Filter>PVZ</Filter>
     </ClInclude>
     <ClInclude Include="PVZ\Resources.h">
       <Filter>PVZ</Filter>
     </ClInclude>
+    <ClInclude Include="PVZ\res_map.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
     <ClInclude Include="PVZ\SaveGame.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\ScrollListener.h">
       <Filter>PVZ</Filter>
     </ClInclude>
     <ClInclude Include="PVZ\SeedChooserScreen.h">
       <Filter>PVZ</Filter>
     </ClInclude>
     <ClInclude Include="PVZ\SeedPacket.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\SexyApp.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\SexyAppBase.h">
       <Filter>PVZ</Filter>
     </ClInclude>
     <ClInclude Include="PVZ\SexyCommon.h">
@@ -528,6 +1322,9 @@
     <ClInclude Include="PVZ\std_string_PVZ.h">
       <Filter>PVZ</Filter>
     </ClInclude>
+    <ClInclude Include="PVZ\std_wstring_PVZ.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
     <ClInclude Include="PVZ\TodCommon.h">
       <Filter>PVZ</Filter>
     </ClInclude>
@@ -546,7 +1343,13 @@
     <ClInclude Include="PVZ\TodStringFile.h">
       <Filter>PVZ</Filter>
     </ClInclude>
+    <ClInclude Include="PVZ\ToolTipWidget.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
     <ClInclude Include="PVZ\TriVertex.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\UnknownClass.h">
       <Filter>PVZ</Filter>
     </ClInclude>
     <ClInclude Include="PVZ\Widget.h">
@@ -561,723 +1364,26 @@
     <ClInclude Include="PVZ\Zombie.h">
       <Filter>PVZ</Filter>
     </ClInclude>
-    <ClInclude Include="PVZ\DialogListener.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\SexyAppBase.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="FudimoLib\FudimoCommon.h">
-      <Filter>FudimoLib</Filter>
-    </ClInclude>
-    <ClInclude Include="FudimoLib\GraphicsEx.h">
-      <Filter>FudimoLib</Filter>
-    </ClInclude>
-    <ClInclude Include="FudimoLib\MathEx.h">
-      <Filter>FudimoLib</Filter>
-    </ClInclude>
-    <ClInclude Include="FudimoLib\RectEx.h">
-      <Filter>FudimoLib</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\UnknownClass.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\CritSect.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\AutoCrit.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZMessageSystem\PVZMessageSystem.h">
-      <Filter>PVZMessageSystem</Filter>
-    </ClInclude>
-    <ClInclude Include="AsmExtra.h">
-      <Filter>头文件</Filter>
-    </ClInclude>
-    <ClInclude Include="Config.h">
-      <Filter>头文件</Filter>
-    </ClInclude>
-    <ClInclude Include="PatchFunction.h">
-      <Filter>头文件</Filter>
-    </ClInclude>
-    <ClInclude Include="PtrAPI.h">
-      <Filter>头文件</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\Ratio.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\SexyApp.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\std_wstring_PVZ.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\Flags.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\Insets.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\DataArray.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="ModInterface\INewPlant.h">
-      <Filter>ModInterface</Filter>
-    </ClInclude>
-    <ClInclude Include="ModInterface\INewProjectile.h">
-      <Filter>ModInterface</Filter>
-    </ClInclude>
-    <ClInclude Include="ModInterface\Internal\ColorOverrider.h">
-      <Filter>ModInterface\Internal</Filter>
-    </ClInclude>
-    <ClInclude Include="ModInterface\Internal\ModInterface.h">
-      <Filter>ModInterface\Internal</Filter>
-    </ClInclude>
-    <ClInclude Include="ModManager\ModInformation.h">
-      <Filter>ModManager</Filter>
-    </ClInclude>
-    <ClInclude Include="ModManager\ModManager.h">
-      <Filter>ModManager</Filter>
-    </ClInclude>
-    <ClInclude Include="ModInterface\IModInformation.h">
-      <Filter>ModInterface</Filter>
-    </ClInclude>
-    <ClInclude Include="ModManager\ModLoaderLogger.h">
-      <Filter>ModManager</Filter>
-    </ClInclude>
-    <ClInclude Include="ModManager\NewProjectileManager.h">
-      <Filter>ModManager</Filter>
-    </ClInclude>
-    <ClInclude Include="ModInterface\IObjectRegistry.h">
-      <Filter>ModInterface</Filter>
-    </ClInclude>
-    <ClInclude Include="ModInterface\IExtraClass.h">
-      <Filter>ModInterface</Filter>
-    </ClInclude>
-    <ClInclude Include="ModInterface\Internal\IHookAsm.h">
-      <Filter>ModInterface\Internal</Filter>
-    </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\x86\x86archtraits_p.h">
-      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
-    </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\x86\x86assembler.h">
-      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
-    </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\x86\x86builder.h">
-      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
-    </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\x86\x86compiler.h">
-      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
-    </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\x86\x86emithelper_p.h">
-      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
-    </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\x86\x86emitter.h">
-      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
-    </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\x86\x86formatter_p.h">
-      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
-    </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\x86\x86func_p.h">
-      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
-    </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\x86\x86globals.h">
-      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
-    </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\x86\x86instapi_p.h">
-      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
-    </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\x86\x86instdb.h">
-      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
-    </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\x86\x86instdb_p.h">
-      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
-    </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\x86\x86opcode_p.h">
-      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
-    </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\x86\x86operand.h">
-      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
-    </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\x86\x86rapass_p.h">
-      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
-    </ClInclude>
-    <ClInclude Include="ModInterface\ModInterfaceIncludes.h">
-      <Filter>ModInterface</Filter>
-    </ClInclude>
-    <ClInclude Include="ModInterface\Internal\IAsmFunc.h">
-      <Filter>ModInterface\Internal</Filter>
-    </ClInclude>
-    <ClInclude Include="ModManager\ProjectileHook.h">
-      <Filter>ModManager</Filter>
-    </ClInclude>
-    <ClInclude Include="ModManager\ModListDialogWidget.h">
-      <Filter>ModManager</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\ListListener.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\ListWidget.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\ScrollListener.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="ModInterface\IProjectileEvent.h">
-      <Filter>ModInterface</Filter>
-    </ClInclude>
-    <ClInclude Include="ModManager\ExtraClassManager.h">
-      <Filter>ModManager</Filter>
-    </ClInclude>
-    <ClInclude Include="GameNewOperator.h">
-      <Filter>头文件</Filter>
-    </ClInclude>
-    <ClInclude Include="ModManager\FudimoObjectRegistry.h">
-      <Filter>ModManager</Filter>
-    </ClInclude>
-    <ClInclude Include="ModManager\FudimoIModInformation.h">
-      <Filter>ModManager</Filter>
-    </ClInclude>
-    <ClInclude Include="ModManager\FudimoIExtraClass.h">
-      <Filter>ModManager</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\PakInterface.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="ModManager\LoadImageHook.h">
-      <Filter>ModManager</Filter>
-    </ClInclude>
-    <ClInclude Include="ModManager\NewImageSaveHook.h">
-      <Filter>ModManager</Filter>
-    </ClInclude>
-    <ClInclude Include="ModManager\HasWarning.h">
-      <Filter>ModManager</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\Definition.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="ModInterface\INewReanimation.h">
-      <Filter>ModInterface</Filter>
-    </ClInclude>
-    <ClInclude Include="ModInterface\IReanimationEvent.h">
-      <Filter>ModInterface</Filter>
-    </ClInclude>
-    <ClInclude Include="ModManager\NewReanimationManager.h">
-      <Filter>ModManager</Filter>
-    </ClInclude>
-    <ClInclude Include="ModManager\ExtraClassSyncFuncs.h">
-      <Filter>ModManager</Filter>
-    </ClInclude>
-    <ClInclude Include="ModManager\ReanimationHook.h">
-      <Filter>ModManager</Filter>
-    </ClInclude>
-    <ClInclude Include="ModInterface\IProjectileSave.h">
-      <Filter>ModInterface</Filter>
-    </ClInclude>
-    <ClInclude Include="ModInterface\IObjectSave.h">
-      <Filter>ModInterface</Filter>
-    </ClInclude>
-    <ClInclude Include="ModInterface\IReanimationSave.h">
-      <Filter>ModInterface</Filter>
-    </ClInclude>
-    <ClInclude Include="ModManager\NewPlantManager.h">
-      <Filter>ModManager</Filter>
-    </ClInclude>
-    <ClInclude Include="ModInterface\IPlantEvent.h">
-      <Filter>ModInterface</Filter>
-    </ClInclude>
-    <ClInclude Include="ModInterface\IPlantSave.h">
-      <Filter>ModInterface</Filter>
-    </ClInclude>
-    <ClInclude Include="ModManager\PlantHook.h">
-      <Filter>ModManager</Filter>
-    </ClInclude>
-    <ClInclude Include="ModManager\ReanimatorCacheHook.h">
-      <Filter>ModManager</Filter>
-    </ClInclude>
-    <ClInclude Include="ModManager\SeedCardHook.h">
-      <Filter>ModManager</Filter>
-    </ClInclude>
-    <ClInclude Include="ModInterface\Internal\NewSpecialSeedCardDefinition.h">
-      <Filter>ModInterface\Internal</Filter>
-    </ClInclude>
-    <ClInclude Include="ModInterface\INewSpecialSeedCard.h">
-      <Filter>ModInterface</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\ToolTipWidget.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="ModManager\SeedChooserScreenHook.h">
-      <Filter>ModManager</Filter>
-    </ClInclude>
-  </ItemGroup>
-  <ItemGroup>
-    <ClCompile Include="dllmain.cpp">
-      <Filter>源文件</Filter>
-    </ClCompile>
-    <ClCompile Include="main.cpp">
-      <Filter>源文件</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\HookAsm.cpp">
-      <Filter>HookAsm</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmparser.cpp">
-      <Filter>HookAsm\asmtk</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmtokenizer.cpp">
-      <Filter>HookAsm\asmtk</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\arm\a64assembler.cpp">
-      <Filter>HookAsm\asmtk\asmjit\arm</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\arm\a64builder.cpp">
-      <Filter>HookAsm\asmtk\asmjit\arm</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\arm\a64compiler.cpp">
-      <Filter>HookAsm\asmtk\asmjit\arm</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\arm\a64emithelper.cpp">
-      <Filter>HookAsm\asmtk\asmjit\arm</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\arm\a64formatter.cpp">
-      <Filter>HookAsm\asmtk\asmjit\arm</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\arm\a64func.cpp">
-      <Filter>HookAsm\asmtk\asmjit\arm</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\arm\a64instapi.cpp">
-      <Filter>HookAsm\asmtk\asmjit\arm</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\arm\a64instdb.cpp">
-      <Filter>HookAsm\asmtk\asmjit\arm</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\arm\a64operand.cpp">
-      <Filter>HookAsm\asmtk\asmjit\arm</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\arm\a64rapass.cpp">
-      <Filter>HookAsm\asmtk\asmjit\arm</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\arm\armformatter.cpp">
-      <Filter>HookAsm\asmtk\asmjit\arm</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\archtraits.cpp">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\assembler.cpp">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\builder.cpp">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\codeholder.cpp">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\codewriter.cpp">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\compiler.cpp">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\constpool.cpp">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\cpuinfo.cpp">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\emithelper.cpp">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\emitter.cpp">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\emitterutils.cpp">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\environment.cpp">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\errorhandler.cpp">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\formatter.cpp">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\func.cpp">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\funcargscontext.cpp">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\globals.cpp">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\inst.cpp">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\jitallocator.cpp">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\jitruntime.cpp">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\logger.cpp">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\operand.cpp">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\osutils.cpp">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\ralocal.cpp">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\rapass.cpp">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\rastack.cpp">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\string.cpp">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\support.cpp">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\target.cpp">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\type.cpp">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\virtmem.cpp">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\zone.cpp">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\zonehash.cpp">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\zonelist.cpp">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\zonestack.cpp">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\zonetree.cpp">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\zonevector.cpp">
-      <Filter>HookAsm\asmtk\asmjit\core</Filter>
-    </ClCompile>
-    <ClCompile Include="PVZ\AlmanacDialog.cpp">
-      <Filter>PVZ</Filter>
-    </ClCompile>
-    <ClCompile Include="PVZ\Attachment.cpp">
-      <Filter>PVZ</Filter>
-    </ClCompile>
-    <ClCompile Include="PVZ\Board.cpp">
-      <Filter>PVZ</Filter>
-    </ClCompile>
-    <ClCompile Include="PVZ\Buffer.cpp">
-      <Filter>PVZ</Filter>
-    </ClCompile>
-    <ClCompile Include="PVZ\Challenge.cpp">
-      <Filter>PVZ</Filter>
-    </ClCompile>
-    <ClCompile Include="PVZ\Coin.cpp">
-      <Filter>PVZ</Filter>
-    </ClCompile>
-    <ClCompile Include="PVZ\Color.cpp">
-      <Filter>PVZ</Filter>
-    </ClCompile>
-    <ClCompile Include="PVZ\Common.cpp">
-      <Filter>PVZ</Filter>
-    </ClCompile>
-    <ClCompile Include="PVZ\CutScene.cpp">
-      <Filter>PVZ</Filter>
-    </ClCompile>
-    <ClCompile Include="PVZ\DDImage.cpp">
-      <Filter>PVZ</Filter>
-    </ClCompile>
-    <ClCompile Include="PVZ\FilterEffect.cpp">
-      <Filter>PVZ</Filter>
-    </ClCompile>
-    <ClCompile Include="PVZ\GameButton.cpp">
-      <Filter>PVZ</Filter>
-    </ClCompile>
-    <ClCompile Include="PVZ\GameObject.cpp">
-      <Filter>PVZ</Filter>
-    </ClCompile>
-    <ClCompile Include="PVZ\Graphics.cpp">
-      <Filter>PVZ</Filter>
-    </ClCompile>
-    <ClCompile Include="PVZ\GridItem.cpp">
-      <Filter>PVZ</Filter>
-    </ClCompile>
-    <ClCompile Include="PVZ\Image.cpp">
-      <Filter>PVZ</Filter>
-    </ClCompile>
-    <ClCompile Include="PVZ\KeyCodes.cpp">
-      <Filter>PVZ</Filter>
-    </ClCompile>
-    <ClCompile Include="PVZ\LawnApp.cpp">
-      <Filter>PVZ</Filter>
-    </ClCompile>
-    <ClCompile Include="PVZ\LawnCommon.cpp">
-      <Filter>PVZ</Filter>
-    </ClCompile>
-    <ClCompile Include="PVZ\MemoryImage.cpp">
-      <Filter>PVZ</Filter>
-    </ClCompile>
-    <ClCompile Include="PVZ\Plant.cpp">
-      <Filter>PVZ</Filter>
-    </ClCompile>
-    <ClCompile Include="PVZ\Projectile.cpp">
-      <Filter>PVZ</Filter>
-    </ClCompile>
-    <ClCompile Include="PVZ\ReanimationLawn.cpp">
-      <Filter>PVZ</Filter>
-    </ClCompile>
-    <ClCompile Include="PVZ\Reanimator.cpp">
-      <Filter>PVZ</Filter>
-    </ClCompile>
-    <ClCompile Include="PVZ\res_map.cpp">
-      <Filter>PVZ</Filter>
-    </ClCompile>
-    <ClCompile Include="PVZ\ResourceManager.cpp">
-      <Filter>PVZ</Filter>
-    </ClCompile>
-    <ClCompile Include="PVZ\Resources.cpp">
-      <Filter>PVZ</Filter>
-    </ClCompile>
-    <ClCompile Include="PVZ\SaveGame.cpp">
-      <Filter>PVZ</Filter>
-    </ClCompile>
-    <ClCompile Include="PVZ\SeedChooserScreen.cpp">
-      <Filter>PVZ</Filter>
-    </ClCompile>
-    <ClCompile Include="PVZ\SexyCommon.cpp">
-      <Filter>PVZ</Filter>
-    </ClCompile>
-    <ClCompile Include="PVZ\SexyMatrix.cpp">
-      <Filter>PVZ</Filter>
-    </ClCompile>
-    <ClCompile Include="PVZ\Slider.cpp">
-      <Filter>PVZ</Filter>
-    </ClCompile>
-    <ClCompile Include="PVZ\std_string_PVZ.cpp">
-      <Filter>PVZ</Filter>
-    </ClCompile>
-    <ClCompile Include="PVZ\TodCommon.cpp">
-      <Filter>PVZ</Filter>
-    </ClCompile>
-    <ClCompile Include="PVZ\TodParticle.cpp">
-      <Filter>PVZ</Filter>
-    </ClCompile>
-    <ClCompile Include="PVZ\TodStringFile.cpp">
-      <Filter>PVZ</Filter>
-    </ClCompile>
-    <ClCompile Include="PVZ\Widget.cpp">
-      <Filter>PVZ</Filter>
-    </ClCompile>
-    <ClCompile Include="PVZ\WidgetContainer.cpp">
-      <Filter>PVZ</Filter>
-    </ClCompile>
-    <ClCompile Include="PVZ\WidgetManager.cpp">
-      <Filter>PVZ</Filter>
-    </ClCompile>
-    <ClCompile Include="PVZ\Zombie.cpp">
-      <Filter>PVZ</Filter>
-    </ClCompile>
-    <ClCompile Include="FudimoLib\GraphicsEx.cpp">
-      <Filter>FudimoLib</Filter>
-    </ClCompile>
-    <ClCompile Include="PVZ\CritSect.cpp">
-      <Filter>PVZ</Filter>
-    </ClCompile>
-    <ClCompile Include="PVZMessageSystem\PVZMessageSystem.cpp">
-      <Filter>PVZMessageSystem</Filter>
-    </ClCompile>
-    <ClCompile Include="AsmExtra.cpp">
-      <Filter>源文件</Filter>
-    </ClCompile>
-    <ClCompile Include="PVZ\SharedImage.cpp">
-      <Filter>PVZ</Filter>
-    </ClCompile>
-    <ClCompile Include="PVZ\Ratio.cpp">
-      <Filter>PVZ</Filter>
-    </ClCompile>
-    <ClCompile Include="PVZ\SexyAppBase.cpp">
-      <Filter>PVZ</Filter>
-    </ClCompile>
-    <ClCompile Include="PVZ\Flags.cpp">
-      <Filter>PVZ</Filter>
-    </ClCompile>
-    <ClCompile Include="PVZ\Insets.cpp">
-      <Filter>PVZ</Filter>
-    </ClCompile>
-    <ClCompile Include="PVZ\DialogButton.cpp">
-      <Filter>PVZ</Filter>
-    </ClCompile>
-    <ClCompile Include="PVZ\Dialog.cpp">
-      <Filter>PVZ</Filter>
-    </ClCompile>
-    <ClCompile Include="PVZ\LawnDialog.cpp">
-      <Filter>PVZ</Filter>
-    </ClCompile>
-    <ClCompile Include="PVZ\Checkbox.cpp">
-      <Filter>PVZ</Filter>
-    </ClCompile>
-    <ClCompile Include="ModManager\ModInformation.cpp">
-      <Filter>ModManager</Filter>
-    </ClCompile>
-    <ClCompile Include="ModManager\ModManager.cpp">
-      <Filter>ModManager</Filter>
-    </ClCompile>
-    <ClCompile Include="ModManager\ModLoaderLogger.cpp">
-      <Filter>ModManager</Filter>
-    </ClCompile>
-    <ClCompile Include="ModManager\NewProjectileManager.cpp">
-      <Filter>ModManager</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\x86\x86assembler.cpp">
-      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\x86\x86builder.cpp">
-      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\x86\x86compiler.cpp">
-      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\x86\x86emithelper.cpp">
-      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\x86\x86formatter.cpp">
-      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\x86\x86func.cpp">
-      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\x86\x86instapi.cpp">
-      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\x86\x86instdb.cpp">
-      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\x86\x86operand.cpp">
-      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\x86\x86rapass.cpp">
-      <Filter>HookAsm\asmtk\asmjit\x86</Filter>
-    </ClCompile>
-    <ClCompile Include="ModInterface\Internal\IAsmFunc.cpp">
-      <Filter>ModInterface\Internal</Filter>
-    </ClCompile>
-    <ClCompile Include="ModManager\ProjectileHook.cpp">
-      <Filter>ModManager</Filter>
-    </ClCompile>
-    <ClCompile Include="ModManager\ModListDialogWidget.cpp">
-      <Filter>ModManager</Filter>
-    </ClCompile>
-    <ClCompile Include="PVZ\ButtonWidget.cpp">
-      <Filter>PVZ</Filter>
-    </ClCompile>
-    <ClCompile Include="PVZ\ListWidget.cpp">
-      <Filter>PVZ</Filter>
-    </ClCompile>
-    <ClCompile Include="ModManager\ExtraClassManager.cpp">
-      <Filter>ModManager</Filter>
-    </ClCompile>
-    <ClCompile Include="ModManager\FudimoObjectRegistry.cpp">
-      <Filter>ModManager</Filter>
-    </ClCompile>
-    <ClCompile Include="ModManager\FudimoIModInformation.cpp">
-      <Filter>ModManager</Filter>
-    </ClCompile>
-    <ClCompile Include="ModManager\FudimoIExtraClass.cpp">
-      <Filter>ModManager</Filter>
-    </ClCompile>
-    <ClCompile Include="PVZ\Font.cpp">
-      <Filter>PVZ</Filter>
-    </ClCompile>
-    <ClCompile Include="PVZ\PakInterface.cpp">
-      <Filter>PVZ</Filter>
-    </ClCompile>
-    <ClCompile Include="ModManager\LoadImageHook.cpp">
-      <Filter>ModManager</Filter>
-    </ClCompile>
-    <ClCompile Include="ModManager\NewImageSaveHook.cpp">
-      <Filter>ModManager</Filter>
-    </ClCompile>
-    <ClCompile Include="ModManager\HasWarning.cpp">
-      <Filter>ModManager</Filter>
-    </ClCompile>
-    <ClCompile Include="ModManager\NewReanimationManager.cpp">
-      <Filter>ModManager</Filter>
-    </ClCompile>
-    <ClCompile Include="ModManager\ExtraClassSyncFuncs.cpp">
-      <Filter>ModManager</Filter>
-    </ClCompile>
-    <ClCompile Include="ModManager\ReanimationHook.cpp">
-      <Filter>ModManager</Filter>
-    </ClCompile>
-    <ClCompile Include="ModManager\NewPlantManager.cpp">
-      <Filter>ModManager</Filter>
-    </ClCompile>
-    <ClCompile Include="ModManager\PlantHook.cpp">
-      <Filter>ModManager</Filter>
-    </ClCompile>
-    <ClCompile Include="ModManager\ReanimatorCacheHook.cpp">
-      <Filter>ModManager</Filter>
-    </ClCompile>
-    <ClCompile Include="ModManager\SeedCardHook.cpp">
-      <Filter>ModManager</Filter>
-    </ClCompile>
-    <ClCompile Include="PVZ\ToolTipWidget.cpp">
-      <Filter>PVZ</Filter>
-    </ClCompile>
-    <ClCompile Include="ModManager\SeedChooserScreenHook.cpp">
-      <Filter>ModManager</Filter>
-    </ClCompile>
-    <ClCompile Include="PVZ\LawnMower.cpp">
-      <Filter>PVZ</Filter>
-    </ClCompile>
-    <ClCompile Include="PVZ\SeedPacket.cpp">
-      <Filter>PVZ</Filter>
-    </ClCompile>
-  </ItemGroup>
-  <ItemGroup>
-    <Library Include="HookAsm\capstone\capstone.lib">
-      <Filter>HookAsm\capstone</Filter>
-    </Library>
   </ItemGroup>
   <ItemGroup>
     <None Include="Docs\pvz1051函数表3.3743.1157.xlsx">
       <Filter>Docs</Filter>
     </None>
+    <None Include="HookAsm\asmjit\axl\README.md">
+      <Filter>HookAsm\asmjit</Filter>
+    </None>
   </ItemGroup>
   <ItemGroup>
-    <MASM Include="PVZ\WidgetContainerVFunc.asm">
-      <Filter>PVZ</Filter>
-    </MASM>
-    <MASM Include="PVZ\WidgetVFunc.asm">
-      <Filter>PVZ</Filter>
-    </MASM>
     <MASM Include="PVZ\ButtonWidgetVFunc.asm">
       <Filter>PVZ</Filter>
     </MASM>
     <MASM Include="PVZ\CheckboxVFunc.asm">
       <Filter>PVZ</Filter>
     </MASM>
-    <MASM Include="PVZ\DialogVFunc.asm">
-      <Filter>PVZ</Filter>
-    </MASM>
     <MASM Include="PVZ\DialogButtonVFunc.asm">
       <Filter>PVZ</Filter>
     </MASM>
-    <MASM Include="PVZ\ReanimationWidgetVFunc.asm">
+    <MASM Include="PVZ\DialogVFunc.asm">
       <Filter>PVZ</Filter>
     </MASM>
     <MASM Include="PVZ\LawnDialogVFunc.asm">
@@ -1286,5 +1392,117 @@
     <MASM Include="PVZ\ListWidgetVFunc.asm">
       <Filter>PVZ</Filter>
     </MASM>
+    <MASM Include="PVZ\ReanimationWidgetVFunc.asm">
+      <Filter>PVZ</Filter>
+    </MASM>
+    <MASM Include="PVZ\WidgetContainerVFunc.asm">
+      <Filter>PVZ</Filter>
+    </MASM>
+    <MASM Include="PVZ\WidgetVFunc.asm">
+      <Filter>PVZ</Filter>
+    </MASM>
+    <MASM Include="PVZ\FontVFunc.asm">
+      <Filter>PVZ</Filter>
+    </MASM>
+    <MASM Include="PVZ\SeedChooserScreenVFunc.asm">
+      <Filter>PVZ</Filter>
+    </MASM>
+    <MASM Include="PVZ\ChallengeScreenVFunc.asm">
+      <Filter>PVZ</Filter>
+    </MASM>
+    <MASM Include="PVZ\AlmanacDialogVFunc.asm">
+      <Filter>PVZ</Filter>
+    </MASM>
+    <MASM Include="PVZ\BoardVFunc.asm">
+      <Filter>PVZ</Filter>
+    </MASM>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="ModManager\FudimoIModResource.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
+    <ClCompile Include="ModManager\GridItemHook.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
+    <ClCompile Include="ModManager\ZombieHook.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
+    <ClCompile Include="ModManager\LawnMowerHook.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
+    <ClCompile Include="ModManager\CoinHook.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
+    <ClCompile Include="ModManager\NewZombieManager.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\CursorObject.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClInclude Include="ModManager\FudimoIModResource.h">
+      <Filter>ModManager</Filter>
+    </ClInclude>
+    <ClInclude Include="ModManager\GridItemHook.h">
+      <Filter>ModManager</Filter>
+    </ClInclude>
+    <ClInclude Include="ModManager\ZombieHook.h">
+      <Filter>ModManager</Filter>
+    </ClInclude>
+    <ClInclude Include="ModManager\LawnMowerHook.h">
+      <Filter>ModManager</Filter>
+    </ClInclude>
+    <ClInclude Include="ModManager\CoinHook.h">
+      <Filter>ModManager</Filter>
+    </ClInclude>
+    <ClInclude Include="ModManager\NewZombieManager.h">
+      <Filter>ModManager</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\IGridItemEvent.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\IZombieEvent.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\IGridItemSave.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\IZombieSave.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\ILawnMowerEvent.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\ILawnMowerSave.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\ICoinEvent.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\ICoinSave.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\INewZombie.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\INewMiniGame.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\INewLawnMower.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\INewCoin.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\INewGridItem.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <Natvis Include="HookAsm\asmjit\asmjit.natvis" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="ModInterface\Internal\MiniGameDefinition.h">
+      <Filter>ModInterface\Internal</Filter>
+    </ClInclude>
   </ItemGroup>
 </Project>

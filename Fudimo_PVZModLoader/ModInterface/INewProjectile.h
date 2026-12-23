@@ -17,7 +17,7 @@ namespace Sexy {
 class INewProjectile : public ModInterface {
 private:
 	//请不要随便修改此值！！！
-	constexpr static int VTableVersion = 1;
+	constexpr static int VTableVersion = 3;
 public:
 	virtual int GetVTableVersion() override { return VTableVersion; }
 public:
@@ -39,4 +39,13 @@ public:
 	/// <returns>子弹是否破碎</returns>
 	virtual bool OnImpact(Projectile* theProjectile, IExtraClass* theIExtraClass, Zombie* theZombie) { return true; }
 	virtual void OverrideShadowOffsetAndScaleAndStretch(Projectile* theProjectile, IExtraClass* theIExtraClass, float& theOffsetX, float& theOffsetY, float& theScale, float& theStretch) {}
+
+	//版本 2。以下返回 bool 的事件返回 true 时跳过该次原版操作。
+	virtual void Die(Projectile* theProjectile, IExtraClass* theIExtraClass) {}
+	virtual bool CheckForCollision(Projectile* theProjectile, IExtraClass* theIExtraClass) { return false; }
+	virtual bool DoSplashDamage(Projectile* theProjectile, IExtraClass* theIExtraClass, Zombie* theZombie) { return false; }
+	virtual bool ConvertToFireball(Projectile* theProjectile, IExtraClass* theIExtraClass, int theGridX) { return false; }
+	virtual bool ConvertToPea(Projectile* theProjectile, IExtraClass* theIExtraClass, int theGridX) { return false; }
+	//同一个 Mod 的同类对象内保持唯一。未指定时沿用该类在 Mod 内的注册顺序。
+	virtual const char* GetTypeId() { return nullptr; }
 };

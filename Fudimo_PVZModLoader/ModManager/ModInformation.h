@@ -18,7 +18,19 @@ public:
 	int mNewProjectileStartType;
 	int mNewReanimationStartType;
 	int mNewPlantStartType;
+	int mNewZombieStartType;
+	int mNewLawnMowerStartType;
+	int mNewCoinStartType;
+	int mNewGridItemStartType;
 	int mNewSpecialSeedCardStartType;
+	int mNewZombieCount = 0;
+	int mNewLawnMowerCount = 0;
+	int mNewCoinCount = 0;
+	int mNewGridItemCount = 0;
+	int mNewPlantCount = 0;
+	int mNewSpecialSeedCardCount = 0;
+	int mNewReanimationCount = 0;
+	int mNewProjectileCount = 0;
 	std::vector<int*> mReturnNewSpecialSeedCardTypes;
 	ModInformation()
 	{
@@ -30,10 +42,14 @@ public:
 		mModuleHandle = nullptr;
 		mDllName = std::string();
 		mDllDirectory = std::string();
-		mNewProjectileStartType = 0;
-		mNewReanimationStartType = 0;
-        mNewPlantStartType = 0;
-		mNewSpecialSeedCardStartType = 0;
+		mNewProjectileStartType = -1;
+		mNewReanimationStartType = -1;
+		mNewPlantStartType = -1;
+		mNewZombieStartType = -1;
+		mNewLawnMowerStartType = -1;
+		mNewCoinStartType = -1;
+		mNewGridItemStartType = -1;
+		mNewSpecialSeedCardStartType = -1;
 	}
 };
 

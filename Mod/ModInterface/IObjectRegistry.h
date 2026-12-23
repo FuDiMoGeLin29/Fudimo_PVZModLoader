@@ -4,6 +4,11 @@
 #include "IProjectileSave.h"
 #include "IReanimationSave.h"
 #include "IPlantSave.h"
+#include "IGridItemSave.h"
+#include "ILawnMowerSave.h"
+#include "ICoinSave.h"
+#include "IZombieSave.h"
+#include "Internal/MiniGameDefinition.h"
 #include <Windows.h>
 
 class IModInformation;
@@ -15,6 +20,16 @@ class IReanimationEvent;
 class INewPlant;
 class IPlantEvent;
 class INewSpecialSeedCard;
+class Board;
+class IZombieEvent;
+class INewZombie;
+class INewMiniGame;
+class INewLawnMower;
+class INewCoin;
+class INewGridItem;
+class IGridItemEvent;
+class ILawnMowerEvent;
+class ICoinEvent;
 namespace Sexy
 {
 	class Image;
@@ -24,7 +39,7 @@ class IObjectRegistry : public ModInterface
 {
 private:
 	//请不要随便修改此值！！！
-	constexpr static int VTableVersion = 1;
+	constexpr static int VTableVersion = 4;
 public:
 	virtual int GetVTableVersion() override { return VTableVersion; }
 public:
@@ -135,4 +150,77 @@ public:
 	/// </summary>
 	/// <param name="theNewSpecialSeedCard">新特殊卡牌虚函数表</param>
 	virtual void RegisterSpecialSeedCard(INewSpecialSeedCard* theNewSpecialSeedCard) = 0;
+	/// <summary>
+	/// 注册新僵尸，起始类型通过 IModInformation::getNewZombieStartType 获取
+	/// </summary>
+	virtual void RegisterZombie(INewZombie* theNewZombie) = 0;
+
+	/// <summary>
+	/// 注册场地物品事件
+	/// </summary>
+	virtual void RegisterGridItemEvent(IGridItemEvent* theGridItemEvent) = 0;
+	/// <summary>
+	/// 注册场地物品额外类大小
+	/// </summary>
+	virtual void RegisterGridItemExtraClass(size_t theExtraClassSize) = 0;
+	/// <summary>
+	/// 注册场地物品存档接口
+	/// </summary>
+	virtual void RegisterGridItemSave(IGridItemSave* theGridItemSave) = 0;
+
+	/// <summary>
+	/// 注册小推车事件
+	/// </summary>
+	virtual void RegisterLawnMowerEvent(ILawnMowerEvent* theLawnMowerEvent) = 0;
+	/// <summary>
+	/// 注册小推车额外类大小
+	/// </summary>
+	virtual void RegisterLawnMowerExtraClass(size_t theExtraClassSize) = 0;
+	/// <summary>
+	/// 注册小推车存档接口
+	/// </summary>
+	virtual void RegisterLawnMowerSave(ILawnMowerSave* theLawnMowerSave) = 0;
+
+	/// <summary>
+	/// 注册掉落物事件
+	/// </summary>
+	virtual void RegisterCoinEvent(ICoinEvent* theCoinEvent) = 0;
+	/// <summary>
+	/// 注册掉落物额外类大小
+	/// </summary>
+	virtual void RegisterCoinExtraClass(size_t theExtraClassSize) = 0;
+	/// <summary>
+	/// 注册掉落物存档接口
+	/// </summary>
+	virtual void RegisterCoinSave(ICoinSave* theCoinSave) = 0;
+
+	/// <summary>
+	/// 图片加载后注册场景背景，返回背景编号，失败返回 -1
+	/// </summary>
+	virtual int RegisterNewBackground(Sexy::Image* theImage, int theOffsetX) = 0;
+	/// <summary>
+	/// 注册小游戏，返回加载器分配的编号，失败返回 -1
+	/// </summary>
+	virtual int RegisterMiniGame(const char* theName, int theIconIndex) = 0;
+	virtual int RegisterMiniGame(const MiniGameDefinition& theDefinition) = 0;
+	virtual void RegisterZombieEvent(IZombieEvent* theZombieEvent) = 0;
+	virtual void RegisterZombieExtraClass(size_t theExtraClassSize) = 0;
+	virtual void RegisterZombieSave(IZombieSave* theZombieSave) = 0;
+	//注册新小推车
+	virtual void RegisterLawnMower(INewLawnMower* theNewLawnMower) = 0;
+	//注册新掉落物
+	virtual void RegisterCoin(INewCoin* theNewCoin) = 0;
+	//注册新场地物品
+	virtual void RegisterGridItem(INewGridItem* theNewGridItem) = 0;
+
+	//在当前场地创建已注册的对象，类型或位置无效、对象池已满时返回 nullptr
+	virtual LawnMower* AddLawnMower(Board* theBoard, int theRow, LawnMowerType theType) = 0;
+	virtual Coin* AddCoin(Board* theBoard, int theX, int theY, CoinType theType, CoinMotion theMotion) = 0;
+	virtual GridItem* AddGridItem(Board* theBoard, int theGridX, int theGridY, GridItemType theType) = 0;
+	virtual Zombie* AddZombieInRow(Board* theBoard, ZombieType theType, int theRow, int theFromWave) = 0;
+
+	//只在 ModInit 注册。返回独立的关卡编号，失败返回 -1。
+	virtual int RegisterNewMiniGame(INewMiniGame* theMiniGame) = 0;
+	//非新增小游戏或场地不匹配时返回 -1。
+	virtual int GetCurrentMiniGame(Board* theBoard) = 0;
 };

@@ -62,15 +62,14 @@ public:
 
 public:
 	void						LawnMowerInitialize(int theRow);
-	//void						StartMower();
-	//void						Update();
-	//void						Draw(Sexy::Graphics* g);
-	//void						Die();
-	//Sexy::Rect					GetLawnMowerAttackRect();
-	//void						UpdatePool();
-	//void						MowZombie(Zombie* theZombie);
-	//void						SquishMower();
-	//void						EnableSuperMower(bool theEnable);
+	void						StartMower();
+	void						Update();
+	void						Draw(Sexy::Graphics* g);
+	void						Die();
+	void						UpdatePool();
+	void						MowZombie(Zombie* theZombie);
+	void						SquishMower();
+	void						EnableSuperMower();
 };
 
 #endif

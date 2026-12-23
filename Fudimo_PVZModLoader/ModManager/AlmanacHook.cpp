@@ -1,0 +1,507 @@
+#include "AlmanacHook.h"
+#include "GameCalls.h"
+#include "ModUiStrings.h"
+#include "../HookAsm/HookAsm.h"
+#include "../PVZ/PVZ.h"
+#include "ModManager.h"
+#include "NewZombieManager.h"
+#include "../ModInterface/INewPlant.h"
+#include "../PatchFunction.h"
+#include <stdint.h>
+
+// Page zero uses the original almanac. Extra plant pages repaint the seed
+// grid. Extra zombie pages reuse the game's portrait loop and image cache.
+namespace
+{
+	// Image pointers and functions that the PVZ headers do not expose yet.
+	Sexy::Image*& IMAGE_ALMANAC_PLANTBACK = *(Sexy::Image**)0x6A7A14;
+	Sexy::Image*& IMAGE_SEEDPACKETFLASH = *(Sexy::Image**)0x6A7AFC;
+
+	// DrawSeedPacket lives in GameCalls.h: the game passes theGrayness in ECX,
+	// so a plain cdecl typedef shifts all following arguments by one and leaves
+	// ECX with garbage. That was the reason the almanac mod pages drew tinted /
+	// broken seed packets.
+	using GameCalls::DrawSeedPacket;
+
+	// MSVC does not allow __thiscall on free functions, so the virtual function
+	// replacements use __fastcall with a dummy EDX parameter: the register and
+	// stack layout is identical to __thiscall.
+	typedef void(__fastcall* AlmanacDrawFunc)(AlmanacDialog*, void*, Sexy::Graphics*);
+	typedef void(__fastcall* AlmanacUpdateFunc)(AlmanacDialog*, void*);
+	typedef void(__fastcall* AlmanacMouseUpFunc)(AlmanacDialog*, void*, int, int, int);
+	typedef void(__fastcall* AlmanacRemovedFunc)(AlmanacDialog*, void*, Sexy::WidgetManager*);
+	AlmanacDrawFunc const AlmanacDrawOriginal = (AlmanacDrawFunc)0x403810;
+	AlmanacUpdateFunc const AlmanacUpdateOriginal = (AlmanacUpdateFunc)0x401D30;
+	AlmanacMouseUpFunc const AlmanacMouseUpOriginal = (AlmanacMouseUpFunc)0x403C60;
+	AlmanacRemovedFunc const AlmanacRemovedOriginal = (AlmanacRemovedFunc)0x401A10;
+
+	// Vanilla plant grid geometry (see AlmanacDialog::GetSeedPosition).
+	constexpr int PLANT_COLUMNS = 8;
+	constexpr int PLANT_ROWS = 6;
+	constexpr int PLANT_SLOTS = PLANT_COLUMNS * PLANT_ROWS; // 48
+	constexpr int PLANT_GRID_X = 26;
+	constexpr int PLANT_GRID_Y = 92;
+	constexpr int PLANT_CELL_W = 52;
+	constexpr int PLANT_CELL_H = 78;
+
+	// Vanilla 49 items occupy the grid up to y = 482 + 70 = 552; everything
+	// from y = 60 to y = 560 can safely be repainted.
+	constexpr int ERASE_X = 0;
+	constexpr int ERASE_Y = 60;
+	constexpr int ERASE_W = 455;
+	constexpr int ERASE_H = 500;
+
+	constexpr int PAGE_BUTTON_X = 378;
+	constexpr int PAGE_BUTTON_Y = 552;
+	constexpr int ZOMBIE_BUTTON_Y = 540;
+	constexpr int PAGE_BUTTON_PREV_X = 310;
+	constexpr int PAGE_BUTTON_ID_NEXT = 0x7F01;
+	constexpr int PAGE_BUTTON_ID_PREV = 0x7F00;
+	constexpr int PAGE_LABEL_X = 200;
+	constexpr int PAGE_LABEL_Y = 582;
+
+	// The sixth row contains only the special boss slot on the vanilla page.
+	constexpr int ZOMBIE_COLUMNS = 5;
+	constexpr int ZOMBIE_ROWS = 5;
+	constexpr int ZOMBIE_SLOTS = ZOMBIE_COLUMNS * ZOMBIE_ROWS;
+	constexpr int ZOMBIE_ICON_SIZE = 76;
+	constexpr int ZOMBIE_GRID_X = 22;
+	constexpr int ZOMBIE_GRID_Y = 86;
+	constexpr int ZOMBIE_CELL_W = 85;
+	constexpr int ZOMBIE_CELL_H = 80;
+
+	int gAlmanacPlantPage = 0;
+	int gAlmanacZombiePage = 0;
+	GameButton* gAlmanacNextPageButton = nullptr;
+	GameButton* gAlmanacPrevPageButton = nullptr;
+
+	int GetNewPlantCount()
+	{
+		return (int)gModManager->getINewPlants().size();
+	}
+
+	int GetPlantPageCount()
+	{
+		int aCount = GetNewPlantCount();
+		if (aCount <= 0)
+		{
+			return 1;
+		}
+		return 1 + (aCount + PLANT_SLOTS - 1) / PLANT_SLOTS;
+	}
+
+	int GetZombiePageCount()
+	{
+		int aCount = NewZombieManager::GetRegisteredCount();
+		if (aCount <= 0)
+		{
+			return 1;
+		}
+		return 1 + (aCount + ZOMBIE_SLOTS - 1) / ZOMBIE_SLOTS;
+	}
+
+	int GetPageCount(AlmanacDialog* theDialog)
+	{
+		if (theDialog == nullptr)
+		{
+			return 1;
+		}
+		if (theDialog->mOpenPage == ALMANAC_PAGE_PLANTS)
+		{
+			return GetPlantPageCount();
+		}
+		if (theDialog->mOpenPage == ALMANAC_PAGE_ZOMBIES)
+		{
+			return GetZombiePageCount();
+		}
+		return 1;
+	}
+
+	SeedType GetNewPlantSeedType(int theIndex)
+	{
+		return (SeedType)(SEED_ZOMBIE_IMP + 1 + theIndex);
+	}
+
+	void GetPlantSlotPosition(int theSlot, int& theX, int& theY)
+	{
+		theX = (theSlot % PLANT_COLUMNS) * PLANT_CELL_W + PLANT_GRID_X;
+		theY = (theSlot / PLANT_COLUMNS) * PLANT_CELL_H + PLANT_GRID_Y;
+	}
+
+	bool IsPointInPlantSlot(int theSlot, int theX, int theY)
+	{
+		int aPosX, aPosY;
+		GetPlantSlotPosition(theSlot, aPosX, aPosY);
+		return theX >= aPosX && theX < aPosX + SEED_PACKET_WIDTH &&
+			theY >= aPosY && theY < aPosY + SEED_PACKET_HEIGHT;
+	}
+
+	SeedType HitTestNewPlants(AlmanacDialog* theDialog, int theX, int theY)
+	{
+		if (theDialog == nullptr || theDialog->mOpenPage != ALMANAC_PAGE_PLANTS || gAlmanacPlantPage <= 0)
+		{
+			return SEED_NONE;
+		}
+		int aCount = GetNewPlantCount();
+		int aStart = (gAlmanacPlantPage - 1) * PLANT_SLOTS;
+		for (int aSlot = 0; aSlot < PLANT_SLOTS && aStart + aSlot < aCount; aSlot++)
+		{
+			if (IsPointInPlantSlot(aSlot, theX, theY))
+			{
+				return GetNewPlantSeedType(aStart + aSlot);
+			}
+		}
+		return SEED_NONE;
+	}
+
+	// The original SeedHitTest is a stack-argument function that pops 0xC
+	// bytes, so the replacement must use __stdcall to emit the same ret.
+	SeedType __stdcall SeedHitTestEx(AlmanacDialog* theDialog, int theX, int theY)
+	{
+		return HitTestNewPlants(theDialog, theX, theY);
+	}
+
+	int GetZombieIndex(int theSlot)
+	{
+		return (gAlmanacZombiePage - 1) * ZOMBIE_SLOTS + theSlot;
+	}
+
+	int HitTestNewZombies(int theX, int theY)
+	{
+		int x = theX - ZOMBIE_GRID_X;
+		int y = theY - ZOMBIE_GRID_Y;
+		if (x < 0 || y < 0 || x >= ZOMBIE_COLUMNS * ZOMBIE_CELL_W || y >= ZOMBIE_ROWS * ZOMBIE_CELL_H ||
+			x % ZOMBIE_CELL_W >= ZOMBIE_ICON_SIZE || y % ZOMBIE_CELL_H >= ZOMBIE_ICON_SIZE)
+		{
+			return ZOMBIE_INVALID;
+		}
+		int aSlot = y / ZOMBIE_CELL_H * ZOMBIE_COLUMNS + x / ZOMBIE_CELL_W;
+		return NewZombieManager::GetRegisteredType(GetZombieIndex(aSlot));
+	}
+
+	// A mod may supply a literal name without entries in LawnStrings.txt.
+	// Preserve translated keys and leave an absent description empty.
+	void SetZombieTextFallback(std_string_PVZ* theKey, const char* theText)
+	{
+		uintptr_t aStringListExists = 0x5196C0;
+		bool aFound;
+		_asm
+		{
+			mov edx, theKey
+			call aStringListExists
+			mov aFound, al
+		}
+		if (!aFound)
+		{
+			typedef void(__thiscall* AssignString)(std_string_PVZ*, const char*, size_t);
+			((AssignString)0x404330)(theKey, theText, strlen(theText));
+		}
+	}
+
+	void DrawNewPlants(AlmanacDialog* theDialog, Sexy::Graphics* theGraphics)
+	{
+		if (IMAGE_ALMANAC_PLANTBACK == nullptr)
+		{
+			return;
+		}
+		// Repaint exactly the background region the vanilla seed packets were
+		// drawn on: same image, same coordinates, so the result is identical
+		// to "nothing was drawn there".
+		theGraphics->DrawImage(IMAGE_ALMANAC_PLANTBACK,
+			Sexy::Rect(ERASE_X, ERASE_Y, ERASE_W, ERASE_H),
+			Sexy::Rect(ERASE_X, ERASE_Y, ERASE_W, ERASE_H));
+
+		int aCount = GetNewPlantCount();
+		int aStart = (gAlmanacPlantPage - 1) * PLANT_SLOTS;
+		int aMouseX = theDialog->mApp->mWidgetManager->mLastMouseX;
+		int aMouseY = theDialog->mApp->mWidgetManager->mLastMouseY;
+		for (int aSlot = 0; aSlot < PLANT_SLOTS && aStart + aSlot < aCount; aSlot++)
+		{
+			int aPosX, aPosY;
+			GetPlantSlotPosition(aSlot, aPosX, aPosY);
+			DrawSeedPacket(theGraphics, (float)aPosX, (float)aPosY, GetNewPlantSeedType(aStart + aSlot),
+				SEED_NONE, 0.0f, 255, true, false);
+			if (IMAGE_SEEDPACKETFLASH != nullptr && IsPointInPlantSlot(aSlot, aMouseX, aMouseY))
+			{
+				theGraphics->DrawImage(IMAGE_SEEDPACKETFLASH, aPosX, aPosY);
+			}
+		}
+	}
+
+	bool gAlmanacPageHandCursor = false;
+
+	void UpdatePageCursor(AlmanacDialog* theDialog)
+	{
+		if (theDialog == nullptr || theDialog->mApp == nullptr)
+		{
+			return;
+		}
+		bool aOver = (gAlmanacNextPageButton != nullptr && gAlmanacNextPageButton->IsMouseOver()) ||
+			(gAlmanacPrevPageButton != nullptr && gAlmanacPrevPageButton->IsMouseOver());
+		if (aOver)
+		{
+			theDialog->mApp->SetCursor(Sexy::CURSOR_HAND);
+			gAlmanacPageHandCursor = true;
+		}
+		else if (gAlmanacPageHandCursor)
+		{
+			theDialog->mApp->SetCursor(Sexy::CURSOR_POINTER);
+			gAlmanacPageHandCursor = false;
+		}
+	}
+
+	void DestroyPageButton()
+	{
+		if (gAlmanacPrevPageButton != nullptr)
+		{
+			delete gAlmanacPrevPageButton;
+			gAlmanacPrevPageButton = nullptr;
+		}
+		if (gAlmanacNextPageButton != nullptr)
+		{
+			delete gAlmanacNextPageButton;
+			gAlmanacNextPageButton = nullptr;
+		}
+	}
+
+	void EnsurePageButton(AlmanacDialog* theDialog)
+	{
+		if (GetPageCount(theDialog) <= 1 || Sexy::IMAGE_ZEN_NEXTGARDEN == nullptr)
+		{
+			DestroyPageButton();
+			return;
+		}
+		int aButtonY = theDialog->mOpenPage == ALMANAC_PAGE_ZOMBIES ? ZOMBIE_BUTTON_Y : PAGE_BUTTON_Y;
+		if (gAlmanacNextPageButton == nullptr)
+		{
+			gAlmanacNextPageButton = new GameButton(PAGE_BUTTON_ID_NEXT);
+			gAlmanacNextPageButton->mApp = theDialog->mApp;
+			gAlmanacNextPageButton->mButtonImage = Sexy::IMAGE_ZEN_NEXTGARDEN;
+			gAlmanacNextPageButton->mOverImage = Sexy::IMAGE_ZEN_NEXTGARDEN;
+			gAlmanacNextPageButton->mDownImage = Sexy::IMAGE_ZEN_NEXTGARDEN;
+			gAlmanacNextPageButton->Resize(PAGE_BUTTON_X, aButtonY,
+				Sexy::IMAGE_ZEN_NEXTGARDEN->GetWidth(), Sexy::IMAGE_ZEN_NEXTGARDEN->GetHeight());
+		}
+		if (gAlmanacPrevPageButton == nullptr)
+		{
+			// Drawn mirrored by hand: the game only ships a right-pointing
+			// "next garden" hand, so the previous button reuses it flipped.
+			gAlmanacPrevPageButton = new GameButton(PAGE_BUTTON_ID_PREV);
+			gAlmanacPrevPageButton->mApp = theDialog->mApp;
+			gAlmanacPrevPageButton->Resize(PAGE_BUTTON_PREV_X, aButtonY,
+				Sexy::IMAGE_ZEN_NEXTGARDEN->GetWidth(), Sexy::IMAGE_ZEN_NEXTGARDEN->GetHeight());
+		}
+		if (gAlmanacNextPageButton != nullptr)
+		{
+			gAlmanacNextPageButton->mParentWidget = (Sexy::Widget*)theDialog;
+		}
+		if (gAlmanacPrevPageButton != nullptr)
+		{
+			gAlmanacPrevPageButton->mParentWidget = (Sexy::Widget*)theDialog;
+		}
+	}
+
+	bool IsPageButtonUsable(AlmanacDialog* theDialog)
+	{
+		return gAlmanacNextPageButton != nullptr && GetPageCount(theDialog) > 1 &&
+			(theDialog->mOpenPage == ALMANAC_PAGE_PLANTS || theDialog->mOpenPage == ALMANAC_PAGE_ZOMBIES);
+	}
+
+	bool IsPrevPageButtonUsable(AlmanacDialog* theDialog)
+	{
+		return gAlmanacPrevPageButton != nullptr && GetPageCount(theDialog) > 1 &&
+			(theDialog->mOpenPage == ALMANAC_PAGE_PLANTS || theDialog->mOpenPage == ALMANAC_PAGE_ZOMBIES);
+	}
+
+	void DrawPageControls(AlmanacDialog* theDialog, Sexy::Graphics* theGraphics)
+	{
+		if (!IsPageButtonUsable(theDialog))
+		{
+			return;
+		}
+		if (IsPrevPageButtonUsable(theDialog))
+		{
+			theGraphics->DrawImageMirror(Sexy::IMAGE_ZEN_NEXTGARDEN,
+				gAlmanacPrevPageButton->mX, gAlmanacPrevPageButton->mY, true);
+		}
+		gAlmanacNextPageButton->Draw(theGraphics);
+
+		char aBuffer[64];
+		int aPage = (theDialog->mOpenPage == ALMANAC_PAGE_ZOMBIES) ? gAlmanacZombiePage : gAlmanacPlantPage;
+		ModUiStrings::FormatPageOf(aBuffer, sizeof(aBuffer), aPage + 1, GetPageCount(theDialog));
+		std_string_PVZ aLabel(aBuffer);
+		Sexy::Color aColor = (theDialog->mOpenPage == ALMANAC_PAGE_ZOMBIES)
+			? Sexy::Color(235, 235, 210) : Sexy::Color(42, 42, 90);
+		TodDrawString(theGraphics, aLabel, PAGE_LABEL_X, PAGE_LABEL_Y, Sexy::FONT_BRIANNETOD12,
+			aColor, DS_ALIGN_LEFT);
+	}
+
+	void __fastcall AlmanacDrawHook(AlmanacDialog* theDialog, void*, Sexy::Graphics* theGraphics)
+	{
+		AlmanacDrawOriginal(theDialog, nullptr, theGraphics);
+		if (theDialog->mOpenPage == ALMANAC_PAGE_PLANTS && gAlmanacPlantPage > 0)
+		{
+			DrawNewPlants(theDialog, theGraphics);
+		}
+		DrawPageControls(theDialog, theGraphics);
+	}
+
+	void __fastcall AlmanacUpdateHook(AlmanacDialog* theDialog, void*)
+	{
+		AlmanacUpdateOriginal(theDialog, nullptr);
+		EnsurePageButton(theDialog);
+		if (gAlmanacNextPageButton != nullptr)
+		{
+			gAlmanacNextPageButton->Update();
+		}
+		if (gAlmanacPrevPageButton != nullptr)
+		{
+			gAlmanacPrevPageButton->Update();
+		}
+		UpdatePageCursor(theDialog);
+	}
+
+	void TurnAlmanacPage(AlmanacDialog* theDialog, int theStep)
+	{
+		int aPageCount = GetPageCount(theDialog);
+		if (aPageCount <= 1)
+		{
+			return;
+		}
+		theDialog->mApp->PlaySample(Sexy::SOUND_TAP);
+		if (theDialog->mOpenPage == ALMANAC_PAGE_ZOMBIES)
+		{
+			gAlmanacZombiePage = (gAlmanacZombiePage + theStep + aPageCount) % aPageCount;
+			theDialog->mSelectedZombie = gAlmanacZombiePage == 0 ? ZOMBIE_NORMAL :
+				(ZombieType)NewZombieManager::GetRegisteredType(GetZombieIndex(0));
+			theDialog->SetupZombie();
+			return;
+		}
+		gAlmanacPlantPage = (gAlmanacPlantPage + theStep + aPageCount) % aPageCount;
+		// Keep the current selection across page turns: the user may want to
+		// compare the details panel while browsing another page.
+	}
+
+	void __fastcall AlmanacMouseUpHook(AlmanacDialog* theDialog, void*, int theX, int theY, int theClickCount)
+	{
+		// Switching tabs always returns to the vanilla page.
+		if (theDialog->mPlantButton->IsMouseOver() || theDialog->mZombieButton->IsMouseOver() ||
+			theDialog->mIndexButton->IsMouseOver())
+		{
+			if (gAlmanacZombiePage > 0)
+			{
+				theDialog->mSelectedZombie = ZOMBIE_NORMAL;
+			}
+			gAlmanacPlantPage = 0;
+			gAlmanacZombiePage = 0;
+		}
+
+		if (IsPageButtonUsable(theDialog) && gAlmanacNextPageButton->IsMouseOver())
+		{
+			TurnAlmanacPage(theDialog, 1);
+			return;
+		}
+		if (IsPrevPageButtonUsable(theDialog) && gAlmanacPrevPageButton->IsMouseOver())
+		{
+			TurnAlmanacPage(theDialog, -1);
+			return;
+		}
+		AlmanacMouseUpOriginal(theDialog, nullptr, theX, theY, theClickCount);
+	}
+
+	void __fastcall AlmanacRemovedHook(AlmanacDialog* theDialog, void*, Sexy::WidgetManager* theManager)
+	{
+		AlmanacRemovedOriginal(theDialog, nullptr, theManager);
+		DestroyPageButton();
+		gAlmanacPlantPage = 0;
+		gAlmanacZombiePage = 0;
+		gAlmanacPageHandCursor = false;
+	}
+}
+
+void AlmanacHook::InitHooks()
+{
+	// Reset the sub page state whenever a fresh almanac dialog is opened.
+	HookBegin((LPVOID)0x450180, [](Register& reg) {
+		gAlmanacPlantPage = 0;
+		gAlmanacZombiePage = 0;
+		gAlmanacPageHandCursor = false;
+		DestroyPageButton();
+		});
+
+	// Redirect seed hit testing to the mod page when one is open. The original
+	// function is only replaced while a mod page is visible, so the vanilla
+	// page keeps using the untouched implementation.
+	HookBegin((LPVOID)0x403940, [](Register& reg) {
+		AlmanacDialog* aDialog = *(AlmanacDialog**)(reg.esp + 4);
+		if (aDialog != nullptr && aDialog->mOpenPage == ALMANAC_PAGE_PLANTS && gAlmanacPlantPage > 0)
+		{
+			reg.eip = (int32_t)(uintptr_t)&SeedHitTestEx;
+		}
+		});
+
+	// ZombieHitTest is shared by Update, DrawZombies and MouseDown. Keep the
+	// original mouse visibility and page checks. Empty cells must return -1.
+	HookBegin((LPVOID)0x403BB0, [](Register& reg) {
+		AlmanacDialog* aDialog = *(AlmanacDialog**)(reg.esp + 4);
+		if (gAlmanacZombiePage > 0 && aDialog->mOpenPage == ALMANAC_PAGE_ZOMBIES)
+		{
+			reg.eax = ((Sexy::Widget*)aDialog)->mMouseVisible ?
+				HitTestNewZombies(reg.edi, reg.esi) : ZOMBIE_INVALID;
+			reg.eip = Asm_Ret(4);
+		}
+		});
+
+	// DrawZombies has already positioned the cell. The loop counter stays
+	// at [esp+18h]. Only the portrait renderer needs the vanilla base type.
+	HookBegin((LPVOID)0x402DA3, [](Register& reg) {
+		if (gAlmanacZombiePage == 0)
+		{
+			return;
+		}
+		int aSlot = reg.ebp;
+		int aType = aSlot < ZOMBIE_SLOTS ? NewZombieManager::GetRegisteredType(GetZombieIndex(aSlot)) : ZOMBIE_INVALID;
+		if (aType == ZOMBIE_INVALID)
+		{
+			reg.eip = 0x403248; // next cell, including the unused boss slot
+			return;
+		}
+		reg.ebp = NewZombieManager::GetBaseType((ZombieType)aType);
+		// Both hover passes compare EBP to this local. Translate the hit only
+		// in its own cell, then clear it so duplicate templates never light up.
+		int& aHover = *(int*)(reg.esp + 0x14);
+		if (aHover == aType)
+		{
+			aHover = reg.ebp;
+		}
+		else if (aHover < NUM_ZOMBIE_TYPES)
+		{
+			aHover = ZOMBIE_INVALID;
+		}
+		reg.eax = 1;
+		reg.eip = 0x402DB2; // visible, skip ZombieIsShown
+		});
+
+	// Both StrFormat calls write the translation key to [esp+A0h].
+	HookBegin((LPVOID)0x4034F0, [](Register& reg) {
+		ZombieDefinition* aDef = (ZombieDefinition*)reg.ebx;
+		if (aDef->mZombieType >= NUM_ZOMBIE_TYPES)
+		{
+			SetZombieTextFallback((std_string_PVZ*)(reg.esp + 0xA0), aDef->mZombieName);
+		}
+		});
+	HookBegin((LPVOID)0x403634, [](Register& reg) {
+		ZombieDefinition* aDef = (ZombieDefinition*)reg.ebx;
+		if (aDef->mZombieType >= NUM_ZOMBIE_TYPES)
+		{
+			SetZombieTextFallback((std_string_PVZ*)(reg.esp + 0xA0), "");
+		}
+		});
+
+	// Replace the four AlmanacDialog virtual functions. The vtable lives in
+	// .rdata, WriteMemoryType takes care of VirtualProtect.
+	WriteMemoryType(0x655614, (uintptr_t)&AlmanacRemovedHook);	// +0x54 RemovedFromManager
+	WriteMemoryType(0x655618, (uintptr_t)&AlmanacUpdateHook);	// +0x58 Update
+	WriteMemoryType(0x655628, (uintptr_t)&AlmanacDrawHook);		// +0x68 Draw
+	WriteMemoryType(0x6556A0, (uintptr_t)&AlmanacMouseUpHook);	// +0xE0 MouseUp
+}

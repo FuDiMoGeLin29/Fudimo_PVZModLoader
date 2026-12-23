@@ -13,219 +13,89 @@
 #include "HasWarning.h"
 #pragma comment(lib, "User32.lib")
 
-//void SyncProjectileExtraClassData(SaveGameContext* theSaveGameContext, DataArray<Projectile>* theProjectiles)
-//{
-//	//bool theReadingHasWarning = false;
-//	if (!theSaveGameContext->mReading)
-//	{
-//		//ExtraClass
-//		int aModCount = gModManager->getMods().size();
-//		theSaveGameContext->SyncInt(aModCount);
-//		for (size_t j = 0; j < theProjectiles->mMaxUsedCount; j++)
-//		{
-//			for (int i = 0; i < aModCount; i++)
-//			{
-//				ModInformation& aCurrentMod = gModManager->getMods()[i];
-//
-//				int aModIdSize = aCurrentMod.mModId.size();
-//				theSaveGameContext->SyncInt(aModIdSize);
-//
-//				char* aModId = new char[aModIdSize];
-//				memcpy(aModId, aCurrentMod.mModId.c_str(), aModIdSize);
-//				theSaveGameContext->SyncBytes(aModId, aModIdSize);
-//				delete[] aModId;
-//
-//				int aModExtraClassSize = gModManager->getIExtraClass()->getModProjectileExtraClassSize(aCurrentMod.mModId.c_str());
-//				void* aExtraClassData = gModManager->getIExtraClass()->getProjectileExtraClassPointer(j, aCurrentMod.mModId.c_str());
-//				theSaveGameContext->SyncInt(aModExtraClassSize);
-//				theSaveGameContext->SyncBytes(aExtraClassData, aModExtraClassSize);
-//				std::vector<IProjectileSave*>& aProjectileSaves = gModManager->getProjectileSaves(aCurrentMod.mModId.c_str());
-//				int aProjectileSaveCount = aProjectileSaves.size();
-//				theSaveGameContext->SyncInt(aProjectileSaveCount);
-//				for (int k = 0; k < aProjectileSaveCount; k++)
-//				{
-//					uint8_t* aSaveData = nullptr;
-//					int aSaveSize = 0;
-//					aProjectileSaves[k]->SavingData(aSaveData, aSaveSize, &theProjectiles->mBlock[j].mItem, gModManager->getIExtraClass());
-//					if (aSaveData && aSaveSize > 0)
-//					{
-//						theSaveGameContext->SyncInt(aSaveSize);
-//						theSaveGameContext->SyncBytes(aSaveData, aSaveSize);
-//					}
-//					else
-//					{
-//						int aZero = 0;
-//						theSaveGameContext->SyncInt(aZero);
-//					}
-//					aProjectileSaves[k]->SavingDataFree(aSaveData);
-//				}
-//			}
-//		}
-//	}
-//	else
-//	{
-//		//ExtraClass
-//		int aModCount;
-//		theSaveGameContext->SyncInt(aModCount);
-//		for (size_t j = 0; j < theProjectiles->mMaxUsedCount; j++)
-//		{
-//			for (int i = 0; i < aModCount; i++)
-//			{
-//				int aModIdSize;
-//				theSaveGameContext->SyncInt(aModIdSize);
-//
-//				char* aModId = new char[aModIdSize + 1];
-//				theSaveGameContext->SyncBytes(aModId, aModIdSize);
-//				aModId[aModIdSize] = '\0';
-//
-//				int aModExtraClassSize;
-//				theSaveGameContext->SyncInt(aModExtraClassSize);
-//				uint8_t* aExtraClassData = new uint8_t[aModExtraClassSize];
-//				theSaveGameContext->SyncBytes(aExtraClassData, aModExtraClassSize);
-//				int aProjectileSaveCount;
-//				theSaveGameContext->SyncInt(aProjectileSaveCount);
-//				std::vector<std::vector<uint8_t>> aReadingDatas;
-//				std::vector<int> aReadingSizes;
-//				for (int k = 0; k < aProjectileSaveCount; k++)
-//				{
-//					int aReadingSize;
-//					theSaveGameContext->SyncInt(aReadingSize);
-//					std::vector<uint8_t> aReadingData;
-//					if (aReadingSize > 0)
-//					{
-//						aReadingData.resize(aReadingSize);
-//						theSaveGameContext->SyncBytes(aReadingData.data(), aReadingSize);
-//					}
-//					aReadingDatas.push_back(aReadingData);
-//					aReadingSizes.push_back(aReadingSize);
-//				}
-//
-//				ModInformation* aCurrentMod = gModManager->getModInformation(aModId);
-//				if (aCurrentMod == nullptr)
-//				{
-//					if (!gHasWarning)
-//					{
-//						MessageBox(0, _T("存在未知Mod的数据，已丢弃该数据的加载，若想保留数据，请在原版的\"继续游戏\"窗口点\"取消\""), _T("警告！"), MB_ICONWARNING);
-//						gHasWarning = true;
-//					}
-//				}
-//				else
-//				{
-//					gModManager->getIExtraClass()->setModProjectileExtraClassSize(aModExtraClassSize, aModId);
-//					gModManager->getIExtraClass()->setProjectileExtraClassData(j, aExtraClassData, aModExtraClassSize, aModId);
-//					std::vector<IProjectileSave*>& aProjectileSaves = gModManager->getProjectileSaves(aModId);
-//					for (int k = 0; k < min(aProjectileSaveCount, aProjectileSaves.size()); k++)
-//					{
-//						aProjectileSaves[k]->ReadingData(aReadingDatas[k].data(), aReadingSizes[k], &theProjectiles->mBlock[j].mItem, gModManager->getIExtraClass());
-//					}
-//				}
-//				delete[] aExtraClassData;
-//				delete[] aModId;
-//			}
-//		}
-//	}
-//}
-//
-//void SyncNewProjectileStartType(SaveGameContext* theSaveGameContext, LawnApp* theApp)
-//{
-//	//bool theReadingHasWarning = false;
-//	if (!theSaveGameContext->mReading)
-//	{
-//		int aModCount = gModManager->getMods().size();
-//		theSaveGameContext->SyncInt(aModCount);
-//		for (size_t i = 0; i < aModCount; i++)
-//		{
-//			ModInformation& aCurrentMod = gModManager->getMods()[i];
-//
-//			int aModIdSize = aCurrentMod.mModId.size();
-//			theSaveGameContext->SyncInt(aModIdSize);
-//
-//			char* aModId = new char[aModIdSize];
-//			memcpy(aModId, aCurrentMod.mModId.c_str(), aModIdSize);
-//			theSaveGameContext->SyncBytes(aModId, aModIdSize);
-//			delete[] aModId;
-//
-//			int aNewProjectileStartType = aCurrentMod.mNewProjectileStartType;
-//			theSaveGameContext->SyncInt(aNewProjectileStartType);
-//		}
-//	}
-//	else
-//	{
-//		std::vector<std::string> aModIds;
-//		std::vector<int> aNewProjectileStartTypes;
-//		std::vector<bool> aIsHasThisMods;
-//		int aModCount;
-//		theSaveGameContext->SyncInt(aModCount);
-//		for (size_t i = 0; i < aModCount; i++)
-//		{
-//			int aModIdSize;
-//			theSaveGameContext->SyncInt(aModIdSize);
-//
-//			char* aModId = new char[aModIdSize + 1];
-//			theSaveGameContext->SyncBytes(aModId, aModIdSize);
-//			aModId[aModIdSize] = '\0';
-//			aModIds.push_back(aModId);
-//
-//			int aNewProjectileStartType;
-//			theSaveGameContext->SyncInt(aNewProjectileStartType);
-//			aNewProjectileStartTypes.push_back(aNewProjectileStartType);
-//
-//			ModInformation* aCurrentMod = gModManager->getModInformation(aModId);
-//			if (aCurrentMod == nullptr)
-//			{
-//				if (!gHasWarning)
-//				{
-//					MessageBox(0, _T("存在未知Mod的数据，已丢弃该数据的加载，若想保留数据，请在原版的\"继续游戏\"窗口点\"取消\""), _T("警告！"), MB_ICONWARNING);
-//					gHasWarning = true;
-//				}
-//				aIsHasThisMods.push_back(false);
-//			}
-//			else
-//			{
-//				aIsHasThisMods.push_back(true);
-//			}
-//			delete[] aModId;
-//		}
-//		Board* aBoard = theApp->mBoard;
-//		Projectile* aProjectile = nullptr;
-//		while (aBoard->IterateProjectiles(aProjectile))
-//		{
-//			if (aProjectile->mProjectileType >= NUM_PROJECTILES)
-//			{
-//				for (size_t i = 0; i < aModCount; i++)
-//				{
-//					if (aProjectile->mProjectileType >= aNewProjectileStartTypes[i] && ((i < aModCount - 1) ? aProjectile->mProjectileType < aNewProjectileStartTypes[i + 1] : true))
-//					{
-//						if (!aIsHasThisMods[i])
-//						{
-//							aProjectile->Die();
-//						}
-//						else
-//						{
-//							ModInformation* aCurrentMod = gModManager->getModInformation(aModIds[i].c_str());
-//							int aStartIdOffset = (int)aProjectile->mProjectileType - aNewProjectileStartTypes[i];
-//							aProjectile->mProjectileType = (ProjectileType)(aCurrentMod->mNewProjectileStartType + aStartIdOffset);
-//						}
-//					}
-//				}
-//			}
-//		}
-//	}
-//}
+static bool MatchesProjectileEvent(IProjectileEvent* theEvent, Projectile* theProjectile)
+{
+	int aType = theEvent->getProjectileType();
+	return aType == -1 || aType == theProjectile->mProjectileType;
+}
+
+//只分发版本 2 新增的回调，旧版 Mod 的虚表较短。
+template<class Callback>
+static void ForEachProjectileEvent(Projectile* theProjectile, Callback theCallback)
+{
+	auto* aNewProjectile = gModManager->getNewProjectile(theProjectile->mProjectileType - NUM_PROJECTILES);
+	if (aNewProjectile && aNewProjectile->GetVTableVersion() >= 2)
+	{
+		theCallback(aNewProjectile);
+	}
+	for (IProjectileEvent* aEvent : gModManager->getIProjectileEvents())
+	{
+		if (aEvent->GetVTableVersion() >= 2 && MatchesProjectileEvent(aEvent, theProjectile))
+		{
+			theCallback(aEvent);
+		}
+	}
+}
 
 void ProjectileHook::InitHooks()
 {
+	HookBegin((LPVOID)0x46EB20, [](Register& reg) {
+		Projectile* aProjectile = (Projectile*)reg.eax;
+		if (aProjectile->mDead) return;
+		ForEachProjectileEvent(aProjectile, [&](auto* theEvent) {
+			theEvent->Die(aProjectile, gModManager->getIExtraClass());
+			});
+		});
+	HookBegin((LPVOID)0x46CE80, [](Register& reg) {
+		int* aStack = (int*)reg.esp;
+		Projectile* aProjectile = (Projectile*)aStack[1];
+		bool aHandled = false;
+		ForEachProjectileEvent(aProjectile, [&](auto* theEvent) {
+			aHandled |= theEvent->CheckForCollision(aProjectile, gModManager->getIExtraClass());
+			});
+		if (aHandled) reg.eip = Asm_Ret(4);
+		});
+	HookBegin((LPVOID)0x46D390, [](Register& reg) {
+		int* aStack = (int*)reg.esp;
+		Projectile* aProjectile = (Projectile*)reg.eax;
+		bool aHandled = false;
+		ForEachProjectileEvent(aProjectile, [&](auto* theEvent) {
+			aHandled |= theEvent->DoSplashDamage(aProjectile, gModManager->getIExtraClass(), (Zombie*)aStack[1]);
+			});
+		if (aHandled) reg.eip = Asm_Ret(4);
+		});
+	HookBegin((LPVOID)0x46ECB0, [](Register& reg) {
+		Projectile* aProjectile = (Projectile*)reg.ecx;
+		bool aHandled = false;
+		ForEachProjectileEvent(aProjectile, [&](auto* theEvent) {
+			aHandled |= theEvent->ConvertToFireball(aProjectile, gModManager->getIExtraClass(), reg.eax);
+			});
+		if (aHandled) reg.eip = Asm_Ret(0);
+		});
+	HookBegin((LPVOID)0x46EE00, [](Register& reg) {
+		Projectile* aProjectile = (Projectile*)reg.eax;
+		bool aHandled = false;
+		ForEachProjectileEvent(aProjectile, [&](auto* theEvent) {
+			aHandled |= theEvent->ConvertToPea(aProjectile, gModManager->getIExtraClass(), reg.ebx);
+			});
+		if (aHandled) reg.eip = Asm_Ret(0);
+		});
 	HookBegin((LPVOID)0x0046CA8D, [](Register& reg) {
 		Projectile* aProjectile = (Projectile*)reg.ebp;
+		if (aProjectile->mBoard != nullptr)
+		{
+			gModManager->getProjectileExtraClass().Clear(ExtraClassManager::GetObjectIndex(aProjectile->mBoard->mProjectiles, aProjectile));
+		}
 		std::vector<INewProjectile*>& aINewProjectile = gModManager->getINewProjectiles();
-		if (aProjectile->mProjectileType >= NUM_PROJECTILES)
+		if (aProjectile->mProjectileType >= NUM_PROJECTILES &&
+			(size_t)(aProjectile->mProjectileType - NUM_PROJECTILES) < aINewProjectile.size())
 		{
 			aINewProjectile[aProjectile->mProjectileType - NUM_PROJECTILES]->Initialize(aProjectile, gModManager->getIExtraClass());
 		}
 		std::vector<IProjectileEvent*>& aIProjectileEvent = gModManager->getIProjectileEvents();
 		for (size_t i = 0; i < aIProjectileEvent.size(); i++)
 		{
-			if (aIProjectileEvent[i]->getProjectileType() == (int)aProjectile->mProjectileType)
+			if (MatchesProjectileEvent(aIProjectileEvent[i], aProjectile))
 			{
 				aIProjectileEvent[i]->Initialize(aProjectile, gModManager->getIExtraClass());
 			}
@@ -234,7 +104,8 @@ void ProjectileHook::InitHooks()
 	HookBegin((LPVOID)0x0046E59B, [](Register& reg) {
 		Projectile* aProjectile = (Projectile*)reg.esi;
 		std::vector<INewProjectile*>& aINewProjectile = gModManager->getINewProjectiles();
-		if (aProjectile->mProjectileType >= NUM_PROJECTILES)
+		if (aProjectile->mProjectileType >= NUM_PROJECTILES &&
+			(size_t)(aProjectile->mProjectileType - NUM_PROJECTILES) < aINewProjectile.size())
 		{
 			Sexy::Image* aImage = aINewProjectile[aProjectile->mProjectileType - NUM_PROJECTILES]->GetProjectileImage(aProjectile, gModManager->getIExtraClass());
 			*(Sexy::Image**)(reg.esp + 0xC) = aImage;
@@ -243,7 +114,8 @@ void ProjectileHook::InitHooks()
 	HookBegin((LPVOID)0x0046E6D3, [](Register& reg) {
 		Projectile* aProjectile = (Projectile*)reg.esi;
 		std::vector<INewProjectile*>& aINewProjectile = gModManager->getINewProjectiles();
-		if (aProjectile->mProjectileType >= NUM_PROJECTILES)
+		if (aProjectile->mProjectileType >= NUM_PROJECTILES &&
+			(size_t)(aProjectile->mProjectileType - NUM_PROJECTILES) < aINewProjectile.size())
 		{
 			float aScale = *(float*)(reg.esp + 0x10);
 			bool aMirror = *(bool*)(reg.esp + 0x20);
@@ -254,7 +126,7 @@ void ProjectileHook::InitHooks()
 		std::vector<IProjectileEvent*>& aIProjectileEvent = gModManager->getIProjectileEvents();
 		for (size_t i = 0; i < aIProjectileEvent.size(); i++)
 		{
-			if (aIProjectileEvent[i]->getProjectileType() == (int)aProjectile->mProjectileType)
+			if (MatchesProjectileEvent(aIProjectileEvent[i], aProjectile))
 			{
 				float aScale = *(float*)(reg.esp + 0x10);
 				bool aMirror = *(bool*)(reg.esp + 0x20);
@@ -275,10 +147,13 @@ void ProjectileHook::InitHooks()
 		{
 		case 0x0046E75F:
 		{
+			aNewProjectileColorOverrider = ColorOverrider();
+			aColorOverriders.clear();
 			aProjectile = (Projectile*)reg.esi;
 			aGraphics = *(Sexy::Graphics**)(reg.ebp + 0xC);
 			aGraphics->PushState();
-			if (aProjectile->mProjectileType >= NUM_PROJECTILES)
+			if (aProjectile->mProjectileType >= NUM_PROJECTILES &&
+				(size_t)(aProjectile->mProjectileType - NUM_PROJECTILES) < aINewProjectile.size())
 			{
 				aINewProjectile[aProjectile->mProjectileType - NUM_PROJECTILES]->OverrideColor(aProjectile, gModManager->getIExtraClass(), aNewProjectileColorOverrider);
 				aGraphics->SetColorizeImages(true);
@@ -291,7 +166,7 @@ void ProjectileHook::InitHooks()
 			}
 			for (size_t i = 0; i < aIProjectileEvent.size(); i++)
 			{
-				if (aIProjectileEvent[i]->getProjectileType() == (int)aProjectile->mProjectileType)
+				if (MatchesProjectileEvent(aIProjectileEvent[i], aProjectile))
 				{
 					ColorOverrider aColorOverrider = ColorOverrider();
 					aIProjectileEvent[i]->OverrideColor(aProjectile, gModManager->getIExtraClass(), aColorOverrider);
@@ -315,7 +190,8 @@ void ProjectileHook::InitHooks()
 			Sexy::Rect& aSrcRect = *(Sexy::Rect*)(reg.esp + 0x24);
 			Sexy::Rect& aDestRect = *(Sexy::Rect*)(reg.esp + 0x34);
 			Sexy::Image* aImage = *(Sexy::Image**)(reg.esp + 0xC);
-			if (aProjectile->mProjectileType >= NUM_PROJECTILES)
+			if (aProjectile->mProjectileType >= NUM_PROJECTILES &&
+				(size_t)(aProjectile->mProjectileType - NUM_PROJECTILES) < aINewProjectile.size())
 			{
 				if (aNewProjectileColorOverrider.mEnableExtraAdditiveDraw)
 				{
@@ -337,8 +213,12 @@ void ProjectileHook::InitHooks()
 			}
 			for (size_t i = 0; i < aIProjectileEvent.size(); i++)
 			{
-				if (aIProjectileEvent[i]->getProjectileType() == (int)aProjectile->mProjectileType)
+				if (MatchesProjectileEvent(aIProjectileEvent[i], aProjectile))
 				{
+					if (aColorOverriders.empty())
+					{
+						break;
+					}
 					ColorOverrider aColorOverrider = aColorOverriders[0];
 					aColorOverriders.erase(aColorOverriders.begin());
 					if (aColorOverrider.mEnableExtraAdditiveDraw)
@@ -371,7 +251,8 @@ void ProjectileHook::InitHooks()
 			Sexy::Rect& aSrcRect = *(Sexy::Rect*)(reg.esp + 0x24);
 			Sexy::SexyTransform2D& aTransform = *(Sexy::SexyTransform2D*)(reg.esp + 0x44);
 			Sexy::Image* aImage = *(Sexy::Image**)(reg.esp + 0xC);
-			if (aProjectile->mProjectileType >= NUM_PROJECTILES)
+			if (aProjectile->mProjectileType >= NUM_PROJECTILES &&
+				(size_t)(aProjectile->mProjectileType - NUM_PROJECTILES) < aINewProjectile.size())
 			{
 				ColorOverrider aColorOverrider = ColorOverrider();
 				aINewProjectile[aProjectile->mProjectileType - NUM_PROJECTILES]->OverrideColor(aProjectile, gModManager->getIExtraClass(), aColorOverrider);
@@ -394,7 +275,7 @@ void ProjectileHook::InitHooks()
 			}
 			for (size_t i = 0; i < aIProjectileEvent.size(); i++)
 			{
-				if (aIProjectileEvent[i]->getProjectileType() == (int)aProjectile->mProjectileType)
+				if (MatchesProjectileEvent(aIProjectileEvent[i], aProjectile))
 				{
 					ColorOverrider aColorOverrider = ColorOverrider();
 					aIProjectileEvent[i]->OverrideColor(aProjectile, gModManager->getIExtraClass(), aColorOverrider);
@@ -428,14 +309,15 @@ void ProjectileHook::InitHooks()
 	HookBegin((LPVOID)0x0046E460, [](Register& reg) {
 		Projectile* aProjectile = (Projectile*)reg.eax;
 		std::vector<INewProjectile*>& aINewProjectile = gModManager->getINewProjectiles();
-		if (aProjectile->mProjectileType >= NUM_PROJECTILES)
+		if (aProjectile->mProjectileType >= NUM_PROJECTILES &&
+			(size_t)(aProjectile->mProjectileType - NUM_PROJECTILES) < aINewProjectile.size())
 		{
 			aINewProjectile[aProjectile->mProjectileType - NUM_PROJECTILES]->Update(aProjectile, gModManager->getIExtraClass());
 		}
 		std::vector<IProjectileEvent*>& aIProjectileEvent = gModManager->getIProjectileEvents();
 		for (size_t i = 0; i < aIProjectileEvent.size(); i++)
 		{
-			if (aIProjectileEvent[i]->getProjectileType() == (int)aProjectile->mProjectileType)
+			if (MatchesProjectileEvent(aIProjectileEvent[i], aProjectile))
 			{
 				aIProjectileEvent[i]->Update(aProjectile, gModManager->getIExtraClass());
 			}
@@ -444,14 +326,15 @@ void ProjectileHook::InitHooks()
 	HookBegin((LPVOID)0x0046DCC0, [](Register& reg) {
 		Projectile* aProjectile = (Projectile*)reg.esi;
 		std::vector<INewProjectile*>& aINewProjectile = gModManager->getINewProjectiles();
-		if (aProjectile->mProjectileType >= NUM_PROJECTILES)
+		if (aProjectile->mProjectileType >= NUM_PROJECTILES &&
+			(size_t)(aProjectile->mProjectileType - NUM_PROJECTILES) < aINewProjectile.size())
 		{
 			aINewProjectile[aProjectile->mProjectileType - NUM_PROJECTILES]->UpdateMotion(aProjectile, gModManager->getIExtraClass());
 		}
 		std::vector<IProjectileEvent*>& aIProjectileEvent = gModManager->getIProjectileEvents();
 		for (size_t i = 0; i < aIProjectileEvent.size(); i++)
 		{
-			if (aIProjectileEvent[i]->getProjectileType() == (int)aProjectile->mProjectileType)
+			if (MatchesProjectileEvent(aIProjectileEvent[i], aProjectile))
 			{
 				aIProjectileEvent[i]->UpdateMotion(aProjectile, gModManager->getIExtraClass());
 			}
@@ -460,7 +343,8 @@ void ProjectileHook::InitHooks()
 	HookBegin((LPVOID)0x0046E82A, [](Register& reg) {
 		Projectile* aProjectile = (Projectile*)reg.esi;
 		std::vector<INewProjectile*>& aINewProjectile = gModManager->getINewProjectiles();
-		if (aProjectile->mProjectileType >= NUM_PROJECTILES)
+		if (aProjectile->mProjectileType >= NUM_PROJECTILES &&
+			(size_t)(aProjectile->mProjectileType - NUM_PROJECTILES) < aINewProjectile.size())
 		{
 			Sexy::Graphics* aGraphics = *(Sexy::Graphics**)(reg.ebp + 0xC);
 			aINewProjectile[aProjectile->mProjectileType - NUM_PROJECTILES]->Draw(aProjectile, gModManager->getIExtraClass(), aGraphics);
@@ -468,31 +352,51 @@ void ProjectileHook::InitHooks()
 		std::vector<IProjectileEvent*>& aIProjectileEvent = gModManager->getIProjectileEvents();
 		for (size_t i = 0; i < aIProjectileEvent.size(); i++)
 		{
-			if (aIProjectileEvent[i]->getProjectileType() == (int)aProjectile->mProjectileType)
+			if (MatchesProjectileEvent(aIProjectileEvent[i], aProjectile))
 			{
 				Sexy::Graphics* aGraphics = *(Sexy::Graphics**)(reg.ebp + 0xC);
 				aIProjectileEvent[i]->Draw(aProjectile, gModManager->getIExtraClass(), aGraphics);
 			}
 		}
 		});
+	//保留 OnImpact 的原版伤害和特效。只在这次命中末尾跳过 Die，允许回调中嵌套命中。
+	static thread_local std::vector<int32_t> aKeepProjectile;
 	HookBegin((LPVOID)0x46E000, [](Register& reg) {
 		Projectile* aProjectile = (Projectile*)reg.ecx;
 		Zombie* aZombie = (Zombie*)reg.eax;
+		bool aBreak = true;
 		std::vector<INewProjectile*>& aINewProjectile = gModManager->getINewProjectiles();
-		if (aProjectile->mProjectileType >= NUM_PROJECTILES)
+		if (aProjectile->mProjectileType >= NUM_PROJECTILES &&
+			(size_t)(aProjectile->mProjectileType - NUM_PROJECTILES) < aINewProjectile.size())
 		{
-			aINewProjectile[aProjectile->mProjectileType - NUM_PROJECTILES]->OnImpact(aProjectile, gModManager->getIExtraClass(), aZombie);
+			aBreak &= aINewProjectile[aProjectile->mProjectileType - NUM_PROJECTILES]->OnImpact(aProjectile, gModManager->getIExtraClass(), aZombie);
 		}
 
 		std::vector<IProjectileEvent*>& aIProjectileEvent = gModManager->getIProjectileEvents();
 		for (size_t i = 0; i < aIProjectileEvent.size(); i++)
 		{
-			if (aIProjectileEvent[i]->getProjectileType() == (int)aProjectile->mProjectileType)
+			if (MatchesProjectileEvent(aIProjectileEvent[i], aProjectile))
 			{
-				aIProjectileEvent[i]->OnImpact(aProjectile, gModManager->getIExtraClass(), aZombie);
+				aBreak &= aIProjectileEvent[i]->OnImpact(aProjectile, gModManager->getIExtraClass(), aZombie);
 			}
 		}
+		if (!aBreak)
+		{
+			aKeepProjectile.push_back(reg.esp);
+		}
 		});
+	for (DWORD aAddress : { 0x46E20F, 0x46E2C5, 0x46E429, 0x46E45A })
+	{
+		HookBegin((LPVOID)aAddress, [](Register& reg) {
+			if (!aKeepProjectile.empty() && aKeepProjectile.back() == reg.esp)
+			{
+				aKeepProjectile.pop_back();
+				reg.eip = Asm_Ret(0);
+				return;
+			}
+			reg.eip = 0x46EB20;
+			}, OriginalCodeLocation_Without);
+	}
 	HookBegin((LPVOID)0x0046EA60, [](Register& reg) {
 		Projectile* aProjectile = (Projectile*)reg.esi;
 		float& aOffsetX = *(float*)(reg.esp + 0x10);
@@ -500,7 +404,8 @@ void ProjectileHook::InitHooks()
 		float& aScale = *(float*)(reg.esp + 0x14);
 		float& aStretch = *(float*)(reg.esp + 0x20);
 		std::vector<INewProjectile*>& aINewProjectile = gModManager->getINewProjectiles();
-		if (aProjectile->mProjectileType >= NUM_PROJECTILES)
+		if (aProjectile->mProjectileType >= NUM_PROJECTILES &&
+			(size_t)(aProjectile->mProjectileType - NUM_PROJECTILES) < aINewProjectile.size())
 		{
 			aINewProjectile[aProjectile->mProjectileType - NUM_PROJECTILES]->OverrideShadowOffsetAndScaleAndStretch(aProjectile, gModManager->getIExtraClass(), aOffsetX, aOffsetY, aScale, aStretch);
 		}
@@ -508,7 +413,7 @@ void ProjectileHook::InitHooks()
 		std::vector<IProjectileEvent*>& aIProjectileEvent = gModManager->getIProjectileEvents();
 		for (size_t i = 0; i < aIProjectileEvent.size(); i++)
 		{
-			if (aIProjectileEvent[i]->getProjectileType() == (int)aProjectile->mProjectileType)
+			if (MatchesProjectileEvent(aIProjectileEvent[i], aProjectile))
 			{
 				aIProjectileEvent[i]->OverrideShadowOffsetAndScaleAndStretch(aProjectile, gModManager->getIExtraClass(), aOffsetX, aOffsetY, aScale, aStretch);
 			}
@@ -518,41 +423,9 @@ void ProjectileHook::InitHooks()
 	HookBegin((LPVOID)0x00482459, [](Register& reg) {
 		SaveGameContext* theSaveGameContext = (SaveGameContext*)reg.edi;
 		DataArray<Projectile>* theProjectiles = (DataArray<Projectile>*)reg.ebp;
-		LawnApp* theApp = ReadPtr(LawnApp*, 0x6A9EC0);
-		//SyncNewProjectileStartType(theSaveGameContext, theApp);
-		//SyncProjectileExtraClassData(theSaveGameContext, theProjectiles);
-		SyncNewObjectStartType<Projectile>(theSaveGameContext, theApp,
-			[](ModInformation& theMod) {
-				return theMod.mNewProjectileStartType;
-			},
-			[&](Projectile*& theProjectile) {
-				return theApp->mBoard->IterateProjectiles(theProjectile);
-			},
-			[](Projectile* theProjectile) {
-				return theProjectile->mProjectileType;
-			},
-			NUM_PROJECTILES,
-			[](Projectile* theProjectile) {
-				theProjectile->Die();
-			},
-			[](Projectile* theProjectile, int theType) {
-				theProjectile->mProjectileType = (ProjectileType)theType;
-			});
+		SyncBoardObjectTypes(theSaveGameContext, nullptr, *theProjectiles, &Projectile::mProjectileType,
+			&ModInformation::mNewProjectileStartType, &ModInformation::mNewProjectileCount, NUM_PROJECTILES);
 		SyncObjectExtraClassData<Projectile>(theSaveGameContext, theProjectiles,
-			[](const char* theModId) {
-				return gModManager->getIExtraClass()->getModProjectileExtraClassSize(theModId);
-			},
-			[](int theObjectIndex, const char* theModId) {
-				return gModManager->getIExtraClass()->getProjectileExtraClassPointer(theObjectIndex, theModId);
-			},
-			[](const char* theModId)->std::vector<IProjectileSave*>& {
-				return gModManager->getProjectileSaves(theModId);
-			},
-			[](size_t theSize, const char* theModId) {
-				gModManager->getIExtraClass()->setModProjectileExtraClassSize(theSize, theModId);
-			},
-			[](int theProjectileIndex, const void* theData, size_t theSize, const char* theModId) {
-				gModManager->getIExtraClass()->setProjectileExtraClassData(theProjectileIndex, theData, theSize, theModId);
-			});
+			gModManager->getProjectileExtraClass(), gModManager->getProjectileSaves(), ObjectSaveFormat::Original);
 		});
 }

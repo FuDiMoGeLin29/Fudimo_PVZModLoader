@@ -110,21 +110,15 @@ public:
 	int					mTimesUsed;									//+0x4C
 
 public:
-	//SeedPacket();
-
-	//void				Update();
-	//void				Draw(Sexy::Graphics* g);
-	//void				MouseDown(int x, int y, int theClickCount);
-	//bool				MouseHitTest(int theX, int theY, HitResult* theHitResult);
-	//void				Deactivate();
-	//void				Activate();
-	//void				SetActivate(bool theActivate);
-	//void				PickNextSlotMachineSeed();
+	void				Update();
+	void				Draw(Sexy::Graphics* g);
+	void				MouseDown();
+	bool				MouseHitTest(int theX, int theY, HitResult* theHitResult);
+	void				PickNextSlotMachineSeed();
 	void				WasPlanted();
-	//void				SlotMachineStart();
-	//void				FlashIfReady();
-	//bool				CanPickUp();
-	//void				SetPacketType(SeedType theSeedType, SeedType theImitaterType = SeedType::SEED_NONE);
+	void				FlashIfReady();
+	bool				CanPickUp();
+	void				SetPacketType(SeedType theSeedType, SeedType theImitaterType = SEED_NONE);
 };
 
 class SeedBank : public GameObject
@@ -136,19 +130,17 @@ public:
 	int					mConveyorBeltCounter;			//+0x34C
 
 public:
-	//SeedBank();
+	SeedBank();
 
-	//void				Draw(Sexy::Graphics* g);
-	//bool				MouseHitTest(int x, int y, HitResult* theHitResult);
-	//inline void			Move(int x, int y) { mX = x; mY = y; }
-	//bool				ContainsPoint(int theX, int theY);
-	//void				AddSeed(SeedType theSeedType, bool thePlaceOnLeft = false);
-	//void				RemoveSeed(int theIndex);
-	//int					GetNumSeedsOnConveyorBelt();
-	//int					CountOfTypeOnConveyorBelt(SeedType theSeedType);
-	//void				UpdateConveyorBelt();
-	//void				UpdateWidth();
-	//void				RefreshAllPackets();
+	void				Draw(Sexy::Graphics* g);
+	bool				MouseHitTest(int x, int y, HitResult* theHitResult);
+	bool				ContainsPoint(int theX, int theY);
+	void				AddSeed(SeedType theSeedType);
+	void				RemoveSeed(int theIndex);
+	int					GetNumSeedsOnConveyorBelt();
+	void				UpdateConveyorBelt();
+	void				UpdateWidth();
+	void				RefreshAllPackets();
 };
 
 //void					SeedPacketDrawSeed(Sexy::Graphics* g, float x, float y, SeedType theSeedType, SeedType theImitaterType, float theOffsetX, float theOffsetY, float theScale);

@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include "Internal/ModInterface.h"
 #include <stdint.h>
 #include "IExtraClass.h"

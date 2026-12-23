@@ -1,4 +1,5 @@
 #include "NewPlantManager.h"
+#include "BoardTypeSave.h"
 #include "ModManager.h"
 #include "../PatchFunction.h"
 #include "../HookAsm/HookAsm.h"
@@ -12,7 +13,7 @@ std::vector<Sexy::MemoryImage*> NewPlantManager::gNewPlantImages;
 void NewPlantManager::InitNewPlant()
 {
 	std::vector<INewPlant*>& aINewPlants = gModManager->getINewPlants();
-	gNewPlantDefinition = new PlantDefinition[aINewPlants.size() + SEED_ZOMBIE_IMP + 1];
+	gNewPlantDefinition = new PlantDefinition[aINewPlants.size() + SEED_ZOMBIE_IMP + 1]();
 	gNewPlantImages.resize(aINewPlants.size());
 	memcpy(gNewPlantDefinition, gPlantDefs, sizeof(PlantDefinition) * NUM_SEED_TYPES);
 	WriteMemoryType(0x4024C0, (uintptr_t)gNewPlantDefinition);
@@ -45,10 +46,23 @@ void NewPlantManager::InitNewPlant()
 
 	WriteMemoryType(0x467C82, (uintptr_t)&gNewPlantDefinition[0].mPlantName);
 
+	gPlantDefs = gNewPlantDefinition;
 	for (size_t i = 0; i < aINewPlants.size(); i++)
 	{
 		gNewPlantDefinition[SEED_ZOMBIE_IMP + 1 + i] = aINewPlants[i]->GetPlantDef();
+		gNewPlantDefinition[SEED_ZOMBIE_IMP + 1 + i].mSeedType = (SeedType)((SEED_ZOMBIE_IMP + 1) + i);
 	}
+
+	//PlayerInfo::SyncDetails 的两条写出路径分别调用 memcpy 和 fwrite。
+	HookBegin((LPVOID)0x4693AC, [](Register& reg) {
+		auto& aSource = *(const PottedPlant**)(reg.esp + 4);
+		aSource = BoardTypeSave::PreparePottedPlant(aSource);
+		});
+	HookBegin((LPVOID)0x4693C5, [](Register& reg) {
+		auto& aSource = *(const PottedPlant**)reg.esp;
+		aSource = BoardTypeSave::PreparePottedPlant(aSource);
+		});
+	HookBegin((LPVOID)0x469349, [](Register& reg) {
+		BoardTypeSave::RestorePottedPlant((PottedPlant*)reg.ebp);
+		}, OriginalCodeLocation_Front);
 }
-
-

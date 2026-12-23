@@ -10,21 +10,106 @@
 #include "NewPlantManager.h"
 #include "ExtraClassSyncFuncs.h"
 
+static bool MatchesPlantEvent(IPlantEvent* theEvent, Plant* thePlant)
+{
+	int aType = theEvent->getPlantType();
+	return aType == -1 || aType == thePlant->mSeedType;
+}
+
+//只分发版本 2 新增的回调，旧版 Mod 的虚表较短。
+template<class Callback>
+static void ForEachPlantEvent(Plant* thePlant, Callback theCallback)
+{
+	auto* aNewPlant = gModManager->getNewPlant(thePlant->mSeedType - SEED_ZOMBIE_IMP - 1);
+	if (aNewPlant && aNewPlant->GetVTableVersion() >= 2)
+	{
+		theCallback(aNewPlant);
+	}
+	for (IPlantEvent* aEvent : gModManager->getIPlantEvents())
+	{
+		if (aEvent->GetVTableVersion() >= 2 && MatchesPlantEvent(aEvent, thePlant))
+		{
+			theCallback(aEvent);
+		}
+	}
+}
+
 void PlantHook::InitHooks()
 {
+	HookBegin((LPVOID)0x463E40, [](Register& reg) {
+		Plant* aPlant = (Plant*)reg.eax;
+		ForEachPlantEvent(aPlant, [&](auto* theEvent) {
+			theEvent->Update(aPlant, gModManager->getIExtraClass());
+			});
+		});
+	HookBegin((LPVOID)0x465A90, [](Register& reg) {
+		int* aStack = (int*)reg.esp;
+		Plant* aPlant = (Plant*)aStack[1];
+		Sexy::Graphics* g = (Sexy::Graphics*)aStack[2];
+		if (!g || (aPlant->mSeedType <= SEED_ZOMBIE_IMP && gModManager->getIPlantEvents().empty())) return;
+		g->PushState();
+		ForEachPlantEvent(aPlant, [&](auto* theEvent) {
+			theEvent->Draw(aPlant, gModManager->getIExtraClass(), g);
+			});
+		g->PopState();
+		});
+	HookBegin((LPVOID)0x4679B0, [](Register& reg) {
+		int* aStack = (int*)reg.esp;
+		Plant* aPlant = (Plant*)aStack[1];
+		if (aPlant->mDead) return;
+		ForEachPlantEvent(aPlant, [&](auto* theEvent) {
+			theEvent->Die(aPlant, gModManager->getIExtraClass());
+			});
+		});
+	HookBegin((LPVOID)0x462B80, [](Register& reg) {
+		int* aStack = (int*)reg.esp;
+		Plant* aPlant = (Plant*)aStack[1];
+		ForEachPlantEvent(aPlant, [&](auto* theEvent) {
+			theEvent->Squish(aPlant, gModManager->getIExtraClass());
+			});
+		});
+	HookBegin((LPVOID)0x4666A0, [](Register& reg) {
+		int* aStack = (int*)reg.esp;
+		Plant* aPlant = (Plant*)aStack[1];
+		bool aHandled = false;
+		ForEachPlantEvent(aPlant, [&](auto* theEvent) {
+			aHandled |= theEvent->DoSpecial(aPlant, gModManager->getIExtraClass());
+			});
+		if (aHandled) reg.eip = Asm_Ret(4);
+		});
+	HookBegin((LPVOID)0x45E860, [](Register& reg) {
+		int* aStack = (int*)reg.esp;
+		Plant* aPlant = (Plant*)reg.eax;
+		ForEachPlantEvent(aPlant, [&](auto* theEvent) {
+			theEvent->SetSleeping(aPlant, gModManager->getIExtraClass(), (bool)(aStack[1] & 255));
+			});
+		});
+	HookBegin((LPVOID)0x45F9A0, [](Register& reg) {
+		Plant* aPlant = (Plant*)reg.edi;
+		ForEachPlantEvent(aPlant, [&](auto* theEvent) {
+			theEvent->UpdateProductionPlant(aPlant, gModManager->getIExtraClass());
+			});
+		});
+	HookBegin((LPVOID)0x464820, [](Register& reg) {
+		Plant* aPlant = (Plant*)reg.eax;
+		ForEachPlantEvent(aPlant, [&](auto* theEvent) {
+			theEvent->UpdateShooting(aPlant, gModManager->getIExtraClass());
+			});
+		});
 	HookBegin((LPVOID)0x45EB10, [](Register& reg) {
 		Plant* aPlant = (Plant*)reg.eax;
 		PlantWeapon aPlantWeapon = *(PlantWeapon*)(reg.esp + 0x4);
 		auto& aINewPlants = gModManager->getINewPlants();
 		int theFlags = 0;
-		if (aPlant->mSeedType >= (SEED_ZOMBIE_IMP + 1))
+		if (aPlant->mSeedType >= (SEED_ZOMBIE_IMP + 1) &&
+			(size_t)(aPlant->mSeedType - (SEED_ZOMBIE_IMP + 1)) < aINewPlants.size())
 		{
 			aINewPlants[aPlant->mSeedType - (SEED_ZOMBIE_IMP + 1)]->GetDamageRangeFlags(aPlant, gModManager->getIExtraClass(), aPlantWeapon, theFlags);
 		}
 		auto& aIPlantEvents = gModManager->getIPlantEvents();
 		for (size_t i = 0; i < aIPlantEvents.size(); i++)
 		{
-			if (aIPlantEvents[i]->getPlantType() == (int)aPlant->mSeedType)
+			if (MatchesPlantEvent(aIPlantEvents[i], aPlant))
 			{
 				aIPlantEvents[i]->GetDamageRangeFlags(aPlant, gModManager->getIExtraClass(), aPlantWeapon, theFlags);
 			}
@@ -38,15 +123,20 @@ void PlantHook::InitHooks()
 		});
 	HookBegin((LPVOID)0x0045E75F, [](Register& reg) {
 		Plant* aPlant = (Plant*)reg.ebx;
+		if (aPlant->mBoard != nullptr)
+		{
+			gModManager->getPlantExtraClass().Clear(ExtraClassManager::GetObjectIndex(aPlant->mBoard->mPlants, aPlant));
+		}
 		auto& aINewPlants = gModManager->getINewPlants();
-		if (aPlant->mSeedType >= (SEED_ZOMBIE_IMP + 1))
+		if (aPlant->mSeedType >= (SEED_ZOMBIE_IMP + 1) &&
+			(size_t)(aPlant->mSeedType - (SEED_ZOMBIE_IMP + 1)) < aINewPlants.size())
 		{
 			aINewPlants[aPlant->mSeedType - (SEED_ZOMBIE_IMP + 1)]->Initialize(aPlant, gModManager->getIExtraClass());
 		}
 		auto& aIPlantEvents = gModManager->getIPlantEvents();
 		for (size_t i = 0; i < aIPlantEvents.size(); i++)
 		{
-			if (aIPlantEvents[i]->getPlantType() == (int)aPlant->mSeedType)
+			if (MatchesPlantEvent(aIPlantEvents[i], aPlant))
 			{
 				aIPlantEvents[i]->Initialize(aPlant, gModManager->getIExtraClass());
 			}
@@ -55,14 +145,15 @@ void PlantHook::InitHooks()
 	HookBegin((LPVOID)0x0046317C, [](Register& reg) {
 		Plant* aPlant = (Plant*)reg.edi;
 		auto& aINewPlants = gModManager->getINewPlants();
-		if (aPlant->mSeedType >= (SEED_ZOMBIE_IMP + 1))
+		if (aPlant->mSeedType >= (SEED_ZOMBIE_IMP + 1) &&
+			(size_t)(aPlant->mSeedType - (SEED_ZOMBIE_IMP + 1)) < aINewPlants.size())
 		{
 			aINewPlants[aPlant->mSeedType - (SEED_ZOMBIE_IMP + 1)]->UpdateAbilities(aPlant, gModManager->getIExtraClass());
 		}
 		auto& aIPlantEvents = gModManager->getIPlantEvents();
 		for (size_t i = 0; i < aIPlantEvents.size(); i++)
 		{
-			if (aIPlantEvents[i]->getPlantType() == (int)aPlant->mSeedType)
+			if (MatchesPlantEvent(aIPlantEvents[i], aPlant))
 			{
 				aIPlantEvents[i]->UpdateAbilities(aPlant, gModManager->getIExtraClass());
 			}
@@ -74,7 +165,8 @@ void PlantHook::InitHooks()
 		Zombie* aTargetZombie = *(Zombie**)(reg.esp + 0x34);
 		int aRow = *(int*)(reg.esp + 0x38);
 		auto& aINewPlants = gModManager->getINewPlants();
-		if (aPlant->mSeedType >= (SEED_ZOMBIE_IMP + 1))
+		if (aPlant->mSeedType >= (SEED_ZOMBIE_IMP + 1) &&
+			(size_t)(aPlant->mSeedType - (SEED_ZOMBIE_IMP + 1)) < aINewPlants.size())
 		{
 			if (aINewPlants[aPlant->mSeedType - (SEED_ZOMBIE_IMP + 1)]->OnFire(aPlant, gModManager->getIExtraClass(), aTargetZombie, aRow, aPlantWeapon))
 			{
@@ -85,7 +177,7 @@ void PlantHook::InitHooks()
 		auto& aIPlantEvents = gModManager->getIPlantEvents();
 		for (size_t i = 0; i < aIPlantEvents.size(); i++)
 		{
-			if (aIPlantEvents[i]->getPlantType() == (int)aPlant->mSeedType)
+			if (MatchesPlantEvent(aIPlantEvents[i], aPlant))
 			{
 				if (aIPlantEvents[i]->OnFire(aPlant, gModManager->getIExtraClass(), aTargetZombie, aRow, aPlantWeapon))
 				{
@@ -95,20 +187,29 @@ void PlantHook::InitHooks()
 			}
 		}
 		});
-	HookBegin((LPVOID)0x00466F1B, [](Register& reg) {
+	//原版选完子弹（包括玉米投手的黄油）之后再分发事件。
+	HookBegin((LPVOID)0x466F2D, [](Register& reg) {
 		Plant* aPlant = (Plant*)reg.ebp;
 		ProjectileType& aProjectileType = *(ProjectileType*)(reg.esp + 0x10);
-		auto& aINewPlants = gModManager->getINewPlants();
-		if (aPlant->mSeedType >= (SEED_ZOMBIE_IMP + 1))
+		int aCount = NUM_PROJECTILES + (int)gModManager->getINewProjectiles().size();
+		if (aPlant->mSeedType > SEED_ZOMBIE_IMP)
 		{
-			aProjectileType = aINewPlants[aPlant->mSeedType - (SEED_ZOMBIE_IMP + 1)]->GetFireProjectileType(aPlant, gModManager->getIExtraClass());
-		}
-		auto& aIPlantEvents = gModManager->getIPlantEvents();
-		for (size_t i = 0; i < aIPlantEvents.size(); i++)
-		{
-			if (aIPlantEvents[i]->getPlantType() == (int)aPlant->mSeedType)
+			auto aNewPlant = gModManager->getNewPlant(aPlant->mSeedType - SEED_ZOMBIE_IMP - 1);
+			if (aNewPlant != nullptr)
 			{
-				aProjectileType = aIPlantEvents[i]->GetFireProjectileType(aPlant, gModManager->getIExtraClass());
+				ProjectileType aType = aNewPlant->GetFireProjectileType(aPlant, gModManager->getIExtraClass());
+				aProjectileType = aType >= 0 && aType < aCount ? aType : PROJECTILE_PEA;
+			}
+		}
+		for (auto aEvent : gModManager->getIPlantEvents())
+		{
+			if (MatchesPlantEvent(aEvent, aPlant))
+			{
+				ProjectileType aType = aEvent->GetFireProjectileType(aPlant, gModManager->getIExtraClass());
+				if (aType >= 0 && aType < aCount)
+				{
+					aProjectileType = aType;
+				}
 			}
 		}
 		});
@@ -123,14 +224,15 @@ void PlantHook::InitHooks()
         aColorOverride.mExtraOverlayColor = aReanim->mExtraOverlayColor;
         aColorOverride.mFilterEffect = aReanim->mFilterEffect;
 		auto& aINewPlants = gModManager->getINewPlants();
-		if (aPlant->mSeedType >= (SEED_ZOMBIE_IMP + 1))
+		if (aPlant->mSeedType >= (SEED_ZOMBIE_IMP + 1) &&
+			(size_t)(aPlant->mSeedType - (SEED_ZOMBIE_IMP + 1)) < aINewPlants.size())
 		{
 			aINewPlants[aPlant->mSeedType - (SEED_ZOMBIE_IMP + 1)]->OverrideColor(aPlant, gModManager->getIExtraClass(), aColorOverride);
 		}
 		auto& aIPlantEvents = gModManager->getIPlantEvents();
 		for (size_t i = 0; i < aIPlantEvents.size(); i++)
 		{
-			if (aIPlantEvents[i]->getPlantType() == (int)aPlant->mSeedType)
+			if (MatchesPlantEvent(aIPlantEvents[i], aPlant))
 			{
 				aIPlantEvents[i]->OverrideColor(aPlant, gModManager->getIExtraClass(), aColorOverride);
 			}
@@ -149,14 +251,15 @@ void PlantHook::InitHooks()
 		Reanimation* aReanim = (Reanimation*)reg.ebp;
 		Sexy::SexyTransform2D& aMatrix = aReanim->mOverlayMatrix;
 		auto& aINewPlants = gModManager->getINewPlants();
-		if (aPlant->mSeedType >= (SEED_ZOMBIE_IMP + 1))
+		if (aPlant->mSeedType >= (SEED_ZOMBIE_IMP + 1) &&
+			(size_t)(aPlant->mSeedType - (SEED_ZOMBIE_IMP + 1)) < aINewPlants.size())
 		{
 			aINewPlants[aPlant->mSeedType - (SEED_ZOMBIE_IMP + 1)]->OverrideReanimMatrix(aPlant, gModManager->getIExtraClass(), aMatrix);
 		}
 		auto& aIPlantEvents = gModManager->getIPlantEvents();
 		for (size_t i = 0; i < aIPlantEvents.size(); i++)
 		{
-			if (aIPlantEvents[i]->getPlantType() == (int)aPlant->mSeedType)
+			if (MatchesPlantEvent(aIPlantEvents[i], aPlant))
 			{
 				aIPlantEvents[i]->OverrideReanimMatrix(aPlant, gModManager->getIExtraClass(), aMatrix);
 			}
@@ -166,14 +269,15 @@ void PlantHook::InitHooks()
 		Plant* aPlant = (Plant*)reg.ebx;
 		Sexy::SexyVector2& aVector = *(Sexy::SexyVector2*)(reg.esp + 0xC);
 		auto& aINewPlants = gModManager->getINewPlants();
-		if (aPlant->mSeedType >= (SEED_ZOMBIE_IMP + 1))
+		if (aPlant->mSeedType >= (SEED_ZOMBIE_IMP + 1) &&
+			(size_t)(aPlant->mSeedType - (SEED_ZOMBIE_IMP + 1)) < aINewPlants.size())
 		{
 			aINewPlants[aPlant->mSeedType - (SEED_ZOMBIE_IMP + 1)]->OverrideShadowScale(aPlant, gModManager->getIExtraClass(), aVector);
 		}
 		auto& aIPlantEvents = gModManager->getIPlantEvents();
 		for (size_t i = 0; i < aIPlantEvents.size(); i++)
 		{
-			if (aIPlantEvents[i]->getPlantType() == (int)aPlant->mSeedType)
+			if (MatchesPlantEvent(aIPlantEvents[i], aPlant))
 			{
 				aIPlantEvents[i]->OverrideShadowScale(aPlant, gModManager->getIExtraClass(), aVector);
 			}
@@ -184,14 +288,15 @@ void PlantHook::InitHooks()
 		PlantWeapon aPlantWeapon = *(PlantWeapon*)(reg.esp + 0xC);
 		auto& aINewPlants = gModManager->getINewPlants();
 		Sexy::Rect aRect = Sexy::Rect();
-		if (aPlant->mSeedType >= (SEED_ZOMBIE_IMP + 1))
+		if (aPlant->mSeedType >= (SEED_ZOMBIE_IMP + 1) &&
+			(size_t)(aPlant->mSeedType - (SEED_ZOMBIE_IMP + 1)) < aINewPlants.size())
 		{
 			aINewPlants[aPlant->mSeedType - (SEED_ZOMBIE_IMP + 1)]->GetPlantAttackRect(aPlant, gModManager->getIExtraClass(), aPlantWeapon, aRect);
 		}
 		auto& aIPlantEvents = gModManager->getIPlantEvents();
 		for (size_t i = 0; i < aIPlantEvents.size(); i++)
 		{
-			if (aIPlantEvents[i]->getPlantType() == (int)aPlant->mSeedType)
+			if (MatchesPlantEvent(aIPlantEvents[i], aPlant))
 			{
 				aIPlantEvents[i]->GetPlantAttackRect(aPlant, gModManager->getIExtraClass(), aPlantWeapon, aRect);
 			}
@@ -206,39 +311,9 @@ void PlantHook::InitHooks()
 	HookBegin((LPVOID)0x00482369, [](Register& reg) {
 		SaveGameContext* theSaveGameContext = (SaveGameContext*)reg.edi;
 		DataArray<Plant>* thePlants = (DataArray<Plant>*)reg.ebp;
-		LawnApp* theApp = ReadPtr(LawnApp*, 0x6A9EC0);
-		SyncNewObjectStartType<Plant>(theSaveGameContext, theApp,
-			[](ModInformation& theMod) {
-				return theMod.mNewPlantStartType;
-			},
-			[&](Plant*& thePlant) {
-				return theApp->mBoard->IteratePlants(thePlant);
-			},
-			[](Plant* thePlant) {
-				return thePlant->mSeedType;
-			},
-			SEED_ZOMBIE_IMP + 1,
-			[](Plant* thePlant) {
-				thePlant->Die();
-			},
-			[](Plant* thePlant, int theType) {
-				thePlant->mSeedType = (SeedType)theType;
-			});
+		SyncBoardObjectTypes(theSaveGameContext, nullptr, *thePlants, &Plant::mSeedType,
+			&ModInformation::mNewPlantStartType, &ModInformation::mNewPlantCount, (SEED_ZOMBIE_IMP + 1));
 		SyncObjectExtraClassData<Plant>(theSaveGameContext, thePlants,
-			[](const char* theModId) {
-				return gModManager->getIExtraClass()->getModPlantExtraClassSize(theModId);
-			},
-			[](int theObjectIndex, const char* theModId) {
-				return gModManager->getIExtraClass()->getPlantExtraClassPointer(theObjectIndex, theModId);
-			},
-			[](const char* theModId)->std::vector<IPlantSave*>& {
-				return gModManager->getPlantSaves(theModId);
-			},
-			[](size_t theSize, const char* theModId) {
-				gModManager->getIExtraClass()->setModPlantExtraClassSize(theSize, theModId);
-			},
-			[](int thePlantIndex, const void* theData, size_t theSize, const char* theModId) {
-				gModManager->getIExtraClass()->setPlantExtraClassData(thePlantIndex, theData, theSize, theModId);
-			});
+			gModManager->getPlantExtraClass(), gModManager->getPlantSaves(), ObjectSaveFormat::Original);
 		});
 }

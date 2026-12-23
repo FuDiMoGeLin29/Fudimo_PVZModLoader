@@ -1,62 +1,153 @@
 #include "ExtraClassManager.h"
+#include "ModManager.h"
+#include "NewZombieManager.h"
 #include "../HookAsm/HookAsm.h"
 #include "../PVZ/PVZ.h"
-#include "ModManager.h"
-#include "../PtrAPI.h"
-#include <tchar.h>
 
-ExtraClassManager* gExtraClassManager = nullptr;
+void ExtraClassManager::RegisterExtraClass(const std::string& theModId, size_t theSize)
+{
+	size_t aSize = getSize(theModId.c_str());
+	if (theSize > 0 && theSize <= SIZE_MAX - aSize)
+	{
+		setSize(theModId.c_str(), aSize + theSize);
+	}
+}
+
+void ExtraClassManager::Alloc(unsigned int theMaxSize)
+{
+	Free();
+	if (mExtraClassAllSize != 0 && theMaxSize <= mData.max_size() / mExtraClassAllSize)
+	{
+		mData.resize(mExtraClassAllSize * theMaxSize);
+	}
+}
+
+void ExtraClassManager::Free()
+{
+	std::vector<uint8_t>().swap(mData);
+}
+
+void ExtraClassManager::Clear(int theIndex)
+{
+	if (mExtraClassAllSize != 0 && (size_t)theIndex < mData.size() / mExtraClassAllSize)
+	{
+		memset(mData.data() + theIndex * mExtraClassAllSize, 0, mExtraClassAllSize);
+	}
+}
+
+size_t ExtraClassManager::getSize(const char* theModId) const
+{
+	if (theModId == nullptr)
+	{
+		return 0;
+	}
+	auto aMod = mModExtraClasses.find(theModId);
+	return aMod != mModExtraClasses.end() ? aMod->second.mSize : 0;
+}
+
+void* ExtraClassManager::getPointer(int theIndex, const char* theModId)
+{
+	if (theModId == nullptr || theIndex < 0 || mExtraClassAllSize == 0 ||
+		(size_t)theIndex >= mData.size() / mExtraClassAllSize)
+	{
+		return nullptr;
+	}
+	auto aMod = mModExtraClasses.find(theModId);
+	if (aMod == mModExtraClasses.end())
+	{
+		return nullptr;
+	}
+	return mData.data() + theIndex * mExtraClassAllSize + aMod->second.mOffset;
+}
+
+void ExtraClassManager::setData(int theIndex, const void* theData, size_t theSize, const char* theModId)
+{
+	if (theData == nullptr || theSize == 0 || theSize > getSize(theModId))
+	{
+		return;
+	}
+	void* aData = getPointer(theIndex, theModId);
+	if (aData != nullptr)
+	{
+		memcpy(aData, theData, theSize);
+	}
+}
+
+void ExtraClassManager::setSize(const char* theModId, size_t theSize)
+{
+	if (theModId == nullptr || !mData.empty())
+	{
+		return;
+	}
+
+	//Mod 按初始化顺序分配空间，只有最后一段可以调整大小。
+	auto aMod = mModExtraClasses.find(theModId);
+	size_t anOffset = mExtraClassAllSize;
+	if (aMod != mModExtraClasses.end())
+	{
+		anOffset = aMod->second.mOffset;
+		if (anOffset + aMod->second.mSize != mExtraClassAllSize)
+		{
+			return;
+		}
+	}
+	if (theSize > SIZE_MAX - anOffset)
+	{
+		return;
+	}
+	if (theSize == 0)
+	{
+		mModExtraClasses.erase(theModId);
+	}
+	else
+	{
+		mModExtraClasses[theModId] = { anOffset, theSize };
+	}
+	mExtraClassAllSize = anOffset + theSize;
+}
 
 void ExtraClassManager::Init()
 {
-	gExtraClassManager = new ExtraClassManager();
-	HookBegin((LPVOID)0x00407D40, [](Register& reg) {
-		Board* board = (Board*)reg.ebp;
-		gExtraClassManager->mProjectileExtraClassData = new uint8_t[gModManager->getProjectileExtraClassAllSize() * board->mProjectiles.mMaxSize];
+	HookBegin((LPVOID)0x00407CD2, [](Register& reg) {
+		Board* aBoard = (Board*)reg.ebp;
+		gModManager->getZombieExtraClass().Alloc(aBoard->mZombies.mMaxSize);
 		});
-	HookBegin((LPVOID)0x004087FA, [](Register& reg) {
-		Board* board = (Board*)reg.ebp;
-		if (gExtraClassManager->mProjectileExtraClassData)
-		{
-			delete[] gExtraClassManager->mProjectileExtraClassData;
-		}
+	HookBegin((LPVOID)0x00407D40, [](Register& reg) {
+		Board* aBoard = (Board*)reg.ebp;
+		gModManager->getProjectileExtraClass().Alloc(aBoard->mProjectiles.mMaxSize);
 		});
 	HookBegin((LPVOID)0x0044545E, [](Register& reg) {
-		ReanimationHolder* theReanimationHolder = (ReanimationHolder*)reg.esi;
-		gExtraClassManager->mReanimationExtraClassData = new uint8_t[gModManager->getReanimationExtraClassAllSize() * theReanimationHolder->mReanimations.mMaxSize];
-		});
-	HookBegin((LPVOID)0x00473573, [](Register& reg) {
-		ReanimationHolder* theReanimationHolder = (ReanimationHolder*)reg.ebx;
-		if (gExtraClassManager->mReanimationExtraClassData)
-		{
-            delete[] gExtraClassManager->mReanimationExtraClassData;
-		}
+		ReanimationHolder* aReanimationHolder = (ReanimationHolder*)reg.esi;
+		gModManager->getReanimationExtraClass().Alloc(aReanimationHolder->mReanimations.mMaxSize);
 		});
 	HookBegin((LPVOID)0x00407D13, [](Register& reg) {
-		Board* board = (Board*)reg.ebp;
-        gExtraClassManager->mPlantExtraClassData = new uint8_t[gModManager->getPlantExtraClassAllSize() * board->mPlants.mMaxSize];
+		Board* aBoard = (Board*)reg.ebp;
+		gModManager->getPlantExtraClass().Alloc(aBoard->mPlants.mMaxSize);
+		});
+	HookBegin((LPVOID)0x00407DB3, [](Register& reg) {
+		Board* aBoard = (Board*)reg.ebp;
+		gModManager->getGridItemExtraClass().Alloc(aBoard->mGridItems.mMaxSize);
+		});
+	HookBegin((LPVOID)0x00407D8A, [](Register& reg) {
+		Board* aBoard = (Board*)reg.ebp;
+		gModManager->getLawnMowerExtraClass().Alloc(aBoard->mLawnMowers.mMaxSize);
+		});
+	HookBegin((LPVOID)0x00407D59, [](Register& reg) {
+		Board* aBoard = (Board*)reg.ebp;
+		gModManager->getCoinExtraClass().Alloc(aBoard->mCoins.mMaxSize);
+		});
+	HookBegin((LPVOID)0x004087FA, [](Register& reg) {
+		NewZombieManager::FreeExtraZombieAllowed((Board*)reg.ebp);
+		gModManager->getZombieExtraClass().Free();
+		gModManager->getProjectileExtraClass().Free();
+		gModManager->getGridItemExtraClass().Free();
+		gModManager->getLawnMowerExtraClass().Free();
+		gModManager->getCoinExtraClass().Free();
+		});
+	HookBegin((LPVOID)0x00473573, [](Register& reg) {
+		gModManager->getReanimationExtraClass().Free();
 		});
 	HookBegin((LPVOID)0x0040879C, [](Register& reg) {
-		Board* board = (Board*)reg.ebp;
-		if (gExtraClassManager->mPlantExtraClassData)
-		{
-			delete[] gExtraClassManager->mPlantExtraClassData;
-		}
+		gModManager->getPlantExtraClass().Free();
 		});
 }
-
-uint8_t* ExtraClassManager::getProjectileExtraClassData()
-{
-	return mProjectileExtraClassData;
-}
-
-uint8_t* ExtraClassManager::getReanimationExtraClassData()
-{
-	return mReanimationExtraClassData;
-}
-
-uint8_t* ExtraClassManager::getPlantExtraClassData()
-{
-	return mPlantExtraClassData;
-}
-

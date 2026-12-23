@@ -10,19 +10,26 @@ namespace Sexy
 	class Font
 	{
 	public:
-		virtual ~Font() = 0;
+		int mAscent;
+		int mAscentPadding;
+		int mHeight;
+		int mLineSpacingOffset;
 
-		virtual int				GetAscent() = 0;
-		virtual int				GetAscentPadding() = 0;
-		virtual int				GetDescent() = 0;
-		virtual int				GetHeight() = 0;
-		virtual int				GetLineSpacingOffset() = 0;
-		virtual int				GetLineSpacing() = 0;
-		virtual int				StringWidth(const SexyString& theString) = 0;
-		virtual int				CharWidth(SexyChar theChar) = 0;
-		virtual int				CharWidthKern(SexyChar theChar, SexyChar thePrevChar) = 0;
+		Font();
+		Font(const Font& theFont) = default;
+		virtual ~Font();
 
-		virtual void			DrawString(Graphics* g, int theX, int theY, const SexyString& theString, const Color& theColor, const Rect& theClipRect) = 0;
+		virtual int				GetAscent();
+		virtual int				GetAscentPadding();
+		virtual int				GetDescent();
+		virtual int				GetHeight();
+		virtual int				GetLineSpacingOffset();
+		virtual int				GetLineSpacing();
+		virtual int				StringWidth(const SexyString& theString);
+		virtual int				CharWidth(SexyChar theChar);
+		virtual int				CharWidthKern(SexyChar theChar, SexyChar thePrevChar);
+
+		virtual void			DrawString(Graphics* g, int theX, int theY, const SexyString& theString, const Color& theColor, const Rect& theClipRect);
 
 		virtual Font*			Duplicate() = 0;
 	};

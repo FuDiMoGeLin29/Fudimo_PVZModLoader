@@ -1,0 +1,60 @@
+# PVZ 1.0.0.1051 接口验证
+
+在 Win32 的 VS 开发人员命令提示符中进入加载器工程目录。测试代码独立编译，无须装入游戏。
+
+~~~bat
+cl /nologo /EHsc /MT /Gy /std:c++20 /DWIN32 /D_WINDOWS /D_UNICODE /DUNICODE /DASMJIT_STATIC /DZYDIS_STATIC_BUILD /DASMTK_STATIC /I. /IHookAsm Tests\MiniGameTests.cpp /Fo"%TEMP%\MiniGameTests.obj" /Fe"%TEMP%\MiniGameTests.exe" /link /OPT:REF user32.lib
+"%TEMP%\MiniGameTests.exe"
+cl /nologo /c /EHsc /MT /Od /std:c++20 /I. /FAs /Fa"%TEMP%\VirtualLayout.asm" /Fo"%TEMP%\VirtualLayout.obj" Tests\VirtualLayout.cpp
+~~~
+
+MiniGameTests 直接使用加载器的关卡注册和回调逻辑。测试用内存模拟 Board、LawnApp、Challenge 和 SeedBank，使用假的游戏入口检查倒计时、卡组、波次和关卡切换。没有创建实际窗口或写入玩家档案。
+
+存读档测试以 1051 的 SyncInt 和 SyncBytes 格式模拟缓冲区，检查以下行为。
+
+- 第 2579 次更新保存，变更注册编号和显示名后恢复同一关卡、计时和传送带下标。验证 ReadingData 先于 OnLoaded，且不重复执行 StartLevel。
+- 固定卡组、背景和自定义类型在注册顺序变化后使用新编号。未注册玩法存档接口的关卡也能恢复。原版场地不写 MG01。
+- 版本或标识不符、缓冲区截断时拒绝读取。超限保存失败时仍释放回调返回的数据。
+- 交换两个 Mod 的加载顺序，并交换同一个 Mod 的两种动画。分别检查场上动画类型和定义索引，校验缺失标识、轨道数变化以及无 RAN2 的旧档。
+
+VirtualLayout 仅供编译和链接检查。其 construct 和 mkFont 会引用游戏构造函数，请勿在测试进程中调用。可在模板工程的临时 Release 构建中加入 VirtualLayout.obj 并强制保留下列两个符号，以检查 MASM 定义能否链接。
+
+~~~text
+/INCLUDE:?construct@@YAXPAVLawnApp@@@Z
+/INCLUDE:?mkFont@@YAPAUMyFont@@XZ
+~~~
+
+- 同一 Mod 内交换植物、子弹、小推车、掉落物、场地物品和僵尸的注册顺序，再增加一种植物推动特殊卡整体移动。验证模仿目标、罐子、掉落卡片、盆栽、鼠标、卡槽和传送带，并检查 33 与 102 之间的跨界编号换算。
+- 模拟保存花园盆栽、暂时移除再恢复 Mod、其他 Mod 已占用预留字段，以及读取下一局旧档时清除上一局的换算表。
+
+## x86 虚表
+
+依据 Docs/pvz1051函数表3.3743.1157.xlsx、LawnProject、1051 程序的虚表与 IDA 函数边界核对。以下地址适用于 1051。普通函数按原版寄存器和栈约定调用。虚函数使用类内声明和对应的 VFunc.asm，显式调用基类实现会跳到原版虚表。析构入口使用不释放对象内存的析构函数，释放由编译器生成的析构包装处理。
+
+| 类 | 主虚表 | 注意事项 |
+|---|---|---|
+| Board | 0x656CA8 | Widget 有 70 个槽，Update 在 +0x58，Draw 在 +0x68 |
+| AlmanacDialog | 0x6555C0 | 继承 LawnDialog，大小 0x7E4 |
+| ChallengeScreen | 0x657A18 | 对象 +0x88 为 ButtonListener，次虚表 0x657B30 |
+| SeedChooserScreen | 0x66D578 | ButtonPress 和 ButtonDepress 在主表 +0x118 和 +0x11C |
+| Sexy::Font | 0x67259C | 12 个槽，大小 0x14，Duplicate 仍为纯虚函数 |
+
+查看 VirtualLayout.asm 的 calls。MSVC x86 对同名重载的声明顺序很敏感。
+
+| 调用 | 相对虚表偏移 |
+|---|---|
+| MouseDown 三、四参数 | 0xD8、0xD4 |
+| MouseUp 二、三、四参数 | 0xE4、0xE0、0xDC |
+| ButtonListener::ButtonPress 单参数、ButtonDepress | 0x04、0x08 |
+
+编写派生类时使用 override。使用新增植物的选卡扩容时，请沿用加载器的分配路径，原版大小的 SeedChooserScreen 不包含追加的选卡数据。现有游戏对象不会因为定义了一个派生类而自动换成该派生类。
+
+## 游戏内验收
+
+1. 在小游戏中检查 21 张卡分为两页，原版页和 Mod 页可往返切换。
+2. 检查守住左三列在第四列拒绝种植，第 5、10 波出现指定的僵尸。检查夜间传送带发卡、卡满和重新空出位置。
+3. 在坚守六十秒中间暂停并返回主菜单。再次选择同一关，点继续后检查进度条和下一次出怪时间。重复退出后选择重新开始，计时应复位。通关后检查独立奖杯，退出后进入原版模板核对关卡设置和记录。
+4. 在场上保留带新增动画的对象，保存并退出。在测试档副本上调整两个 Mod 的加载顺序，再读档检查动画、颜色和轨道播放。
+5. 使用原版和新增对象分别触发事件。确认取消处理、伤害修改和多个监听者的执行结果。上述实机行为不能单靠离线测试确定。
+6. 在测试档中放入模仿者、掉落卡、带新增僵尸的罐子和特殊卡。保存后调整注册顺序，检查场上类型、罐子内容及下一波出怪。用缺少必要类型的配置读档，确认没有删除旧存档。
+7. 仅在玩家档案副本上验证花园。给新增盆栽换序后重启游戏，检查种类和坐标。暂时撤下对应 Mod 时应显示金盏花，恢复后重新读取应显示原植物。

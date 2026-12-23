@@ -12,9 +12,10 @@ constexpr const int			ADVENTURE_AREAS = 5;
 constexpr const int			LEVELS_PER_AREA = 10;
 constexpr const int         NUM_LEVELS = ADVENTURE_AREAS * LEVELS_PER_AREA;
 constexpr const int			FINAL_LEVEL = NUM_LEVELS;
+constexpr const int			NUM_CHALLENGE_MODES = 72;
 
-// È¡¹Ø¿¨ÐòºÅ(´ó¹Ø, Ð¡¹Ø)
-// e.g. µÚ 17 ¹Ø£¨¼´ 2-7 ¹Ø¿¨£©-> LEVEL(2, 7)
+// È¡ï¿½Ø¿ï¿½ï¿½ï¿½ï¿½(ï¿½ï¿½ï¿½, Ð¡ï¿½ï¿½)
+// e.g. ï¿½ï¿½ 17 ï¿½Ø£ï¿½ï¿½ï¿½ 2-7 ï¿½Ø¿ï¿½ï¿½ï¿½-> LEVEL(2, 7)
 #define LEVEL(area, sub) (((area) - 1) * LEVELS_PER_AREA + (sub))
 
 Sexy::Checkbox* MakeNewCheckbox(int theId, Sexy::CheckboxListener* theListener, bool theDefault);

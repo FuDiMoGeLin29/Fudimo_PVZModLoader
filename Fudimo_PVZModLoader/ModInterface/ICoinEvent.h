@@ -1,0 +1,26 @@
+#pragma once
+#include "Internal/ModInterface.h"
+#include "IExtraClass.h"
+#include "../PVZ/Coin.h"
+
+namespace Sexy
+{
+	class Graphics;
+}
+
+class ICoinEvent : public ModInterface
+{
+private:
+	//请不要随便修改此值！！！
+	constexpr static int VTableVersion = 1;
+public:
+	virtual int GetVTableVersion() override { return VTableVersion; }
+public:
+	//返回指定事件的掉落物类型，-1 表示所有类型
+	virtual int getCoinType() { return -1; }
+	virtual void Update(Coin* theCoin, IExtraClass* theIExtraClass) {}
+	virtual void Draw(Coin* theCoin, IExtraClass* theIExtraClass, Sexy::Graphics* g) {}
+	virtual void Die(Coin* theCoin, IExtraClass* theIExtraClass) {}
+	virtual void Initialize(Coin* theCoin, IExtraClass* theIExtraClass) {}
+	virtual void Collect(Coin* theCoin, IExtraClass* theIExtraClass) {}
+};

@@ -19,6 +19,15 @@
 #include "ModManager/ReanimatorCacheHook.h"
 #include "ModManager/SeedCardHook.h"
 #include "ModManager/SeedChooserScreenHook.h"
+#include "ModManager/AlmanacHook.h"
+#include "ModManager/FudimoIModResource.h"
+#include "ModManager/ModResourceManager.h"
+#include "ModManager/GridItemHook.h"
+#include "ModManager/LawnMowerHook.h"
+#include "ModManager/CoinHook.h"
+#include "ModManager/NewZombieManager.h"
+#include "ModManager/ZombieHook.h"
+#include "ModManager/ChallengeHook.h"
 #include <direct.h>
 #include <fstream>
 #include <vector>
@@ -126,6 +135,29 @@ __declspec(dllexport) void _stdcall ModLoaderInit(HMODULE hModule)
 	SeedCardHook::InitHooks();
 	//-----------------------------------选卡界面相关Hook-----------------------------------
 	SeedChooserScreenHook::InitHooks();
+	AlmanacHook::InitHooks();
+	FudimoIModResource::Init();
+	ModResourceManager::Init();
+	GridItemHook::InitHooks();
+	LawnMowerHook::InitHooks();
+	CoinHook::InitHooks();
+	NewZombieManager::InitNewZombie();
+	ZombieHook::InitHooks();
+	//无音频设备的调试环境
+	char aNoMusic[8] = {};
+	if (GetEnvironmentVariableA("FUDIMO_DEBUG_NOMUSIC", aNoMusic, sizeof(aNoMusic)) > 0)
+	{
+		HookBegin((LPVOID)0x45AC70, [](Register& reg) {
+			reg.eip = Asm_Ret(0x14);
+			});
+		// CI machines without an audio device also crash while looking up the
+		// BASS handle; return 0 for the "no handle" path.
+		HookBegin((LPVOID)0x45AC20, [](Register& reg) {
+			reg.eax = 0;
+			reg.eip = Asm_Ret(0);
+			});
+	}
+	ChallengeHook::InitHooks();
 	//-----------------------------------ReantmatorCache相关Hook-----------------------------------
 	ReanimatorCacheHook::InitHooks();
 	//初始化常规Hook

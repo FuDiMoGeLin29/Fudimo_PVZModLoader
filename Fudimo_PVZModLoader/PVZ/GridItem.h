@@ -110,28 +110,25 @@ public:
 	int						mMotionTrailCount;								//+0xE4
 
 public:
-	//GridItem();
+	GridItem();
 
-	//void					DrawLadder(Sexy::Graphics* g);
-	//void					DrawCrater(Sexy::Graphics* g);
-	//void					DrawGraveStone(Sexy::Graphics* g);
-	 void					GridItemDie();
-	//void					AddGraveStoneParticles();
-	//void					DrawGridItem(Sexy::Graphics* g);
-	//void					DrawGridItemOverlay(Sexy::Graphics* g);
-	//void					OpenPortal();
-	//void					Update();
-	//void					ClosePortal();
-	//void					DrawScaryPot(Sexy::Graphics* g);
-	//void					UpdateScaryPot();
-	//void					UpdatePortal();
-	//void					DrawSquirrel(Sexy::Graphics* g);
-	//void					UpdateRake();
-	//Zombie*					RakeFindZombie();
-	//void					DrawIZombieBrain(Sexy::Graphics* g);
-	//void					UpdateBrain();
-	//void					DrawStinky(Sexy::Graphics* g);
-	//bool					IsOpenPortal();
+	void					DrawLadder(Sexy::Graphics* g);
+	void					DrawCrater(Sexy::Graphics* g);
+	void					DrawGraveStone(Sexy::Graphics* g);
+	void					GridItemDie();
+	void					AddGraveStoneParticles();
+	void					DrawGridItem(Sexy::Graphics* g);
+	void					DrawGridItemOverlay(Sexy::Graphics* g);
+	void					OpenPortal();
+	void					Update();
+	void					ClosePortal();
+	void					DrawScaryPot(Sexy::Graphics* g);
+	void					UpdateScaryPot();
+	void					UpdatePortal();
+	void					UpdateRake();
+	Zombie*					RakeFindZombie();
+	void					DrawIZombieBrain(Sexy::Graphics* g);
+	void					DrawStinky(Sexy::Graphics* g);
 };
 
 #endif

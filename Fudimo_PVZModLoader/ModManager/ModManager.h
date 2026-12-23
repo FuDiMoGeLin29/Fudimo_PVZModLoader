@@ -1,12 +1,26 @@
-#pragma once
+﻿#pragma once
 #include "ModInformation.h"
 #include "../ModInterface/IProjectileSave.h"
 #include "../ModInterface/IReanimationSave.h"
 #include "../ModInterface/IPlantSave.h"
+#include "ExtraClassManager.h"
+#include "../ModInterface/IZombieSave.h"
+#include "../ModInterface/IGridItemSave.h"
+#include "../ModInterface/ILawnMowerSave.h"
+#include "../ModInterface/ICoinSave.h"
 #include <map>
 #include <set>
 #include <vector>
 
+class IZombieEvent;
+class INewZombie;
+class INewLawnMower;
+class INewCoin;
+class INewGridItem;
+class FudimoIModResource;
+class IGridItemEvent;
+class ILawnMowerEvent;
+class ICoinEvent;
 class FudimoObjectRegistry;
 class FudimoIModInformation;
 class FudimoIExtraClass;
@@ -56,15 +70,14 @@ private:
 	FudimoObjectRegistry* mObjectRegistry;
 	FudimoIModInformation* mIModInformation;
 	FudimoIExtraClass* mIExtraClass;
+	FudimoIModResource* mIModResource;
 
 	ModInformation* mCurrentInitMod;
 	//子弹相关
 	std::vector<INewProjectile*> mNewProjectiles;
 	std::vector<IProjectileEvent*> mProjectileEvents;
 	std::map<std::string, std::vector<IProjectileSave*>> mProjectileSaves;
-	std::map<std::string, size_t> mModProjectileExtraClassSizes;
-	std::map<std::string, size_t> mModProjectileExtraClassOffsets;
-	size_t mProjectileExtraClassAllSize;
+	ExtraClassManager mProjectileExtraClass;
 
 	bool mIsInitializing;
 	bool mInitialized;
@@ -75,16 +88,32 @@ private:
 	std::vector<INewReanimation*> mNewReanimations;
 	std::vector<IReanimationEvent*> mReanimationEvents;
 	std::map<std::string, std::vector<IReanimationSave*>> mReanimationSaves;
-	std::map<std::string, size_t> mModReanimationExtraClassSizes;
-	std::map<std::string, size_t> mModReanimationExtraClassOffsets;
-	size_t mReanimationExtraClassAllSize;
+	ExtraClassManager mReanimationExtraClass;
 	//植物相关
 	std::vector<INewPlant*> mNewPlants;
 	std::vector<IPlantEvent*> mPlantEvents;
 	std::map<std::string, std::vector<IPlantSave*>> mPlantSaves;
-	std::map<std::string, size_t> mModPlantExtraClassSizes;
-	std::map<std::string, size_t> mModPlantExtraClassOffsets;
-	size_t mPlantExtraClassAllSize;
+	ExtraClassManager mPlantExtraClass;
+	//僵尸相关
+	std::vector<INewZombie*> mNewZombies;
+	std::vector<IZombieEvent*> mZombieEvents;
+	std::map<std::string, std::vector<IZombieSave*>> mZombieSaves;
+	ExtraClassManager mZombieExtraClass;
+	//场地物品相关
+	std::vector<INewGridItem*> mNewGridItems;
+	std::vector<IGridItemEvent*> mGridItemEvents;
+	std::map<std::string, std::vector<IGridItemSave*>> mGridItemSaves;
+	ExtraClassManager mGridItemExtraClass;
+	//小推车相关
+	std::vector<INewLawnMower*> mNewLawnMowers;
+	std::vector<ILawnMowerEvent*> mLawnMowerEvents;
+	std::map<std::string, std::vector<ILawnMowerSave*>> mLawnMowerSaves;
+	ExtraClassManager mLawnMowerExtraClass;
+	//掉落物相关
+	std::vector<INewCoin*> mNewCoins;
+	std::vector<ICoinEvent*> mCoinEvents;
+	std::map<std::string, std::vector<ICoinSave*>> mCoinSaves;
+	ExtraClassManager mCoinExtraClass;
 	//卡牌相关
 	std::vector<INewSpecialSeedCard*> mNewSpecialSeedCards;
 
@@ -105,15 +134,11 @@ public:
 	INewProjectile* getNewProjectile(int theId);
 	std::vector<INewProjectile*>& getINewProjectiles();
 	std::vector<IProjectileEvent*>& getIProjectileEvents();
-	std::vector<IProjectileSave*>& getProjectileSaves(const char* modId);
-	std::map<std::string, size_t>& getModProjectileExtraClassSizes();
-	std::map<std::string, size_t>& getModProjectileExtraClassOffsets();
-	//size_t getModProjectileExtraClassSize(const char* modId);
-	//size_t getModProjectileExtraClassOffset(const char* modId);
-	void AddProjectileExtraClassAllSize(size_t theSize);
-	size_t getProjectileExtraClassAllSize();
+	std::map<std::string, std::vector<IProjectileSave*>>& getProjectileSaves();
+	ExtraClassManager& getProjectileExtraClass();
 
 	FudimoIExtraClass* getIExtraClass();
+	FudimoIModResource* getIModResource();
 	bool IsInitializing();
 	bool Initialized();
 	bool IsMainThread();
@@ -124,27 +149,41 @@ public:
 	INewReanimation* getNewReanimation(int theId);
 	std::vector<INewReanimation*>& getINewReanimations();
 	std::vector<IReanimationEvent*>& getIReanimationEvents();
-	std::vector<IReanimationSave*>& getReanimationSaves(const char* modId);
-	std::map<std::string, size_t>& getModReanimationExtraClassSizes();
-	std::map<std::string, size_t>& getModReanimationExtraClassOffsets();
-	//size_t getModReanimationExtraClassSize(const char* modId);
-	//size_t getModReanimationExtraClassOffset(const char* modId);
-	void AddReanimationExtraClassAllSize(size_t theSize);
-	size_t getReanimationExtraClassAllSize();
+	std::map<std::string, std::vector<IReanimationSave*>>& getReanimationSaves();
+	ExtraClassManager& getReanimationExtraClass();
 	//植物相关
 	INewPlant* getNewPlant(int theId);
 	std::vector<INewPlant*>& getINewPlants();
 	std::vector<IPlantEvent*>& getIPlantEvents();
-	std::vector<IPlantSave*>& getPlantSaves(const char* modId);
-	std::map<std::string, size_t>& getModPlantExtraClassSizes();
-	std::map<std::string, size_t>& getModPlantExtraClassOffsets();
-	//size_t getModPlantExtraClassSize(const char* modId);
-	//size_t getModPlantExtraClassOffset(const char* modId);
-	void AddPlantExtraClassAllSize(size_t theSize);
-	size_t getPlantExtraClassAllSize();
+	std::map<std::string, std::vector<IPlantSave*>>& getPlantSaves();
+	ExtraClassManager& getPlantExtraClass();
 
 	INewSpecialSeedCard* getNewSpecialSeedCard(int theId);
 	std::vector<INewSpecialSeedCard*>& getINewSpecialSeedCards();
+	//僵尸相关
+	INewZombie* getNewZombie(int theId);
+	std::vector<INewZombie*>& getINewZombies();
+	std::vector<IZombieEvent*>& getIZombieEvents();
+	std::map<std::string, std::vector<IZombieSave*>>& getZombieSaves();
+	ExtraClassManager& getZombieExtraClass();
+	//场地物品相关
+	INewGridItem* getNewGridItem(int theId);
+	std::vector<INewGridItem*>& getINewGridItems();
+	std::vector<IGridItemEvent*>& getIGridItemEvents();
+	std::map<std::string, std::vector<IGridItemSave*>>& getGridItemSaves();
+	ExtraClassManager& getGridItemExtraClass();
+	//小推车相关
+	INewLawnMower* getNewLawnMower(int theId);
+	std::vector<INewLawnMower*>& getINewLawnMowers();
+	std::vector<ILawnMowerEvent*>& getILawnMowerEvents();
+	std::map<std::string, std::vector<ILawnMowerSave*>>& getLawnMowerSaves();
+	ExtraClassManager& getLawnMowerExtraClass();
+	//掉落物相关
+	INewCoin* getNewCoin(int theId);
+	std::vector<INewCoin*>& getINewCoins();
+	std::vector<ICoinEvent*>& getICoinEvents();
+	std::map<std::string, std::vector<ICoinSave*>>& getCoinSaves();
+	ExtraClassManager& getCoinExtraClass();
 };
 
 using ModIdFunc = const char* (*)();

@@ -17,9 +17,11 @@ void NewProjectileManager::InitNewProjectile()
 	WriteMemoryType(0x0046CFE1, (uintptr_t)&gNewProjectileDefinition[0].mDamage);
 	WriteMemoryType(0x0046D79C, (uintptr_t)&gNewProjectileDefinition[0].mDamage);
 	WriteMemoryType(0x0046E076, (uintptr_t)&gNewProjectileDefinition[0].mDamage);
+	gProjectileDefinition = gNewProjectileDefinition;
 	for (size_t i = 0; i < aINewProjectiles.size(); i++)
 	{
 		gNewProjectileDefinition[NUM_PROJECTILES + i] = aINewProjectiles[i]->GetProjectileDef();
+		gNewProjectileDefinition[NUM_PROJECTILES + i].mProjectileType = (ProjectileType)(NUM_PROJECTILES + i);
 	}
 
 }

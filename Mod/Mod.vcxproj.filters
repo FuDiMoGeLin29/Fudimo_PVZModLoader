@@ -1,389 +1,42 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
-    <Filter Include="源文件">
-      <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
-      <Extensions>cpp;c;cc;cxx;c++;cppm;ixx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
-    </Filter>
-    <Filter Include="头文件">
-      <UniqueIdentifier>{93995380-89BD-4b04-88EB-625FBE52EBFB}</UniqueIdentifier>
-      <Extensions>h;hh;hpp;hxx;h++;hm;inl;inc;ipp;xsd</Extensions>
-    </Filter>
-    <Filter Include="资源文件">
-      <UniqueIdentifier>{67DA6AB6-F800-4c08-8B7A-83BB121AAD01}</UniqueIdentifier>
-      <Extensions>rc;ico;cur;bmp;dlg;rc2;rct;bin;rgs;gif;jpg;jpeg;jpe;resx;tiff;tif;png;wav;mfcribbon-ms</Extensions>
-    </Filter>
     <Filter Include="FudimoLib">
-      <UniqueIdentifier>{e948c6b6-518d-476d-b6aa-3cb687e80004}</UniqueIdentifier>
+      <UniqueIdentifier>{BEB799AB-F314-7DDE-5476-FA091DF6C43E}</UniqueIdentifier>
     </Filter>
     <Filter Include="ModInterface">
-      <UniqueIdentifier>{21772aab-9e7c-4502-895e-ea54fe91d327}</UniqueIdentifier>
+      <UniqueIdentifier>{33AB49F0-FF2A-2332-9E2E-7FE4991251F3}</UniqueIdentifier>
     </Filter>
     <Filter Include="ModInterface\Internal">
-      <UniqueIdentifier>{a33a6c37-4ae4-44c9-8f1b-d2e5b89f7596}</UniqueIdentifier>
+      <UniqueIdentifier>{DB6434F1-8DEC-C2D0-48F8-ED3646B0BBC0}</UniqueIdentifier>
     </Filter>
     <Filter Include="PVZ">
-      <UniqueIdentifier>{f48cb8de-bbed-424a-806c-5dc073e44341}</UniqueIdentifier>
+      <UniqueIdentifier>{D57439EF-028E-D56A-7C5F-355556D9FD6D}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="头文件">
+      <UniqueIdentifier>{8312D1BD-9E96-42C2-B2C4-B0EE38516108}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="源文件">
+      <UniqueIdentifier>{45D0CC4C-9C78-A284-ECA9-1AC24116EFEA}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="资源文件">
+      <UniqueIdentifier>{7430CF2E-37C0-C1BC-D7F3-B8D522421A37}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <None Include="cpp.hint" />
-  </ItemGroup>
-  <ItemGroup>
-    <ClInclude Include="framework.h">
-      <Filter>头文件</Filter>
-    </ClInclude>
-    <ClInclude Include="Mod.h">
-      <Filter>头文件</Filter>
-    </ClInclude>
-    <ClInclude Include="pch.h">
-      <Filter>头文件</Filter>
-    </ClInclude>
-    <ClInclude Include="GameNewOperator.h">
-      <Filter>头文件</Filter>
-    </ClInclude>
-    <ClInclude Include="FudimoLib\FudimoCommon.h">
-      <Filter>FudimoLib</Filter>
-    </ClInclude>
-    <ClInclude Include="FudimoLib\GraphicsEx.h">
-      <Filter>FudimoLib</Filter>
-    </ClInclude>
-    <ClInclude Include="FudimoLib\MathEx.h">
-      <Filter>FudimoLib</Filter>
-    </ClInclude>
-    <ClInclude Include="FudimoLib\RectEx.h">
-      <Filter>FudimoLib</Filter>
-    </ClInclude>
-    <ClInclude Include="AsmExtra.h">
-      <Filter>头文件</Filter>
-    </ClInclude>
-    <ClInclude Include="Config.h">
-      <Filter>头文件</Filter>
-    </ClInclude>
-    <ClInclude Include="PatchFunction.h">
-      <Filter>头文件</Filter>
-    </ClInclude>
-    <ClInclude Include="PtrAPI.h">
-      <Filter>头文件</Filter>
-    </ClInclude>
-    <ClInclude Include="ModInterface\IExtraClass.h">
-      <Filter>ModInterface</Filter>
-    </ClInclude>
-    <ClInclude Include="ModInterface\IModInformation.h">
-      <Filter>ModInterface</Filter>
-    </ClInclude>
-    <ClInclude Include="ModInterface\INewPlant.h">
-      <Filter>ModInterface</Filter>
-    </ClInclude>
-    <ClInclude Include="ModInterface\INewProjectile.h">
-      <Filter>ModInterface</Filter>
-    </ClInclude>
-    <ClInclude Include="ModInterface\IObjectRegistry.h">
-      <Filter>ModInterface</Filter>
-    </ClInclude>
-    <ClInclude Include="ModInterface\IProjectileEvent.h">
-      <Filter>ModInterface</Filter>
-    </ClInclude>
-    <ClInclude Include="ModInterface\ModInterfaceIncludes.h">
-      <Filter>ModInterface</Filter>
-    </ClInclude>
-    <ClInclude Include="ModInterface\Internal\ColorOverrider.h">
-      <Filter>ModInterface\Internal</Filter>
-    </ClInclude>
-    <ClInclude Include="ModInterface\Internal\IAsmFunc.h">
-      <Filter>ModInterface\Internal</Filter>
-    </ClInclude>
-    <ClInclude Include="ModInterface\Internal\IHookAsm.h">
-      <Filter>ModInterface\Internal</Filter>
-    </ClInclude>
-    <ClInclude Include="ModInterface\Internal\ModInterface.h">
-      <Filter>ModInterface\Internal</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\AlmanacDialog.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\Attachment.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\AutoCrit.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\Board.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\Buffer.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\ButtonListener.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\ButtonWidget.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\Challenge.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\Checkbox.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\CheckboxListener.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\Coin.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\Color.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\Common.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\CritSect.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\CursorObject.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\Cutscene.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\DataArray.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\DDImage.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\Dialog.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\DialogButton.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\DialogListener.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\EffectSystem.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\FilterEffect.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\Flags.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\Font.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\GameButton.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\GameObject.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\GameSelector.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\Graphics.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\GridItem.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\Image.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\Insets.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\KeyCodes.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\LawnApp.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\LawnCommon.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\LawnDialog.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\LawnMower.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\ListListener.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\ListWidget.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\MemoryImage.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\Plant.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\PlayerInfo.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\Point.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\Projectile.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\PVZ.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\Ratio.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\ReanimationLawn.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\Reanimator.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\Rect.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\res_map.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\ResourceManager.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\Resources.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\SaveGame.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\ScrollListener.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\SeedChooserScreen.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\SeedPacket.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\SexyApp.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\SexyAppBase.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\SexyCommon.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\SexyMatrix.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\SexyVector.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\SharedImage.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\Slider.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\SliderListener.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\std_string_PVZ.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\std_wstring_PVZ.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\TodCommon.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\TodDebug.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\TodFoley.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\TodList.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\TodParticle.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\TodStringFile.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\TriVertex.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\UnknownClass.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\Widget.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\WidgetContainer.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\WidgetManager.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\Zombie.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\PakInterface.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="ModInterface\INewReanimation.h">
-      <Filter>ModInterface</Filter>
-    </ClInclude>
-    <ClInclude Include="ModInterface\IObjectSave.h">
-      <Filter>ModInterface</Filter>
-    </ClInclude>
-    <ClInclude Include="ModInterface\IPlantEvent.h">
-      <Filter>ModInterface</Filter>
-    </ClInclude>
-    <ClInclude Include="ModInterface\IPlantSave.h">
-      <Filter>ModInterface</Filter>
-    </ClInclude>
-    <ClInclude Include="ModInterface\IProjectileSave.h">
-      <Filter>ModInterface</Filter>
-    </ClInclude>
-    <ClInclude Include="ModInterface\IReanimationEvent.h">
-      <Filter>ModInterface</Filter>
-    </ClInclude>
-    <ClInclude Include="ModInterface\IReanimationSave.h">
-      <Filter>ModInterface</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\Definition.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-    <ClInclude Include="ModInterface\Internal\NewSpecialSeedCardDefinition.h">
-      <Filter>ModInterface\Internal</Filter>
-    </ClInclude>
-    <ClInclude Include="ModInterface\INewSpecialSeedCard.h">
-      <Filter>ModInterface</Filter>
-    </ClInclude>
-    <ClInclude Include="PVZ\ToolTipWidget.h">
-      <Filter>PVZ</Filter>
-    </ClInclude>
-  </ItemGroup>
-  <ItemGroup>
-    <ClCompile Include="Mod.cpp">
+    <ClCompile Include="AsmExtra.cpp">
       <Filter>源文件</Filter>
     </ClCompile>
     <ClCompile Include="dllmain.cpp">
       <Filter>源文件</Filter>
     </ClCompile>
-    <ClCompile Include="pch.cpp">
-      <Filter>源文件</Filter>
-    </ClCompile>
     <ClCompile Include="FudimoLib\GraphicsEx.cpp">
       <Filter>FudimoLib</Filter>
     </ClCompile>
-    <ClCompile Include="AsmExtra.cpp">
+    <ClCompile Include="Mod.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
+    <ClCompile Include="pch.cpp">
       <Filter>源文件</Filter>
     </ClCompile>
     <ClCompile Include="PVZ\AlmanacDialog.cpp">
@@ -470,13 +123,25 @@
     <ClCompile Include="PVZ\LawnDialog.cpp">
       <Filter>PVZ</Filter>
     </ClCompile>
+    <ClCompile Include="PVZ\LawnMower.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
     <ClCompile Include="PVZ\ListWidget.cpp">
       <Filter>PVZ</Filter>
     </ClCompile>
     <ClCompile Include="PVZ\MemoryImage.cpp">
       <Filter>PVZ</Filter>
     </ClCompile>
+    <ClCompile Include="PVZ\PakInterface.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
     <ClCompile Include="PVZ\Plant.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\SeedPacket.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\ChallengeScreen.cpp">
       <Filter>PVZ</Filter>
     </ClCompile>
     <ClCompile Include="PVZ\Projectile.cpp">
@@ -491,13 +156,13 @@
     <ClCompile Include="PVZ\Reanimator.cpp">
       <Filter>PVZ</Filter>
     </ClCompile>
-    <ClCompile Include="PVZ\res_map.cpp">
-      <Filter>PVZ</Filter>
-    </ClCompile>
     <ClCompile Include="PVZ\ResourceManager.cpp">
       <Filter>PVZ</Filter>
     </ClCompile>
     <ClCompile Include="PVZ\Resources.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\res_map.cpp">
       <Filter>PVZ</Filter>
     </ClCompile>
     <ClCompile Include="PVZ\SaveGame.cpp">
@@ -533,6 +198,9 @@
     <ClCompile Include="PVZ\TodStringFile.cpp">
       <Filter>PVZ</Filter>
     </ClCompile>
+    <ClCompile Include="PVZ\ToolTipWidget.cpp">
+      <Filter>PVZ</Filter>
+    </ClCompile>
     <ClCompile Include="PVZ\Widget.cpp">
       <Filter>PVZ</Filter>
     </ClCompile>
@@ -545,15 +213,397 @@
     <ClCompile Include="PVZ\Zombie.cpp">
       <Filter>PVZ</Filter>
     </ClCompile>
-    <ClCompile Include="PVZ\PakInterface.cpp">
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="AsmExtra.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="Config.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="framework.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="FudimoLib\FudimoCommon.h">
+      <Filter>FudimoLib</Filter>
+    </ClInclude>
+    <ClInclude Include="FudimoLib\GraphicsEx.h">
+      <Filter>FudimoLib</Filter>
+    </ClInclude>
+    <ClInclude Include="FudimoLib\MathEx.h">
+      <Filter>FudimoLib</Filter>
+    </ClInclude>
+    <ClInclude Include="FudimoLib\RectEx.h">
+      <Filter>FudimoLib</Filter>
+    </ClInclude>
+    <ClInclude Include="GameNewOperator.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="Mod.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\IExtraClass.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\IModInformation.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\INewPlant.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\INewProjectile.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\INewReanimation.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\INewSpecialSeedCard.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\Internal\ColorOverrider.h">
+      <Filter>ModInterface\Internal</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\Internal\IAsmFunc.h">
+      <Filter>ModInterface\Internal</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\Internal\IHookAsm.h">
+      <Filter>ModInterface\Internal</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\Internal\ModInterface.h">
+      <Filter>ModInterface\Internal</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\Internal\NewSpecialSeedCardDefinition.h">
+      <Filter>ModInterface\Internal</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\IObjectRegistry.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\IObjectSave.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\IModResource.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\IGridItemEvent.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\IZombieEvent.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\IGridItemSave.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\IZombieSave.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\ILawnMowerEvent.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\ILawnMowerSave.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\ICoinEvent.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\ICoinSave.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\INewZombie.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\INewMiniGame.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\INewLawnMower.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\INewCoin.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\INewGridItem.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\IPlantEvent.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\IPlantSave.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\IProjectileEvent.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\IProjectileSave.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\IReanimationEvent.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\IReanimationSave.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\ModInterfaceIncludes.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="PatchFunction.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="pch.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="PtrAPI.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\AlmanacDialog.h">
       <Filter>PVZ</Filter>
-    </ClCompile>
-    <ClCompile Include="PVZ\ToolTipWidget.cpp">
+    </ClInclude>
+    <ClInclude Include="PVZ\Attachment.h">
       <Filter>PVZ</Filter>
-    </ClCompile>
-    <ClCompile Include="PVZ\LawnMower.cpp">
+    </ClInclude>
+    <ClInclude Include="PVZ\AutoCrit.h">
       <Filter>PVZ</Filter>
-    </ClCompile>
+    </ClInclude>
+    <ClInclude Include="PVZ\Board.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\Buffer.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\ButtonListener.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\ButtonWidget.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\Challenge.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\Checkbox.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\CheckboxListener.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\Coin.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\Color.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\Common.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\CritSect.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\CursorObject.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\Cutscene.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\DataArray.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\DDImage.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\Definition.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\Dialog.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\DialogButton.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\DialogListener.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\EffectSystem.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\FilterEffect.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\Flags.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\Font.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\GameButton.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\GameObject.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\GameSelector.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\Graphics.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\GridItem.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\Image.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\Insets.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\KeyCodes.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\LawnApp.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\LawnCommon.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\LawnDialog.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\LawnMower.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\ListListener.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\ListWidget.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\MemoryImage.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\PakInterface.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\Plant.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\ChallengeScreen.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\PlayerInfo.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\Point.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\Projectile.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\PVZ.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\Ratio.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\ReanimationLawn.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\Reanimator.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\Rect.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\ResourceManager.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\Resources.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\res_map.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\SaveGame.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\ScrollListener.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\SeedChooserScreen.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\SeedPacket.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\SexyApp.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\SexyAppBase.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\SexyCommon.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\SexyMatrix.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\SexyVector.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\SharedImage.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\Slider.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\SliderListener.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\std_string_PVZ.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\std_wstring_PVZ.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\TodCommon.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\TodDebug.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\TodFoley.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\TodList.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\TodParticle.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\TodStringFile.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\ToolTipWidget.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\TriVertex.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\UnknownClass.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\Widget.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\WidgetContainer.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\WidgetManager.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\Zombie.h">
+      <Filter>PVZ</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="cpp.hint">
+      <Filter>源文件</Filter>
+    </None>
   </ItemGroup>
   <ItemGroup>
     <MASM Include="PVZ\ButtonWidgetVFunc.asm">
@@ -583,5 +633,25 @@
     <MASM Include="PVZ\WidgetVFunc.asm">
       <Filter>PVZ</Filter>
     </MASM>
+    <MASM Include="PVZ\FontVFunc.asm">
+      <Filter>PVZ</Filter>
+    </MASM>
+    <MASM Include="PVZ\SeedChooserScreenVFunc.asm">
+      <Filter>PVZ</Filter>
+    </MASM>
+    <MASM Include="PVZ\ChallengeScreenVFunc.asm">
+      <Filter>PVZ</Filter>
+    </MASM>
+    <MASM Include="PVZ\AlmanacDialogVFunc.asm">
+      <Filter>PVZ</Filter>
+    </MASM>
+    <MASM Include="PVZ\BoardVFunc.asm">
+      <Filter>PVZ</Filter>
+    </MASM>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="ModInterface\Internal\MiniGameDefinition.h">
+      <Filter>ModInterface\Internal</Filter>
+    </ClInclude>
   </ItemGroup>
 </Project>

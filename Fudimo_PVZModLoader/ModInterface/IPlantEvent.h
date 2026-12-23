@@ -12,19 +12,30 @@ class IPlantEvent : public ModInterface
 {
 private:
 	//请不要随便修改此值！！！
-	constexpr static int VTableVersion = 1;
+	constexpr static int VTableVersion = 2;
 public:
 	virtual int GetVTableVersion() override { return VTableVersion; }
 public:
 	//返回指定事件的植物类型
-	virtual int getPlantType() = 0;
+	virtual int getPlantType() { return -1; } //-1 监听全部类型
 	virtual void GetDamageRangeFlags(Plant* thePlant, IExtraClass* theIExtraClass, PlantWeapon thePlantWeapon, _Out_ int& theDamageFlags) {};
 	virtual void Initialize(Plant* thePlant, IExtraClass* theIExtraClass) {};
 	virtual void UpdateAbilities(Plant* thePlant, IExtraClass* theIExtraClass) {};
 	virtual bool OnFire(Plant* thePlant, IExtraClass* theIExtraClass, Zombie* theTargetZombie, int theRow, PlantWeapon thePlantWeapon) { return false; };
-	virtual ProjectileType GetFireProjectileType(Plant* thePlant, IExtraClass* theIExtraClass) { return PROJECTILE_PEA; };
+	//返回 -1 保留植物或上一个事件选定的子弹类型。
+	virtual ProjectileType GetFireProjectileType(Plant* thePlant, IExtraClass* theIExtraClass) { return (ProjectileType)-1; };
 	virtual void OverrideColor(Plant* thePlant, IExtraClass* theIExtraClass, ColorOverrider& theColorOverride) {};
 	virtual void OverrideReanimMatrix(Plant* thePlant, IExtraClass* theIExtraClass, Sexy::SexyTransform2D& theMatrix) {};
 	virtual void OverrideShadowScale(Plant* thePlant, IExtraClass* theIExtraClass, Sexy::SexyVector2& theScale) {};
 	virtual void GetPlantAttackRect(Plant* thePlant, IExtraClass* theIExtraClass, PlantWeapon thePlantWeapon, _Out_ Sexy::Rect& theAttackRect) {};
+
+	//版本 2。以下返回 bool 的事件返回 true 时跳过该次原版操作。
+	virtual void Update(Plant* thePlant, IExtraClass* theIExtraClass) {}
+	virtual void Draw(Plant* thePlant, IExtraClass* theIExtraClass, Sexy::Graphics* g) {}
+	virtual void Die(Plant* thePlant, IExtraClass* theIExtraClass) {}
+	virtual void Squish(Plant* thePlant, IExtraClass* theIExtraClass) {}
+	virtual bool DoSpecial(Plant* thePlant, IExtraClass* theIExtraClass) { return false; }
+	virtual void SetSleeping(Plant* thePlant, IExtraClass* theIExtraClass, bool theIsAsleep) {}
+	virtual void UpdateProductionPlant(Plant* thePlant, IExtraClass* theIExtraClass) {}
+	virtual void UpdateShooting(Plant* thePlant, IExtraClass* theIExtraClass) {}
 };

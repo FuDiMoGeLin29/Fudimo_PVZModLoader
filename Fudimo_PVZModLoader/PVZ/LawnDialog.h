@@ -97,6 +97,8 @@ public:
 
 class LawnDialog : public Sexy::Dialog
 {
+protected:
+	LawnDialog() = default;
 
 public:
 	LawnApp* mApp; // 0x150

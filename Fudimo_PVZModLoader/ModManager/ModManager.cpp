@@ -11,6 +11,7 @@
 #include "FudimoObjectRegistry.h"
 #include "FudimoIModInformation.h"
 #include "FudimoIExtraClass.h"
+#include "FudimoIModResource.h"
 #include "../ModInterface/IProjectileEvent.h"
 #include "ModLoaderLogger.h"
 #pragma comment(lib, "User32.lib")
@@ -61,7 +62,7 @@ ModManager::ModManager()
 	mIModInformation(new FudimoIModInformation()),
 	mObjectRegistry(new FudimoObjectRegistry()),
 	mIExtraClass(new FudimoIExtraClass()),
-	mProjectileExtraClassAllSize(0),
+	mIModResource(new FudimoIModResource()),
 	mIsInitializing(false),
 	mInitialized(false)
 {
@@ -78,6 +79,7 @@ ModManager::~ModManager()
 	delete mObjectRegistry;
 	delete mIModInformation;
 	delete mIExtraClass;
+	delete mIModResource;
 }
 
 void ModManager::ReadDisableMods(std::set<std::string>& OUT theDisableMods)
@@ -246,12 +248,21 @@ void ModManager::InitModAndDependMod(ModInformation& modInfo, IObjectRegistry* r
 	// 5. 初始化自身
 	mCurrentInitMod = &modInfo;
 	bool isSuccess = ModInit(registry);
+	mCurrentInitMod = nullptr;
 	if (!isSuccess) {
 		mLogger.Log(LogLevel::ERROR, "Mod %s 初始化失败！", modInfo.mModId.c_str());
 		MessageBoxA(NULL, "存在一个Mod初始化失败，若需得知是哪个Mod请查阅日志", "错误", MB_OK | MB_ICONERROR);
 		exit(1);
 	}
 
+	modInfo.mNewZombieCount = (int)mNewZombies.size() + NUM_ZOMBIE_TYPES - modInfo.mNewZombieStartType;
+	modInfo.mNewLawnMowerCount = (int)mNewLawnMowers.size() + NUM_MOWER_TYPES - modInfo.mNewLawnMowerStartType;
+	modInfo.mNewCoinCount = (int)mNewCoins.size() + (COIN_PRESENT_SURVIVAL_MODE + 1) - modInfo.mNewCoinStartType;
+	modInfo.mNewGridItemCount = (int)mNewGridItems.size() + (GRIDITEM_IZOMBIE_BRAIN + 1) - modInfo.mNewGridItemStartType;
+	modInfo.mNewSpecialSeedCardCount = (int)mNewSpecialSeedCards.size() - modInfo.mNewSpecialSeedCardStartType;
+	modInfo.mNewPlantCount = (int)mNewPlants.size() + (SEED_ZOMBIE_IMP + 1) - modInfo.mNewPlantStartType;
+	modInfo.mNewReanimationCount = (int)mNewReanimations.size() + NUM_REANIMS - modInfo.mNewReanimationStartType;
+	modInfo.mNewProjectileCount = (int)mNewProjectiles.size() + NUM_PROJECTILES - modInfo.mNewProjectileStartType;
 	mHasInitModIds.insert(modInfo.mModId);
 	alreadyModIds.erase(modInfo.mModId);   //保持严格栈语义
 }
@@ -259,14 +270,15 @@ void ModManager::InitModAndDependMod(ModInformation& modInfo, IObjectRegistry* r
 void ModManager::InitModStartTypes(ModInformation& modInfo)
 {
 	modInfo.mNewProjectileStartType = mNewProjectiles.size() + NUM_PROJECTILES;
-	mModProjectileExtraClassOffsets[modInfo.mModId] = mProjectileExtraClassAllSize;
 	//modInfo.mNewImageStartIndex = mNewImages.size();
 	modInfo.mNewReanimationStartType = mNewReanimations.size() + NUM_REANIMS;
-	mModReanimationExtraClassOffsets[modInfo.mModId] = mReanimationExtraClassAllSize;
 
 	modInfo.mNewPlantStartType = mNewPlants.size() + SEED_ZOMBIE_IMP + 1;
-	mModPlantExtraClassOffsets[modInfo.mModId] = mPlantExtraClassAllSize;
 
+	modInfo.mNewZombieStartType = mNewZombies.size() + NUM_ZOMBIE_TYPES;
+	modInfo.mNewLawnMowerStartType = mNewLawnMowers.size() + NUM_MOWER_TYPES;
+	modInfo.mNewCoinStartType = mNewCoins.size() + (COIN_PRESENT_SURVIVAL_MODE + 1);
+	modInfo.mNewGridItemStartType = mNewGridItems.size() + (GRIDITEM_IZOMBIE_BRAIN + 1);
 	modInfo.mNewSpecialSeedCardStartType = mNewSpecialSeedCards.size();
 }
 
@@ -277,18 +289,22 @@ void ModManager::ModAfterProcessing(ModInformation& modInfo)
 	{
 		*modInfo.mReturnNewSpecialSeedCardTypes[i] = modInfo.mNewSpecialSeedCardStartType;
 	}
+	modInfo.mReturnNewSpecialSeedCardTypes.clear();
 }
 
 #pragma pop_macro("ERROR")
 
 std::vector<ModInformation>& ModManager::getMods()
 {
-	// TODO: 在此处插入 return 语句
 	return mMods;
 }
 
 ModInformation* ModManager::getModInformation(const char* modId)
 {
+	if (modId == nullptr)
+	{
+		return nullptr;
+	}
 	for (size_t i = 0; i < mMods.size(); i++)
 	{
 		if (mMods[i].mModId == modId)
@@ -306,86 +322,50 @@ FudimoIModInformation* ModManager::getIModInformation()
 
 INewProjectile* ModManager::getNewProjectile(int theId)
 {
-	return mNewProjectiles[theId];
+	return (size_t)theId < mNewProjectiles.size() ? mNewProjectiles[theId] : nullptr;
 }
 
 std::vector<INewProjectile*>& ModManager::getINewProjectiles()
 {
-	// TODO: 在此处插入 return 语句
 	return mNewProjectiles;
 }
 
 std::vector<IProjectileEvent*>& ModManager::getIProjectileEvents()
 {
-	// TODO: 在此处插入 return 语句
 	return mProjectileEvents;
 }
 
-std::vector<IProjectileSave*>& ModManager::getProjectileSaves(const char* modId)
+std::map<std::string, std::vector<IProjectileSave*>>& ModManager::getProjectileSaves()
 {
-	// TODO: 在此处插入 return 语句
-	return mProjectileSaves[modId];
+	return mProjectileSaves;
 }
 
 ModInformation* ModManager::getCurrentMod(LPVOID theReturnAddress)
 {
-	if (mCurrentInitMod != nullptr)
+	if (IsMainThread() && mCurrentInitMod != nullptr)
 	{
 		return mCurrentInitMod;
 	}
-	else
+
+	HMODULE aModule = nullptr;
+	if (!GetModuleHandleEx(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+		(LPCTSTR)theReturnAddress, &aModule))
 	{
-		HMODULE hModule = NULL;
-		if (GetModuleHandleEx(
-			GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
-			(LPCTSTR)theReturnAddress,
-			&hModule))
+		return nullptr;
+	}
+	for (ModInformation& aMod : mMods)
+	{
+		if (aMod.mModuleHandle == aModule)
 		{
-			for (size_t i = 0; i < gModManager->mMods.size(); i++)
-			{
-				if (gModManager->getMods()[i].mModuleHandle == hModule)
-				{
-					return &gModManager->getMods()[i];
-				}
-			}
-		}
-		else
-		{
-			return nullptr;
+			return &aMod;
 		}
 	}
+	return nullptr;
 }
 
-std::map<std::string, size_t>& ModManager::getModProjectileExtraClassSizes()
+ExtraClassManager& ModManager::getProjectileExtraClass()
 {
-	// TODO: 在此处插入 return 语句
-	return gModManager->mModProjectileExtraClassSizes;
-}
-
-std::map<std::string, size_t>& ModManager::getModProjectileExtraClassOffsets()
-{
-	// TODO: 在此处插入 return 语句
-	return gModManager->mModProjectileExtraClassOffsets;
-}
-//
-//size_t ModManager::getModProjectileExtraClassSize(const char* modId)
-//{
-//	return gModManager->getModProjectileExtraClassSizes()[modId];
-//}
-//
-//size_t ModManager::getModProjectileExtraClassOffset(const char* modId)
-//{
-//	return gModManager->getModProjectileExtraClassOffsets()[modId];
-//}
-
-void ModManager::AddProjectileExtraClassAllSize(size_t theSize)
-{
-	mProjectileExtraClassAllSize += theSize;
-}
-
-size_t ModManager::getProjectileExtraClassAllSize()
-{
-	return mProjectileExtraClassAllSize;
+	return mProjectileExtraClass;
 }
 
 FudimoIExtraClass* ModManager::getIExtraClass()
@@ -410,7 +390,6 @@ bool ModManager::IsMainThread()
 
 ModLoaderLogger& ModManager::getLogger()
 {
-	// TODO: 在此处插入 return 语句
 	return mLogger;
 }
 
@@ -421,107 +400,170 @@ void ModManager::AddNewImage(bool isUseFilename,const char* theModId, const char
 
 std::vector<NewImage>& ModManager::getNewImages()
 {
-	// TODO: 在此处插入 return 语句
 	return mNewImages;
 }
 
 INewReanimation* ModManager::getNewReanimation(int theId)
 {
-	return mNewReanimations[theId];
+	return (size_t)theId < mNewReanimations.size() ? mNewReanimations[theId] : nullptr;
 }
 
 std::vector<INewReanimation*>& ModManager::getINewReanimations()
 {
-	// TODO: 在此处插入 return 语句
 	return mNewReanimations;
 }
 
 std::vector<IReanimationEvent*>& ModManager::getIReanimationEvents()
 {
-	// TODO: 在此处插入 return 语句
 	return mReanimationEvents;
 }
 
-std::vector<IReanimationSave*>& ModManager::getReanimationSaves(const char* modId)
+std::map<std::string, std::vector<IReanimationSave*>>& ModManager::getReanimationSaves()
 {
-	// TODO: 在此处插入 return 语句
-	return mReanimationSaves[modId];
+	return mReanimationSaves;
 }
 
-std::map<std::string, size_t>& ModManager::getModReanimationExtraClassSizes()
+ExtraClassManager& ModManager::getReanimationExtraClass()
 {
-	// TODO: 在此处插入 return 语句
-    return gModManager->mModReanimationExtraClassSizes;
-}
-
-std::map<std::string, size_t>& ModManager::getModReanimationExtraClassOffsets()
-{
-	// TODO: 在此处插入 return 语句
-    return gModManager->mModReanimationExtraClassOffsets;
-}
-
-void ModManager::AddReanimationExtraClassAllSize(size_t theSize)
-{
-	mReanimationExtraClassAllSize += theSize;
-}
-
-size_t ModManager::getReanimationExtraClassAllSize()
-{
-    return mReanimationExtraClassAllSize;
+	return mReanimationExtraClass;
 }
 
 INewPlant* ModManager::getNewPlant(int theId)
 {
-	return mNewPlants[theId];
+	return (size_t)theId < mNewPlants.size() ? mNewPlants[theId] : nullptr;
 }
 
 std::vector<INewPlant*>& ModManager::getINewPlants()
 {
-	// TODO: 在此处插入 return 语句
 	return mNewPlants;
 }
 
 std::vector<IPlantEvent*>& ModManager::getIPlantEvents()
 {
-	// TODO: 在此处插入 return 语句
 	return mPlantEvents;
 }
 
-std::vector<IPlantSave*>& ModManager::getPlantSaves(const char* modId)
+std::map<std::string, std::vector<IPlantSave*>>& ModManager::getPlantSaves()
 {
-	// TODO: 在此处插入 return 语句
-	return mPlantSaves[modId];
+	return mPlantSaves;
 }
 
-std::map<std::string, size_t>& ModManager::getModPlantExtraClassSizes()
+ExtraClassManager& ModManager::getPlantExtraClass()
 {
-	// TODO: 在此处插入 return 语句
-	return gModManager->mModPlantExtraClassSizes;
-}
-
-std::map<std::string, size_t>& ModManager::getModPlantExtraClassOffsets()
-{
-	// TODO: 在此处插入 return 语句
-	return gModManager->mModPlantExtraClassOffsets;
-}
-
-void ModManager::AddPlantExtraClassAllSize(size_t theSize)
-{
-	mPlantExtraClassAllSize += theSize;
-}
-
-size_t ModManager::getPlantExtraClassAllSize()
-{
-	return mPlantExtraClassAllSize;
+	return mPlantExtraClass;
 }
 
 INewSpecialSeedCard* ModManager::getNewSpecialSeedCard(int theId)
 {
-	return mNewSpecialSeedCards[theId];
+	return (size_t)theId < mNewSpecialSeedCards.size() ? mNewSpecialSeedCards[theId] : nullptr;
 }
 
 std::vector<INewSpecialSeedCard*>& ModManager::getINewSpecialSeedCards()
 {
-	// TODO: 在此处插入 return 语句
 	return mNewSpecialSeedCards;
+}
+
+FudimoIModResource* ModManager::getIModResource()
+{
+	return mIModResource;
+}
+
+INewGridItem* ModManager::getNewGridItem(int theId)
+{
+	return (size_t)theId < mNewGridItems.size() ? mNewGridItems[theId] : nullptr;
+}
+
+std::vector<INewGridItem*>& ModManager::getINewGridItems()
+{
+	return mNewGridItems;
+}
+
+std::vector<IGridItemEvent*>& ModManager::getIGridItemEvents()
+{
+	return mGridItemEvents;
+}
+
+std::map<std::string, std::vector<IGridItemSave*>>& ModManager::getGridItemSaves()
+{
+	return mGridItemSaves;
+}
+
+ExtraClassManager& ModManager::getGridItemExtraClass()
+{
+	return mGridItemExtraClass;
+}
+
+INewLawnMower* ModManager::getNewLawnMower(int theId)
+{
+	return (size_t)theId < mNewLawnMowers.size() ? mNewLawnMowers[theId] : nullptr;
+}
+
+std::vector<INewLawnMower*>& ModManager::getINewLawnMowers()
+{
+	return mNewLawnMowers;
+}
+
+std::vector<ILawnMowerEvent*>& ModManager::getILawnMowerEvents()
+{
+	return mLawnMowerEvents;
+}
+
+std::map<std::string, std::vector<ILawnMowerSave*>>& ModManager::getLawnMowerSaves()
+{
+	return mLawnMowerSaves;
+}
+
+ExtraClassManager& ModManager::getLawnMowerExtraClass()
+{
+	return mLawnMowerExtraClass;
+}
+
+INewCoin* ModManager::getNewCoin(int theId)
+{
+	return (size_t)theId < mNewCoins.size() ? mNewCoins[theId] : nullptr;
+}
+
+std::vector<INewCoin*>& ModManager::getINewCoins()
+{
+	return mNewCoins;
+}
+
+std::vector<ICoinEvent*>& ModManager::getICoinEvents()
+{
+	return mCoinEvents;
+}
+
+std::map<std::string, std::vector<ICoinSave*>>& ModManager::getCoinSaves()
+{
+	return mCoinSaves;
+}
+
+ExtraClassManager& ModManager::getCoinExtraClass()
+{
+	return mCoinExtraClass;
+}
+
+INewZombie* ModManager::getNewZombie(int theId)
+{
+	return (size_t)theId < mNewZombies.size() ? mNewZombies[theId] : nullptr;
+}
+
+std::vector<INewZombie*>& ModManager::getINewZombies()
+{
+	return mNewZombies;
+}
+
+std::vector<IZombieEvent*>& ModManager::getIZombieEvents()
+{
+	return mZombieEvents;
+}
+
+std::map<std::string, std::vector<IZombieSave*>>& ModManager::getZombieSaves()
+{
+	return mZombieSaves;
+}
+
+ExtraClassManager& ModManager::getZombieExtraClass()
+{
+	return mZombieExtraClass;
 }

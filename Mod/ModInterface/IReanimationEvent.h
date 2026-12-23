@@ -2,16 +2,25 @@
 #include "Internal/ModInterface.h"
 #include "../PVZ/Reanimator.h"
 #include "IExtraClass.h"
+#include "Internal/ColorOverrider.h"
 
 class IReanimationEvent : public ModInterface {
 private:
-	//璇蜂笉瑕侀殢渚夸慨鏀规鍊硷紒锛侊紒
+	//请不要随便修改此值！！！
 	constexpr static int VTableVersion = 1;
 public:
 	virtual int GetVTableVersion() override { return VTableVersion; }
 public:
-	//杩斿洖闇�瑕佹寚瀹氫簨浠剁殑鍔ㄧ敾绫诲瀷
+	//返回需要指定事件的动画类型
 	virtual int getReanimationType() = 0;
 	virtual void Initialize(Reanimation* theReanim, IExtraClass* theIExtraClass) {}
 	virtual void Update(Reanimation* theReanim, IExtraClass* theIExtraClass) {}
+	/// <summary>
+	/// 绘制前修改动画颜色
+	/// </summary>
+	virtual void OverrideColor(Reanimation* theReanim, IExtraClass* theIExtraClass, ColorOverrider& theColorOverride) {}
+	/// <summary>
+	/// 绘制前修改动画变换矩阵
+	/// </summary>
+	virtual void OverrideMatrix(Reanimation* theReanim, IExtraClass* theIExtraClass, Sexy::SexyTransform2D& theMatrix) {}
 };

@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include "../ModInterface/IObjectRegistry.h"
 
 class FudimoObjectRegistry : public IObjectRegistry
@@ -111,4 +111,70 @@ public:
 	/// </summary>
 	/// <param name="theNewSpecialSeedCard">新特殊卡牌虚函数表</param>
 	virtual void RegisterSpecialSeedCard(INewSpecialSeedCard* theNewSpecialSeedCard) override;
+	/// <summary>
+	/// 注册新僵尸，起始类型通过 IModInformation::getNewZombieStartType 获取
+	/// </summary>
+	virtual void RegisterZombie(INewZombie* theNewZombie) override;
+
+	/// <summary>
+	/// 注册场地物品事件
+	/// </summary>
+	virtual void RegisterGridItemEvent(IGridItemEvent* theGridItemEvent) override;
+	/// <summary>
+	/// 注册场地物品额外类大小
+	/// </summary>
+	virtual void RegisterGridItemExtraClass(size_t theExtraClassSize) override;
+	/// <summary>
+	/// 注册场地物品存档接口
+	/// </summary>
+	virtual void RegisterGridItemSave(IGridItemSave* theGridItemSave) override;
+
+	/// <summary>
+	/// 注册小推车事件
+	/// </summary>
+	virtual void RegisterLawnMowerEvent(ILawnMowerEvent* theLawnMowerEvent) override;
+	/// <summary>
+	/// 注册小推车额外类大小
+	/// </summary>
+	virtual void RegisterLawnMowerExtraClass(size_t theExtraClassSize) override;
+	/// <summary>
+	/// 注册小推车存档接口
+	/// </summary>
+	virtual void RegisterLawnMowerSave(ILawnMowerSave* theLawnMowerSave) override;
+
+	/// <summary>
+	/// 注册掉落物事件
+	/// </summary>
+	virtual void RegisterCoinEvent(ICoinEvent* theCoinEvent) override;
+	/// <summary>
+	/// 注册掉落物额外类大小
+	/// </summary>
+	virtual void RegisterCoinExtraClass(size_t theExtraClassSize) override;
+	/// <summary>
+	/// 注册掉落物存档接口
+	/// </summary>
+	virtual void RegisterCoinSave(ICoinSave* theCoinSave) override;
+
+	/// <summary>
+	/// 图片加载后注册场景背景，返回背景编号，失败返回 -1
+	/// </summary>
+	virtual int RegisterNewBackground(Sexy::Image* theImage, int theOffsetX) override;
+	/// <summary>
+	/// 注册小游戏，返回加载器分配的编号，失败返回 -1
+	/// </summary>
+	virtual int RegisterMiniGame(const char* theName, int theIconIndex) override;
+	virtual int RegisterMiniGame(const MiniGameDefinition& theDefinition) override;
+	virtual void RegisterZombieEvent(IZombieEvent* theZombieEvent) override;
+	virtual void RegisterZombieExtraClass(size_t theExtraClassSize) override;
+	virtual void RegisterZombieSave(IZombieSave* theZombieSave) override;
+	virtual void RegisterLawnMower(INewLawnMower* theNewLawnMower) override;
+	virtual void RegisterCoin(INewCoin* theNewCoin) override;
+	virtual void RegisterGridItem(INewGridItem* theNewGridItem) override;
+	virtual LawnMower* AddLawnMower(Board* theBoard, int theRow, LawnMowerType theType) override;
+	virtual Coin* AddCoin(Board* theBoard, int theX, int theY, CoinType theType, CoinMotion theMotion) override;
+	virtual GridItem* AddGridItem(Board* theBoard, int theGridX, int theGridY, GridItemType theType) override;
+	virtual Zombie* AddZombieInRow(Board* theBoard, ZombieType theType, int theRow, int theFromWave) override;
+
+	int RegisterNewMiniGame(INewMiniGame* theMiniGame) override;
+	int GetCurrentMiniGame(Board* theBoard) override;
 };

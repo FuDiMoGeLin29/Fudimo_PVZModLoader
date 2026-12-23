@@ -1,0 +1,37 @@
+﻿Form client size: {Width=1120, Height=730}
+Game cwd: D:\Microsoft
+ListView found: True
+Rows: 0
+Columns: 7 -> 启用(70), Mod 名称 ▲(216), 版本(90), 作者(110), Mod ID(144), 依赖(150), 状态(100)
+Header style: Clickable, view=Details, checkboxes=True, fullRowSelect=True, multiSelect=False
+!! FakeModB row not found
+
+Selected detail: state=—
+Detail dependencies: —
+Detail issues (color Color [GrayText]): 请在上方列表中选择一个 Mod。
+Header status: 未选择游戏目录
+Launch button: enabled=False text=启动游戏
+StatusStrip: 游戏目录：未选择
+StatusStrip: 请选择包含 PlantsVsZombies.exe 的游戏目录
+Saved screenshot: D:\Microsoft Visual Studio\Code\Fudimo_PVZModLoader\Visual\runner_ui_default.png
+!! default: clipped Button(mDetailOpenFolderButton){X=0,Y=0,Width=104,Height=28} bounds={X=0,Y=0,Width=104,Height=28} parent={X=0,Y=0,Width=76,Height=34} (FlowLayoutPanel)
+!! default: clipped Button(mDetailCopyIdButton){X=110,Y=0,Width=86,Height=28} bounds={X=110,Y=0,Width=86,Height=28} parent={X=0,Y=0,Width=76,Height=34} (FlowLayoutPanel)
+!! default: clipped Button(mDetailCopyPathButton){X=202,Y=0,Width=92,Height=28} bounds={X=202,Y=0,Width=92,Height=28} parent={X=0,Y=0,Width=76,Height=34} (FlowLayoutPanel)
+
+!! row FakeModC not found for toggle test
+!! row FakeModC not found for toggle test
+
+Saved screenshot: D:\Microsoft Visual Studio\Code\Fudimo_PVZModLoader\Visual\runner_ui_log.png
+Min size form={Width=940, Height=620} client={Width=924, Height=581}
+Saved screenshot: D:\Microsoft Visual Studio\Code\Fudimo_PVZModLoader\Visual\runner_ui_min.png
+!! min: clipped Button(mDetailOpenFolderButton){X=0,Y=0,Width=104,Height=28} bounds={X=0,Y=0,Width=104,Height=28} parent={X=0,Y=0,Width=76,Height=34} (FlowLayoutPanel)
+!! min: clipped Button(mDetailCopyIdButton){X=110,Y=0,Width=86,Height=28} bounds={X=110,Y=0,Width=86,Height=28} parent={X=0,Y=0,Width=76,Height=34} (FlowLayoutPanel)
+!! min: clipped Button(mDetailCopyPathButton){X=202,Y=0,Width=92,Height=28} bounds={X=202,Y=0,Width=92,Height=28} parent={X=0,Y=0,Width=76,Height=34} (FlowLayoutPanel)
+Large size form={Width=1400, Height=900} client={Width=1384, Height=861}
+Saved screenshot: D:\Microsoft Visual Studio\Code\Fudimo_PVZModLoader\Visual\runner_ui_large.png
+!! large: clipped Button(mDetailOpenFolderButton){X=0,Y=0,Width=104,Height=28} bounds={X=0,Y=0,Width=104,Height=28} parent={X=0,Y=0,Width=76,Height=34} (FlowLayoutPanel)
+!! large: clipped Button(mDetailCopyIdButton){X=110,Y=0,Width=86,Height=28} bounds={X=110,Y=0,Width=86,Height=28} parent={X=0,Y=0,Width=76,Height=34} (FlowLayoutPanel)
+!! large: clipped Button(mDetailCopyPathButton){X=202,Y=0,Width=92,Height=28} bounds={X=202,Y=0,Width=92,Height=28} parent={X=0,Y=0,Width=76,Height=34} (FlowLayoutPanel)
+Column widths sum=880, list client width=816
+
+RESULT: 12 problem(s)

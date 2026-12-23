@@ -83,41 +83,31 @@ public:
 	int						mTimesDropped;			//+0xCC
 
 public:
-	//Coin();
-	//~Coin();
-
-	//void					CoinInitialize(int theX, int theY, CoinType theCoinType, CoinMotion theCoinMotion);
-	//void					MouseDown(int x, int y, int theClickCount);
-	//bool					MouseHitTest(int theX, int theY, HitResult* theHitResult);
-	//void					Die();
-	//void					StartFade();
-	//void					Update();
-	//void					Draw(Sexy::Graphics* g);
+	void					CoinInitialize(int theX, int theY, CoinType theCoinType, CoinMotion theCoinMotion);
+	void					MouseDown(int theClickCount);
+	bool					MouseHitTest(int theX, int theY, HitResult* theHitResult);
+	void					Die();
+	void					Update();
+	void					Draw(Sexy::Graphics* g);
 	void					Collect();
-	//int						GetSunValue();
+	int						GetSunValue();
 	static int				GetCoinValue(CoinType theCoinType);
-	//void					UpdateFade();
-	//void					UpdateFall();
-	//void					ScoreCoin();
-	//void					UpdateCollected();
-	//Sexy::Color				GetColor();
+	void					UpdateFall();
+	void					ScoreCoin();
+	void					UpdateCollected();
+	Sexy::Color				GetColor();
 	bool					IsMoney();
 	bool					IsSun();
-	//float					GetSunScale();
-	//inline bool				IsOnGround() { return false; }
-	//SeedType				GetFinalSeedPacketType();
+	SeedType				GetFinalSeedPacketType();
 	bool					IsLevelAward();
-	//bool					CoinGetsBouncyArrow();
-	//void					FanOutCoins(CoinType theCoinType, int theNumCoins);
-	//int						GetDisappearTime();
-	//void					DroppedUsableSeed();
-	//void					PlayCollectSound();
-	//void					TryAutoCollectAfterLevelAward();
-	//bool					IsPresentWithAdvice();
-	//void					PlayLaunchSound();
-	//void					PlayGroundSound();
-
-	//static bool				IsMoney(CoinType theType);
+	bool					CoinGetsBouncyArrow();
+	void					FanOutCoins(CoinType theCoinType, int theNumCoins);
+	int						GetDisappearTime();
+	void					PlayCollectSound();
+	void					TryAutoCollectAfterLevelAward();
+	bool					IsPresentWithAdvice();
+	void					PlayLaunchSound();
+	void					PlayGroundSound();
 };
 
 #endif

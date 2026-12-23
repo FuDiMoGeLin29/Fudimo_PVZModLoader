@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup Label="ProjectConfigurations">
     <ProjectConfiguration Include="Debug|Win32">
@@ -21,16 +21,15 @@
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'" Label="Configuration">
     <ConfigurationType>DynamicLibrary</ConfigurationType>
     <UseDebugLibraries>true</UseDebugLibraries>
-    <PlatformToolset>v145</PlatformToolset>
     <CharacterSet>Unicode</CharacterSet>
+    <PlatformToolset>v145</PlatformToolset>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'" Label="Configuration">
     <ConfigurationType>DynamicLibrary</ConfigurationType>
     <UseDebugLibraries>false</UseDebugLibraries>
     <WholeProgramOptimization>true</WholeProgramOptimization>
-    <CharacterSet>MultiByte</CharacterSet>
+    <CharacterSet>Unicode</CharacterSet>
     <PlatformToolset>v145</PlatformToolset>
-    <UseOfMfc>Static</UseOfMfc>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
   <ImportGroup Label="ExtensionSettings">
@@ -45,14 +44,23 @@
     <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
   </ImportGroup>
   <PropertyGroup Label="UserMacros" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
+    <IncludePath>$(VC_IncludePath);$(WindowsSDK_IncludePath);$(ProjectDir)HookAsm</IncludePath>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
+    <IncludePath>$(VC_IncludePath);$(WindowsSDK_IncludePath);$(ProjectDir)HookAsm</IncludePath>
+  </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
     <ClCompile>
       <WarningLevel>Level3</WarningLevel>
       <SDLCheck>true</SDLCheck>
-      <PreprocessorDefinitions>WIN32;_DEBUG;HOOKASMX32_EXPORTS;_WINDOWS;_USRDLL;%(PreprocessorDefinitions);MODLOADOR_EXPORTS</PreprocessorDefinitions>
+      <PreprocessorDefinitions>WIN32;_DEBUG;HOOKASMX32_EXPORTS;_WINDOWS;_USRDLL;%(PreprocessorDefinitions);ASMTK_STATIC;ASMJIT_STATIC;ZYDIS_STATIC_BUILD;MODLOADOR_EXPORTS</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+      <LanguageStandard_C>stdc17</LanguageStandard_C>
+      <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
@@ -66,10 +74,12 @@
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <IntrinsicFunctions>true</IntrinsicFunctions>
       <SDLCheck>true</SDLCheck>
-      <PreprocessorDefinitions>WIN32;NDEBUG;HOOKASMX32_EXPORTS;_WINDOWS;_USRDLL;%(PreprocessorDefinitions);MODLOADOR_EXPORTS</PreprocessorDefinitions>
+      <PreprocessorDefinitions>WIN32;NDEBUG;HOOKASMX32_EXPORTS;_WINDOWS;_USRDLL;%(PreprocessorDefinitions);ASMTK_STATIC;ASMJIT_STATIC;ZYDIS_STATIC_BUILD;MODLOADOR_EXPORTS</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+      <LanguageStandard_C>stdc17</LanguageStandard_C>
       <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
       <ForcedIncludeFiles>$(ProjectDir)\GameNewOperator.h</ForcedIncludeFiles>
     </ClCompile>
@@ -82,7 +92,134 @@
       <ImageHasSafeExceptionHandlers>false</ImageHasSafeExceptionHandlers>
     </Link>
   </ItemDefinitionGroup>
+  <!-- 说明：本工程源码（含 PVZ 头文件）为 GBK 编码，因此不能像 HookAsm 模板那样全局开启 /utf-8；
+       仅对 UTF-8 且无 BOM 的 HookRelocator32.cpp 单独开启 /utf-8，其余文件保持系统代码页。 -->
   <ItemGroup>
+    <ClInclude Include="HookAsm\asmjit\a64.h" />
+    <ClInclude Include="HookAsm\asmjit\arm.h" />
+    <ClInclude Include="HookAsm\asmjit\arm\a64_arch_traits_p.h" />
+    <ClInclude Include="HookAsm\asmjit\arm\a64_assembler.h" />
+    <ClInclude Include="HookAsm\asmjit\arm\a64_builder.h" />
+    <ClInclude Include="HookAsm\asmjit\arm\a64_compiler.h" />
+    <ClInclude Include="HookAsm\asmjit\arm\a64_emitter.h" />
+    <ClInclude Include="HookAsm\asmjit\arm\a64_emit_helper_p.h" />
+    <ClInclude Include="HookAsm\asmjit\arm\a64_formatter_p.h" />
+    <ClInclude Include="HookAsm\asmjit\arm\a64_func_p.h" />
+    <ClInclude Include="HookAsm\asmjit\arm\a64_globals.h" />
+    <ClInclude Include="HookAsm\asmjit\arm\a64_inst_api_p.h" />
+    <ClInclude Include="HookAsm\asmjit\arm\a64_inst_db.h" />
+    <ClInclude Include="HookAsm\asmjit\arm\a64_inst_db_p.h" />
+    <ClInclude Include="HookAsm\asmjit\arm\a64_operand.h" />
+    <ClInclude Include="HookAsm\asmjit\arm\a64_ra_pass_p.h" />
+    <ClInclude Include="HookAsm\asmjit\arm\arm_formatter_p.h" />
+    <ClInclude Include="HookAsm\asmjit\arm\arm_globals.h" />
+    <ClInclude Include="HookAsm\asmjit\arm\arm_utils.h" />
+    <ClInclude Include="HookAsm\asmjit\asmjit.h" />
+    <ClInclude Include="HookAsm\asmjit\axl\algorithm.h" />
+    <ClInclude Include="HookAsm\asmjit\axl\arena.h" />
+    <ClInclude Include="HookAsm\asmjit\axl\arena_bit_set_p.h" />
+    <ClInclude Include="HookAsm\asmjit\axl\arena_hash.h" />
+    <ClInclude Include="HookAsm\asmjit\axl\arena_list.h" />
+    <ClInclude Include="HookAsm\asmjit\axl\arena_pool.h" />
+    <ClInclude Include="HookAsm\asmjit\axl\arena_string.h" />
+    <ClInclude Include="HookAsm\asmjit\axl\arena_tree.h" />
+    <ClInclude Include="HookAsm\asmjit\axl\arena_vector.h" />
+    <ClInclude Include="HookAsm\asmjit\axl\bit_set_utils.h" />
+    <ClInclude Include="HookAsm\asmjit\axl\build_integration.h" />
+    <ClInclude Include="HookAsm\asmjit\axl\commons.h" />
+    <ClInclude Include="HookAsm\asmjit\axl\inplace_array.h" />
+    <ClInclude Include="HookAsm\asmjit\axl\inplace_bit_set.h" />
+    <ClInclude Include="HookAsm\asmjit\axl\inplace_queue.h" />
+    <ClInclude Include="HookAsm\asmjit\axl\inplace_stack.h" />
+    <ClInclude Include="HookAsm\asmjit\axl\inplace_storage.h" />
+    <ClInclude Include="HookAsm\asmjit\axl\inplace_string.h" />
+    <ClInclude Include="HookAsm\asmjit\axl\span.h" />
+    <ClInclude Include="HookAsm\asmjit\axl\string_index.h" />
+    <ClInclude Include="HookAsm\asmjit\axl\string_utils.h" />
+    <ClInclude Include="HookAsm\asmjit\axl\support_p.h" />
+    <ClInclude Include="HookAsm\asmjit\build_scope_begin.h" />
+    <ClInclude Include="HookAsm\asmjit\build_scope_end.h" />
+    <ClInclude Include="HookAsm\asmjit\core.h" />
+    <ClInclude Include="HookAsm\asmjit\core\arch_commons.h" />
+    <ClInclude Include="HookAsm\asmjit\core\arch_traits.h" />
+    <ClInclude Include="HookAsm\asmjit\core\assembler.h" />
+    <ClInclude Include="HookAsm\asmjit\core\builder.h" />
+    <ClInclude Include="HookAsm\asmjit\core\builder_p.h" />
+    <ClInclude Include="HookAsm\asmjit\core\build_defs.h" />
+    <ClInclude Include="HookAsm\asmjit\core\build_export_p.h" />
+    <ClInclude Include="HookAsm\asmjit\core\code_buffer.h" />
+    <ClInclude Include="HookAsm\asmjit\core\code_holder.h" />
+    <ClInclude Include="HookAsm\asmjit\core\code_writer_p.h" />
+    <ClInclude Include="HookAsm\asmjit\core\compiler.h" />
+    <ClInclude Include="HookAsm\asmjit\core\compiler_defs.h" />
+    <ClInclude Include="HookAsm\asmjit\core\const_pool.h" />
+    <ClInclude Include="HookAsm\asmjit\core\cpu_info.h" />
+    <ClInclude Include="HookAsm\asmjit\core\debug_utils.h" />
+    <ClInclude Include="HookAsm\asmjit\core\emitter.h" />
+    <ClInclude Include="HookAsm\asmjit\core\emitter_utils_p.h" />
+    <ClInclude Include="HookAsm\asmjit\core\emit_helper_p.h" />
+    <ClInclude Include="HookAsm\asmjit\core\environment.h" />
+    <ClInclude Include="HookAsm\asmjit\core\error.h" />
+    <ClInclude Include="HookAsm\asmjit\core\error_handler.h" />
+    <ClInclude Include="HookAsm\asmjit\core\fixup.h" />
+    <ClInclude Include="HookAsm\asmjit\core\formatter.h" />
+    <ClInclude Include="HookAsm\asmjit\core\formatter_p.h" />
+    <ClInclude Include="HookAsm\asmjit\core\func.h" />
+    <ClInclude Include="HookAsm\asmjit\core\func_args_context_p.h" />
+    <ClInclude Include="HookAsm\asmjit\core\globals.h" />
+    <ClInclude Include="HookAsm\asmjit\core\inst.h" />
+    <ClInclude Include="HookAsm\asmjit\core\inst_db_p.h" />
+    <ClInclude Include="HookAsm\asmjit\core\jit_allocator.h" />
+    <ClInclude Include="HookAsm\asmjit\core\jit_runtime.h" />
+    <ClInclude Include="HookAsm\asmjit\core\logger.h" />
+    <ClInclude Include="HookAsm\asmjit\core\misc_p.h" />
+    <ClInclude Include="HookAsm\asmjit\core\operand.h" />
+    <ClInclude Include="HookAsm\asmjit\core\os_utils.h" />
+    <ClInclude Include="HookAsm\asmjit\core\os_utils_p.h" />
+    <ClInclude Include="HookAsm\asmjit\core\pauth.h" />
+    <ClInclude Include="HookAsm\asmjit\core\pauth_utils_p.h" />
+    <ClInclude Include="HookAsm\asmjit\core\ra_assignment_p.h" />
+    <ClInclude Include="HookAsm\asmjit\core\ra_cfg_block_p.h" />
+    <ClInclude Include="HookAsm\asmjit\core\ra_cfg_builder_p.h" />
+    <ClInclude Include="HookAsm\asmjit\core\ra_constraints_p.h" />
+    <ClInclude Include="HookAsm\asmjit\core\ra_defs_p.h" />
+    <ClInclude Include="HookAsm\asmjit\core\ra_inst_p.h" />
+    <ClInclude Include="HookAsm\asmjit\core\ra_local_p.h" />
+    <ClInclude Include="HookAsm\asmjit\core\ra_pass_p.h" />
+    <ClInclude Include="HookAsm\asmjit\core\ra_reg_p.h" />
+    <ClInclude Include="HookAsm\asmjit\core\ra_stack_p.h" />
+    <ClInclude Include="HookAsm\asmjit\core\string.h" />
+    <ClInclude Include="HookAsm\asmjit\core\target.h" />
+    <ClInclude Include="HookAsm\asmjit\core\type.h" />
+    <ClInclude Include="HookAsm\asmjit\core\virt_mem.h" />
+    <ClInclude Include="HookAsm\asmjit\host.h" />
+    <ClInclude Include="HookAsm\asmjit\ujit.h" />
+    <ClInclude Include="HookAsm\asmjit\ujit\ujit_base.h" />
+    <ClInclude Include="HookAsm\asmjit\ujit\uni_compiler.h" />
+    <ClInclude Include="HookAsm\asmjit\ujit\uni_compiler_utils_p.h" />
+    <ClInclude Include="HookAsm\asmjit\ujit\uni_condition.h" />
+    <ClInclude Include="HookAsm\asmjit\ujit\uni_op.h" />
+    <ClInclude Include="HookAsm\asmjit\ujit\vec_const_table.h" />
+    <ClInclude Include="HookAsm\asmjit\x86.h" />
+    <ClInclude Include="HookAsm\asmjit\x86\x86_arch_traits_p.h" />
+    <ClInclude Include="HookAsm\asmjit\x86\x86_assembler.h" />
+    <ClInclude Include="HookAsm\asmjit\x86\x86_builder.h" />
+    <ClInclude Include="HookAsm\asmjit\x86\x86_compiler.h" />
+    <ClInclude Include="HookAsm\asmjit\x86\x86_emitter.h" />
+    <ClInclude Include="HookAsm\asmjit\x86\x86_emit_helper_p.h" />
+    <ClInclude Include="HookAsm\asmjit\x86\x86_formatter_p.h" />
+    <ClInclude Include="HookAsm\asmjit\x86\x86_func_p.h" />
+    <ClInclude Include="HookAsm\asmjit\x86\x86_globals.h" />
+    <ClInclude Include="HookAsm\asmjit\x86\x86_inst_api_p.h" />
+    <ClInclude Include="HookAsm\asmjit\x86\x86_inst_db.h" />
+    <ClInclude Include="HookAsm\asmjit\x86\x86_inst_db_p.h" />
+    <ClInclude Include="HookAsm\asmjit\x86\x86_opcode_p.h" />
+    <ClInclude Include="HookAsm\asmjit\x86\x86_operand.h" />
+    <ClInclude Include="HookAsm\asmjit\x86\x86_ra_pass_p.h" />
+    <ClInclude Include="HookAsm\HookAsm.h" />
+    <ClInclude Include="HookAsm\HookAsmCompat.h" />
+    <ClInclude Include="HookAsm\HookRelocator32.h" />
+    <ClInclude Include="HookAsm\Zydis\Zydis.h" />
     <ClInclude Include="AsmExtra.h" />
     <ClInclude Include="Config.h" />
     <ClInclude Include="framework.h" />
@@ -91,153 +228,6 @@
     <ClInclude Include="FudimoLib\MathEx.h" />
     <ClInclude Include="FudimoLib\RectEx.h" />
     <ClInclude Include="GameNewOperator.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\a64.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\arm.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\arm\a64archtraits_p.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\arm\a64assembler.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\arm\a64builder.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\arm\a64compiler.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\arm\a64emithelper_p.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\arm\a64emitter.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\arm\a64formatter_p.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\arm\a64func_p.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\arm\a64globals.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\arm\a64instapi_p.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\arm\a64instdb.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\arm\a64instdb_p.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\arm\a64operand.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\arm\a64rapass_p.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\arm\a64utils.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\arm\armformatter_p.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\arm\armglobals.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\arm\armoperand.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\asmjit-scope-begin.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\asmjit-scope-end.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\asmjit.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\core.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\api-build_p.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\api-config.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\archcommons.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\archtraits.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\assembler.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\builder.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\codebuffer.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\codeholder.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\codewriter_p.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\compiler.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\compilerdefs.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\constpool.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\cpuinfo.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\emithelper_p.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\emitter.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\emitterutils_p.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\environment.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\errorhandler.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\formatter.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\formatter_p.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\func.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\funcargscontext_p.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\globals.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\inst.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\jitallocator.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\jitruntime.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\logger.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\misc_p.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\operand.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\osutils.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\osutils_p.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\raassignment_p.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\rabuilders_p.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\radefs_p.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\ralocal_p.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\rapass_p.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\rastack_p.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\string.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\support.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\target.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\type.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\virtmem.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\zone.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\zonehash.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\zonelist.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\zonestack.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\zonestring.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\zonetree.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\core\zonevector.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\x86.h" />
-    <ClInclude Include="HookAsm\asmtk\asmjit\x86\x86archtraits_p.h">
-      <DeploymentContent>false</DeploymentContent>
-    </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\x86\x86assembler.h">
-      <DeploymentContent>false</DeploymentContent>
-    </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\x86\x86builder.h">
-      <DeploymentContent>false</DeploymentContent>
-    </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\x86\x86compiler.h">
-      <DeploymentContent>false</DeploymentContent>
-    </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\x86\x86emithelper_p.h">
-      <DeploymentContent>false</DeploymentContent>
-    </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\x86\x86emitter.h">
-      <DeploymentContent>false</DeploymentContent>
-    </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\x86\x86formatter_p.h">
-      <DeploymentContent>false</DeploymentContent>
-    </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\x86\x86func_p.h">
-      <DeploymentContent>false</DeploymentContent>
-    </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\x86\x86globals.h">
-      <DeploymentContent>false</DeploymentContent>
-    </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\x86\x86instapi_p.h">
-      <DeploymentContent>false</DeploymentContent>
-    </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\x86\x86instdb.h">
-      <DeploymentContent>false</DeploymentContent>
-    </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\x86\x86instdb_p.h">
-      <DeploymentContent>false</DeploymentContent>
-    </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\x86\x86opcode_p.h">
-      <DeploymentContent>false</DeploymentContent>
-    </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\x86\x86operand.h">
-      <DeploymentContent>false</DeploymentContent>
-    </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmjit\x86\x86rapass_p.h">
-      <DeploymentContent>false</DeploymentContent>
-    </ClInclude>
-    <ClInclude Include="HookAsm\asmtk\asmparser.h" />
-    <ClInclude Include="HookAsm\asmtk\asmtk.h" />
-    <ClInclude Include="HookAsm\asmtk\asmtokenizer.h" />
-    <ClInclude Include="HookAsm\asmtk\elfdefs.h" />
-    <ClInclude Include="HookAsm\asmtk\globals.h" />
-    <ClInclude Include="HookAsm\asmtk\parserutils.h" />
-    <ClInclude Include="HookAsm\asmtk\strtod.h" />
-    <ClInclude Include="HookAsm\capstone\arm.h" />
-    <ClInclude Include="HookAsm\capstone\arm64.h" />
-    <ClInclude Include="HookAsm\capstone\bpf.h" />
-    <ClInclude Include="HookAsm\capstone\capstone.h" />
-    <ClInclude Include="HookAsm\capstone\evm.h" />
-    <ClInclude Include="HookAsm\capstone\m680x.h" />
-    <ClInclude Include="HookAsm\capstone\m68k.h" />
-    <ClInclude Include="HookAsm\capstone\mips.h" />
-    <ClInclude Include="HookAsm\capstone\mos65xx.h" />
-    <ClInclude Include="HookAsm\capstone\platform.h" />
-    <ClInclude Include="HookAsm\capstone\ppc.h" />
-    <ClInclude Include="HookAsm\capstone\riscv.h" />
-    <ClInclude Include="HookAsm\capstone\sh.h" />
-    <ClInclude Include="HookAsm\capstone\sparc.h" />
-    <ClInclude Include="HookAsm\capstone\systemz.h" />
-    <ClInclude Include="HookAsm\capstone\tms320c64x.h" />
-    <ClInclude Include="HookAsm\capstone\tricore.h" />
-    <ClInclude Include="HookAsm\capstone\wasm.h" />
-    <ClInclude Include="HookAsm\capstone\x86.h" />
-    <ClInclude Include="HookAsm\capstone\xcore.h" />
-    <ClInclude Include="HookAsm\HookAsm.h" />
     <ClInclude Include="ModInterface\INewReanimation.h" />
     <ClInclude Include="ModInterface\INewSpecialSeedCard.h" />
     <ClInclude Include="ModInterface\Internal\IAsmFunc.h" />
@@ -253,6 +243,31 @@
     <ClInclude Include="ModInterface\IExtraClass.h" />
     <ClInclude Include="ModInterface\Internal\IHookAsm.h" />
     <ClInclude Include="ModManager\ExtraClassSyncFuncs.h" />
+    <ClInclude Include="ModManager\AlmanacHook.h" />
+    <ClInclude Include="ModManager\ChallengeHook.h" />
+    <ClInclude Include="ModManager\MiniGameManager.h" />
+    <ClInclude Include="ModManager\BoardTypeSave.h" />
+    <ClInclude Include="ModManager\ModResourceManager.h" />
+    <ClInclude Include="ModManager\FudimoIModResource.h" />
+    <ClInclude Include="ModManager\GridItemHook.h" />
+    <ClInclude Include="ModManager\ZombieHook.h" />
+    <ClInclude Include="ModManager\LawnMowerHook.h" />
+    <ClInclude Include="ModManager\CoinHook.h" />
+    <ClInclude Include="ModManager\NewZombieManager.h" />
+    <ClInclude Include="ModInterface\IModResource.h" />
+    <ClInclude Include="ModInterface\IGridItemEvent.h" />
+    <ClInclude Include="ModInterface\IZombieEvent.h" />
+    <ClInclude Include="ModInterface\IGridItemSave.h" />
+    <ClInclude Include="ModInterface\IZombieSave.h" />
+    <ClInclude Include="ModInterface\ILawnMowerEvent.h" />
+    <ClInclude Include="ModInterface\ILawnMowerSave.h" />
+    <ClInclude Include="ModInterface\ICoinEvent.h" />
+    <ClInclude Include="ModInterface\ICoinSave.h" />
+    <ClInclude Include="ModInterface\INewZombie.h" />
+    <ClInclude Include="ModInterface\INewMiniGame.h" />
+    <ClInclude Include="ModInterface\INewLawnMower.h" />
+    <ClInclude Include="ModInterface\INewCoin.h" />
+    <ClInclude Include="ModInterface\INewGridItem.h" />
     <ClInclude Include="ModManager\FudimoIExtraClass.h" />
     <ClInclude Include="ModManager\FudimoIModInformation.h" />
     <ClInclude Include="ModManager\FudimoObjectRegistry.h" />
@@ -277,6 +292,7 @@
     <ClInclude Include="ModManager\PlantHook.h" />
     <ClInclude Include="ModManager\ProjectileHook.h" />
     <ClInclude Include="ModManager\ReanimationHook.h" />
+    <ClInclude Include="ModManager\ReanimationSave.h" />
     <ClInclude Include="ModManager\ReanimatorCacheHook.h" />
     <ClInclude Include="ModManager\SeedCardHook.h" />
     <ClInclude Include="ModManager\SeedChooserScreenHook.h" />
@@ -291,6 +307,7 @@
     <ClInclude Include="PVZ\ButtonListener.h" />
     <ClInclude Include="PVZ\ButtonWidget.h" />
     <ClInclude Include="PVZ\Challenge.h" />
+    <ClInclude Include="PVZ\ChallengeScreen.h" />
     <ClInclude Include="PVZ\Checkbox.h" />
     <ClInclude Include="PVZ\CheckboxListener.h" />
     <ClInclude Include="PVZ\Coin.h" />
@@ -329,6 +346,7 @@
     <ClInclude Include="PVZ\PlayerInfo.h" />
     <ClInclude Include="PVZ\Point.h" />
     <ClInclude Include="PVZ\Projectile.h" />
+    <ClInclude Include="ModInterface\Internal\MiniGameDefinition.h" />
     <ClInclude Include="PVZ\PVZ.h" />
     <ClInclude Include="PVZ\Ratio.h" />
     <ClInclude Include="PVZ\ReanimationLawn.h" />
@@ -366,92 +384,107 @@
     <ClInclude Include="PVZ\Zombie.h" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="HookAsm\asmjit\arm\a64_assembler.cpp" />
+    <ClCompile Include="HookAsm\asmjit\arm\a64_builder.cpp" />
+    <ClCompile Include="HookAsm\asmjit\arm\a64_compiler.cpp" />
+    <ClCompile Include="HookAsm\asmjit\arm\a64_emit_helper.cpp" />
+    <ClCompile Include="HookAsm\asmjit\arm\a64_formatter.cpp" />
+    <ClCompile Include="HookAsm\asmjit\arm\a64_func.cpp" />
+    <ClCompile Include="HookAsm\asmjit\arm\a64_inst_api.cpp" />
+    <ClCompile Include="HookAsm\asmjit\arm\a64_inst_db.cpp" />
+    <ClCompile Include="HookAsm\asmjit\arm\a64_inst_test.cpp" />
+    <ClCompile Include="HookAsm\asmjit\arm\a64_operand_test.cpp" />
+    <ClCompile Include="HookAsm\asmjit\arm\a64_ra_pass.cpp" />
+    <ClCompile Include="HookAsm\asmjit\arm\arm_formatter.cpp" />
+    <ClCompile Include="HookAsm\asmjit\axl\algorithm_test.cpp" />
+    <ClCompile Include="HookAsm\asmjit\axl\arena.cpp" />
+    <ClCompile Include="HookAsm\asmjit\axl\arena_bit_set.cpp" />
+    <ClCompile Include="HookAsm\asmjit\axl\arena_bit_set_test.cpp" />
+    <ClCompile Include="HookAsm\asmjit\axl\arena_hash.cpp" />
+    <ClCompile Include="HookAsm\asmjit\axl\arena_hash_test.cpp" />
+    <ClCompile Include="HookAsm\asmjit\axl\arena_list_test.cpp" />
+    <ClCompile Include="HookAsm\asmjit\axl\arena_test.cpp" />
+    <ClCompile Include="HookAsm\asmjit\axl\arena_tree_test.cpp" />
+    <ClCompile Include="HookAsm\asmjit\axl\arena_vector.cpp" />
+    <ClCompile Include="HookAsm\asmjit\axl\arena_vector_test.cpp" />
+    <ClCompile Include="HookAsm\asmjit\axl\bit_set_utils_test.cpp" />
+    <ClCompile Include="HookAsm\asmjit\axl\commons_test.cpp" />
+    <ClCompile Include="HookAsm\asmjit\axl\string_index_test.cpp" />
+    <ClCompile Include="HookAsm\asmjit\axl\string_utils_test.cpp" />
+    <ClCompile Include="HookAsm\asmjit\core\arch_traits.cpp" />
+    <ClCompile Include="HookAsm\asmjit\core\assembler.cpp" />
+    <ClCompile Include="HookAsm\asmjit\core\builder.cpp" />
+    <ClCompile Include="HookAsm\asmjit\core\code_holder.cpp" />
+    <ClCompile Include="HookAsm\asmjit\core\code_holder_test.cpp" />
+    <ClCompile Include="HookAsm\asmjit\core\code_writer.cpp" />
+    <ClCompile Include="HookAsm\asmjit\core\compiler.cpp" />
+    <ClCompile Include="HookAsm\asmjit\core\const_pool.cpp" />
+    <ClCompile Include="HookAsm\asmjit\core\const_pool_test.cpp" />
+    <ClCompile Include="HookAsm\asmjit\core\cpu_info.cpp" />
+    <ClCompile Include="HookAsm\asmjit\core\debug_utils.cpp" />
+    <ClCompile Include="HookAsm\asmjit\core\emitter.cpp" />
+    <ClCompile Include="HookAsm\asmjit\core\emitter_utils.cpp" />
+    <ClCompile Include="HookAsm\asmjit\core\emit_helper.cpp" />
+    <ClCompile Include="HookAsm\asmjit\core\environment.cpp" />
+    <ClCompile Include="HookAsm\asmjit\core\error.cpp" />
+    <ClCompile Include="HookAsm\asmjit\core\error_handler.cpp" />
+    <ClCompile Include="HookAsm\asmjit\core\formatter.cpp" />
+    <ClCompile Include="HookAsm\asmjit\core\func.cpp" />
+    <ClCompile Include="HookAsm\asmjit\core\func_args_context.cpp" />
+    <ClCompile Include="HookAsm\asmjit\core\func_test.cpp" />
+    <ClCompile Include="HookAsm\asmjit\core\inst.cpp" />
+    <ClCompile Include="HookAsm\asmjit\core\inst_db.cpp" />
+    <ClCompile Include="HookAsm\asmjit\core\jit_allocator.cpp" />
+    <ClCompile Include="HookAsm\asmjit\core\jit_allocator_test.cpp" />
+    <ClCompile Include="HookAsm\asmjit\core\jit_runtime.cpp" />
+    <ClCompile Include="HookAsm\asmjit\core\logger.cpp" />
+    <ClCompile Include="HookAsm\asmjit\core\operand_test.cpp" />
+    <ClCompile Include="HookAsm\asmjit\core\os_utils.cpp" />
+    <ClCompile Include="HookAsm\asmjit\core\pauth.cpp" />
+    <ClCompile Include="HookAsm\asmjit\core\ra_local.cpp" />
+    <ClCompile Include="HookAsm\asmjit\core\ra_pass.cpp" />
+    <ClCompile Include="HookAsm\asmjit\core\ra_stack.cpp" />
+    <ClCompile Include="HookAsm\asmjit\core\string.cpp" />
+    <ClCompile Include="HookAsm\asmjit\core\string_test.cpp" />
+    <ClCompile Include="HookAsm\asmjit\core\target.cpp" />
+    <ClCompile Include="HookAsm\asmjit\core\type.cpp" />
+    <ClCompile Include="HookAsm\asmjit\core\virt_mem.cpp" />
+    <ClCompile Include="HookAsm\asmjit\core\virt_mem_test.cpp" />
+    <ClCompile Include="HookAsm\asmjit\ujit\uni_compiler_a64.cpp" />
+    <ClCompile Include="HookAsm\asmjit\ujit\uni_compiler_x86.cpp" />
+    <ClCompile Include="HookAsm\asmjit\ujit\vec_const_table.cpp" />
+    <ClCompile Include="HookAsm\asmjit\x86\x86_assembler.cpp" />
+    <ClCompile Include="HookAsm\asmjit\x86\x86_builder.cpp" />
+    <ClCompile Include="HookAsm\asmjit\x86\x86_compiler.cpp" />
+    <ClCompile Include="HookAsm\asmjit\x86\x86_emit_helper.cpp" />
+    <ClCompile Include="HookAsm\asmjit\x86\x86_formatter.cpp" />
+    <ClCompile Include="HookAsm\asmjit\x86\x86_func.cpp" />
+    <ClCompile Include="HookAsm\asmjit\x86\x86_inst_api.cpp" />
+    <ClCompile Include="HookAsm\asmjit\x86\x86_inst_db.cpp" />
+    <ClCompile Include="HookAsm\asmjit\x86\x86_inst_test.cpp" />
+    <ClCompile Include="HookAsm\asmjit\x86\x86_operand_test.cpp" />
+    <ClCompile Include="HookAsm\asmjit\x86\x86_ra_pass.cpp" />
+    <ClCompile Include="HookAsm\HookAsm.cpp" />
+    <ClCompile Include="HookAsm\HookRelocator32.cpp">
+      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
+    </ClCompile>
+    <ClCompile Include="HookAsm\Zydis\Zydis.c" />
     <ClCompile Include="AsmExtra.cpp" />
     <ClCompile Include="dllmain.cpp" />
     <ClCompile Include="FudimoLib\GraphicsEx.cpp" />
-    <ClCompile Include="HookAsm\asmtk\asmjit\arm\a64assembler.cpp" />
-    <ClCompile Include="HookAsm\asmtk\asmjit\arm\a64builder.cpp" />
-    <ClCompile Include="HookAsm\asmtk\asmjit\arm\a64compiler.cpp" />
-    <ClCompile Include="HookAsm\asmtk\asmjit\arm\a64emithelper.cpp" />
-    <ClCompile Include="HookAsm\asmtk\asmjit\arm\a64formatter.cpp" />
-    <ClCompile Include="HookAsm\asmtk\asmjit\arm\a64func.cpp" />
-    <ClCompile Include="HookAsm\asmtk\asmjit\arm\a64instapi.cpp" />
-    <ClCompile Include="HookAsm\asmtk\asmjit\arm\a64instdb.cpp" />
-    <ClCompile Include="HookAsm\asmtk\asmjit\arm\a64operand.cpp" />
-    <ClCompile Include="HookAsm\asmtk\asmjit\arm\a64rapass.cpp" />
-    <ClCompile Include="HookAsm\asmtk\asmjit\arm\armformatter.cpp" />
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\archtraits.cpp" />
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\assembler.cpp" />
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\builder.cpp" />
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\codeholder.cpp" />
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\codewriter.cpp" />
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\compiler.cpp" />
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\constpool.cpp" />
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\cpuinfo.cpp" />
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\emithelper.cpp" />
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\emitter.cpp" />
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\emitterutils.cpp" />
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\environment.cpp" />
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\errorhandler.cpp" />
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\formatter.cpp" />
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\func.cpp" />
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\funcargscontext.cpp" />
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\globals.cpp" />
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\inst.cpp" />
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\jitallocator.cpp" />
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\jitruntime.cpp" />
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\logger.cpp" />
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\operand.cpp" />
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\osutils.cpp" />
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\ralocal.cpp" />
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\rapass.cpp" />
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\rastack.cpp" />
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\string.cpp" />
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\support.cpp" />
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\target.cpp" />
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\type.cpp" />
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\virtmem.cpp" />
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\zone.cpp" />
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\zonehash.cpp" />
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\zonelist.cpp" />
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\zonestack.cpp" />
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\zonetree.cpp" />
-    <ClCompile Include="HookAsm\asmtk\asmjit\core\zonevector.cpp" />
-    <ClCompile Include="HookAsm\asmtk\asmjit\x86\x86assembler.cpp">
-      <DeploymentContent>false</DeploymentContent>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\x86\x86builder.cpp">
-      <DeploymentContent>false</DeploymentContent>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\x86\x86compiler.cpp">
-      <DeploymentContent>false</DeploymentContent>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\x86\x86emithelper.cpp">
-      <DeploymentContent>false</DeploymentContent>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\x86\x86formatter.cpp">
-      <DeploymentContent>false</DeploymentContent>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\x86\x86func.cpp">
-      <DeploymentContent>false</DeploymentContent>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\x86\x86instapi.cpp">
-      <DeploymentContent>false</DeploymentContent>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\x86\x86instdb.cpp">
-      <DeploymentContent>false</DeploymentContent>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\x86\x86operand.cpp">
-      <DeploymentContent>false</DeploymentContent>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmjit\x86\x86rapass.cpp">
-      <DeploymentContent>false</DeploymentContent>
-    </ClCompile>
-    <ClCompile Include="HookAsm\asmtk\asmparser.cpp" />
-    <ClCompile Include="HookAsm\asmtk\asmtokenizer.cpp" />
-    <ClCompile Include="HookAsm\HookAsm.cpp" />
     <ClCompile Include="ModInterface\Internal\IAsmFunc.cpp" />
     <ClCompile Include="ModManager\ExtraClassSyncFuncs.cpp" />
+    <ClCompile Include="ModManager\AlmanacHook.cpp" />
+    <ClCompile Include="ModManager\ChallengeHook.cpp" />
+    <ClCompile Include="ModManager\MiniGameManager.cpp" />
+    <ClCompile Include="ModManager\BoardTypeSave.cpp" />
+    <ClCompile Include="ModManager\ModResourceManager.cpp" />
+    <ClCompile Include="ModManager\FudimoIModResource.cpp" />
+    <ClCompile Include="ModManager\GridItemHook.cpp" />
+    <ClCompile Include="ModManager\ZombieHook.cpp" />
+    <ClCompile Include="ModManager\LawnMowerHook.cpp" />
+    <ClCompile Include="ModManager\CoinHook.cpp" />
+    <ClCompile Include="ModManager\NewZombieManager.cpp" />
     <ClCompile Include="ModManager\FudimoIExtraClass.cpp" />
     <ClCompile Include="ModManager\FudimoIModInformation.cpp" />
     <ClCompile Include="ModManager\FudimoObjectRegistry.cpp" />
@@ -480,8 +513,10 @@
     <ClCompile Include="PVZ\Buffer.cpp" />
     <ClCompile Include="PVZ\ButtonWidget.cpp" />
     <ClCompile Include="PVZ\Challenge.cpp" />
+    <ClCompile Include="PVZ\ChallengeScreen.cpp" />
     <ClCompile Include="PVZ\Checkbox.cpp" />
     <ClCompile Include="PVZ\Coin.cpp" />
+    <ClCompile Include="PVZ\CursorObject.cpp" />
     <ClCompile Include="PVZ\Color.cpp" />
     <ClCompile Include="PVZ\Common.cpp" />
     <ClCompile Include="PVZ\CritSect.cpp" />
@@ -533,10 +568,11 @@
     <ClCompile Include="PVZ\Zombie.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <Library Include="HookAsm\capstone\capstone.lib" />
+    <Natvis Include="HookAsm\asmjit\asmjit.natvis" />
   </ItemGroup>
   <ItemGroup>
     <None Include="Docs\pvz1051函数表3.3743.1157.xlsx" />
+    <None Include="HookAsm\asmjit\axl\README.md" />
   </ItemGroup>
   <ItemGroup>
     <MASM Include="PVZ\ButtonWidgetVFunc.asm" />
@@ -548,6 +584,11 @@
     <MASM Include="PVZ\ReanimationWidgetVFunc.asm" />
     <MASM Include="PVZ\WidgetContainerVFunc.asm" />
     <MASM Include="PVZ\WidgetVFunc.asm" />
+    <MASM Include="PVZ\FontVFunc.asm" />
+    <MASM Include="PVZ\SeedChooserScreenVFunc.asm" />
+    <MASM Include="PVZ\ChallengeScreenVFunc.asm" />
+    <MASM Include="PVZ\AlmanacDialogVFunc.asm" />
+    <MASM Include="PVZ\BoardVFunc.asm" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

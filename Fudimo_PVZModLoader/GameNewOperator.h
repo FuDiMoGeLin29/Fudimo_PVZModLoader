@@ -1,5 +1,11 @@
 #ifndef GAME_NEW_OPERATOR_H
 #define GAME_NEW_OPERATOR_H
+
+// This header is force-included into every translation unit, including C files
+// such as HookAsm/Zydis/Zydis.c, where operator new is not valid C++ syntax.
+// Keep the whole file out of C compilation.
+#ifdef __cplusplus
+
 #include <stdint.h>
 
 inline void* operator new(size_t size) {
@@ -21,6 +27,8 @@ inline void* operator new[](size_t size) {
 inline void operator delete[](void* ptr) noexcept {
     operator delete(ptr);       // 复用普通 delete 的逻辑
 }
+
+#endif // __cplusplus
 
 #endif
 
