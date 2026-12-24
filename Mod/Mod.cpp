@@ -88,7 +88,7 @@ public:
 	const char* GetTypeId() override { return "TestProjectile"; }
 	ProjectileDefinition GetProjectileDef() override
 	{
-		return { (ProjectileType)gNewProjectileStartType,0,114514 };
+		return { (ProjectileType)gNewProjectileStartType,0,2147483647 };
 	}
 	Sexy::Image* GetProjectileImage(Projectile* theProjectile, IExtraClass* theIExtraClass) override
 	{
@@ -148,6 +148,16 @@ public:
 		if (aData != nullptr)
 		{
 			aData->mDrawMoneyAngle += 0.1f;
+			Board* board = theProjectile->mBoard;
+			for (int i = 0; i < 3; i++)
+			{
+				Projectile* aProjectile = board->AddProjectile(theProjectile->mX, theProjectile->mY, theProjectile->mRenderOrder, theProjectile->mRow, PROJECTILE_SNOWPEA);
+				aProjectile->mDamageRangeFlags = 0xB;
+				aProjectile->mMotionType = MOTION_STAR;
+				float speed = 3.0f;
+				aProjectile->mVelX = cos(aData->mDrawMoneyAngle + i * 120.f * M_PI / 180.f) * speed;
+				aProjectile->mVelY = sin(aData->mDrawMoneyAngle + i * 120.f * M_PI / 180.f) * speed;
+			}
 		}
 	}
 
@@ -333,6 +343,11 @@ public:
 		g->SetColor(Sexy::Color(80, 255, 100));
 		g->FillRect(x, y, 60 * theGridItem->mGridItemCounter / LIFE_TIME, 6);
 	}
+};
+
+class MyPlantEvent : public IPlantEvent
+{ 
+
 };
 
 class MySpecialSeedCard : public INewSpecialSeedCard
@@ -954,6 +969,9 @@ namespace ExampleHooks
 		return registry->RegisterNewMiniGame(terraces) >= 0;
 	}
 }
+
+
+
 MOD_API bool ModInit(IObjectRegistry* registry)
 {
 	//MessageBoxA(nullptr, "ModInit", "ModInit", MB_OK);
@@ -973,6 +991,7 @@ MOD_API bool ModInit(IObjectRegistry* registry)
 	registry->RegisterNewImage("IMAGE_XIAOHUI", IMAGE_XIAOHUI);
 	registry->RegisterReanimation(new MyReanimation());
 	registry->RegisterPlant(new MyPlant());
+	registry->RegisterPlantEvent(new MyPlantEvent());
 	//static_assert(TEST_ZOMBIE_COUNT > 0);
 	for (int i = 1; i <= TEST_ZOMBIE_COUNT; i++)
 	{

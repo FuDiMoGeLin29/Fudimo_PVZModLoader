@@ -589,6 +589,11 @@ void MiniGameManager::SyncGame(SaveGameContext* theSave, Board* theBoard)
 	if (!aReading && aData) aSave->SavingDataFree(aData);
 }
 
+MiniGameMap* MiniGameManager::GetBoardMap(Board* theBoard)
+{
+	return ActiveMap(theBoard);
+}
+
 const MiniGameMap* MiniGameManager::GetCurrentMap(int theBackground)
 {
 	if (!gGame.mInfo || gGame.mInfo->mBackground != theBackground) return nullptr;

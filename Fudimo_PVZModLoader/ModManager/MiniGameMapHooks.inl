@@ -204,22 +204,6 @@ void __stdcall MapHighlightCell(Register& r)
 	}
 }
 
-// 接续原版 DrawGameObjects 的渲染列表，保留每一行冰道的绘制顺序。
-// 后面还可能加入背景、上下界面、钱币栏、淡出、门、雾、暴雨和种植预览。
-int AddMapIceItems(MiniGameMap& map, RenderItem* items, int count)
-{
-	constexpr int aReservedItems = 9;
-	for (int y = 0; y < map.GetRows() && count < MAX_RENDER_ITEMS - aReservedItems; ++y)
-	{
-		if (map.IceTimer(y) <= 0) continue;
-		auto& item = items[count++];
-		item.mRenderObjectType = RENDER_ITEM_ICE;
-		item.mZPos = RENDER_LAYER_GROUND + y * RENDER_LAYER_ROW_OFFSET + GROUND_LAYER_ICE;
-		item.mBoardGridY = y;
-	}
-	return count;
-}
-
 void DrawMapIce(MiniGameMap& map, int row, Sexy::Graphics* g, Sexy::Image* ice, Sexy::Image* cap)
 {
 	if (!map.Contains(0, row) || map.IceTimer(row) <= 0 || !ice || !cap) return;
@@ -735,13 +719,6 @@ void InstallMapHooks(Installer install)
 				}
 			}
 			r.eip = Asm_Ret();
-		}
-	});
-	install((LPVOID)0x416C7E, [](Register& r) {
-		if (auto map = ActiveMap((Board*)r.edx))
-		{
-			r.edi = AddMapIceItems(*map, (RenderItem*)(r.esp + 0x18), r.edi);
-			r.eip = 0x416D5E;
 		}
 	});
 	install((LPVOID)0x416140, [](Register& r) {

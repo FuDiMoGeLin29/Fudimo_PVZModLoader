@@ -20,7 +20,6 @@ namespace
 	// so a plain cdecl typedef shifts all following arguments by one and leaves
 	// ECX with garbage. That was the reason the almanac mod pages drew tinted /
 	// broken seed packets.
-	using GameCalls::DrawSeedPacket;
 
 	// MSVC does not allow __thiscall on free functions, so the virtual function
 	// replacements use __fastcall with a dummy EDX parameter: the register and
@@ -205,7 +204,7 @@ namespace
 		{
 			int aPosX, aPosY;
 			GetPlantSlotPosition(aSlot, aPosX, aPosY);
-			DrawSeedPacket(theGraphics, (float)aPosX, (float)aPosY, GetNewPlantSeedType(aStart + aSlot),
+			GameCalls::DrawSeedPacket(theGraphics, (float)aPosX, (float)aPosY, GetNewPlantSeedType(aStart + aSlot),
 				SEED_NONE, 0.0f, 255, true, false);
 			if (theDialog->mMouseVisible && IMAGE_SEEDPACKETFLASH && IsPointInPlantSlot(aSlot, aMouseX, aMouseY))
 			{

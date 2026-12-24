@@ -109,7 +109,8 @@ static void TestPacketParticles(Board* b, MiniGameMap& map)
 	DataArray<TodParticleSystem>::DataArrayItem slot = {};
 	slot.mID = 0x10000;
 	holder->mParticleSystems.mBlock = &slot;
-	holder->mParticleSystems.mMaxSize = 1;
+	holder->mParticleSystems.mMaxSize = holder->mParticleSystems.mMaxUsedCount = 1;
+	holder->mParticleSystems.mFreeListHead = holder->mParticleSystems.mSize = 1;
 	slot.mItem.mParticleHolder = holder;
 	slot.mItem.mEffectType = PARTICLE_SEED_PACKET_FLASH;
 	auto& packet = bank->mSeedPackets[3];

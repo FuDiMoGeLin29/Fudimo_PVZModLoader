@@ -16,6 +16,10 @@ ChallengePageTabsTests 检查原版第 0～3 页独立成组、Mod 页每 7 页�
 
 SeedChooserTests 检查选卡的 48 格布局、模仿者独立按钮、双向循环、页码格式、跨页卡槽、隐藏卡片重排和整页边界。覆盖新增 0 到 1024 张卡的页数及位置计算。
 
+### DataArray 和绘制队列
+
+同一条命令也运行 `DataArrayTests.inl`。它从 1 个槽位增长到 65,535 个，检查指针、对象 ID、空闲链、Mod 附加数据、读档扩容和超限拒绝。绘制测试创建 4,096 发子弹，连同阴影、模拟的僵王部件、冰道和界面共 8,207 项，检查排序和遍历入口拿到的地址。测试替代了原版函数和寄存器，不启动游戏。
+
 MiniGameTests 直接使用加载器的关卡注册和回调逻辑。测试用内存模拟 Board、LawnApp、Challenge 和 SeedBank，使用假的游戏入口检查倒计时、卡组、波次和关卡切换。没有创建实际窗口或写入玩家档案。
 
 小游戏编号测试覆盖 151 个新增 GameMode。检查传入 PreNewGame 的编号、位置冲突处理、关卡名称、高编号的通关记录及返回原版关卡。
@@ -31,11 +35,12 @@ MiniGameTests 直接使用加载器的关卡注册和回调逻辑。测试用内
 - 验证动画定义指针重绑、轨道恢复后的读取回调、缺失动画的跳过长度、同名覆盖贴图和损坏记录。
 - 交换两个 Mod 的加载顺序，并交换同一个 Mod 的两种动画。分别检查场上动画类型和定义索引，校验缺失标识、轨道数变化以及无 RAN2 的旧档。
 
-VirtualLayout 仅供编译和链接检查。其 construct 和 mkFont 会引用游戏构造函数，请勿在测试进程中调用。可在模板工程的临时 Release 构建中加入 VirtualLayout.obj 并强制保留下列两个符号，以检查 MASM 定义能否链接。
+VirtualLayout 仅供编译和链接检查。其 construct、construct1051 和 mkFont 会引用游戏构造函数，请勿在测试进程中调用。可在模板工程的临时 Release 构建中加入 VirtualLayout.obj 并强制保留下列三个符号，以检查 MASM 定义能否链接。
 
 ~~~text
 /INCLUDE:?construct@@YAXPAVLawnApp@@@Z
 /INCLUDE:?mkFont@@YAPAUMyFont@@XZ
+/INCLUDE:?construct1051@@YAXPAVLawnApp@@@Z
 ~~~
 
 - 同一 Mod 内交换植物、子弹、小推车、掉落物、场地物品和僵尸的注册顺序，再增加一种植物推动特殊卡整体移动。验证模仿目标、罐子、掉落卡片、盆栽、鼠标、卡槽和传送带，并检查 33 与 102 之间的跨界编号换算。
@@ -43,7 +48,7 @@ VirtualLayout 仅供编译和链接检查。其 construct 和 mkFont 会引用�
 
 ## x86 虚表
 
-依据 Docs/pvz1051函数表3.3743.1157.xlsx、LawnProject、1051 程序的虚表与 IDA 函数边界核对。以下地址适用于 1051。普通函数按原版寄存器和栈约定调用。虚函数使用类内声明和对应的 VFunc.asm，显式调用基类实现会跳到原版虚表。析构入口使用不释放对象内存的析构函数，释放由编译器生成的析构包装处理。
+依据 Docs/pvz1051函数表3.3743.1157.xlsx、LawnProject、1051 程序的虚表与 IDA 函数边界核对。以下地址适用于 1051。普通函数按原版寄存器和栈约定调用。虚函数使用类内声明和对应的 VFunc.asm 或模块的 Bindings.asm。显式调用基类实现时，通过原版虚表或核对过的入口调用。析构入口使用不释放对象内存的析构函数，释放由编译器生成的析构包装处理。
 
 | 类 | 主虚表 | 注意事项 |
 |---|---|---|
@@ -103,3 +108,25 @@ cl /nologo /EHsc /MT /std:c++20 /Gy /I. Tests\Terraces\Cells.cpp /Fo"%TEMP%\Cell
 7. 仅在玩家档案副本上验证花园。给新增盆栽换序后重启游戏，检查种类和坐标。暂时撤下对应 Mod 时应显示金盏花，恢复后重新读取应显示原植物。
 8. 在选卡界面分别选取第一页和第二页的卡片，左右循环翻页，检查页码、选中底图和顶部卡槽。跨页退卡后检查原位置能否重新选中，再测试模仿者、快速连续翻页和重新打开选卡界面。
 9. 在植物图鉴翻到新增植物页，确认左上角已解锁的模仿者完整显示，悬停图标底边仍高亮。点击后检查右侧详情，再点新增植物和空白格并翻回第一页。未解锁的档案应始终隐藏模仿者且不能点选。
+
+## 新增的 1051 接口检查
+
+从 `PVZ/PVZ.h` 包含整个接口，也可按 LawnProject 目录单独包含头文件，例如 `PVZ/Lawn/TitleScreen.h`。根目录保留旧头文件的转发入口。修改接口后需要同时重新编译加载器和 Mod。
+
+`VirtualLayout.cpp` 包含 `PVZ1051Layout.inl`，编译时检查类大小和成员偏移。使用上面的 /Od /FAs 命令编译，检查 calls1051 中通过虚表读取的偏移。下面的偏移以字节计。
+
+| 调用 | 子对象偏移 | 虚表槽位 |
+|---|---|---|
+| MemoryImage::SetBits | 0 | 0x74 |
+| ResourceManager::LoadResources | 0 | 0x3C |
+| SoundManager::LoadSound(id, name) | 0 | 0x0C |
+| SoundManager::LoadSound(name) | 0 | 0x08 |
+| TitleScreen::MouseDown(x, y, clicks) | 0 | 0xD8 |
+| TitleScreen::ButtonPress(id) | 0x88 | 0x04 |
+| GameSelector::ButtonPress(id, clicks) | 0x88 | 0x00 |
+
+函数表按压栈顺序记录栈参数。C++ 声明按调用方顺序排列，汇编封装另行设置寄存器、this 和隐藏返回地址。例如表中 0x48E650 仅写了 x 和 y，1051 的函数以 ret 0Ch 返回，对应 Widget 的三参数 MouseDown。按原表的两个参数声明会在派生类中多开一个槽位。
+
+0.9.9.1029 的 PDB 用于核对类型和名称。1051 的类布局需要额外核对，例如 TitleScreen 的大小为 0xC8。PVZContainers.h 中的容器用于表示游戏持有的存储，不能交给当前 MSVC 的 STL 分配和释放。
+
+CursorWidget、TextWidget、FlashWidget、FModSoundInstance、FModSoundManager 仅有 LawnProject 声明，尚未确认 1051 入口。ScrollbarWidget 中没有确认入口的虚函数保留为纯虚函数。布局测试和链接检查不会启动游戏，无法覆盖实际资源加载、窗口事件和对象销毁。

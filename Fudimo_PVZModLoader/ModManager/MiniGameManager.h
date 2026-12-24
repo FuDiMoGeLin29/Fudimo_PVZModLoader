@@ -12,6 +12,7 @@ public:
 	static void SyncGame(SaveGameContext* theSave, Board* theBoard);
 	static void StartGame(LawnApp* theApp, int theIndex);
 	static int GetCurrentMiniGame(Board* theBoard);
+	static MiniGameMap* GetBoardMap(Board* theBoard);
 	static const MiniGameMap* GetCurrentMap(int theBackground);
 	static bool HasBeaten(LawnApp* theApp, int theIndex);
 };

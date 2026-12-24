@@ -22,11 +22,15 @@ private:
 	};
 	std::map<std::string, ModExtraClass> mModExtraClasses;
 	size_t mExtraClassAllSize = 0;
-	std::vector<uint8_t> mData;
+	// 仅按访问到的槽位分块分配。外层 vector 扩容时，已返回的块内指针保持有效。
+	static constexpr size_t ITEMS_PER_BLOCK = 64;
+	std::vector<std::vector<uint8_t>> mBlocks;
+	const unsigned int* mCapacity = nullptr;
+	uint8_t* GetSlot(int theIndex, bool theCreate);
 	// 旧 Board 可能延迟到新关卡创建之后才析构。用数组本身标识所属关卡，
 	// 因为析构回调执行时 mBlock 可能已经被清空。
 	const void* mOwner = nullptr;
-	void Alloc(unsigned int theMaxSize, const void* theOwner);
+	void Alloc(const unsigned int& theMaxSize, const void* theOwner);
 	void Free(const void* theOwner);
 public:
 	static void Init();

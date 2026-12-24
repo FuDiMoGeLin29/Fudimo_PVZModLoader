@@ -524,11 +524,15 @@ static void TestMap(Board* b, LawnApp* app)
 		fire(0x40DFC0);
 		CHECK(r.eax == 1);
 	}
-	RenderItem iceItems[8] = {};
-	CHECK(AddMapIceItems(map, iceItems, 0) == 2);
+	DataArrayHooks::RenderQueue queue;
+	auto& iceItems = queue.mItems;
+	queue.AddIce(*b, &map);
+	CHECK(iceItems.size() == 2);
 	CHECK(iceItems[0].mBoardGridY == 1 && iceItems[1].mBoardGridY == 7);
 	CHECK(iceItems[1].mZPos == 270002 && iceItems[1].mRenderObjectType == RENDER_ITEM_ICE);
-	CHECK(AddMapIceItems(map, iceItems, MAX_RENDER_ITEMS - 9) == MAX_RENDER_ITEMS - 9);
+	iceItems.resize(MAX_RENDER_ITEMS);
+	queue.AddIce(*b, &map);
+	CHECK(iceItems.size() == MAX_RENDER_ITEMS + 2 && iceItems.back().mBoardGridY == 7);
 	b->mIceTimer[1] = 0;
 	for (int x : { 940, 939 })
 	{
@@ -537,13 +541,16 @@ static void TestMap(Board* b, LawnApp* app)
 		fire(0x40DD90);
 		CHECK(r.eax == (x < 940));
 	}
-	Sexy::Image ice, cap;
+	// The draw stubs use these two addresses as distinct image handles.
+	alignas(Sexy::Image) unsigned char ice[sizeof(Sexy::Image)]{}, cap[sizeof(Sexy::Image)]{};
+	auto* iceImage = reinterpret_cast<Sexy::Image*>(ice);
+	auto* capImage = reinterpret_cast<Sexy::Image*>(cap);
 	auto graphics = (Sexy::Graphics*)calloc(1, sizeof(Sexy::Graphics));
 	map.mIceTimer[7] = 5;
 	graphics->mClipRect = Sexy::Rect(0, 0, 800, 600);
 	graphics->mTransX = -240;
 	iceStart = iceEnd = 0;
-	DrawMapIce(map, 7, graphics, &ice, &cap);
+	DrawMapIce(map, 7, graphics, iceImage, capImage);
 	CHECK(iceStart == 952 && iceEnd == 1040);
 	CHECK(graphics->mColorizeImages && graphics->mColor.mAlpha == 127);
 	// A narrow map viewport must not cut the ice strip short of the screen edge.
@@ -551,16 +558,16 @@ static void TestMap(Board* b, LawnApp* app)
 	map.mViewWidth = 480;
 	graphics->mTransX = -200.5f;
 	iceStart = iceEnd = 0;
-	DrawMapIce(map, 7, graphics, &ice, &cap);
+	DrawMapIce(map, 7, graphics, iceImage, capImage);
 	CHECK(iceStart == 952 && iceEnd == 1001);
 	map.mViewWidth = savedWidth;
 	graphics->mScaleX = graphics->mScaleY = 800.0f / 1200;
 	graphics->mTransX = -40;
 	iceStart = iceEnd = 0;
-	DrawMapIce(map, 7, graphics, &ice, &cap);
+	DrawMapIce(map, 7, graphics, iceImage, capImage);
 	CHECK(iceStart == 952 && iceEnd == 1040);
 	free(graphics);
-	puts("PASS: extended ice rendering, fade, render-list reserve and bobsled eligibility");
+	puts("PASS: extended ice rendering, fade, dynamic render queue and bobsled eligibility");
 	map.mIceTimer[7] = 1;
 	map.UpdateIce();
 	CHECK(!map.mIceTimer[7] && map.mIceMinX[7] == map.RightEdge());

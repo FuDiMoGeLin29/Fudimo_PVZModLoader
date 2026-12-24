@@ -228,6 +228,15 @@ bool Board::HasConveyorBeltSeedBank()
 
 // PVZ 1051 stores SyncInt directly. SyncBytes prefixes the byte count.
 static std::vector<uint8_t> bytes;
+// The game initializes these objects in 1051. Offline fixtures only need their data fields.
+Sexy::Buffer::Buffer() : mData{}, mDataBitSize(0), mReadBitPos(0), mWriteBitPos(0) {}
+Sexy::Buffer::~Buffer() = default;
+ReanimatorTransform::ReanimatorTransform() = default;
+ReanimatorTrackInstance::ReanimatorTrackInstance() { memset(this, 0, sizeof(*this)); }
+Reanimation::~Reanimation() = default;
+Zombie::~Zombie() = default;
+CutScene::CutScene() { memset(this, 0, sizeof(*this)); }
+
 void SaveGameContext::SyncInt(int& value)
 {
 	if (mFailed) return;
@@ -325,7 +334,7 @@ static void TestProjectileExtraClass(ModManager& mgr)
 		pea.mProjectileType = PROJECTILE_PEA;
 		Register reg = {};
 		reg.ebp = (uintptr_t)board;
-		registered.at(0x407D40)(reg);
+		registered.at(0x407D45)(reg);
 		return board;
 	};
 	auto destroyBoard = [](Board* board) {
@@ -909,6 +918,7 @@ struct Game : DefinitionGame, IMiniGameSave
 		return x < 3;
 	}
 };
+#include "DataArrayTests.inl"
 #include "MiniGameMapTests.inl"
 #include "ObjectDefinitionTests.inl"
 #include "HighGroundTests.inl"
@@ -1429,8 +1439,11 @@ static void TestLoadFailureChoices()
 	puts("PASS: restart or keep save, one prompt per attempt, adventure, challenge and custom level");
 }
 
+
 int main()
 {
+	TestDynamicDataArray();
+	TestRenderQueue();
 	TestLoadFailureChoices();
 	ModManager mgr;
 	gModManager = &mgr;

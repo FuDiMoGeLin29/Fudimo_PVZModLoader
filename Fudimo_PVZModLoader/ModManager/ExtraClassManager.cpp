@@ -13,32 +13,44 @@ void ExtraClassManager::RegisterExtraClass(const std::string& theModId, size_t t
 	}
 }
 
-void ExtraClassManager::Alloc(unsigned int theMaxSize, const void* theOwner)
+void ExtraClassManager::Alloc(const unsigned int& theMaxSize, const void* theOwner)
 {
 	mOwner = theOwner;
-	mData.clear();
-	if (mExtraClassAllSize != 0 && theMaxSize <= mData.max_size() / mExtraClassAllSize)
-	{
-		mData.resize(mExtraClassAllSize * theMaxSize);
-	}
+	mCapacity = &theMaxSize;
+	mBlocks.clear();
 }
 
 void ExtraClassManager::Free(const void* theOwner)
 {
-	if (mOwner != theOwner)
-	{
-		return;
-	}
+	if (mOwner != theOwner) return;
 	mOwner = nullptr;
-	std::vector<uint8_t>().swap(mData);
+	mCapacity = nullptr;
+	mBlocks.clear();
+}
+
+uint8_t* ExtraClassManager::GetSlot(int theIndex, bool theCreate)
+{
+	if (!mCapacity || (unsigned int)theIndex >= *mCapacity || !mExtraClassAllSize ||
+		mExtraClassAllSize > SIZE_MAX / ITEMS_PER_BLOCK) return nullptr;
+	size_t block = theIndex / ITEMS_PER_BLOCK;
+	if (block >= mBlocks.size())
+	{
+		if (!theCreate) return nullptr;
+		mBlocks.resize(block + 1);
+	}
+	auto& data = mBlocks[block];
+	if (data.empty())
+	{
+		if (!theCreate) return nullptr;
+		data.resize(ITEMS_PER_BLOCK * mExtraClassAllSize);
+	}
+	return data.data() + theIndex % ITEMS_PER_BLOCK * mExtraClassAllSize;
 }
 
 void ExtraClassManager::Clear(int theIndex)
 {
-	if (mExtraClassAllSize != 0 && (size_t)theIndex < mData.size() / mExtraClassAllSize)
-	{
-		memset(mData.data() + theIndex * mExtraClassAllSize, 0, mExtraClassAllSize);
-	}
+	if (auto data = GetSlot(theIndex, false))
+		memset(data, 0, mExtraClassAllSize);
 }
 
 size_t ExtraClassManager::getSize(const char* theModId) const
@@ -53,8 +65,7 @@ size_t ExtraClassManager::getSize(const char* theModId) const
 
 void* ExtraClassManager::getPointer(int theIndex, const char* theModId)
 {
-	if (theModId == nullptr || theIndex < 0 || mExtraClassAllSize == 0 ||
-		(size_t)theIndex >= mData.size() / mExtraClassAllSize)
+	if (theModId == nullptr)
 	{
 		return nullptr;
 	}
@@ -63,7 +74,8 @@ void* ExtraClassManager::getPointer(int theIndex, const char* theModId)
 	{
 		return nullptr;
 	}
-	return mData.data() + theIndex * mExtraClassAllSize + aMod->second.mOffset;
+	auto data = GetSlot(theIndex, true);
+	return data ? data + aMod->second.mOffset : nullptr;
 }
 
 void ExtraClassManager::setData(int theIndex, const void* theData, size_t theSize, const char* theModId)
@@ -81,7 +93,7 @@ void ExtraClassManager::setData(int theIndex, const void* theData, size_t theSiz
 
 void ExtraClassManager::setSize(const char* theModId, size_t theSize)
 {
-	if (theModId == nullptr || !mData.empty())
+	if (theModId == nullptr || mOwner != nullptr)
 	{
 		return;
 	}
@@ -118,7 +130,7 @@ void ExtraClassManager::Init()
 		Board* aBoard = (Board*)reg.ebp;
 		gModManager->getZombieExtraClass().Alloc(aBoard->mZombies);
 		});
-	HookBegin((LPVOID)0x00407D40, [](Register& reg) {
+	HookBegin((LPVOID)0x00407D45, [](Register& reg) {
 		Board* aBoard = (Board*)reg.ebp;
 		gModManager->getProjectileExtraClass().Alloc(aBoard->mProjectiles);
 		});
@@ -126,7 +138,7 @@ void ExtraClassManager::Init()
 		ReanimationHolder* aReanimationHolder = (ReanimationHolder*)reg.esi;
 		gModManager->getReanimationExtraClass().Alloc(aReanimationHolder->mReanimations);
 		});
-	HookBegin((LPVOID)0x00407D13, [](Register& reg) {
+	HookBegin((LPVOID)0x00407D18, [](Register& reg) {
 		Board* aBoard = (Board*)reg.ebp;
 		gModManager->getPlantExtraClass().Alloc(aBoard->mPlants);
 		});

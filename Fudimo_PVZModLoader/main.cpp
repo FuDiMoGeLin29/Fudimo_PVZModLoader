@@ -34,6 +34,10 @@
 #include <fstream>
 #include <vector>
 #include <cstring>
+#include "ModManager/MiniGameManager.h"
+#include "ModManager/MiniGameMap.h"
+#include "ModManager/DataArrayHooks.inl"
+#include "ModManager/RenderQueue.inl"
 
 bool FileExists(const char* path) {
 	DWORD attr = GetFileAttributesA(path);
@@ -115,6 +119,8 @@ ModListButtonListener* gModListButtonListener = new ModListButtonListener();
 __declspec(dllexport) void _stdcall ModLoaderInit(HMODULE hModule)
 {
 	gModManager = new ModManager();
+	if (!DataArrayHooks::Init())
+		MessageBoxW(nullptr, L"对象池和绘制队列扩容未能启用，请检查游戏版本和 Hook 冲突。", L"Fudimo", MB_ICONWARNING);
 	// ModInit 也可以直接调用原版资源函数。
 	LoadImageHook::Init();
 	gModManager->LoadMods();

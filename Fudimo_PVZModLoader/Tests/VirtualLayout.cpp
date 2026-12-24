@@ -112,3 +112,62 @@ MyFont* mkFont()
 {
 	return new MyFont;
 }
+
+// New bindings for 1051. These calls are compiled only.
+#include "PVZ/Lawn/TitleScreen.h"
+#include "PVZ/SexyAppFramework/MemoryImage.h"
+#include "PVZ/ImageLib/ImageLib.h"
+#include "PVZ1051Layout.inl"
+static_assert(sizeof(Sexy::Buffer) == 0x20);
+static_assert(offsetof(Sexy::Buffer, mData) == 4);
+static_assert(offsetof(SaveGameContext, mFailed) == 0x20);
+static_assert(!std::is_abstract_v<LawnApp>);
+static_assert(!std::is_abstract_v<Sexy::MemoryImage>);
+static_assert(!std::is_abstract_v<TitleScreen>);
+static_assert(!std::is_same_v<ImageLib::Image, Sexy::Image>);
+
+struct MyTitleScreen : TitleScreen
+{
+	using TitleScreen::TitleScreen;
+	void MouseDown(int x, int y, int clicks) override
+	{
+		TitleScreen::MouseDown(x, y, clicks);
+	}
+	void ButtonPress(int id) override
+	{
+		TitleScreen::ButtonPress(id);
+	}
+};
+struct MyGameSelector : GameSelector
+{
+	using GameSelector::GameSelector;
+	void ButtonPress(int id, int clicks) override
+	{
+		GameSelector::ButtonPress(id, clicks);
+	}
+};
+struct MyMemoryImage : Sexy::MemoryImage
+{
+	void SetBits(unsigned long* pixels, int width, int height, bool commit) override
+	{
+		Sexy::MemoryImage::SetBits(pixels, width, height, commit);
+	}
+};
+void calls1051(Sexy::MemoryImage* image, Sexy::ResourceManager* resources,
+               Sexy::SoundManager* sound, TitleScreen* title, GameSelector* selector,
+               const std_string_PVZ& name)
+{
+	image->SetBits(nullptr, 10, 20, true);
+	resources->LoadResources(name);
+	sound->LoadSound(5, name);
+	sound->LoadSound(name);
+	title->MouseDown(1, 2, 3);
+	title->ButtonPress(1);
+	selector->ButtonPress(1, 2);
+}
+void construct1051(LawnApp* app)
+{
+	new MyTitleScreen(app);
+	new MyGameSelector(app);
+	new MyMemoryImage;
+}
