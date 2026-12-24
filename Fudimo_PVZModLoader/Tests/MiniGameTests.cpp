@@ -175,9 +175,10 @@ void Sexy::Graphics::PopState()
 	graphicsStack.pop_back();
 }
 static Sexy::Image* drawnBackground;
-static int backgroundX, backgroundY;
+static int backgroundX, backgroundY, backgroundDrawCount;
 void Sexy::Graphics::DrawImage(Image* image, int x, int y)
 {
+	++backgroundDrawCount;
 	drawnBackground = image;
 	backgroundX = x;
 	backgroundY = y;
@@ -940,7 +941,21 @@ static void TestMapPriority(ModManager& mgr)
 	struct Stream : TestBackground
 	{
 		PlantRowType rows[5] = { PLANTROW_NORMAL, PLANTROW_POOL, PLANTROW_NORMAL, PLANTROW_POOL, PLANTROW_NORMAL };
-		int cols = 0, draws = 0;
+		int cols = 0, draws = 0, backdrops = 0, version = 5;
+		int bottoms = 0, tops = 0;
+		void DrawHouseDoorBottom(Board*, IMiniGameMap*, Sexy::Graphics*) override { ++bottoms; }
+		void DrawHouseDoorTop(Board*, IMiniGameMap* map, Sexy::Graphics* g) override
+		{
+			++tops;
+			CHECK(map && g->mScaleX == map->GetZoom());
+			g->mTransY += 99;
+		}
+		int GetVTableVersion() override { return version; }
+		bool DrawMapBackdrop(Board*, IMiniGameMap*, Sexy::Graphics*) override
+		{
+			++backdrops;
+			return true;
+		}
 		bool GetMapDefinition(LawnMapDefinition& d) override
 		{
 			static const int hill[11] = { 0, 10, 20, 10 };
@@ -957,7 +972,32 @@ static void TestMapPriority(ModManager& mgr)
 	} stream;
 	struct Level : DefinitionGame
 	{
-		int cols = 0, draws = 0, ready = 0;
+		int cols = 0, draws = 0, ready = 0, backdrops = 0, version = 6;
+		int bottoms = 0, tops = 0;
+		float x = 0, y = 0;
+		bool DrawHouseDoorBottom(Board*, IMiniGameMap* map, Sexy::Graphics* g) override
+		{
+			++bottoms;
+			CHECK(map && g->mScaleX == map->GetZoom() && g->mScaleY == g->mScaleX);
+			x = g->mTransX;
+			y = g->mTransY;
+			g->mTransX += 42;
+			return true;
+		}
+		bool DrawHouseDoorTop(Board*, IMiniGameMap*, Sexy::Graphics* g) override
+		{
+			++tops;
+			CHECK(std::abs(x - g->mTransX) < 0.001f && std::abs(y - g->mTransY) < 0.001f);
+			g->mScaleX = 9;
+			return false;
+		}
+		bool replace = false;
+		int GetVTableVersion() override { return version; }
+		bool DrawMapBackdrop(Board*, IMiniGameMap*, Sexy::Graphics*) override
+		{
+			++backdrops;
+			return replace;
+		}
 		bool GetMapDefinition(LawnMapDefinition& d) override
 		{
 			d.mColumns = cols;
@@ -1085,7 +1125,59 @@ static void TestMapPriority(ModManager& mgr)
 	start(fallback);
 	CHECK(stream.draws == 3 && inherited.ready == 1 && inherited.draws == 1);
 	CHECK(map.GetCameraX() == 0 && map.Tile(0, 0).mCanPlant && map.Row(1) == PLANTROW_POOL);
+	// Try the level first, then its inherited background. Older vtables lack this slot.
+	CHECK(MiniGameManager::DrawMapBackdrop(b, canvas));
+	CHECK(inherited.backdrops == 1 && stream.backdrops == 1);
+	inherited.replace = true;
+	CHECK(MiniGameManager::DrawMapBackdrop(b, canvas));
+	CHECK(inherited.backdrops == 2 && stream.backdrops == 1);
+	// Both layers must skip stock art on old vtables, without calling a missing slot.
+	auto door = [&](int address, int resume) {
+		reg.ecx = (int)b;
+		reg.eax = (int)canvas;
+		fire(address);
+		CHECK(reg.eip == resume);
+	};
+	door(0x41653A, 0x41653F);
+	door(0x4172D9, 0x4172DE);
+	CHECK(!inherited.bottoms && !inherited.tops && !stream.bottoms && !stream.tops);
+	inherited.version = 7;
+	stream.version = 6;
+	canvas->mScaleX = canvas->mScaleY = 1;
+	canvas->mTransX = 220;
+	canvas->mTransY = 7;
+	for (float zoom : { 0.65f, 1.0f, 1.75f })
+	{
+		map.SetZoom(zoom, 350, 250);
+		map.SetCamera(37, 51);
+		int renderFrame[] = { 0, 0, (int)b, (int)canvas };
+		RenderItem item{};
+		reg.ebp = (int)renderFrame;
+		reg.ebx = (int)&item.mGameObject;
+		item.mRenderObjectType = RENDER_ITEM_BACKDROP;
+		fire(0x416FA0);
+		door(0x41653A, 0x41653F);
+		CHECK(std::abs(inherited.x - (220 + map.ViewLeft() / zoom - map.GetCameraX())) < 0.001f);
+		CHECK(std::abs(inherited.y - (7 + map.ViewTop() / zoom - map.GetCameraY())) < 0.001f);
+		CHECK((gMapGraphics == canvas) == (zoom != 1));
+		if (gMapGraphics) { gMapGraphics = nullptr; canvas->PopState(); }
+		item.mRenderObjectType = RENDER_ITEM_DOOR_MASK;
+		fire(0x416FA0);
+		door(0x4172D9, 0x4172DE);
+		fire(0x41732E);
+		CHECK(!gMapGraphics && graphicsStack.empty());
+		CHECK(canvas->mTransX == 220 && canvas->mTransY == 7 && canvas->mScaleX == 1);
+	}
+	CHECK(inherited.bottoms == 3 && inherited.tops == 3 && stream.bottoms == 0 && stream.tops == 3);
+	puts("PASS: independent house door layers, level priority, legacy slots and matched zoom/pan");
+	inherited.version = 5;
+	stream.version = 4;
+	CHECK(!MiniGameManager::DrawMapBackdrop(b, canvas));
+	CHECK(inherited.backdrops == 2 && stream.backdrops == 1 && graphicsStack.empty());
+	stream.version = 5;
 	start(overrideMode);
+	CHECK(!MiniGameManager::DrawMapBackdrop(b, canvas));
+	CHECK(custom.backdrops == 1 && stream.backdrops == 1 && graphicsStack.empty());
 	CHECK(stream.draws == 3 && custom.ready == 1 && custom.draws == 1);
 	CHECK(map.GetColumns() == 12 && map.GetRows() == 7 && map.GetRowY(0, 0) == 0);
 	CHECK(!map.HasPool() && waterTerrain() == BACKGROUND_2_NIGHT);
@@ -1309,6 +1401,23 @@ static void TestBackgroundTypes(ModManager& mgr)
 	CHECK(b->mBackground == first);
 	fire(0x40A175);
 	CHECK(reg.eip == 0x40A17B && reg.eax == BACKGROUND_1_DAY && b->mBackground == first);
+	// A static custom background has no map and still defaults to no door.
+	reg.ecx = (int)b;
+	reg.eax = (int)canvas;
+	fire(0x41653A);
+	CHECK(reg.eip == 0x41653F);
+	fire(0x4172D9);
+	CHECK(reg.eip == 0x4172DE);
+	for (int stock = BACKGROUND_1_DAY; stock <= BACKGROUND_6_BOSS; ++stock)
+	{
+		b->mBackground = (BackgroundType)stock;
+		fire(0x41653A);
+		CHECK(!reg.eip);
+		fire(0x4172D9);
+		CHECK(!reg.eip);
+	}
+	b->mBackground = (BackgroundType)first;
+	CHECK(graphicsStack.empty());
 	reg.ebp = (int)canvas;
 	reg.eax = BACKGROUND_4_FOG;
 	fire(0x4162D2);
@@ -1463,7 +1572,7 @@ int main()
 	gZombieTypeCount = NUM_ZOMBIE_TYPES + 100;
 	struct UnsupportedGame : DefinitionGame
 	{
-		int GetVTableVersion() override { return 6; }
+		int GetVTableVersion() override { return 8; }
 		MiniGameDefinition GetMiniGameDefinition() override { CHECK(false); return {}; }
 	} unsupported;
 	CHECK(ModResourceManager::RegisterNewMiniGame(nullptr, nullptr) == -1);

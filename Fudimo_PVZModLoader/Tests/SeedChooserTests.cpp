@@ -132,8 +132,86 @@ static void TestPageNumbers()
 	}
 }
 
+static void TestImitaterPages()
+{
+	ImitaterPages pages;
+	SeedChooserPages chooser;
+	chooser.TurnPage(1);
+	constexpr int first = SeedChooserPages::FIRST_MOD_SEED;
+	assert(pages.GetPageCount() == 2 && pages.GetDirection(500, 60, 500) == -1);
+	pages.TurnPage(1);
+	for (auto type : { SEED_EXPLODE_O_NUT, SEED_GIANT_WALLNUT, SEED_SPROUT, SEED_LEFTPEATER })
+	{
+		int slot = chooser.GetPageSlot(type);
+		auto rect = pages.GetSeedRect(500, slot);
+		assert(chooser.IsOnPage(type) && pages.GetPageSlot(type) == slot);
+		assert(pages.HitTest(500, rect.mX + 25, rect.mY + 35) == type);
+	}
+	assert(pages.GetType(4) == SEED_NONE);
+	assert(pages.GetPageSlot(SEED_IMITATER) == -1 && pages.GetPageSlot(SEED_COBCANNON) == -1);
+	pages.TurnPage(-1);
+	assert(pages.GetPageSlot(SEED_IMITATER) == -1 && pages.GetPageSlot(SEED_GATLINGPEA) == -1);
+	assert(pages.HitTest(500, 40, 114) == SEED_PEASHOOTER);
+	assert(pages.HitTest(500, 446, 467) == SEED_MELONPULT);
+	assert(pages.HitTest(500, 447, 467) == SEED_NONE);
+	assert(pages.HitTest(500, 446, 468) == SEED_NONE);
+
+	TestPlant plant, hidden;
+	hidden.mVisible = false;
+	std::vector<INewPlant*> plants(76, &plant);
+	plants.insert(plants.begin() + 1, &hidden);
+	pages.Refresh(plants);
+	assert(pages.GetPageCount() == 3);
+	for (int width : { 500, 516, 548 })
+	{
+		auto prev = pages.GetButtonRect(width, false);
+		auto next = pages.GetButtonRect(width, true);
+		assert(pages.GetDirection(width, prev.mX, prev.mY) == -1);
+		assert(pages.GetDirection(width, next.mX + 47, next.mY + 47) == 1);
+		assert(pages.GetDirection(width, width / 2, 504) == 0);
+		assert(pages.HitTest(width, prev.mX, prev.mY) == SEED_NONE);
+		for (int i = 0; i < 40; ++i)
+		{
+			auto r = pages.GetSeedRect(width, i);
+			assert(!prev.Intersects(r) && !next.Intersects(r));
+			assert(pages.HitTest(width, r.mX + 49, r.mY + 69) == i);
+			assert(pages.HitTest(width, r.mX + 50, r.mY) == SEED_NONE);
+			assert(pages.HitTest(width, r.mX, r.mY + 70) == SEED_NONE);
+		}
+	}
+	pages.TurnPage(-1);
+	assert(pages.GetPage() == 3 && pages.HitTest(500, 40, 114) == first + 37);
+	assert(pages.HitTest(500, 446, 467) == first + 76);
+	pages.TurnPage(1);
+	assert(pages.GetPage() == 1);
+	pages.TurnPage(1);
+	assert(pages.GetPageSlot(first + 1) == -1 && pages.GetPageSlot(first + 2) == 5);
+	for (int slot = 4; slot < 40; ++slot)
+	{
+		auto r = pages.GetSeedRect(500, slot);
+		int type = first + (slot - 4) + (slot > 4);
+		assert(pages.HitTest(500, r.mX, r.mY) == type && pages.GetPageSlot(type) == slot);
+	}
+	hidden.mVisible = true;
+	pages.Refresh(plants);
+	assert(pages.GetPageCount() == 4 && pages.GetPageSlot(first + 1) == 5);
+	pages.TurnPage(1);
+	pages.TurnPage(1);
+	assert(pages.GetPage() == 4 && pages.GetType(0) == first + 76 && pages.GetType(1) == SEED_NONE);
+	assert(pages.HitTest(500, 91, 114) == SEED_NONE);
+	pages.Refresh({ &plant });
+	assert(pages.GetPage() == 2 && pages.GetPageCount() == 2 && pages.GetType(4) == first);
+	pages.Refresh({});
+	assert(pages.GetPage() == 2 && pages.GetPageCount() == 2);
+	assert(pages.GetType(0) == SEED_EXPLODE_O_NUT && pages.GetType(4) == SEED_NONE);
+	pages.TurnPage(1);
+	assert(pages.GetPage() == 1);
+	assert(chooser.GetPage() == 2);
+}
+
 int main()
 {
+	TestImitaterPages();
 	TestPageButtons();
 	TestChooserLayout();
 	TestPageBoundaries();

@@ -154,7 +154,7 @@ public:
 				Projectile* aProjectile = board->AddProjectile(theProjectile->mX, theProjectile->mY, theProjectile->mRenderOrder, theProjectile->mRow, PROJECTILE_SNOWPEA);
 				aProjectile->mDamageRangeFlags = 0xB;
 				aProjectile->mMotionType = MOTION_STAR;
-				float speed = 3.0f;
+				float speed = 5.0f;
 				aProjectile->mVelX = cos(aData->mDrawMoneyAngle + i * 120.f * M_PI / 180.f) * speed;
 				aProjectile->mVelY = sin(aData->mDrawMoneyAngle + i * 120.f * M_PI / 180.f) * speed;
 			}
@@ -647,9 +647,9 @@ public:
 		return MINIGAME_PLAYING;
 	}
 
-	void DrawMap(Board*, IMiniGameMap* map, Sexy::Graphics* g) override
+	bool DrawMapBackdrop(Board*, IMiniGameMap* map, Sexy::Graphics* g) override
 	{
-		// DrawMap 已经平移到世界坐标。用小段矩形绘制相邻格共用的斜边。
+		// DrawMapBackdrop 已经平移到世界坐标。用小段矩形绘制相邻格共用的斜边。
 		// 在地图尽头把最外侧草皮延伸到画面边缘，避免镜头移到顶部时露出原版栅栏。
 		// 只补绘背景，格子的实际位置和可种植范围不变。
 		int right = map->GetWidth() + (800 - VIEW_X - VIEW_WIDTH);
@@ -683,6 +683,7 @@ public:
 				}
 			}
 		}
+		return true;
 	}
 
 	// Draw 使用固定屏幕坐标。底部小图显示镜头所覆盖的范围。
@@ -834,9 +835,11 @@ namespace ExampleHooks
 			return true;
 		}
 
-		void DrawMap(Board*, IMiniGameMap*, Sexy::Graphics* g) override
+		bool DrawMapBackdrop(Board*, IMiniGameMap*, Sexy::Graphics* g) override
 		{
-			if (mImage) g->DrawImage(mImage, -260, -80);
+			if (!mImage) return false;
+			g->DrawImage(mImage, -260, -80);
+			return true;
 		}
 
 		void StartLevel(Board* b) override
@@ -874,7 +877,7 @@ namespace ExampleHooks
 		}
 	};
 
-	// 继承 MyHillsGame 的 GetMapDefinition 和 DrawMap，覆盖同一背景的整套地形。
+	// 继承 MyHillsGame 的 GetMapDefinition 和 DrawMapBackdrop，覆盖同一背景的整套地形。
 	class MoonHillsGame : public MyHillsGame
 	{
 		int mBackground;
@@ -958,11 +961,12 @@ namespace ExampleHooks
 		if (registry->RegisterNewMiniGame(new MoonStreamGame(aStreamType)) < 0 ||
 			registry->RegisterNewMiniGame(new MoonHillsGame(aStreamType)) < 0) return false;
 
-		// 用同一份 LoadingImages 清单检查包内的 XIAOHUI 和文件夹里的高地背景。
-		static HighGroundBackground aHighGround;
+		// 预制图不可用时，沿用白天背景的草坪资源。
+		static HighGroundBackground aHighGround(aBackgrounds[0]);
 		registry->RegisterNewImage("IMAGE_FUDIMO_HIGH_GROUND", aHighGround.mImage);
 		int aHighGroundType = registry->RegisterBackground(&aHighGround);
 		if (aHighGroundType < 0 || registry->RegisterNewMiniGame(new HighGroundGame(aHighGroundType)) < 0) return false;
+		registry->RegisterLawnMowerEvent(new HighGroundMowerEvent(aHighGroundType));
 
 		auto terraces = new TerraceGame();
 		registry->RegisterNewImage("IMAGE_FUDIMO_TERRACES", terraces->mImage);

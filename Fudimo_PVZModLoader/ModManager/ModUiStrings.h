@@ -26,7 +26,7 @@ namespace ModUiStrings
 	static const char* const PAGE_CHAR_2 = "\xD2\xB3";
 
 	// GBK bytes for the mod mini game title
-	static const char* const MOD_MINI_GAME_TITLE = "\xC3\xD4\xC4\xE3\xD3\xCE\xCF\xB7\xA3\xA8Mod\xA3\xA9";
+	static constexpr char MOD_MINI_GAME_TITLE[] = "\xC3\xD4\xC4\xE3\xD3\xCE\xCF\xB7\xA3\xA8Mod\xA3\xA9";
 
 	// GBK bytes for "page X / Y"
 	inline void FormatPageOf(char* theBuffer, size_t theBufferSize, int thePage, int thePageCount)
@@ -38,11 +38,5 @@ namespace ModUiStrings
 	inline void FormatPageTab(char* theBuffer, size_t theBufferSize, int thePageNumber)
 	{
 		sprintf_s(theBuffer, theBufferSize, "%s %d %s", PAGE_CHAR_1, thePageNumber, PAGE_CHAR_2);
-	}
-
-	// "N/M"
-	inline void FormatCount(char* theBuffer, size_t theBufferSize, int theValue, int theTotal)
-	{
-		sprintf_s(theBuffer, theBufferSize, "%d/%d", theValue, theTotal);
 	}
 }

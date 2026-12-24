@@ -72,7 +72,9 @@ gRes->StopNewMusic(bgm);
 
 1051 按实际请求的文件名先查已挂载的 PAK。查包未命中时，仅从发起请求的 Mod 目录和游戏根目录依次查找，保留完整的相对路径。以 `aaa\\bbb\\c.png` 为例，依次尝试 `mods/当前Mod/aaa/bbb/c.png` 和 `aaa/bbb/c.png`，不搜索其他 Mod 的文件夹。延迟加载的清单资源在解析时记录所属目录，以免不同 Mod 的同名图片共享缓存。清单中的路径是相对于 Mod 根目录的路径，建议用独立的文件名和资源 ID。
 
-将构建产物中的 images 和 properties 子目录与 ModTemplete.dll 放在一起，保留原有 main.pak。LoadingImages 同时包含包内的 IMAGE_XIAOHUI 和文件夹中的 IMAGE_FUDIMO_HIGH_GROUND，后者对应 images/fudimo_high_ground.png。
+将构建产物中的 images 和 properties 子目录与 ModTemplete.dll 放在一起，保留原有 main.pak。LoadingImages 包含包内的 IMAGE_XIAOHUI 和文件夹中的 IMAGE_FUDIMO_TERRACES，后者对应 images/fudimo_terraces.png。
+
+「高地防线」使用 IMAGE_FUDIMO_HIGH_GROUND（images/fudimo_high_ground.png，1400×600），9 列 6 行，每格 80×85。完整底图在 `DrawMapBackdrop` 中绘制，成功时返回 true 跳过默认底图。图片尚未加载或尺寸不符时，用原版 background1.jpg 分段绘制同一布局。两张图均不可用时返回 false，沿用默认选图流程。需要保留底图的局部装饰仍在 `DrawMap` 中绘制。
 
 只启用模板时，「高地防线」在第二个 Mod 页第 5 格。前四行的第 5–9 列是高地，使用原版 GRIDSQUARE_HIGH_GROUND 和 30 像素高度。开局看第 2 行的低处豌豆撞到台阶，第 3 行的台上豌豆和第 5 行的平地豌豆正常命中。第 2 行僵尸走下台阶后可以被击中。续关不重复放置开局单位。
 

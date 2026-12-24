@@ -8,12 +8,12 @@ namespace Sexy { class Image; }
 class INewBackground : public ModInterface
 {
 private:
-	constexpr static int VTableVersion = 4;
+	constexpr static int VTableVersion = 6;
 public:
 	virtual int GetVTableVersion() override { return VTableVersion; }
 
 	// 绘制时才取图。可以返回 RegisterNewImage 或 RegisterNewImageFromFilename 回填的指针。
-	// 尚未加载时返回 nullptr，使用所选地形的原版底图。
+	// 未提供图片时返回 nullptr。DrawMapBackdrop 未接管时使用原版底图。
 	virtual Sexy::Image* GetImage() = 0;
 	// 原版 1400×600 的关卡背景从 (-220, 0) 开始绘制。
 	virtual int GetOffsetX() { return -220; }
@@ -29,4 +29,15 @@ public:
 	virtual bool GetMapDefinition(LawnMapDefinition& theMap) { return false; }
 	// 仅在沿用背景地图时调用。g 已按镜头平移，使用世界坐标。
 	virtual void DrawMap(Board* theBoard, IMiniGameMap* theMap, Sexy::Graphics* g) {}
+
+	// 第 5 版。在原版选取底图之前调用，使用与 DrawMap 相同的世界坐标。
+	// 画完整张底图后返回 true，跳过原版底图。返回 false 时继续选图。
+	// 局部装饰仍用 DrawMap，它在底图和原版场景效果之后调用。
+	virtual bool DrawMapBackdrop(Board* theBoard, IMiniGameMap* theMap, Sexy::Graphics* g) { return false; }
+
+	// 第 6 版。僵尸进家时，Bottom 绘制门内背景，Top 在原版遮罩层绘制门框或墙面。
+	// 有地图时用 DrawMap 的世界坐标，镜头变换已应用。无地图时 theMap 为空，使用 Board 坐标。
+	// 新增背景默认两层都不画。需要原版效果时可在对应回调中调用 Board 的同名函数。
+	virtual void DrawHouseDoorBottom(Board* theBoard, IMiniGameMap* theMap, Sexy::Graphics* g) {}
+	virtual void DrawHouseDoorTop(Board* theBoard, IMiniGameMap* theMap, Sexy::Graphics* g) {}
 };

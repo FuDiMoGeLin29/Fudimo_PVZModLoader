@@ -59,7 +59,7 @@ bool GetMapDefinition(LawnMapDefinition& d) override
 
 - `OnMapReady` 提供本局的 `IMiniGameMap*`。新局在 `Initialize` 之前调用，续关在恢复玩法数据之前调用，退出时清空缓存的指针。
 - 世界坐标以地图包围盒左上角为原点。调用 `WorldToCell`、`ScreenToCell` 时检查返回值。原版对象的场地坐标等于世界坐标加视口原点，屏幕坐标再减去镜头偏移。
-- 关卡的 `mBackground` 可使用原版场景或注册的背景。用 `DrawMap` 绘制可滚动的地表，框架已按镜头平移，并保留游戏画面的裁剪范围。用 `Draw` 绘制固定界面。点击回调返回 true 会阻止该次点击继续交给游戏。
+- 关卡的 `mBackground` 可使用原版场景或注册的背景。用 `DrawMapBackdrop` 绘制完整地表，用 `DrawMap` 叠加局部装饰，框架已按镜头平移，并保留游戏画面的裁剪范围。用 `Draw` 绘制固定界面。点击回调返回 true 会阻止该次点击继续交给游戏。
 - 原版 `Board` 保持 1051 的大小。加载器同步原有 9×6 范围，并把已接入的格子和行访问转到本局扩展数据。Mod 访问额外格子要走地图接口，直接用超范围下标访问原版数组仍会越界。
 - 一般地图使用 MG02 保存尺寸、版本、镜头、格子、选行记录和额外行的推车、冰道及火焰数据。使用独立格高的地图采用 MG03，额外保存每格的高度和坡度、已分配子弹槽的发射高度。关卡自定义玩法数据继续用 `IObjectSave`。未启用地图的 Mod 关卡仍使用 MG01。
 
@@ -83,7 +83,38 @@ bool GetMapDefinition(LawnMapDefinition& d) override
 
 在 `ModInit` 中先用 `RegisterBackground` 注册 `INewBackground` 对象，再把返回的类型填入 `MiniGameDefinition::mBackground`。失败返回 -1。原版背景编号保持不变，新增类型从 `NUM_BACKGROUND_TYPES` 起按 Mod 加载顺序连续分配。`getNewBackgroundStartType()` 返回本 Mod 的起始类型，传入 Mod ID 可以查询其他 Mod 的起始类型。
 
-框架绘制底图时调用 `GetImage()`，图片指针可以等到资源加载时再回填。默认绘制偏移为 (-220, 0)，可重写 `GetOffsetX()` 和 `GetOffsetY()`。背景未设置地形时沿用白天草地规则。背景图片不跟随自定义地图的镜头平移，需要滚动的地表仍由 `DrawMap` 绘制。
+有自定义地图时，框架先调用关卡的 `DrawMapBackdrop`（`INewMiniGame` 第 6 版）。若它返回 false 且关卡沿用背景地图，再调用背景的同名方法（`INewBackground` 第 5 版）。两者均使用世界坐标，框架会应用相机平移与缩放。画完整张底图后返回 true 即可跳过静态和原版底图。缺图时应在绘制前返回 false，继续正常选图。仅绘制水面或装饰时保留 `DrawMap`，它在底图和原版场景效果之后执行。
+
+「高地防线」在 `HighGround.inl` 中直接绘制 1400×600 的 `images/fudimo_high_ground.png`，缺图或尺寸不符时再用原版白天草坪分段绘制。屏幕上每格 80×85，低地起点为 (40, 80)，右侧五列的前四行抬高 30 像素。台阶正面位于 y = 390 到 419，第五、第六行分别从 y = 420、505 开始。
+
+框架选取静态底图时调用 `GetImage()`，图片指针可以等到资源加载时再回填。默认绘制偏移为 (-220, 0)，可重写 `GetOffsetX()` 和 `GetOffsetY()`。背景未设置地形时沿用白天草地规则。背景图片不跟随自定义地图的镜头平移，需要滚动的完整地表由 `DrawMapBackdrop` 绘制。
+
+### 僵尸进家时的门
+
+新增背景和自定义地图默认不画门，包括借用原版白天背景编号的「层峦草坪」。普通原版场景继续使用原版的门。两层绘制均由原版进家流程触发，不影响失败动画或结算。
+
+- `DrawHouseDoorBottom` 在底图之后绘制门内背景。
+- `DrawHouseDoorTop` 在原版 `RENDER_ITEM_DOOR_MASK` 图层绘制遮住僵尸的门框或墙面。
+- 框架按层先调用 `INewMiniGame` 第 7 版回调。返回 true 接管该层，返回 false 交给当前背景。需要屏蔽背景定义的某一层时，直接返回 true。
+- `INewBackground` 第 6 版的两个回调返回 void。可以只重写一层，另一层默认留空。
+
+有自定义地图时，两层都使用与 `DrawMap` 相同的世界坐标，框架自动处理相机平移和缩放。没有地图时，`map` 为空，使用 Board 坐标。若坐标取自静态背景图片，绘制前应加上背景的绘制偏移。框架分别保存和恢复两层的绘图状态。
+
+下面是背景类的写法，假定两张图片共用左上角，已在类中注册为 `mInterior` 和 `mFrame`。把示例坐标改成地图上实际的门口位置即可。
+
+```cpp
+void DrawHouseDoorBottom(Board*, IMiniGameMap*, Sexy::Graphics* g) override
+{
+    if (mInterior) g->DrawImage(mInterior, -160, 150);
+}
+
+void DrawHouseDoorTop(Board*, IMiniGameMap*, Sexy::Graphics* g) override
+{
+    if (mFrame) g->DrawImage(mFrame, -160, 150);
+}
+```
+
+如果要沿用原版门的贴图，可在对应回调里调用 `board->DrawHouseDoorBottom(g)` 或 `board->DrawHouseDoorTop(g)`。原版方法按 Board 坐标绘制，自定义地图中需自行将原版位置换算到地图世界坐标。
 
 ### 地形与关卡默认值
 

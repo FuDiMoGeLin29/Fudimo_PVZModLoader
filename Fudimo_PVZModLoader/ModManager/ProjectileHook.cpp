@@ -37,6 +37,47 @@ static void ForEachProjectileEvent(Projectile* theProjectile, Callback theCallba
 	}
 }
 
+// 同一次绘制只产生一张本体。按注册顺序应用滤镜和色调，额外的光效分别保留。
+// 每次调用独立收集，避免回调嵌套绘制另一颗子弹时覆盖上一颗的状态。
+template<class Draw>
+static bool DrawProjectileLayers(Projectile* theProjectile, Sexy::Image* theImage, int theDrawMode, Draw theDraw)
+{
+	auto aImage = theImage;
+	auto aColor = Sexy::Color::White;
+	std::vector<ColorOverrider> aEffects;
+	auto Apply = [&](auto* theHandler) {
+		ColorOverrider aOverride;
+		aOverride.mColorOverride = aColor;
+		theHandler->OverrideColor(theProjectile, gModManager->getIExtraClass(), aOverride);
+		aColor = aOverride.mColorOverride;
+		if (aOverride.mFilterEffect != FILTER_EFFECT_NONE)
+			aImage = FilterEffectGetImage(aImage, aOverride.mFilterEffect);
+		if (aOverride.mEnableExtraAdditiveDraw || aOverride.mEnableExtraOverlayDraw)
+			aEffects.push_back(aOverride);
+	};
+
+	if (auto aNew = gModManager->getNewProjectile(theProjectile->mProjectileType - NUM_PROJECTILES))
+		Apply(aNew);
+	for (auto* aEvent : gModManager->getIProjectileEvents())
+		if (MatchesProjectileEvent(aEvent, theProjectile))
+			Apply(aEvent);
+
+	// 没有改变绘制参数时，交回原版的绘制分支。
+	if (aImage == theImage && aColor == Sexy::Color::White && aEffects.empty())
+		return false;
+
+	theDraw(aImage, aColor, theDrawMode);
+	for (const auto& aEffect : aEffects)
+	{
+		if (aEffect.mEnableExtraAdditiveDraw)
+			theDraw(aImage, aEffect.mExtraAdditiveColor, Sexy::Graphics::DRAWMODE_ADDITIVE);
+		if (aEffect.mEnableExtraOverlayDraw)
+			theDraw(FilterEffectGetImage(aImage, FILTER_EFFECT_WHITE),
+				aEffect.mExtraOverlayColor, Sexy::Graphics::DRAWMODE_NORMAL);
+	}
+	return true;
+}
+
 void ProjectileHook::InitHooks()
 {
 	HookBegin((LPVOID)0x46EB20, [](Register& reg) {
@@ -136,176 +177,42 @@ void ProjectileHook::InitHooks()
 			}
 		}
 		});
-	auto aOverrideColorHook = [](Register& reg) {
-		Sexy::Graphics* aGraphics = nullptr;
-		Projectile* aProjectile = nullptr;
-		std::vector<INewProjectile*>& aINewProjectile = gModManager->getINewProjectiles();
-		static ColorOverrider aNewProjectileColorOverrider = ColorOverrider();
-		static std::vector<ColorOverrider> aColorOverriders;
-		std::vector<IProjectileEvent*>& aIProjectileEvent = gModManager->getIProjectileEvents();
-		switch (reg.fromAddress)
+	// 1051 Projectile::Draw 的普通贴图和矩阵贴图分别调用 DrawImageMirror 和 TodBltMatrix。
+	HookBegin((LPVOID)0x0046E75F, [](Register& reg) {
+		auto aProjectile = (Projectile*)reg.esi;
+		auto g = *(Sexy::Graphics**)(reg.ebp + 0xC);
+		auto aImage = *(Sexy::Image**)(reg.esp + 0xC);
+		bool aMirror = *(bool*)(reg.esp + 0x20);
+		auto& aSrc = *(Sexy::Rect*)(reg.esp + 0x24);
+		bool aDrawn = DrawProjectileLayers(aProjectile, aImage, g->mDrawMode,
+			[&](Sexy::Image* theImage, const Sexy::Color& theColor, int theMode) {
+				g->PushState();
+				g->SetDrawMode(theMode);
+				g->SetColorizeImages(true);
+				g->SetColor(theColor);
+				g->DrawImageMirror(theImage, Sexy::Rect(0, 0, reg.edi, reg.ebx), aSrc, aMirror);
+				g->PopState();
+			});
+		if (aDrawn)
+			reg.eip = 0x46E82A;
+		});
+
+	HookBegin((LPVOID)0x0046E804, [](Register& reg) {
+		auto aProjectile = *(Projectile**)(reg.ebp + 8);
+		auto g = (Sexy::Graphics*)reg.esi;
+		auto aImage = *(Sexy::Image**)(reg.esp + 0xC);
+		auto& aSrc = *(Sexy::Rect*)(reg.esp + 0x24);
+		auto& aTransform = *(Sexy::SexyTransform2D*)(reg.esp + 0x44);
+		bool aDrawn = DrawProjectileLayers(aProjectile, aImage, g->mDrawMode,
+			[&](Sexy::Image* theImage, const Sexy::Color& theColor, int theMode) {
+				TodBltMatrix(g, theImage, aTransform, g->mClipRect, theColor, theMode, aSrc);
+			});
+		if (aDrawn)
 		{
-		case 0x0046E75F:
-		{
-			aNewProjectileColorOverrider = ColorOverrider();
-			aColorOverriders.clear();
-			aProjectile = (Projectile*)reg.esi;
-			aGraphics = *(Sexy::Graphics**)(reg.ebp + 0xC);
-			aGraphics->PushState();
-			if (aProjectile->mProjectileType >= NUM_PROJECTILES &&
-				(size_t)(aProjectile->mProjectileType - NUM_PROJECTILES) < aINewProjectile.size())
-			{
-				aINewProjectile[aProjectile->mProjectileType - NUM_PROJECTILES]->OverrideColor(aProjectile, gModManager->getIExtraClass(), aNewProjectileColorOverrider);
-				aGraphics->SetColorizeImages(true);
-				aGraphics->SetColor(aNewProjectileColorOverrider.mColorOverride);
-				if (aNewProjectileColorOverrider.mFilterEffect != FILTER_EFFECT_NONE)
-				{
-					Sexy::Image* aImage = *(Sexy::Image**)(reg.esp + 0xC);
-					*(Sexy::Image**)(reg.esp + 0xC) = FilterEffectGetImage(aImage, aNewProjectileColorOverrider.mFilterEffect);
-				}
-			}
-			for (size_t i = 0; i < aIProjectileEvent.size(); i++)
-			{
-				if (MatchesProjectileEvent(aIProjectileEvent[i], aProjectile))
-				{
-					ColorOverrider aColorOverrider = ColorOverrider();
-					aIProjectileEvent[i]->OverrideColor(aProjectile, gModManager->getIExtraClass(), aColorOverrider);
-					aColorOverriders.push_back(aColorOverrider);
-					aGraphics->SetColorizeImages(true);
-					aGraphics->SetColor(aColorOverrider.mColorOverride);
-					if (aColorOverrider.mFilterEffect != FILTER_EFFECT_NONE)
-					{
-						Sexy::Image* aImage = *(Sexy::Image**)(reg.esp + 0xC);
-						*(Sexy::Image**)(reg.esp + 0xC) = FilterEffectGetImage(aImage, aColorOverrider.mFilterEffect);
-					}
-				}
-			}
-			break;
+			reg.esi = (uint32_t)aProjectile;
+			reg.eip = 0x46E826;
 		}
-		case 0x0046E78B:
-		{
-			aProjectile = (Projectile*)reg.esi;
-			aGraphics = *(Sexy::Graphics**)(reg.ebp + 0xC);
-			bool isMirror = *(bool*)(reg.esp + 0x20);
-			Sexy::Rect& aSrcRect = *(Sexy::Rect*)(reg.esp + 0x24);
-			Sexy::Rect& aDestRect = *(Sexy::Rect*)(reg.esp + 0x34);
-			Sexy::Image* aImage = *(Sexy::Image**)(reg.esp + 0xC);
-			if (aProjectile->mProjectileType >= NUM_PROJECTILES &&
-				(size_t)(aProjectile->mProjectileType - NUM_PROJECTILES) < aINewProjectile.size())
-			{
-				if (aNewProjectileColorOverrider.mEnableExtraAdditiveDraw)
-				{
-					aGraphics->PushState();
-					aGraphics->SetDrawMode(Sexy::Graphics::DRAWMODE_ADDITIVE);
-					aGraphics->SetColorizeImages(true);
-					aGraphics->SetColor(aNewProjectileColorOverrider.mExtraAdditiveColor);
-					aGraphics->DrawImageMirror(aImage, aDestRect, aSrcRect, isMirror);
-					aGraphics->PopState();
-				}
-				if (aNewProjectileColorOverrider.mEnableExtraOverlayDraw)
-				{
-					aGraphics->PushState();
-					aGraphics->SetColorizeImages(true);
-					aGraphics->SetColor(aNewProjectileColorOverrider.mExtraOverlayColor);
-					aGraphics->DrawImageMirror(FilterEffectGetImage(aImage, FilterEffect::FILTER_EFFECT_WHITE), aDestRect, aSrcRect, isMirror);
-					aGraphics->PopState();
-				}
-			}
-			for (size_t i = 0; i < aIProjectileEvent.size(); i++)
-			{
-				if (MatchesProjectileEvent(aIProjectileEvent[i], aProjectile))
-				{
-					if (aColorOverriders.empty())
-					{
-						break;
-					}
-					ColorOverrider aColorOverrider = aColorOverriders[0];
-					aColorOverriders.erase(aColorOverriders.begin());
-					if (aColorOverrider.mEnableExtraAdditiveDraw)
-					{
-						aGraphics->PushState();
-						aGraphics->SetDrawMode(Sexy::Graphics::DRAWMODE_ADDITIVE);
-						aGraphics->SetColorizeImages(true);
-						aGraphics->SetColor(aColorOverrider.mExtraAdditiveColor);
-						aGraphics->DrawImageMirror(aImage, aDestRect, aSrcRect, isMirror);
-						aGraphics->PopState();
-					}
-					if (aColorOverrider.mEnableExtraOverlayDraw)
-					{
-						aGraphics->PushState();
-						aGraphics->SetColorizeImages(true);
-						aGraphics->SetColor(aColorOverrider.mExtraOverlayColor);
-						aGraphics->DrawImageMirror(FilterEffectGetImage(aImage, FilterEffect::FILTER_EFFECT_WHITE), aDestRect, aSrcRect, isMirror);
-						aGraphics->PopState();
-					}
-				}
-			}
-			aGraphics = *(Sexy::Graphics**)(reg.ebp + 0xC);
-			aGraphics->PopState();
-			break;
-		}
-		case 0x0046E804:
-		{
-			aGraphics = (Sexy::Graphics*)reg.esi;
-			aProjectile = *(Projectile**)(reg.ebp + 0x8);
-			Sexy::Rect& aSrcRect = *(Sexy::Rect*)(reg.esp + 0x24);
-			Sexy::SexyTransform2D& aTransform = *(Sexy::SexyTransform2D*)(reg.esp + 0x44);
-			Sexy::Image* aImage = *(Sexy::Image**)(reg.esp + 0xC);
-			if (aProjectile->mProjectileType >= NUM_PROJECTILES &&
-				(size_t)(aProjectile->mProjectileType - NUM_PROJECTILES) < aINewProjectile.size())
-			{
-				ColorOverrider aColorOverrider = ColorOverrider();
-				aINewProjectile[aProjectile->mProjectileType - NUM_PROJECTILES]->OverrideColor(aProjectile, gModManager->getIExtraClass(), aColorOverrider);
-				if (aColorOverrider.mFilterEffect != FILTER_EFFECT_NONE)
-				{
-					aImage = FilterEffectGetImage(aImage, aColorOverrider.mFilterEffect);
-					*(Sexy::Image**)(reg.esp + 0xC) = aImage;
-				}
-				TodBltMatrix(aGraphics, aImage, aTransform, aGraphics->mClipRect, aColorOverrider.mColorOverride, aGraphics->mDrawMode, aSrcRect);
-				if (aColorOverrider.mEnableExtraAdditiveDraw)
-				{
-					TodBltMatrix(aGraphics, aImage, aTransform, aGraphics->mClipRect, aColorOverrider.mExtraAdditiveColor, Sexy::Graphics::DRAWMODE_ADDITIVE, aSrcRect);
-				}
-				if (aColorOverrider.mEnableExtraOverlayDraw)
-				{
-					TodBltMatrix(aGraphics, FilterEffectGetImage(aImage, FilterEffect::FILTER_EFFECT_WHITE), aTransform, aGraphics->mClipRect, aColorOverrider.mExtraOverlayColor, Sexy::Graphics::DRAWMODE_NORMAL, aSrcRect);
-				}
-				reg.esi = (uint32_t)aProjectile;
-				reg.eip = 0x0046E826;
-			}
-			for (size_t i = 0; i < aIProjectileEvent.size(); i++)
-			{
-				if (MatchesProjectileEvent(aIProjectileEvent[i], aProjectile))
-				{
-					ColorOverrider aColorOverrider = ColorOverrider();
-					aIProjectileEvent[i]->OverrideColor(aProjectile, gModManager->getIExtraClass(), aColorOverrider);
-					if (aColorOverrider.mFilterEffect != FILTER_EFFECT_NONE)
-					{
-						aImage = FilterEffectGetImage(aImage, aColorOverrider.mFilterEffect);
-						*(Sexy::Image**)(reg.esp + 0xC) = aImage;
-					}
-					TodBltMatrix(aGraphics, aImage, aTransform, aGraphics->mClipRect, aColorOverrider.mColorOverride, aGraphics->mDrawMode, aSrcRect);
-					if (aColorOverrider.mEnableExtraAdditiveDraw)
-					{
-						TodBltMatrix(aGraphics, aImage, aTransform, aGraphics->mClipRect, aColorOverrider.mExtraAdditiveColor, Sexy::Graphics::DRAWMODE_ADDITIVE, aSrcRect);
-					}
-					if (aColorOverrider.mEnableExtraOverlayDraw)
-					{
-						TodBltMatrix(aGraphics, FilterEffectGetImage(aImage, FilterEffect::FILTER_EFFECT_WHITE), aTransform, aGraphics->mClipRect, aColorOverrider.mExtraOverlayColor, Sexy::Graphics::DRAWMODE_NORMAL, aSrcRect);
-					}
-					reg.esi = (uint32_t)aProjectile;
-					reg.eip = 0x0046E826;
-				}
-			}
-			break;
-		}
-		default:
-			break;
-		}
-		};
-	HookBegin((LPVOID)0x0046E75F, aOverrideColorHook);
-	HookBegin((LPVOID)0x0046E78B, aOverrideColorHook);
-	HookBegin((LPVOID)0x0046E804, aOverrideColorHook);
+		});
 	HookBegin((LPVOID)0x0046E460, [](Register& reg) {
 		Projectile* aProjectile = (Projectile*)reg.eax;
 		std::vector<INewProjectile*>& aINewProjectile = gModManager->getINewProjectiles();

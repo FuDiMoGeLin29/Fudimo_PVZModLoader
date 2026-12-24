@@ -10,14 +10,24 @@ int TodAnimateCurve(int start, int end, int age, int from, int to, TodCurves cur
 }
 
 static int iceStart, iceEnd;
-void Sexy::Graphics::FillRect(int, int, int, int) {}
+static std::vector<std::pair<Sexy::Rect, Sexy::Color>>* terrainFills;
+void Sexy::Graphics::FillRect(int x, int y, int width, int height)
+{
+	if (terrainFills) terrainFills->emplace_back(Sexy::Rect(x, y, width, height), mColor);
+}
 int Sexy::Image::GetWidth() { return 72; }
 int Sexy::Image::GetHeight() { return 42; }
 Sexy::Color::Color(int r, int g, int b, int a) : mRed(r), mGreen(g), mBlue(b), mAlpha(a) {}
 void Sexy::Graphics::SetColorizeImages(bool enabled) { mColorizeImages = enabled; }
 void Sexy::Graphics::SetColor(const Color& color) { mColor = color; }
+static std::vector<std::pair<Sexy::Rect, Sexy::Rect>>* terrainRects;
 void Sexy::Graphics::DrawImage(Image*, const Rect& dst, const Rect& src)
 {
+	if (terrainRects)
+	{
+		terrainRects->emplace_back(src, dst);
+		return;
+	}
 	CHECK(src.mX >= 0 && src.mWidth > 0 && src.mX + src.mWidth <= 72);
 	CHECK(dst.mWidth == src.mWidth && dst.mHeight == 42);
 	if (!iceEnd) iceStart = dst.mX;

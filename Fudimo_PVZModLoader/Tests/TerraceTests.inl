@@ -135,6 +135,16 @@ static void TestTerraces()
 	};
 	start();
 	auto& map = gGame.mMap;
+	// Terraces uses the stock day type for rules only. Neither door layer belongs here.
+	auto canvas = (Sexy::Graphics*)calloc(1, sizeof(Sexy::Graphics));
+	r.ecx = (int)b;
+	r.eax = (int)canvas;
+	CHECK(b->mBackground == BACKGROUND_1_DAY);
+	fire(0x41653A);
+	CHECK(r.eip == 0x41653F);
+	fire(0x4172D9);
+	CHECK(r.eip == 0x4172DE && graphicsStack.empty());
+	free(canvas);
 	TestMapPreview(b, map);
 	TestMapZoom(b, map);
 	TestLobCamera(b, map);

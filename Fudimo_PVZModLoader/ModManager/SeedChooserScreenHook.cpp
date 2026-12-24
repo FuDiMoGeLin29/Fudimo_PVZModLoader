@@ -79,23 +79,32 @@ namespace
 		}
 	}
 
+	void DrawPageArrow(Sexy::Graphics* g, const Sexy::Rect& theRect, bool thePrevious)
+	{
+		auto image = Sexy::IMAGE_ZEN_NEXTGARDEN;
+		Sexy::Rect src(0, 0, image->GetWidth(), image->GetHeight());
+		g->DrawImageMirror(image, theRect, src, thePrevious);
+	}
+
+	void DrawPageNumber(Sexy::Graphics* g, int x, int y, int thePage, int theCount)
+	{
+		char aBuffer[64];
+		ModUiStrings::FormatPageOf(aBuffer, sizeof(aBuffer), thePage, theCount);
+		std_string_PVZ aLabel(aBuffer);
+		TodDrawString(g, aLabel, x, y, Sexy::FONT_BRIANNETOD12, Sexy::Color(255, 222, 111), DS_ALIGN_CENTER);
+	}
+
 	void DrawPages(Sexy::Graphics* g)
 	{
 		if (!gNextPageButton)
 			return;
 
-		auto image = Sexy::IMAGE_ZEN_NEXTGARDEN;
-		Sexy::Rect src(0, 0, image->GetWidth(), image->GetHeight());
 		for (auto button : { gPrevPageButton, gNextPageButton })
 		{
 			Sexy::Rect dst(button->mX, button->mY, button->mWidth, button->mHeight);
-			g->DrawImageMirror(image, dst, src, button == gPrevPageButton);
+			DrawPageArrow(g, dst, button == gPrevPageButton);
 		}
-
-		char aBuffer[64];
-		ModUiStrings::FormatPageOf(aBuffer, sizeof(aBuffer), gPages.GetPage(), gPages.GetPageCount());
-		std_string_PVZ aLabel(aBuffer);
-		TodDrawString(g, aLabel, 348, 110, Sexy::FONT_BRIANNETOD12, Sexy::Color(255, 222, 111), DS_ALIGN_CENTER);
+		DrawPageNumber(g, 348, 110, gPages.GetPage(), gPages.GetPageCount());
 	}
 
 	int GetPageDirection()
@@ -116,6 +125,89 @@ namespace
 		gPages.TurnPage(aDirection);
 		theScreen->mApp->PlaySample(Sexy::SOUND_BUTTONCLICK);
 		return true;
+	}
+
+	ImitaterPages gImitaterPages;
+
+	SeedType ImitaterHitTest(ImitaterDialog* theDialog, int x, int y)
+	{
+		auto type = gImitaterPages.HitTest(theDialog->mWidth, x, y);
+		return type != SEED_NONE && theDialog->mApp->HasSeedType(type) ? type : SEED_NONE;
+	}
+
+	void DrawImitaterPages(ImitaterDialog* theDialog, Sexy::Graphics* g)
+	{
+		int width = theDialog->mWidth;
+		DrawPageArrow(g, ImitaterPages::GetButtonRect(width, false), true);
+		DrawPageArrow(g, ImitaterPages::GetButtonRect(width, true), false);
+		DrawPageNumber(g, width / 2, 510, gImitaterPages.GetPage(), gImitaterPages.GetPageCount());
+
+		if (gImitaterPages.GetPage() == 1) return;
+		auto app = theDialog->mApp;
+		auto chooser = app->mSeedChooserScreen;
+		for (int i = 0; i < ImitaterPages::PAGE_SIZE; ++i)
+		{
+			auto type = gImitaterPages.GetType(i);
+			if (type == SEED_NONE) break;
+			if (!app->HasSeedType(type)) continue;
+			auto rect = ImitaterPages::GetSeedRect(width, i);
+			bool gray = (app->mGameMode == GAMEMODE_CHALLENGE_LAST_STAND && chooser->SeedNotAllowedToPick(type)) ||
+				chooser->SeedNotRecommendedToPick(type);
+			DrawSeedPacket(g, (float)rect.mX, (float)rect.mY, SEED_IMITATER, type, 0, gray ? 115 : 255, true, false);
+		}
+	}
+
+	void InitImitaterPages()
+	{
+		static_assert(offsetof(ImitaterDialog, mToolTip) == 0x16C && offsetof(ImitaterDialog, mToolTipSeed) == 0x170);
+		// 每次打开从第一页开始。弹窗不改动下方选卡框的当前页。
+		HookBegin((LPVOID)0x482C84, [](Register&) {
+			gImitaterPages = {};
+			gImitaterPages.Refresh(gModManager->getINewPlants());
+		});
+		HookBegin((LPVOID)0x482E58, [](Register&) {
+			gImitaterPages.Refresh(gModManager->getINewPlants());
+		});
+		// 挂在完整的 SetLinearBlend 调用上，先执行原调用。0x48300C 每画完一张卡
+		// 都会跳回 0x482EE6，不能从 0x482EE4 开始覆盖循环入口。
+		HookBegin((LPVOID)0x482EDF, [](Register& reg) {
+			if (gImitaterPages.GetPageCount() <= 1 || !Sexy::IMAGE_ZEN_NEXTGARDEN) return;
+			DrawImitaterPages((ImitaterDialog*)reg.ebx, *(Sexy::Graphics**)(reg.ebp + 8));
+			if (gImitaterPages.GetPage() > 1) reg.eip = 0x483012;
+		}, OriginalCodeLocation_Front);
+		// 光标、提示框和点击共用 SeedHitTest。返回真实 SeedType，后续由原版选中和飞入卡槽。
+		HookBegin((LPVOID)0x482D30, [](Register& reg) {
+			if (gImitaterPages.GetPage() == 1) return;
+			auto args = (int*)reg.esp;
+			reg.eax = ImitaterHitTest((ImitaterDialog*)reg.esi, args[1], args[2]);
+			reg.eip = Asm_Ret(8);
+		});
+		HookBegin((LPVOID)0x482E70, [](Register& reg) {
+			if (gImitaterPages.GetPage() == 1) return;
+			int slot = gImitaterPages.GetPageSlot(reg.ecx);
+			if (slot >= 0) reg.ecx = slot;
+		});
+		HookBegin((LPVOID)0x482DD0, [](Register& reg) {
+			auto dialog = (ImitaterDialog*)reg.eax;
+			auto manager = dialog->mApp->mWidgetManager;
+			if (Sexy::IMAGE_ZEN_NEXTGARDEN && gImitaterPages.GetDirection(dialog->mWidth,
+				manager->mLastMouseX - dialog->mX, manager->mLastMouseY - dialog->mY))
+			{
+				dialog->mApp->SetCursor(Sexy::CURSOR_HAND);
+				reg.eip = Asm_Ret();
+			}
+		});
+		HookBegin((LPVOID)0x483270, [](Register& reg) {
+			auto dialog = (ImitaterDialog*)reg.ecx;
+			auto args = (int*)reg.esp;
+			int direction = gImitaterPages.GetDirection(dialog->mWidth, args[1], args[2]);
+			if (!direction || !Sexy::IMAGE_ZEN_NEXTGARDEN) return;
+			gImitaterPages.TurnPage(direction);
+			dialog->mToolTipSeed = SEED_NONE;
+			dialog->mToolTip->mVisible = false;
+			dialog->mApp->PlaySample(Sexy::SOUND_BUTTONCLICK);
+			reg.eip = Asm_Ret(12);
+		});
 	}
 
 	// 1051 在 mChosenSeeds 后还有 mApp 等成员，扩展数组放在整个对象之后。
@@ -174,6 +266,7 @@ namespace
 void SeedChooserScreenHook::InitHooks()
 {
 	ExpandChosenSeeds();
+	InitImitaterPages();
 
 	HookBegin((LPVOID)0x483D16, [](Register& reg) { CreatePages((SeedChooserScreen*)reg.ebp); });
 	HookBegin((LPVOID)0x4845C3, [](Register&) { DestroyPages(); });

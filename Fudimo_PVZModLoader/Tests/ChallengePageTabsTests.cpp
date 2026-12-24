@@ -7,42 +7,32 @@
 static void CheckGroup(const ChallengePageTabs& theTabs, int theFirst, int theCount)
 {
 	assert(theTabs.GetVisibleCount() == theCount);
-	for (int i = 0; i < theCount; i++)
+	assert(theTabs.GetButtonTab(-1) == -1);
+	for (int i = 0; i < ChallengePageTabs::MOD_TABS_PER_GROUP; i++)
 	{
-		int aX = theTabs.GetCenterX(i);
-		assert(theTabs.GetTab(i) == theFirst + i);
-		assert(theTabs.HitTest(aX, 581) == theFirst + i);
-		assert(theTabs.HitTest(aX, 565) == -1);
-		assert(theTabs.HitTest(aX, 600) == -1);
-		assert(ChallengePageTabs::GetArrowDirection(aX, 581, 60, 60) == 0);
+		assert(theTabs.GetButtonTab(i) == (i < theCount ? theFirst + i : -1));
+		if (i > 0 && i < theCount)
+			assert(theTabs.GetCenterX(i) - theTabs.GetCenterX(i - 1) >= 60);
 	}
 }
 
 static void TestReferenceGroups()
 {
 	ChallengePageTabs aTabs(10);
-	int aRight = ChallengePageTabs::GetArrowDirection(624, 575, 60, 60);
-	int aLeft = ChallengePageTabs::GetArrowDirection(160, 575, 60, 60);
-	assert(aLeft == -1 && aRight == 1);
-	assert(ChallengePageTabs::GetArrowDirection(125, 575, 60, 60) == 0);
-	assert(ChallengePageTabs::GetArrowDirection(624, 540, 60, 60) == 0);
-
 	CheckGroup(aTabs, 0, 4);
-	assert(aTabs.HitTest(550, 581) == 3);
-	aTabs.Scroll(aRight);
+	assert(aTabs.GetCenterX(3) == 550);
+	aTabs.Scroll(1);
 	CheckGroup(aTabs, 4, 7);
-	assert(aTabs.HitTest(213, 581) == 4);
-	assert(aTabs.HitTest(573, 581) == 10);
-	aTabs.Scroll(aRight);
+	assert(aTabs.GetCenterX(0) == 213);
+	assert(aTabs.GetCenterX(6) == 573);
+	aTabs.Scroll(1);
 	CheckGroup(aTabs, 11, 3);
-	assert(aTabs.HitTest(213, 581) == -1);
-	assert(aTabs.HitTest(393, 581) == 12);
-	assert(aTabs.HitTest(573, 581) == -1);
-	aTabs.Scroll(aRight);
+	assert(aTabs.GetCenterX(1) == 393);
+	aTabs.Scroll(1);
 	CheckGroup(aTabs, 0, 4);
-	aTabs.Scroll(aLeft);
+	aTabs.Scroll(-1);
 	CheckGroup(aTabs, 11, 3);
-	aTabs.Scroll(aLeft);
+	aTabs.Scroll(-1);
 	CheckGroup(aTabs, 4, 7);
 	aTabs.Reset();
 	CheckGroup(aTabs, 0, 4);

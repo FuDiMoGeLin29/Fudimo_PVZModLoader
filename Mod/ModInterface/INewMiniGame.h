@@ -22,7 +22,7 @@ enum MiniGameResult
 class INewMiniGame : public ModInterface
 {
 public:
-	int GetVTableVersion() override { return 5; }
+	int GetVTableVersion() override { return 7; }
 	virtual MiniGameDefinition GetMiniGameDefinition() = 0;
 	//同一个 Mod 内保持唯一。返回空指针时用关卡名称识别存档和奖杯。
 	virtual const char* GetLevelId() { return nullptr; }
@@ -62,4 +62,16 @@ public:
 	//第 5 版。游戏进行中，鼠标位于地图视口内时调用。坐标为游戏屏幕坐标，向上滚动为正。
 	//返回 true 消费滚轮事件，返回 false 继续传递给当前控件。
 	virtual bool MapMouseWheel(Board* theBoard, IMiniGameMap* theMap, int x, int y, int theDelta) { return false; }
+
+	// 第 6 版。在原版选取底图之前调用，使用与 DrawMap 相同的世界坐标。
+	// 画完整张底图后返回 true，跳过原版底图。返回 false 时继续选图。
+	// 局部装饰仍用 DrawMap，它在底图和原版场景效果之后调用。
+	virtual bool DrawMapBackdrop(Board* theBoard, IMiniGameMap* theMap, Sexy::Graphics* g) { return false; }
+
+	// 第 7 版。僵尸进家时，Bottom 绘制门内背景，Top 在原版遮罩层绘制门框或墙面。
+	// 有地图时用 DrawMap 的世界坐标，镜头变换已应用。无地图时 theMap 为空，使用 Board 坐标。
+	// 每层独立处理。返回 true 表示已接管该层（可以留空），false 交给背景。
+	// 自定义地图默认隐藏原版门，即使关卡借用了原版背景编号。
+	virtual bool DrawHouseDoorBottom(Board* theBoard, IMiniGameMap* theMap, Sexy::Graphics* g) { return false; }
+	virtual bool DrawHouseDoorTop(Board* theBoard, IMiniGameMap* theMap, Sexy::Graphics* g) { return false; }
 };

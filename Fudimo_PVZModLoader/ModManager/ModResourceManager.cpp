@@ -105,7 +105,7 @@ int ModResourceManager::RegisterBackground(INewBackground* theBackground, ModInf
 {
 	if (gRegistrationClosed || !theMod || !theBackground) return -1;
 	int aVersion = theBackground->GetVTableVersion();
-	if (aVersion < 1 || aVersion > 4) return -1;
+	if (aVersion < 1 || aVersion > 6) return -1;
 	RegisteredBackground aSettings;
 	if (aVersion >= 2) theBackground->GetBackgroundSettings(aSettings);
 	if (!ValidBackgroundSettings(aSettings)) return -1;
@@ -211,7 +211,7 @@ int ModResourceManager::RegisterNewMiniGame(INewMiniGame* theMiniGame, ModInform
 {
 	if (gRegistrationClosed || !theMiniGame) return -1;
 	int aVersion = theMiniGame->GetVTableVersion();
-	if (aVersion < 1 || aVersion > 5) return -1;
+	if (aVersion < 1 || aVersion > 7) return -1;
 
 	const auto d = theMiniGame->GetMiniGameDefinition();
 	if (!d.mName || !*d.mName || d.mStartingSun < -1 || d.mStartingSun > 9990 ||
@@ -415,6 +415,12 @@ void ModResourceManager::Init()
 	// 1051 的 DrawBackdrop 对越界类型会把未初始化的栈数据当作图片。
 	// 替换底图分支，画完从原版后续图层继续。图片未就绪时走对应地形的原版分支。
 	auto aDraw = HookBegin((LPVOID)0x4162D2, [](Register& reg) {
+		// 地图也可以使用原版 BackgroundType，须在原版类型判断之前处理。
+		if (MiniGameManager::DrawMapBackdrop((Board*)reg.esi, (Sexy::Graphics*)reg.ebp))
+		{
+			reg.eip = 0x416527;
+			return;
+		}
 		if ((unsigned)reg.eax < NUM_BACKGROUND_TYPES) return;
 		auto aBackground = GetBackground(reg.eax);
 		auto aImage = aBackground ? aBackground->GetImage() : nullptr;
@@ -429,10 +435,21 @@ void ModResourceManager::Init()
 		g->DrawImage(aImage, aBackground->GetOffsetX(), aBackground->GetOffsetY());
 		reg.eip = 0x416527;
 		});
+	// 1051 的两个调用点均为 ECX = Board，EAX = Graphics。只拦截调用点，
+	// 使 Mod 可以直接调用 Board::DrawHouseDoorBottom/Top 复用原版绘制。
+	auto aDoorBottom = HookBegin((LPVOID)0x41653A, [](Register& reg) {
+		if (MiniGameManager::DrawHouseDoor((Board*)reg.ecx, (Sexy::Graphics*)reg.eax, false))
+			reg.eip = 0x41653F;
+		});
+	auto aDoorTop = HookBegin((LPVOID)0x4172D9, [](Register& reg) {
+		if (MiniGameManager::DrawHouseDoor((Board*)reg.ecx, (Sexy::Graphics*)reg.eax, true))
+			reg.eip = 0x4172DE;
+		});
 	bool aNeedRules = !gBackgroundSettings.empty();
 	for (const auto& game : gMiniGames)
 		aNeedRules |= game.mSettings.mFog >= 0 || game.mSettings.mGraveStones >= 0;
-	if (aLoad != ErrorOk || aDraw != ErrorOk || (aNeedRules && !InstallBackgroundRules()))
+	if (aLoad != ErrorOk || aDraw != ErrorOk || aDoorBottom != ErrorOk || aDoorTop != ErrorOk ||
+		(aNeedRules && !InstallBackgroundRules()))
 	{
 		MessageBoxA(nullptr, "关卡背景初始化失败，请检查游戏版本和其他 Mod。", "Fudimo", MB_ICONERROR);
 		exit(1);

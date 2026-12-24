@@ -55,27 +55,9 @@ public:
 		return 153 + 480 * (theIndex + 1) / (GetVisibleCount() + 1);
 	}
 
-	static int GetArrowDirection(int theX, int theY, int theWidth, int theHeight)
+	// 只复用可见的七个页码控件，隐藏的控件不能选中其他组的关卡。
+	int GetButtonTab(int theIndex) const
 	{
-		if (theY < ARROW_Y || theY >= ARROW_Y + theHeight)
-			return 0;
-		if (theX >= ARROW_LEFT_X && theX < ARROW_LEFT_X + theWidth)
-			return -1;
-		if (theX >= ARROW_RIGHT_X && theX < ARROW_RIGHT_X + theWidth)
-			return 1;
-		return 0;
-	}
-
-	int HitTest(int theX, int theY) const
-	{
-		if (theY < 566 || theY >= 600)
-			return -1;
-		for (int i = 0; i < GetVisibleCount(); i++)
-		{
-			int aCenter = GetCenterX(i);
-			if (theX >= aCenter - 30 && theX < aCenter + 30)
-				return GetTab(i);
-		}
-		return -1;
+		return theIndex >= 0 && theIndex < GetVisibleCount() ? GetTab(theIndex) : -1;
 	}
 };

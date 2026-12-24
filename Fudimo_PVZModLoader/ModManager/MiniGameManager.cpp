@@ -589,6 +589,74 @@ void MiniGameManager::SyncGame(SaveGameContext* theSave, Board* theBoard)
 	if (!aReading && aData) aSave->SavingDataFree(aData);
 }
 
+// 底图、门洞和门框共用地图坐标。门洞在 DrawBackdrop 内，缩放时已套用镜头。
+// 门框由后续的 RENDER_ITEM_DOOR_MASK 单独绘制，须在这里补上同一变换。
+template<class Draw>
+static bool DrawSceneLayer(Board* b, MiniGameMap* map, Sexy::Graphics* g, Draw draw)
+{
+	auto previous = gMapGraphics;
+	g->PushState();
+	if (map)
+	{
+		if (previous == g)
+		{
+			g->mTransX += map->mViewX;
+			g->mTransY += map->mViewY;
+		}
+		else
+		{
+			PrepareMapTerrain(g, *map);
+			BeginMapView(g, MapViewTransform(b, *map));
+		}
+	}
+	bool drawn = draw();
+	gMapGraphics = previous;
+	g->PopState();
+	return drawn;
+}
+
+bool MiniGameManager::DrawMapBackdrop(Board* theBoard, Sexy::Graphics* g)
+{
+	auto map = ActiveMap(theBoard);
+	if (!map || !g) return false;
+
+	auto draw = [&](auto source, int version) {
+		if (!source || source->GetVTableVersion() < version) return false;
+		return DrawSceneLayer(theBoard, map, g, [&]() {
+			return source->DrawMapBackdrop(theBoard, map, g);
+		});
+	};
+	return draw(gGame.mInfo->mMapCallbacks, 6) || draw(gGame.mInfo->mMapBackground, 5);
+}
+
+bool MiniGameManager::DrawHouseDoor(Board* theBoard, Sexy::Graphics* g, bool theTop)
+{
+	if (!theBoard || !g) return false;
+	auto map = ActiveMap(theBoard);
+	auto info = GetGame(theBoard);
+	auto game = info ? info->mMiniGame : nullptr;
+	if (game && game->GetVTableVersion() >= 7)
+	{
+		if (DrawSceneLayer(theBoard, map, g, [&]() {
+			return theTop ? game->DrawHouseDoorTop(theBoard, map, g) :
+				game->DrawHouseDoorBottom(theBoard, map, g);
+		})) return true;
+	}
+
+	// 按实际背景查找，不把昼夜或水池等地形规则当成门的美术资源。
+	auto background = ModResourceManager::GetBackground(theBoard->mBackground);
+	if (background && background->GetVTableVersion() >= 6)
+	{
+		return DrawSceneLayer(theBoard, map, g, [&]() {
+			if (theTop) background->DrawHouseDoorTop(theBoard, map, g);
+			else background->DrawHouseDoorBottom(theBoard, map, g);
+			return true;
+		});
+	}
+	// 旧版新增背景也默认无门。使用原版背景的自定义地图同样不能套用固定坐标的门。
+	return map || background;
+}
+
 MiniGameMap* MiniGameManager::GetBoardMap(Board* theBoard)
 {
 	return ActiveMap(theBoard);
