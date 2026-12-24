@@ -6,11 +6,27 @@
 #include "ModManager.h"
 #include "FudimoIExtraClass.h"
 #include "ExtraClassSyncFuncs.h"
+#include "ObjectAnimation.h"
+#include "../PVZ/Attachment.h"
 
 static INewCoin* GetNewCoin(Coin* theCoin)
 {
 	int aType = theCoin->mType;
 	return aType >= (COIN_PRESENT_SURVIVAL_MODE + 1) ? gModManager->getNewCoin(aType - (COIN_PRESENT_SURVIVAL_MODE + 1)) : nullptr;
+}
+
+static void NotifyCollect(Coin* theCoin, INewCoin* theNewCoin)
+{
+	auto aExtra = gModManager->getIExtraClass();
+	if (theNewCoin) theNewCoin->Collect(theCoin, aExtra);
+	for (ICoinEvent* aEvent : gModManager->getICoinEvents())
+	{
+		int aType = aEvent->getCoinType();
+		if (aType < 0 || aType == theCoin->mType)
+		{
+			aEvent->Collect(theCoin, aExtra);
+		}
+	}
 }
 
 void CoinHook::InitHooks()
@@ -28,6 +44,27 @@ void CoinHook::InitHooks()
 		INewCoin* aNewCoin = GetNewCoin(aCoin);
 		if (aNewCoin != nullptr)
 		{
+			if (aNewCoin->GetVTableVersion() >= 3)
+			{
+				const auto& aDef = GetCoinDefinition(aCoin->mType);
+				if (aDef.mWidth > 0) aCoin->mWidth = aDef.mWidth;
+				if (aDef.mHeight > 0) aCoin->mHeight = aDef.mHeight;
+				if (aDef.mRenderOrder >= 0) aCoin->mRenderOrder = aDef.mRenderOrder;
+				if (aDef.mScale > 0) aCoin->mScale = aDef.mScale;
+				if (aDef.mReanimationType != REANIM_NONE && aCoin->mApp && aCoin->mApp->mEffectSystem &&
+					aCoin->mApp->mEffectSystem->mAttachmentHolder &&
+					aCoin->mApp->mEffectSystem->mAttachmentHolder->mAttachments.CanAlloc())
+				{
+					float x = aCoin->mWidth * 0.5f, y = aCoin->mHeight * 0.5f;
+					auto aAnim = ObjectAnimation::Create(aCoin->mApp, aDef.mReanimationType,
+						aCoin->mPosX + x, aCoin->mPosY + y, aCoin->mRenderOrder);
+					if (aAnim)
+					{
+						ObjectAnimation::Play(aAnim, aDef.mAnimTrack, aDef.mAnimRate);
+						if (!AttachReanim(aCoin->mAttachmentID, aAnim, x, y)) aAnim->ReanimationDie();
+					}
+				}
+			}
 			aNewCoin->Initialize(aCoin, gModManager->getIExtraClass());
 		}
 		for (ICoinEvent* aEvent : gModManager->getICoinEvents())
@@ -38,6 +75,23 @@ void CoinHook::InitHooks()
 				aEvent->Initialize(aCoin, gModManager->getIExtraClass());
 			}
 		}
+		});
+	// 植物抛出时原版会把非阳光物品的倍率重置为 1。
+	HookBegin((LPVOID)0x430DF1, [](Register& reg) {
+		auto aCoin = (Coin*)reg.ebp;
+		auto aNew = GetNewCoin(aCoin);
+		if (!aNew || aNew->GetVTableVersion() < 3) return;
+		float aScale = GetCoinDefinition(aCoin->mType).mScale;
+		aCoin->mScale = (std::min)(aCoin->mScale + 0.02f, aScale);
+		reg.eip = 0x430E34;
+		});
+	HookBegin((LPVOID)0x433050, [](Register& reg) {
+		auto aNew = GetNewCoin((Coin*)reg.ecx);
+		if (!aNew || aNew->GetVTableVersion() < 3) return;
+		int aTime = GetCoinDefinition(((Coin*)reg.ecx)->mType).mDisappearTime;
+		if (aTime < 0) return;
+		reg.eax = aTime == 0 ? INT_MAX : aTime;
+		reg.eip = Asm_Ret();
 		});
 	HookBegin((LPVOID)0x431500, [](Register& reg) {
 		Coin* aCoin = (Coin*)reg.eax;
@@ -85,39 +139,71 @@ void CoinHook::InitHooks()
 			}
 		}
 		aGraphics->PopState();
-		//自定义掉落物由 Mod 绘制，直接进入原函数的清理段。
-		if (aNewCoin != nullptr)
+		// 有附件时保留原版的绘制和 Graphics 清理流程。
+		if (aNewCoin && aCoin->mAttachmentID == ATTACHMENTID_NULL)
 		{
 			reg.eip = 0x431F0F;
 		}
 		});
-	HookBegin((LPVOID)0x43207E, [](Register& reg) {
-		Coin* aCoin = (Coin*)reg.ecx;
-		if (aCoin == nullptr || aCoin->mDead || aCoin->mIsBeingCollected)
+	HookBegin((LPVOID)0x4319DC, [](Register& reg) {
+		if (GetNewCoin((Coin*)reg.ebp)) reg.eip = 0x431F0F;
+		});
+	// 原版在此已保存寄存器，但尚未记录拾取起点。重复拾取不能重置飞行。
+	HookBegin((LPVOID)0x432084, [](Register& reg) {
+		Coin* aCoin = (Coin*)reg.ebp;
+		if (aCoin->mDead) return;
+		INewCoin* aNewCoin = GetNewCoin(aCoin);
+		if (aCoin->mIsBeingCollected)
 		{
+			if (aNewCoin) reg.eip = 0x432986;
 			return;
 		}
-		if (GetNewCoin(aCoin) != nullptr)
-		{
-			aCoin->mIsBeingCollected = true;
-		}
+		if (aNewCoin && aNewCoin->GetVTableVersion() >= 3) return;
+
+		// 旧版 Mod 在 Collect 中直接发奖，不访问新增的虚函数。
+		if (aNewCoin) aCoin->mIsBeingCollected = true;
+		NotifyCollect(aCoin, aNewCoin);
+		if (aNewCoin && !aCoin->mDead) aCoin->Die();
+		});
+	// 大地图已换算屏幕坐标，原版已写入 mCollectX/Y 和 mIsBeingCollected。
+	HookBegin((LPVOID)0x4320A6, [](Register& reg) {
+		Coin* aCoin = (Coin*)reg.ebp;
 		INewCoin* aNewCoin = GetNewCoin(aCoin);
-		if (aNewCoin != nullptr)
+		if (!aNewCoin || aNewCoin->GetVTableVersion() < 3) return;
+		aCoin->mFadeCount = 0;
+		aCoin->mDisappearCounter = 0;
+		aCoin->mCollectionDistance = 0;
+		NotifyCollect(aCoin, aNewCoin);
+		reg.eip = 0x432986;
+		});
+	// 从原版 UpdateCollected 入口接管，保留 Update 的场景检查和附件更新。
+	HookBegin((LPVOID)0x430E40, [](Register& reg) {
+		Coin* aCoin = (Coin*)reg.ecx;
+		INewCoin* aNewCoin = GetNewCoin(aCoin);
+		if (!aNewCoin || aNewCoin->GetVTableVersion() < 3) return;
+		reg.eip = Asm_Ret();
+		if (aCoin->mDead || !aCoin->mIsBeingCollected) return;
+
+		IExtraClass* aExtra = gModManager->getIExtraClass();
+		float aX = aCoin->mCollectX, aY = aCoin->mCollectY;
+		aCoin->mDisappearCounter++;
+		aNewCoin->GetCollectTarget(aCoin, aExtra, aX, aY);
+		if (aCoin->mDead || !aCoin->mIsBeingCollected) return;
+		if (aNewCoin->UpdateCollected(aCoin, aExtra, aX, aY) && !aCoin->mDead && aCoin->mIsBeingCollected)
 		{
-			aNewCoin->Collect(aCoin, gModManager->getIExtraClass());
+			aCoin->ScoreCoin();
 		}
-		for (ICoinEvent* aEvent : gModManager->getICoinEvents())
-		{
-			int aType = aEvent->getCoinType();
-			if (aType < 0 || aType == aCoin->mType)
-			{
-				aEvent->Collect(aCoin, gModManager->getIExtraClass());
-			}
-		}
-		if (aNewCoin != nullptr && !aCoin->mDead)
-		{
-			aCoin->Die();
-		}
+		});
+	// 过关时 Board 也会直接调用 ScoreCoin，统一在这里结算。
+	HookBegin((LPVOID)0x4309D0, [](Register& reg) {
+		Coin* aCoin = (Coin*)reg.eax;
+		INewCoin* aNewCoin = GetNewCoin(aCoin);
+		if (!aNewCoin || aNewCoin->GetVTableVersion() < 3) return;
+		reg.eip = Asm_Ret();
+		if (aCoin->mDead || !aCoin->mIsBeingCollected) return;
+		aCoin->mIsBeingCollected = false;
+		aCoin->Die();
+		aNewCoin->ScoreCoin(aCoin, gModManager->getIExtraClass());
 		});
 	HookBegin((LPVOID)0x432DD0, [](Register& reg) {
 		Coin* aCoin = (Coin*)reg.esi;

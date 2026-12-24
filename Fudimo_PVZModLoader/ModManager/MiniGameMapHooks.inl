@@ -33,7 +33,8 @@ bool IsMapSun(const Coin* coin)
 
 bool IsMapPickup(const Coin* coin)
 {
-	return IsMapSun(coin) || (coin && (coin->mType == COIN_SILVER || coin->mType == COIN_GOLD || coin->mType == COIN_DIAMOND));
+	return IsMapSun(coin) || (coin && (coin->mType == COIN_SILVER || coin->mType == COIN_GOLD ||
+		coin->mType == COIN_DIAMOND || coin->mType > COIN_PRESENT_SURVIVAL_MODE));
 }
 
 // 地表和场地对象共用游戏画面的裁剪范围。视口原点只参与坐标换算。
@@ -45,12 +46,12 @@ void PrepareMapTerrain(Sexy::GraphicsState* g, const MiniGameMap& map)
 
 // 所有场地对象保留游戏原有的裁剪范围。镜头只改变绘制位置，
 // 不管是否滚动到尽头，跨过草坪四边的身体、装备和附件都应一起显示。
-void PrepareMapItem(Sexy::GraphicsState* g, const MiniGameMap& map, const RenderItem& item)
+bool PrepareMapItem(Sexy::GraphicsState* g, const MiniGameMap& map, const RenderItem& item)
 {
 	if (item.mRenderObjectType == RENDER_ITEM_REANIMATION && item.mReanimation)
 	{
 		auto type = item.mReanimation->mReanimationType;
-		if (type == REANIM_FINAL_WAVE || type == REANIM_READYSETPLANT || type == REANIM_ZOMBIES_WON) return;
+		if (type == REANIM_FINAL_WAVE || type == REANIM_READYSETPLANT || type == REANIM_ZOMBIES_WON) return false;
 	}
 	if (item.mRenderObjectType == RENDER_ITEM_COIN && item.mCoin && item.mCoin->mIsBeingCollected)
 	{
@@ -59,18 +60,19 @@ void PrepareMapItem(Sexy::GraphicsState* g, const MiniGameMap& map, const Render
 		{
 			// 阳光和钻石的附件在第一次 UpdateCollected 后才切换到屏幕坐标。
 			bool attachment = IsMapSun(coin) || coin->mType == COIN_DIAMOND;
-			if (!attachment || coin->mCollectionDistance != 0) return;
+			if (!attachment || coin->mCollectionDistance != 0) return false;
 		}
 		else
 		{
 			// 奖杯飞向画面中央，解锁礼盒飞向提示栏。植物礼盒和可用卡片仍在场上。
-			if (coin->mCollectionDistance > 0 && coin->IsPresentWithAdvice()) return;
+			if (coin->mCollectionDistance > 0 && coin->IsPresentWithAdvice()) return false;
 			if (coin->mDisappearCounter > 0 && coin->mType != COIN_AWARD_PRESENT &&
-				coin->mType != COIN_AWARD_CHOCOLATE && coin->IsLevelAward()) return;
+				coin->mType != COIN_AWARD_CHOCOLATE && coin->IsLevelAward()) return false;
 		}
 	}
 	g->mTransX -= map.GetCameraX();
 	g->mTransY -= map.GetCameraY();
+	return true;
 }
 
 bool MapObject(int type)
@@ -154,8 +156,8 @@ int PickMapRow(Board* b, MiniGameMap& map, ZombieType type)
 int PlantingRow(Board* b, const MiniGameMap& map, int x, int y, SeedType seed)
 {
 	if (!map.InView(x, y)) return -1;
-	x += map.GetCameraX() - map.mViewX;
-	y += map.GetCameraY() - map.mViewY;
+	x = map.WorldX(x);
+	y = map.WorldY(y);
 	if (seed == SEED_INSTANT_COFFEE || seed == SEED_GRAVEBUSTER) y += 15;
 	if (seed == SEED_SPIKEWEED || seed == SEED_SPIKEROCK) y -= 15;
 	MiniGameCell cell;
@@ -226,8 +228,9 @@ void DrawMapIce(MiniGameMap& map, int row, Sexy::Graphics* g, Sexy::Image* ice, 
 	int start = map.IceMinX(row);
 	int end = map.RightEdge();
 	// 此时 mTransX 已包含镜头位移。按画面的实际裁剪区计算需要绘制的冰道段。
-	int left = g->mClipRect.mX - (int)std::ceil(g->mTransX);
-	int right = (std::min)(end, g->mClipRect.mX + g->mClipRect.mWidth - (int)std::floor(g->mTransX));
+	float scale = g->mScaleX > 0 ? g->mScaleX : 1;
+	int left = (int)std::floor(g->mClipRect.mX / scale - g->mTransX);
+	int right = (std::min)(end, (int)std::ceil((g->mClipRect.mX + g->mClipRect.mWidth) / scale - g->mTransX));
 	if (start >= right) return;
 	int alpha = (std::min)(map.IceTimer(row), 10) * 255 / 10;
 	if (alpha < 255)
@@ -269,35 +272,110 @@ void UpdateMapMowerIntro(CutScene* scene, const MiniGameMap& map, const int* sta
 	}
 }
 
+#include "MapPreview.inl"
+
 template<class Installer>
 void InstallMapHooks(Installer install)
 {
-	// 世界中的对象始终保留场地坐标。只在绘制与鼠标输入边界处理镜头平移。
+	InstallMapPreviewHooks(install);
+	// WidgetManager::MouseWheel 已更新最后输入时间，尚未把滚轮转发给焦点控件。
+	install((LPVOID)0x5395F9, [](Register& r) {
+		auto manager = (Sexy::WidgetManager*)r.eax;
+		auto b = gGame.mBoard;
+		if (!gGame.mStarted || gGame.mWon || !b || !manager->mHasFocus || manager->mFocusWidget != b ||
+			!manager->mMouseIn || b->mPaused || b->mLevelComplete || b->mApp->mGameScene != SCENE_PLAYING) return;
+		auto map = ActiveMap(b);
+		int x = manager->mLastMouseX - b->mX, y = manager->mLastMouseY - b->mY;
+		int delta = *(int*)(r.esp + 4);
+		if (!map || !delta || !map->InView(x, y)) return;
+		auto game = gGame.mInfo->mMapCallbacks;
+		if (game && game->GetVTableVersion() >= 5 && game->MapMouseWheel(b, map, x, y, delta))
+			r.eip = Asm_Ret(4);
+	});
+	// SeedPacket::FlashIfReady 调用原版粒子分配函数后，EDI 仍为卡牌，EAX 为新粒子系统。
+	// 卡牌给的是左上角，按中心换算才能让粒子自身的缩放保持居中。
+	install((LPVOID)0x4871FC, [](Register& r) {
+		auto packet = (SeedPacket*)r.edi;
+		auto particle = (TodParticleSystem*)r.eax;
+		auto map = ActiveMap(packet->mBoard);
+		if (!map || !particle) return;
+		auto bank = packet->mBoard->mSeedBank;
+		map->PinScreenParticle(particle, (float)(bank->mX + packet->mX), (float)(bank->mY + packet->mY),
+			packet->mWidth * 0.5f, packet->mHeight * 0.5f);
+	}, OriginalCodeLocation_Front);
+
+	// 世界中的对象始终保留场地坐标。只在绘制与鼠标输入边界处理镜头。
 	install((LPVOID)0x4172CC, [](Register& r) {
 		auto b = *(Board**)(r.ebp + 8);
 		if (auto map = ActiveMap(b))
 		{
 			auto g = *(Sexy::Graphics**)(r.ebp + 12);
-			g->PushState();
-			PrepareMapTerrain(g, *map);
-			gGame.mInfo->mMiniGame->DrawMap(b, map, g);
-			g->PopState();
+			// 还原 DrawBackdrop 之前的状态，避免下面的 DrawMap 叠加两次缩放。
+			if (gMapGraphics == g)
+			{
+				gMapGraphics = nullptr;
+				g->PopState();
+			}
+			LayoutStreetZombies(b, *map);
+			MapViewTransform view(b, *map);
+			auto draw = [&](auto source) {
+				if (!source) return;
+				g->PushState();
+				PrepareMapTerrain(g, *map);
+				BeginMapView(g, view);
+				source->DrawMap(b, map, g);
+				gMapGraphics = nullptr;
+				g->PopState();
+			};
+			draw(gGame.mInfo->mMapBackground);
+			draw(gGame.mInfo->mMapCallbacks);
 		}
 	}, OriginalCodeLocation_Front);
 	install((LPVOID)0x416FA0, [](Register& r) {
-		auto map = ActiveMap(*(Board**)(r.ebp + 8));
+		auto b = *(Board**)(r.ebp + 8);
+		auto map = ActiveMap(b);
 		auto item = (RenderItem*)(r.ebx - offsetof(RenderItem, mGameObject));
-		if (map && MapObject(item->mRenderObjectType))
+		if (!map) return;
+		auto g = *(Sexy::Graphics**)(r.ebp + 12);
+		if (item->mRenderObjectType == RENDER_ITEM_BACKDROP)
 		{
-			auto g = *(Sexy::Graphics**)(r.ebp + 12);
+			MapViewTransform view(b, *map);
+			if (view.mScale == 1) return;
+			// 先补齐宽屏地图上下的留白，再画原版底图。允许 Mod 只覆盖部分地表。
 			g->PushState();
-			PrepareMapItem(g, *map, *item);
+			g->SetColor(Sexy::Color(44, 74, 38, 255));
+			g->FillRect(-(int)g->mTransX, -(int)g->mTransY, 800, 600);
+			g->PopState();
+			g->PushState();
+			g->mTransX -= map->GetCameraX();
+			g->mTransY -= map->GetCameraY();
+			BeginMapView(g, view);
+		}
+		else if (MapObject(item->mRenderObjectType))
+		{
+			g->PushState();
+			if (PrepareMapItem(g, *map, *item)) BeginMapView(g, MapViewTransform(b, *map));
 		}
 	});
 	install((LPVOID)0x41732E, [](Register& r) {
 		auto item = (RenderItem*)(r.ebx - offsetof(RenderItem, mGameObject));
 		if (ActiveMap(*(Board**)(r.ebp + 8)) && MapObject(item->mRenderObjectType))
+		{
+			gMapGraphics = nullptr;
 			(*(Sexy::Graphics**)(r.ebp + 12))->PopState();
+		}
+	});
+
+	// Projectile::Draw 的旋转/缩放分支用 Board 坐标直接构造矩阵，
+	// 不经过 Graphics 的平移。这里只补镜头偏移，保留原版的抛物线和场地震动。
+	install((LPVOID)0x46E7CF, [](Register& r) {
+		auto shot = (Projectile*)r.esi;
+		if (auto map = ActiveMap(shot->mBoard))
+		{
+			MapViewTransform view(shot->mBoard, *map);
+			*(float*)(r.esp + 0x18) += view.mOffsetX - map->GetCameraX();
+			*(float*)(r.esp + 0x1C) += view.mOffsetY - map->GetCameraY();
+		}
 	});
 
 	install((LPVOID)0x41C680, [](Register& r) {
@@ -319,7 +397,7 @@ void InstallMapHooks(Installer install)
 		if (auto map = ActiveMap((Board*)r.ebx))
 		{
 			int y = map->mViewY + (int)map->GetRowY((float)map->Left(r.ecx), r.eax);
-			if (map->Ground(r.ecx, r.eax) == GRIDSQUARE_HIGH_GROUND) y -= HIGH_GROUND_HEIGHT;
+			if (!map->HasRelief() && map->Ground(r.ecx, r.eax) == GRIDSQUARE_HIGH_GROUND) y -= HIGH_GROUND_HEIGHT;
 			r.eax = y;
 			r.eip = Asm_Ret();
 		}
@@ -329,6 +407,8 @@ void InstallMapHooks(Installer install)
 		if (auto map = ActiveMap((Board*)r.eax))
 		{
 			float& x = *(float*)(r.esp + 8);
+			// 僵尸原版用身体左侧 +40 取坡面，+75 判断脚下的台阶。多层图统一在脚下采样。
+			if (map->HasRelief() && *(int*)(r.esp + 4) == 0x5318E4) x += 35;
 			x = map->mViewY + map->GetRowY(x - map->mViewX, r.ecx);
 			r.eip = 0x41C71B;
 		}
@@ -351,7 +431,7 @@ void InstallMapHooks(Installer install)
 		if (auto map = ActiveMap((Board*)r.ecx))
 		{
 			int x = *(int*)(r.esp + 4);
-			int worldX = x + map->GetCameraX() - map->mViewX;
+			int worldX = map->WorldX(x);
 			r.eax = map->InView(x, r.edx) && worldX >= 0 && worldX < map->GetWidth() ? map->Column(worldX) : -1;
 			r.eip = Asm_Ret(4);
 		}
@@ -381,8 +461,8 @@ void InstallMapHooks(Installer install)
 		{
 			int& x = *(int*)(r.esp + 0x2C);
 			int& y = *(int*)(r.esp + 0x30);
-			x += map->GetCameraX();
-			y += map->GetCameraY();
+			x = map->mViewX + map->WorldX(x);
+			y = map->mViewY + map->WorldY(y);
 			r.edi = y;
 		}
 	});
@@ -390,7 +470,7 @@ void InstallMapHooks(Installer install)
 	// 避免点击地图外空白处时铲掉最后一行或最后一列的植物。
 	install((LPVOID)0x41190E, [](Register& r) {
 		if (auto map = ActiveMap((Board*)r.ebp))
-			if (!map->InView(*(int*)(r.esp + 0x2C) - map->GetCameraX(), r.edi - map->GetCameraY()))
+			if (!map->InWorldView(*(int*)(r.esp + 0x2C) - map->mViewX, r.edi - map->mViewY))
 				r.eip = 0x411BEF;
 	});
 	// Coin::Collect 已排除死亡对象，尚未记录拾取起点。阳光槽和钱币栏都使用屏幕坐标。
@@ -399,8 +479,13 @@ void InstallMapHooks(Installer install)
 		if (!IsMapPickup(coin) || coin->mIsBeingCollected) return;
 		if (auto map = ActiveMap(coin->mBoard))
 		{
-			coin->mPosX -= map->GetCameraX();
-			coin->mPosY -= map->GetCameraY();
+			map->BoardToScreen(coin->mPosX, coin->mPosY);
+			// 新掉落物切到界面绘制后不再随地图缩放，保持拾取瞬间的图标中心不变。
+			if (coin->mType > COIN_PRESENT_SURVIVAL_MODE)
+			{
+				coin->mPosX += coin->mWidth * 0.5f * (map->GetZoom() - 1);
+				coin->mPosY += coin->mHeight * 0.5f * (map->GetZoom() - 1);
+			}
 		}
 	});
 	// 关卡奖励在第一次 UpdateCollected 时才开始使用屏幕坐标。
@@ -409,16 +494,14 @@ void InstallMapHooks(Installer install)
 		auto coin = (Coin*)r.esi;
 		if (auto map = ActiveMap(coin->mBoard); map && coin->mDisappearCounter == 0)
 		{
-			coin->mCollectX -= map->GetCameraX();
-			coin->mCollectY -= map->GetCameraY();
+			map->BoardToScreen(coin->mCollectX, coin->mCollectY);
 		}
 	});
 	install((LPVOID)0x430F01, [](Register& r) {
 		auto coin = (Coin*)r.esi;
 		if (auto map = ActiveMap(coin->mBoard); map && coin->mCollectionDistance == 0)
 		{
-			coin->mPosX -= map->GetCameraX();
-			coin->mPosY -= map->GetCameraY();
+			map->BoardToScreen(coin->mPosX, coin->mPosY);
 		}
 	});
 	install((LPVOID)0x411636, [](Register& r) {
@@ -473,7 +556,34 @@ void InstallMapHooks(Installer install)
 	install((LPVOID)0x46515A, MapGridIndex<&Register::edi, &Register::eax, &Register::ecx, &Register::ecx, 0x465161>);
 	install((LPVOID)0x46C7BC, MapGridIndex<&Register::ebx, &Register::edi, &Register::esi, &Register::eax, 0x46C7C3>);
 	install((LPVOID)0x46D1C3, MapGridIndex<&Register::ebp, &Register::eax, &Register::ecx, &Register::edx, 0x46D1CA>);
-	install((LPVOID)0x46E91C, MapGridIndex<&Register::ebx, &Register::eax, &Register::edx, &Register::eax, 0x46E923>);
+	// 位置和阴影已经初始化，尚未进入 Mod 的 Initialize 事件。斜坡上的弹影从实际出生点开始。
+	install((LPVOID)0x46CA88, [](Register& r) {
+		auto shot = (Projectile*)r.ebp;
+		if (auto map = ActiveMap(shot->mBoard); map && map->HasRelief() && map->Contains(0, shot->mRow))
+		{
+			float x = shot->mPosX - map->mViewX;
+			int col = map->Column((int)x);
+			map->RecordLaunch(shot, col, shot->mRow);
+			shot->mShadowY += map->GetRowY(x, shot->mRow) - map->Surface(col, shot->mRow);
+		}
+	});
+	// 原版先检查僵尸、后检查高地。阻止断崖另一侧的僵尸抢先受到伤害。
+	install((LPVOID)0x46D063, [](Register& r) {
+		auto shot = (Projectile*)r.ebp;
+		if (auto map = ActiveMap(shot->mBoard); map && map->HasRelief())
+			r.eip = map->BlocksShot(shot, ((Zombie*)r.edx)->mX + 75) ? 0x46D04E : 0x46D077;
+	});
+	// 保留原版的离地距离、子弹种类与运动类型判断，命中后仍进入 DoImpact(nullptr)。
+	install((LPVOID)0x46D186, [](Register& r) {
+		auto shot = (Projectile*)r.esi;
+		if (auto map = ActiveMap(shot->mBoard); map && map->HasRelief())
+			r.eip = map->BlocksShot(shot, (int)shot->mPosX + 30) ? 0x46D1D1 : 0x46D1E0;
+	});
+	install((LPVOID)0x46E91C, [](Register& r) {
+		// UpdateMotion 已经用实际坡面修正弹影与投掷物，跳过原版的第二次固定 30 像素偏移。
+		if (auto map = ActiveMap((Board*)r.ebx); map && map->HasRelief()) r.eip = 0x46E95A;
+		else MapGridIndex<&Register::ebx, &Register::eax, &Register::edx, &Register::eax, 0x46E923>(r);
+	});
 	install((LPVOID)0x5279DB, MapGridIndex<&Register::ebx, &Register::edi, &Register::ebp, &Register::edx, 0x5279E3>);
 	install((LPVOID)0x52E551, [](Register& r) {
 		auto b = ((Zombie*)r.ebp)->mBoard;
@@ -487,7 +597,9 @@ void InstallMapHooks(Installer install)
 		auto b = (Board*)r.ebx;
 		if (auto map = ActiveMap(b))
 		{
-			r.ecx = map->GroundIndex(b, r.eax, ((Zombie*)r.ebp)->mRow);
+			// 多层图的站立高度已进入 GetPosYBasedOnRow。原版会逐帧接近目标 Y，
+			// 不再额外切换 HEIGHT_UP_TO_HIGH_GROUND 和固定 30 像素的 mAltitude。
+			r.ecx = map->GroundIndex(b, map->HasRelief() ? -1 : r.eax, ((Zombie*)r.ebp)->mRow);
 			r.edx = 0;
 			r.eip = 0x52FA08;
 		}
@@ -731,7 +843,8 @@ void InstallMapHooks(Installer install)
 	install((LPVOID)0x46CE9D, [](Register& r) {
 		auto shot = (Projectile*)r.ebp;
 		if (auto map = ActiveMap(shot->mBoard))
-			r.eip = shot->mPosX > map->RightEdge() ? 0x46D047 : 0x46CEB1;
+			r.eip = shot->mPosX > map->RightEdge() ? 0x46D047 :
+				map->BlocksShot(shot, (int)shot->mPosX + 30) ? 0x46D04E : 0x46CEB1;
 	});
 	// 杨桃的星星还会单独判定上下界。上下各保留原版草地的 40、20 像素余量。
 	install((LPVOID)0x46CF74, [](Register& r) {
@@ -746,7 +859,7 @@ void InstallMapHooks(Installer install)
 		{
 			auto& x = *(int*)r.esp;
 			auto& y = *(int*)(r.esp + 4);
-			int width = (std::min)(map->mViewWidth, map->GetWidth());
+			int width = map->GetVisibleWidth();
 			x = map->mViewX + map->GetCameraX() + (x - 40) * width / 720;
 			y = map->mViewY + map->GetCameraY() - 20;
 		}
@@ -757,7 +870,7 @@ void InstallMapHooks(Installer install)
 		{
 			// 原版落点在草坪顶边以下 220..469 像素，按可见草坪高度换算。
 			int top = map->mViewY + map->GetCameraY();
-			int bottom = top + map->mViewHeight;
+			int bottom = top + map->GetVisibleHeight();
 			float x = coin->mPosX + coin->mWidth / 2 - map->mViewX;
 			int first = map->mViewY + (int)map->GetRowY(x, 0);
 			int last = map->mViewY + (int)map->GetRowY(x, map->GetRows());
@@ -767,6 +880,7 @@ void InstallMapHooks(Installer install)
 				bottom = (std::min)(bottom, last);
 			}
 			r.eax = top + (220 + r.eax) * (bottom - top) / 500;
+			if (map->HasRelief()) r.eax = map->mViewY + map->LandingY(x, r.eax - map->mViewY);
 			r.eip = 0x430723;
 		}
 	});
@@ -779,6 +893,7 @@ void InstallMapHooks(Installer install)
 			int first = map->mViewY + (int)map->GetRowY(x, 0);
 			int last = map->mViewY + (int)map->GetRowY(x, map->GetRows());
 			coin->mGroundY = std::clamp(r.eax, first, (std::max)(first, last - 59));
+			if (map->HasRelief()) coin->mGroundY = map->mViewY + map->LandingY(x, coin->mGroundY - map->mViewY);
 			r.eip = 0x43080A;
 		}
 	});

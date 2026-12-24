@@ -21,6 +21,29 @@ public:
 	bool IsShowInSeedPacket() override { return mVisible; }
 };
 
+static void TestPageButtons()
+{
+	const Sexy::Rect cards(22, 123, 421, 420);
+	const Sexy::Rect start(154, 545, 156, 42);
+	for (bool survival : { false, true })
+		for (bool debug : { false, true })
+		{
+			auto prev = SeedChooserPages::GetPageButtonRect(false, survival);
+			auto next = SeedChooserPages::GetPageButtonRect(true, debug);
+			if (!survival) assert(prev.Contains(70, 566));
+			if (!debug) assert(next.Contains(394, 566));
+			assert(prev.mX + prev.mWidth <= start.mX && next.mX >= start.mX + start.mWidth);
+			for (auto rect : { prev, next })
+			{
+				assert(!rect.Intersects(cards) && !rect.Intersects(start));
+				assert(rect.mX >= 0 && rect.mX + rect.mWidth <= 465 && rect.mY + rect.mHeight <= 600);
+				assert(!rect.Contains(495, 420) && !rect.Contains(495, 480));
+			}
+			if (survival) assert(prev.mX - 4 >= 111);
+			if (debug) assert(next.mX + next.mWidth + 4 + 100 <= 465);
+		}
+}
+
 static void TestChooserLayout()
 {
 	TestPlant aPlant;
@@ -111,6 +134,7 @@ static void TestPageNumbers()
 
 int main()
 {
+	TestPageButtons();
 	TestChooserLayout();
 	TestPageBoundaries();
 	TestPageNumbers();

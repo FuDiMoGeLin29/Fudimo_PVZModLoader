@@ -1,6 +1,18 @@
 #include "TodParticle.h"
 #include <stdint.h>
 
+void TodParticleSystem::SystemMove(float theX, float theY)
+{
+	// 1051 TodParticleEmitter::SystemMove 使用 EDX 传 this，两个坐标由被调方出栈。
+	using MoveEmitter = void (__fastcall*)(void*, TodParticleEmitter*, float, float);
+	auto move = reinterpret_cast<MoveEmitter>(0x518480);
+	for (auto node = mEmitterList.mHead; node; node = node->mNext)
+	{
+		auto emitter = mParticleHolder->mEmitters.DataArrayGet((unsigned int)node->mValue);
+		move(nullptr, emitter, theX, theY);
+	}
+}
+
 void TodParticleSystem::OverrideScale(float theScale)
 {
 	uintptr_t func = 0x518630;

@@ -66,6 +66,24 @@ namespace GameCalls
 		return aResult != 0;
 	}
 
+	// 1051 LawnApp::ShowGameSelector and LawnApp::ShowChallengeScreen.
+	inline void ShowGameSelector(LawnApp* theApp)
+	{
+		using Show = void (__thiscall*)(LawnApp*);
+		reinterpret_cast<Show>(0x44F8E0)(theApp);
+	}
+
+	inline void ShowChallengeScreen(LawnApp* theApp, int thePage)
+	{
+		uintptr_t aFunc = 0x44FC30;
+		_asm
+		{
+			mov esi, theApp
+			push thePage
+			call aFunc
+		}
+	}
+
 	// void LawnApp::KillChallengeScreen(LawnApp* this /*ESI*/) [0x44FD00]
 	inline void KillChallengeScreen(LawnApp* theApp)
 	{

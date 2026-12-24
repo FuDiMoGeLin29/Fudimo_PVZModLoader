@@ -7,8 +7,7 @@
 namespace Sexy { class Image; }
 
 class ModInformation;
-struct MiniGameDefinition;
-class INewMiniGame;
+struct BackgroundSettings;
 class INewBackground;
 
 struct ModMiniGameInfo
@@ -26,6 +25,9 @@ struct ModMiniGameInfo
 	INewMiniGame* mMiniGame = nullptr;
 	MiniGameSettings mSettings;
 	MiniGameMap mMap;
+	// 旧版小游戏也能继承背景地图，但它的虚表没有第 3 版的地图回调。
+	INewMiniGame* mMapCallbacks = nullptr;
+	INewBackground* mMapBackground = nullptr; // 仅继承背景地图时使用它的地表绘制
 	int mBackground = -1;
 	int mStartingSun = -1;
 	int mConveyorBelt = -1;
@@ -50,6 +52,9 @@ public:
 	static int RegisterBackground(INewBackground* theBackground, ModInformation* theMod);
 	static int RegisterNewBackground(Sexy::Image* theImage, int theOffsetX, ModInformation* theMod);
 	static INewBackground* GetBackground(int theType);
-	static int RegisterMiniGame(const MiniGameDefinition& theDefinition, ModInformation* theMod, INewMiniGame* theMiniGame = nullptr);
+	static const BackgroundSettings& GetBackgroundSettings(int theType);
+	static BackgroundType GetTerrain(int theType);
+	static const MiniGameMap* GetBackgroundMap(int theType);
+	static int RegisterNewMiniGame(INewMiniGame* theMiniGame, ModInformation* theMod);
 	static const ModMiniGameInfo* GetMiniGame(int theGameMode);
 };

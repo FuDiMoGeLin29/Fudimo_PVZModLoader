@@ -3,8 +3,14 @@
 
 .data
 DestroyBoard dd 408690h
+BoardHasPool dd 41C0D0h
 
 .code
+
+?StageHasPool@Board@@QAE_NXZ proc public
+		mov eax, ecx
+		jmp dword ptr [BoardHasPool]
+?StageHasPool@Board@@QAE_NXZ endp
 
 ??1Board@@UAE@XZ proc public
 		jmp dword ptr [DestroyBoard]

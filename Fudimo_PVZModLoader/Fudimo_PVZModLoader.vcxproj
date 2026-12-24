@@ -231,6 +231,9 @@
     <ClInclude Include="ModInterface\INewReanimation.h" />
     <ClInclude Include="ModInterface\INewSpecialSeedCard.h" />
     <ClInclude Include="ModInterface\Internal\IAsmFunc.h" />
+    <ClInclude Include="ModInterface\Internal\LawnMowerDefinition.h" />
+    <ClInclude Include="ModInterface\Internal\CoinDefinition.h" />
+    <ClInclude Include="ModInterface\Internal\GridItemDefinition.h" />
     <ClInclude Include="ModInterface\Internal\NewSpecialSeedCardDefinition.h" />
     <ClInclude Include="ModInterface\IObjectSave.h" />
     <ClInclude Include="ModInterface\IPlantEvent.h" />
@@ -249,6 +252,9 @@
     <ClInclude Include="ModManager\ChallengePageTabs.h" />
     <ClInclude Include="ModManager\MiniGameManager.h" />
     <ClInclude Include="ModManager\MiniGameMapHooks.inl" />
+    <ClInclude Include="ModManager\MapPreview.inl" />
+    <ClInclude Include="ModManager\BackgroundHooks.inl" />
+    <ClInclude Include="ModManager\DirectResourceHooks.inl" />
     <ClInclude Include="ModManager\MiniGameMap.h" />
     <ClInclude Include="ModManager\BoardTypeSave.h" />
     <ClInclude Include="ModManager\ModResourceManager.h" />
@@ -256,7 +262,9 @@
     <ClInclude Include="ModManager\GridItemHook.h" />
     <ClInclude Include="ModManager\ZombieHook.h" />
     <ClInclude Include="ModManager\LawnMowerHook.h" />
+    <ClInclude Include="ModManager\ObjectAnimation.h" />
     <ClInclude Include="ModManager\CoinHook.h" />
+    <ClInclude Include="ModManager\NewObjectManager.h" />
     <ClInclude Include="ModManager\NewZombieManager.h" />
     <ClInclude Include="ModInterface\IModResource.h" />
     <ClInclude Include="ModInterface\IGridItemEvent.h" />
@@ -279,6 +287,7 @@
     <ClInclude Include="ModManager\FudimoObjectRegistry.h" />
     <ClInclude Include="ModManager\HasWarning.h" />
     <ClInclude Include="ModManager\LoadImageHook.h" />
+    <ClInclude Include="ModManager\ModResourceFiles.h" />
     <ClInclude Include="ModManager\ModListDialogWidget.h" />
     <ClInclude Include="ModManager\ModLoaderLogger.h" />
     <ClInclude Include="main.h" />
@@ -354,6 +363,10 @@
     <ClInclude Include="PVZ\Point.h" />
     <ClInclude Include="PVZ\Projectile.h" />
     <ClInclude Include="ModInterface\Internal\MiniGameDefinition.h" />
+    <ClInclude Include="ModInterface\Internal\BackgroundSettings.h" />
+    <ClInclude Include="ModInterface\Internal\LawnMapDefinition.h" />
+    <ClInclude Include="ModInterface\Internal\MiniGameSettings.h" />
+    <ClInclude Include="ModInterface\Internal\MiniGameWave.h" />
     <ClInclude Include="PVZ\PVZ.h" />
     <ClInclude Include="PVZ\Ratio.h" />
     <ClInclude Include="PVZ\ReanimationLawn.h" />
@@ -491,6 +504,7 @@
     <ClCompile Include="ModManager\ZombieHook.cpp" />
     <ClCompile Include="ModManager\LawnMowerHook.cpp" />
     <ClCompile Include="ModManager\CoinHook.cpp" />
+    <ClCompile Include="ModManager\NewObjectManager.cpp" />
     <ClCompile Include="ModManager\NewZombieManager.cpp" />
     <ClCompile Include="ModManager\FudimoIExtraClass.cpp" />
     <ClCompile Include="ModManager\FudimoIModInformation.cpp" />

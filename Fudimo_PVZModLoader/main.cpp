@@ -10,6 +10,7 @@
 #include "PtrAPI.h"
 #include "GameNewOperator.h"
 #include "ModManager/LoadImageHook.h"
+#include "ModManager/ModResourceFiles.h"
 #include "ModManager/NewImageSaveHook.h"
 #include "ModManager/HasWarning.h"
 #include "ModManager/NewReanimationManager.h"
@@ -26,6 +27,7 @@
 #include "ModManager/LawnMowerHook.h"
 #include "ModManager/CoinHook.h"
 #include "ModManager/NewZombieManager.h"
+#include "ModManager/NewObjectManager.h"
 #include "ModManager/ZombieHook.h"
 #include "ModManager/ChallengeHook.h"
 #include <direct.h>
@@ -113,6 +115,8 @@ ModListButtonListener* gModListButtonListener = new ModListButtonListener();
 __declspec(dllexport) void _stdcall ModLoaderInit(HMODULE hModule)
 {
 	gModManager = new ModManager();
+	// ModInit 也可以直接调用原版资源函数。
+	LoadImageHook::Init();
 	gModManager->LoadMods();
 	//GameSave IsWarning Hook
 	HasWarning::InitHook();
@@ -121,8 +125,6 @@ __declspec(dllexport) void _stdcall ModLoaderInit(HMODULE hModule)
 	//-----------------------------------新增子弹-----------------------------------
 	NewProjectileManager::InitNewProjectile();
 	ProjectileHook::InitHooks();
-	//-----------------------------------新增贴图-----------------------------------
-	LoadImageHook::Init();
 	//-----------------------------------新增贴图存档-----------------------------------
 	NewImageSaveHook::Init();
 	//-----------------------------------新增动画-----------------------------------
@@ -138,6 +140,7 @@ __declspec(dllexport) void _stdcall ModLoaderInit(HMODULE hModule)
 	AlmanacHook::InitHooks();
 	FudimoIModResource::Init();
 	ModResourceManager::Init();
+	NewObjectManager::InitDefinitions();
 	GridItemHook::InitHooks();
 	LawnMowerHook::InitHooks();
 	CoinHook::InitHooks();
@@ -176,44 +179,32 @@ __declspec(dllexport) void _stdcall ModLoaderInit(HMODULE hModule)
 		}
         _chdir(theDeafultPath);
 		});
-	//多properties\\resources.xml Hook
+	// 清单使用各 Mod 的完整路径。解析时只登记相对资源名，实际取图可在之后的任意资源组发生。
 	HookBegin((LPVOID)0x00451A0D, [](Register& reg) {
-		LawnApp* theApp = (LawnApp*)reg.ebp;
-		char theDeafultPath[MAX_PATH];
-		_getcwd(theDeafultPath, MAX_PATH);
-		std::vector<ModInformation>& aMods = gModManager->getMods();
-		for (auto& mod : aMods)
+		auto app = (LawnApp*)reg.ebp;
+		for (const auto& mod : gModManager->getMods())
 		{
-			_chdir(mod.mDllDirectory.c_str());
-			if (FileExists("properties\\resources.xml"))
+			auto path = mod.mDllDirectory + "\\properties\\resources.xml";
+			if (!FileExists(path.c_str())) continue;
+			ModResourceFiles::Scope scope(mod);
+			if (!app->mResourceManager->ParseResourcesFile(path.c_str()))
 			{
-				if (!theApp->mResourceManager->ParseResourcesFile("properties\\resources.xml"))
-				{
-					theApp->ShowResourceError(true);
-					reg.eip = 0x004519F7;
-					return;
-				}
+				app->ShowResourceError(true);
+				reg.eip = 0x004519F7;
+				return;
 			}
 		}
-		_chdir(theDeafultPath);
 		});
-	//多LawnStrings.txt Hook
 	HookBegin((LPVOID)0x00452976, [](Register& reg) {
-		LawnApp* theApp = (LawnApp*)reg.ebp;
-		char theDeafultPath[MAX_PATH];
-		_getcwd(theDeafultPath, MAX_PATH);
-		std::vector<ModInformation>& aMods = gModManager->getMods();
-		for (auto& mod : aMods)
+		for (const auto& mod : gModManager->getMods())
 		{
-			_chdir(mod.mDllDirectory.c_str());
-			if (FileExists("properties\\LawnStrings.txt"))
+			auto path = mod.mDllDirectory + "\\properties\\LawnStrings.txt";
+			if (const char* text = ReadFileContent(path.c_str()))
 			{
-				 const char* aFileText = ReadFileContent("properties\\LawnStrings.txt");
-				 TodStringListReadItems(aFileText);
-				 delete[] aFileText;
+				TodStringListReadItems(text);
+				delete[] text;
 			}
 		}
-		_chdir(theDeafultPath);
 		});
 	//Hook GameSelector::GameSelector
 	HookBegin((LPVOID)0x0044979A, [](Register& reg) {

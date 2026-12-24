@@ -1,0 +1,13 @@
+<?xml version="1.0"?>
+<ResourceManifest>
+
+<Resources id="LoadingImages">
+  
+<SetDefaults path="images" idprefix="IMAGE_" />
+<Image id="XIAOHUI" path="xiaohui" />
+<Image id="FUDIMO_HIGH_GROUND" path="fudimo_high_ground" />
+
+<Image id="FUDIMO_TERRACES" path="fudimo_terraces" />
+</Resources>
+
+</ResourceManifest>

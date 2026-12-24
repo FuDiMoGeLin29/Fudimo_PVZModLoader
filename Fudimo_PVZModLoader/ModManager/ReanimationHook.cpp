@@ -16,7 +16,6 @@ constexpr int VTABLE_WITH_REANIMATION_EVENT_DRAW_CALLBACKS = 1;
 static std::vector<ObjectTypeRange> gReanimationTypes;
 static ReanimationSave::MissingTracks gMissingAnimations;
 static ReanimationSave::PendingReads gPendingAnimationReads;
-static bool gTypeLoadFailed = false;
 static_assert(sizeof(ReanimatorDefinition) == 0x10 && offsetof(Reanimation, mDefinition) == 0xC);
 static_assert(offsetof(SaveGameContext, mFailed) == 0x20);
 
@@ -29,17 +28,6 @@ static void LoadReanimationDefinition(int theType)
 		push theType
 		call func
 		add esp, 8
-	}
-}
-
-static void ShowTypeLoadError(LawnApp* theApp)
-{
-	if (!HasWarning::Cancelled()) MessageBoxA(nullptr, "无法恢复场地存档，请检查新增类型和 Mod 版本。原存档已保留。", "Fudimo", MB_ICONWARNING);
-	uintptr_t func = 0x44F8E0;
-	_asm
-	{
-		mov ecx, theApp
-		call func
 	}
 }
 
@@ -162,12 +150,10 @@ void ReanimationHook::InitHooks()
 	InstallSaveHook((LPVOID)0x4819DA, [](Register& reg) {
 		Board* aBoard = (Board*)reg.ebp;
 		SaveGameContext* aSave = (SaveGameContext*)reg.ebx;
-		gTypeLoadFailed = false;
 		gPendingAnimationReads.clear();
 		if (!BoardTypeSave::SyncTypes(aSave, aBoard))
 		{
 			aSave->mFailed = true;
-			gTypeLoadFailed = aSave->mReading;
 			reg.eip = 0x481C95;
 			return;
 		}
@@ -177,7 +163,6 @@ void ReanimationHook::InitHooks()
 			*(ReanimatorDefinition**)0x6A9EE8, LoadReanimationDefinition, gReanimationTypes, &gMissingAnimations))
 		{
 			aSave->mFailed = true;
-			gTypeLoadFailed = aSave->mReading;
 			reg.eip = 0x481C95;
 		}
 		});
@@ -186,20 +171,6 @@ void ReanimationHook::InitHooks()
 		auto aSave = (SaveGameContext*)reg.ebx;
 		BoardTypeSave::RestoreBackground(aSave, (Board*)reg.ebp);
 		BoardTypeSave::RestoreCards(aSave, (Board*)reg.ebp);
-		if (aSave->mReading && aSave->mFailed) gTypeLoadFailed = true;
-		});
-	//PreNewGame 在读档失败后会直接擦除文件。普通场地也可能依赖被移除的新增类型。
-	InstallSaveHook((LPVOID)0x44F593, [](Register& reg) {
-		LawnApp* aApp = (LawnApp*)reg.esi;
-		bool aFailed = gTypeLoadFailed;
-		gTypeLoadFailed = false;
-		if (MiniGameManager::HandleLoadError(aApp)) reg.eip = 0x44F5DE;
-		else if (aFailed)
-		{
-			ShowTypeLoadError(aApp);
-			reg.eip = 0x44F5DE;
-		}
-		HasWarning::Reset();
 		});
 	//原版 LawnSaveGame 没有检查 SyncBoard 的失败标记，不能把失败的缓冲区写回磁盘。
 	InstallSaveHook((LPVOID)0x48213F, [](Register& reg) {
@@ -240,6 +211,5 @@ void ReanimationHook::InitHooks()
 		auto& aAnimations = aBoard->mApp->mEffectSystem->mReanimationHolder->mReanimations;
 		if (HasWarning::Cancelled()) aSave->mFailed = true;
 		ReanimationSave::FinishRead(aSave, aAnimations, gPendingAnimationReads);
-		if (aSave->mFailed) gTypeLoadFailed = true;
 		});
 }

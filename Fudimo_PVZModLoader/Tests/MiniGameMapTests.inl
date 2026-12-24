@@ -10,6 +10,7 @@ int TodAnimateCurve(int start, int end, int age, int from, int to, TodCurves cur
 }
 
 static int iceStart, iceEnd;
+void Sexy::Graphics::FillRect(int, int, int, int) {}
 int Sexy::Image::GetWidth() { return 72; }
 int Sexy::Image::GetHeight() { return 42; }
 Sexy::Color::Color(int r, int g, int b, int a) : mRed(r), mGreen(g), mBlue(b), mAlpha(a) {}
@@ -44,7 +45,7 @@ struct HillsTest : INewMiniGame
 		d.mName = "Hills";
 		return d;
 	}
-	bool GetMapDefinition(MiniGameMapDefinition& d) override
+	bool GetMapDefinition(LawnMapDefinition& d) override
 	{
 		static const int widths[] = { 80, 90, 70, 80, 80, 80, 80, 80, 80, 80, 80, 80 };
 		static const int heights[] = { 90, 110, 100, 100, 100, 100, 100, 100 };
@@ -73,7 +74,7 @@ struct HillsTest : INewMiniGame
 static void TestMap(Board* b, LawnApp* app)
 {
 	HillsTest game;
-	auto add = [&] { return ModResourceManager::RegisterMiniGame(game.GetMiniGameDefinition(), nullptr, &game); };
+	auto add = [&] { return ModResourceManager::RegisterNewMiniGame(&game, nullptr); };
 	game.cols = 0;
 	CHECK(add() == -1);
 	game.cols = INT_MAX;
@@ -346,6 +347,26 @@ static void TestMap(Board* b, LawnApp* app)
 		CHECK(state.mClipRect == parentClip && state.mTransX == 4 && state.mTransY == 7);
 		map.SetCamera(240, 320);
 	}
+	// A mod icon changes from world to screen space at pickup, retaining its center.
+	map.SetZoom(1.5f, 300, 200);
+	sun->mType = (CoinType)(COIN_PRESENT_SURVIVAL_MODE + 1);
+	sun->mWidth = 60;
+	sun->mHeight = 40;
+	sun->mPosX = 500;
+	sun->mPosY = 600;
+	sun->mIsBeingCollected = false;
+	float cx = 530, cy = 620;
+	map.BoardToScreen(cx, cy);
+	r.ebp = (int)sun;
+	fire(0x43208E);
+	CHECK(sun->mPosX == cx - 30 && sun->mPosY == cy - 20);
+	sun->mIsBeingCollected = true;
+	map.SetZoom(1, 300, 200);
+	map.SetCamera(240, 320);
+	fire(0x43208E);
+	Sexy::GraphicsState hud = {};
+	CHECK(!PrepareMapItem(&hud, map, item) && !hud.mTransX && !hud.mTransY);
+	CHECK(sun->mPosX == cx - 30 && sun->mPosY == cy - 20);
 	r.ebp = (int)b;
 	sun->mType = COIN_USABLE_SEED_PACKET;
 	CHECK(!registered.count(0x4118C0));
@@ -533,6 +554,11 @@ static void TestMap(Board* b, LawnApp* app)
 	DrawMapIce(map, 7, graphics, &ice, &cap);
 	CHECK(iceStart == 952 && iceEnd == 1001);
 	map.mViewWidth = savedWidth;
+	graphics->mScaleX = graphics->mScaleY = 800.0f / 1200;
+	graphics->mTransX = -40;
+	iceStart = iceEnd = 0;
+	DrawMapIce(map, 7, graphics, &ice, &cap);
+	CHECK(iceStart == 952 && iceEnd == 1040);
 	free(graphics);
 	puts("PASS: extended ice rendering, fade, render-list reserve and bobsled eligibility");
 	map.mIceTimer[7] = 1;

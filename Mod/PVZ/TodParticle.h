@@ -298,6 +298,7 @@ public:
 	int								mRenderOrder;					//+0x20
 	bool							mDontUpdate;					//+0x24
 public:
+	void SystemMove(float theX, float theY);
 	void OverrideScale(float theScale);
 	void OverrideColor(const char* theEmitterName, const Sexy::Color& theColor);
 	void OverrideImage(const char* theEmitterName, Sexy::Image* theImage);

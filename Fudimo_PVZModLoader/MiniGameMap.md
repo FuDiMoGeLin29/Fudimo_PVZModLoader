@@ -1,10 +1,18 @@
-# 1051 自定义小游戏地图
+# 1051 自定义关卡地图
 
 在 ModTemplete 的 `Mod.cpp` 中搜索 `MyHillsGame`。进入小游戏的 Mod 页，选择「起伏的草坪」。本关使用白天场景、12 列 8 行、10 波、每 5 波一面旗。按住 ↑、↓、←、→ 连续移动镜头，松开停止。两枚垂直方向键可组合斜移，相反方向互相抵消。底部黄色矩形表示可见范围。第 6 列第 3 行和第 10 列第 7 行是不能种植的石地。
 
 ## 定义地图
 
-使用配套的加载器和 Mod SDK。继承 `INewMiniGame`，在 `GetMapDefinition` 中填写 `MiniGameMapDefinition` 并返回 true。仍通过 `RegisterNewMiniGame` 注册。未启用地图的关卡走原版场地逻辑。加载器接受第 1 至第 3 版关卡接口，地图回调从第 3 版开始。
+`INewBackground` 与 `INewMiniGame` 从各自的第 3 版起共用 `bool GetMapDefinition(LawnMapDefinition& d)`。背景在 `RegisterBackground` 时复制数组，关卡在 `RegisterNewMiniGame` 时复制数组。
+
+1. 小游戏返回 true 时，使用它提供的完整地图。关卡内没有填写的字段使用地图默认值，不会从背景逐项补齐。地图无效时注册失败。
+2. 小游戏没有重写该方法或返回 false 时，使用背景提供的地图。背景的 `DrawMap` 先画地表，关卡仍可在自己的 `DrawMap` 里绘制附加内容。
+3. 两边都没有提供地图时，原版场地规则继续生效。
+
+`BACKGROUND_CUSTOM` 仅用于 `BackgroundSettings::mTerrain`。将 `mIsNight` 与 `mHasRoof` 分别设为是否夜间、是否启用屋顶规则。坡度由地图的 `mElevation` 指定，水路按最终选定地图的行类型与格子判断。自定义水路由 `DrawMap` 绘制，以免套用原版固定在第 3、4 行的水面特效。关卡的 `mBackground` 仍填写注册背景时返回的类型。
+
+ModTemplete 中的「月下溪谷」继承背景的 9×5 地图，第 2、4 行为水路。「月下山坡」使用相同背景，关卡定义的 12×8 地图覆盖了背景地图，不绘制溪流。两关保留同一套夜间规则。
 
 | 字段 | 约定 |
 | --- | --- |
@@ -21,13 +29,39 @@
 
 示例将 `mScrollStep` 设为 0，关闭框架的单次步进。在 `MyHillsGame::Update` 中读取游戏记录的方向键状态，每次更新直行 4 像素，斜行时每轴 3 像素。暂停或失去焦点时停止，地图边界由 `SetCamera` 处理。其他关卡仍可使用默认的单次步进。
 
+## 每格高度与斜坡
+
+「层峦草坪」使用 16×8 格、10 波和方向键镜头。前三行分别从地面、24 像素和 48 像素平台开火，在第 4、7、10 列遇到下一层。最高平台为 72 像素。第 4、5 行使用连续坡面，分别放置卷心菜投手和豌豆射手。第 6、7 行有两处独立突起，右侧平台本身有坡。第 8 行只跟随整列的公共坡面。
+
+`mElevation` 控制整列共享的坡面。单格左端在此基础上增加 `mGroundHeight`，右端增加 `mGroundHeight + mSlopeHeight`。两项以像素为单位，分别接受 −65536 到 65536。正值向上，负值向下，层数无需预先声明。普通格用 `GRIDSQUARE_GRASS`，沿用原版 `GRIDSQUARE_HIGH_GROUND` 且未指定高度时默认升高 30 像素。
+
+```cpp
+bool GetMapDefinition(LawnMapDefinition& d) override
+{
+    static MiniGameTile tiles[5 * 9] = {};
+    // 第二行第 3 列直接升到 30，第 4 列从 30 爬到 60，第 5 列接平，再升到 90。
+    tiles[9 + 2].mGroundHeight = 30;
+    tiles[9 + 3].mGroundHeight = 30;
+    tiles[9 + 3].mSlopeHeight = 30;
+    tiles[9 + 4].mGroundHeight = 60;
+    tiles[9 + 5].mGroundHeight = 90;
+    d.mTiles = tiles;
+    return true;
+}
+```
+
+- `GetCell` 的 `mY` 和 `mRightY` 是格子自身左右端的世界纵坐标。`GetRowY` 在格内线性插值，边界上取右侧格子。绘制台阶时需要分别读左右两格。重叠部分优先选中前排，垂直断面不接受种植。
+- 豌豆、冰豌豆、火豌豆、孢子和星星遇到高于发射平台的上升断面时进入原版撞击流程。连续坡面沿用原版离地距离判定，追踪、反向及抛物线运动不走这个断面判断。僵尸按脚下高度逐帧移动，推车、投掷物和弹影使用同一坡面。
+- `SetTile` 能在局中修改高度。整张 PNG 不会随修改重绘。动态关卡应当用 `DrawMap` 读取格子绘制地表。「层峦草坪」的静态背景按 `TerraceTerrain.inl` 的坐标预先生成。
+- 使用新版地图需用第 4 版 `INewBackground` 和 `INewMiniGame` 头文件重新编译相应的 Mod。第 3 版的格子数组步长较小，加载器会拒绝注册旧版的自定义地图。关卡未使用独立高度时仍走原版单层高地逻辑。修改已有地图的布局时递增 `mVersion`。
+
 ## 坐标与存档
 
 - `OnMapReady` 提供本局的 `IMiniGameMap*`。新局在 `Initialize` 之前调用，续关在恢复玩法数据之前调用，退出时清空缓存的指针。
 - 世界坐标以地图包围盒左上角为原点。调用 `WorldToCell`、`ScreenToCell` 时检查返回值。原版对象的场地坐标等于世界坐标加视口原点，屏幕坐标再减去镜头偏移。
 - 关卡的 `mBackground` 可使用原版场景或注册的背景。用 `DrawMap` 绘制可滚动的地表，框架已按镜头平移，并保留游戏画面的裁剪范围。用 `Draw` 绘制固定界面。点击回调返回 true 会阻止该次点击继续交给游戏。
 - 原版 `Board` 保持 1051 的大小。加载器同步原有 9×6 范围，并把已接入的格子和行访问转到本局扩展数据。Mod 访问额外格子要走地图接口，直接用超范围下标访问原版数组仍会越界。
-- 地图关卡使用 MG02 保存尺寸、版本、镜头、格子、选行记录和额外行的推车、冰道及火焰数据。关卡自定义玩法数据继续用 `IObjectSave`。未启用地图的 Mod 关卡仍使用 MG01。
+- 一般地图使用 MG02 保存尺寸、版本、镜头、格子、选行记录和额外行的推车、冰道及火焰数据。使用独立格高的地图采用 MG03，额外保存每格的高度和坡度、已分配子弹槽的发射高度。关卡自定义玩法数据继续用 `IObjectSave`。未启用地图的 Mod 关卡仍使用 MG01。
 
 ## 边界和兼容范围
 
@@ -49,7 +83,35 @@
 
 在 `ModInit` 中先用 `RegisterBackground` 注册 `INewBackground` 对象，再把返回的类型填入 `MiniGameDefinition::mBackground`。失败返回 -1。原版背景编号保持不变，新增类型从 `NUM_BACKGROUND_TYPES` 起按 Mod 加载顺序连续分配。`getNewBackgroundStartType()` 返回本 Mod 的起始类型，传入 Mod ID 可以查询其他 Mod 的起始类型。
 
-框架绘制底图时调用 `GetImage()`，图片指针可以等到资源加载时再回填。默认绘制偏移为 (-220, 0)，可重写 `GetOffsetX()` 和 `GetOffsetY()`。新增背景默认沿用白天草地规则。背景图片不跟随自定义地图的镜头平移，需要滚动的地表仍由 `DrawMap` 绘制。
+框架绘制底图时调用 `GetImage()`，图片指针可以等到资源加载时再回填。默认绘制偏移为 (-220, 0)，可重写 `GetOffsetX()` 和 `GetOffsetY()`。背景未设置地形时沿用白天草地规则。背景图片不跟随自定义地图的镜头平移，需要滚动的地表仍由 `DrawMap` 绘制。
+
+### 地形与关卡默认值
+
+`INewBackground` 第 2 版在注册时调用一次 `GetBackgroundSettings`。第 1 版背景仍按白天草地处理。下面的设置让关卡使用夜间泳池，关闭浓雾，初始阳光为 150。
+
+```cpp
+void GetBackgroundSettings(BackgroundSettings& s) override
+{
+    s.mTerrain = BACKGROUND_4_FOG;
+    s.mFog = 0;
+    s.mStartingSun = 150;
+}
+```
+
+| 地形 | 规则 |
+|---|---|
+| `BACKGROUND_1_DAY` | 白天草地 |
+| `BACKGROUND_2_NIGHT` | 夜间草地，默认有墓碑 |
+| `BACKGROUND_3_POOL` | 白天泳池，第 3、4 行为水路 |
+| `BACKGROUND_4_FOG` | 夜间泳池，默认有雾 |
+| `BACKGROUND_5_ROOF` | 白天屋顶，沿用斜坡和花盆规则 |
+| `BACKGROUND_6_BOSS` | 夜间屋顶，关卡玩法和出怪仍由小游戏决定 |
+
+- `mFog`、`mGraveStones`、`mSuperMowerMode` 取 -1、0、1，分别表示沿用原版、关闭、开启。
+- `mStartingSun` 为 0 到 9990。`mMusicTune` 为 1 到 13。`mSunCountDown`、`mFogBlownCountDown`、`mRiseFromGraveCounter` 使用游戏更新次数。这些属性填 -1 时沿用原版。
+- 关卡显式设置的同名属性优先，包括 0。`mFlags` 允许 `MINIGAME_NO_SUN`、`MINIGAME_NO_MOWERS`，与关卡标志按位合并。
+- 自定义地图会从地形获取默认行高、行类型和斜坡。地图显式提供的行列、格子和高度优先。选择地形请在注册关卡前完成，局中直接写 `Board::mBackground` 不会重建格子、推车或已种下的植物。
+- 续关时按存档中实际使用的背景重新匹配资源，保留已保存的阳光、倒计时和场上对象。修改不兼容的关卡布局时仍需提高版本号。
 
 在同一个 Mod 内为每种背景返回唯一的 `GetTypeId()`。使用新增背景的存档会记录 Mod ID 和类型标识，读档时重新换算类型。省略标识时按该 Mod 内的注册顺序恢复。旧版运行中注册的临时图片没有稳定标识，续关时回到关卡定义的背景。
 
@@ -63,4 +125,5 @@
 4. 移至右下角，确认第 12 列第 8 行能显示种植预览。观察自然阳光的落点，拾取金币、银币或钻石时移动镜头，确认收集动画仍以钱币栏为目标。检查最后一波提示是否完整。
 5. 在包含冰车及雪橇队的测试关卡中，只在第 8 行铺出超过 100 像素的冰道，检查冰道贴图、禁种、雪橇队出场和冰道消退。示例默认出怪表没有这两种僵尸。
 6. 将镜头停在中间、距最右端一步和最右端，观察僵尸横跨草坪右边缘时的头部、背部、装备和阴影。上下移动镜头，复查草坪上下边缘，确认没有沿草坪矩形截断的现象。
-7. 退出后进入原版关卡，核对正常种植、铲除、出怪和原版边界。
+7. 在「层峦草坪」使用一张卡牌，保留足够阳光供下一次使用。在冷却结束前缩放地图并移动镜头，检查闪光是否仍与卡牌重合。闪光期间再滚动一次滚轮，确认闪光的中心和大小保持不变。
+8. 退出后进入原版关卡，核对正常种植、铲除、出怪和原版边界。

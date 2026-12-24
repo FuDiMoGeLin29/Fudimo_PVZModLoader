@@ -1,3 +1,4 @@
+#define MODLOADOR_EXPORTS
 // Win32 offline test. Only the callbacks run. No game functions are called.
 #include "ModManager/ExtraClassManager.cpp"
 #include "ModManager/FudimoIExtraClass.cpp"
@@ -18,10 +19,11 @@ ModManager* gModManager;
 void AttachmentDie(AttachmentID& id) { id = ATTACHMENTID_NULL; }
 static int cleanupPrompts = 0;
 static bool acceptCleanup = false;
-bool HasWarning::AskCleanup()
+static int TestSavePrompt(HWND, const char*, const char*, UINT flags)
 {
+	CHECK((flags & MB_TYPEMASK) == MB_YESNO && (flags & MB_DEFMASK) == MB_DEFBUTTON2);
 	++cleanupPrompts;
-	return acceptCleanup;
+	return acceptCleanup ? IDYES : IDNO;
 }
 ModLoaderLogger::ModLoaderLogger()
 {
@@ -144,6 +146,9 @@ std::vector<INewLawnMower*>& ModManager::getINewLawnMowers() { return mNewLawnMo
 #include "ModManager/GameCalls.h"
 namespace TestGameCalls
 {
+	int returnPage = -1;
+	void ShowChallengeScreen(LawnApp*, int page) { returnPage = page; }
+	void ShowGameSelector(LawnApp*) { returnPage = -2; }
 	void KillChallengeScreen(LawnApp* app) { app->mChallengeScreen = nullptr; }
 	void PreNewGame(LawnApp* app, GameMode mode, bool load)
 	{
@@ -152,6 +157,9 @@ namespace TestGameCalls
 	}
 }
 #define GameCalls TestGameCalls
+#define MessageBoxA TestSavePrompt
+#include "ModManager/HasWarning.cpp"
+#undef MessageBoxA
 #include "ModManager/MiniGameManager.cpp"
 #undef GameCalls
 #include "ModManager/ReanimationSave.h"
@@ -498,7 +506,15 @@ static void TestBoardTypes(ModManager& mgr)
 	std::reverse(mgr.getINewZombies().begin(), mgr.getINewZombies().end());
 	auto read = Reader();
 	coin1.id = "missing";
-	CHECK(!BoardTypeSave::SyncTypes(&read, b));
+	HasWarning::Reset();
+	acceptCleanup = false;
+	CHECK(!BoardTypeSave::SyncTypes(&read, b) && HasWarning::Cancelled());
+	HasWarning::Reset();
+	acceptCleanup = true;
+	read = Reader();
+	CHECK(BoardTypeSave::SyncTypes(&read, b) && BoardTypeSave::IsMissing(BoardTypeSave::Coins, drop));
+	HasWarning::Reset();
+	acceptCleanup = false;
 	coin1.id = "one";
 	coin2.id = "one";
 	read = Reader();
@@ -674,11 +690,25 @@ static void TestAnimations(ModManager& mgr)
 	}
 	read = Reader();
 	a.id = "missing";
-	CHECK(!sync(read));
+	HasWarning::Reset();
+	acceptCleanup = false;
+	CHECK(!sync(read) && HasWarning::Cancelled());
+	HasWarning::Reset();
+	acceptCleanup = true;
+	read = Reader();
+	CHECK(sync(read) && missing.at(first) == 3);
 	a.id = "a";
+	HasWarning::Reset();
+	acceptCleanup = false;
 	read = Reader();
 	defs[first + 2].mTrackCount++;
-	CHECK(!sync(read));
+	CHECK(!sync(read) && HasWarning::Cancelled());
+	HasWarning::Reset();
+	acceptCleanup = true;
+	read = Reader();
+	CHECK(sync(read) && missing.at(first) == 3);
+	HasWarning::Reset();
+	acceptCleanup = false;
 	defs[first + 2].mTrackCount--;
 	auto savedTypes = bytes;
 	read = Reader();
@@ -802,7 +832,13 @@ static void TestAnimations(ModManager& mgr)
 	puts("PASS: animation instance and definition IDs, Mod order, local order, missing ID, tracks, legacy");
 }
 
-struct Game : INewMiniGame, IMiniGameSave
+struct DefinitionGame : INewMiniGame
+{
+	MiniGameDefinition definition;
+	MiniGameDefinition GetMiniGameDefinition() override { return definition; }
+};
+
+struct Game : DefinitionGame, IMiniGameSave
 {
 	int freed = 0, restored = 0, loaded = 0, ticks = 0;
 	bool tooLarge = false;
@@ -831,10 +867,6 @@ struct Game : INewMiniGame, IMiniGameSave
 		loaded++;
 	}
 	int waves = 0, started = 0, won = 0, updates = 0;
-	MiniGameDefinition GetMiniGameDefinition() override
-	{
-		return {};
-	}
 	void GetLevelSettings(MiniGameSettings& s) override
 	{
 		s.mBoardRandSeed = 52;
@@ -878,15 +910,340 @@ struct Game : INewMiniGame, IMiniGameSave
 	}
 };
 #include "MiniGameMapTests.inl"
+#include "ObjectDefinitionTests.inl"
+#include "HighGroundTests.inl"
+#include "TerraceTests.inl"
 
 struct TestBackground : NamedType<INewBackground>
 {
 	using NamedType::NamedType;
+	BackgroundSettings settings;
+	void GetBackgroundSettings(BackgroundSettings& s) override { s = settings; }
 	Sexy::Image* image = nullptr;
 	Sexy::Image* GetImage() override { return image; }
 	int GetOffsetX() override { return -135; }
 	int GetOffsetY() override { return 11; }
 };
+
+static void TestMapPriority(ModManager& mgr)
+{
+	struct Stream : TestBackground
+	{
+		PlantRowType rows[5] = { PLANTROW_NORMAL, PLANTROW_POOL, PLANTROW_NORMAL, PLANTROW_POOL, PLANTROW_NORMAL };
+		int cols = 0, draws = 0;
+		bool GetMapDefinition(LawnMapDefinition& d) override
+		{
+			static const int hill[11] = { 0, 10, 20, 10 };
+			d.mColumns = cols;
+			d.mPlantRows = rows;
+			d.mElevation = hill;
+			return true;
+		}
+		void DrawMap(Board*, IMiniGameMap* map, Sexy::Graphics*) override
+		{
+			CHECK(map->GetColumns() == 10 && map->GetRows() == 5);
+			++draws;
+		}
+	} stream;
+	struct Level : DefinitionGame
+	{
+		int cols = 0, draws = 0, ready = 0;
+		bool GetMapDefinition(LawnMapDefinition& d) override
+		{
+			d.mColumns = cols;
+			d.mRows = 7;
+			return cols != 0;
+		}
+		void OnMapReady(Board*, IMiniGameMap*, bool) override { ++ready; }
+		void DrawMap(Board*, IMiniGameMap*, Sexy::Graphics*) override { ++draws; }
+	} inherited, custom;
+
+	ModInformation mod;
+	mod.mModId = "StreamMod";
+	mod.mNewBackgroundStartType = NUM_BACKGROUND_TYPES;
+	stream.id = "stream";
+	stream.settings.mTerrain = BACKGROUND_CUSTOM;
+	stream.settings.mIsNight = true;
+	CHECK(ModResourceManager::RegisterBackground(&stream, &mod) == -1);
+	stream.cols = 10;
+	int type = ModResourceManager::RegisterBackground(&stream, &mod);
+	CHECK(type == NUM_BACKGROUND_TYPES && ModResourceManager::GetTerrain(type) == BACKGROUND_2_NIGHT);
+	stream.rows[1] = PLANTROW_NORMAL; // The background already owns a copy.
+	DefinitionGame plain;
+	plain.definition.mName = "Static";
+	plain.definition.mBackground = type;
+	int fixed = ModResourceManager::RegisterNewMiniGame(&plain, &mod);
+	CHECK(fixed == NUM_GAME_MODES && gMiniGames.back().mMapBackground == &stream);
+	inherited.definition.mName = "Inherited";
+	inherited.definition.mBackground = type;
+	int fallback = ModResourceManager::RegisterNewMiniGame(&inherited, &mod);
+	CHECK(fallback == fixed + 1 && gMiniGames.back().mMapBackground == &stream);
+	CHECK(!gMiniGames.back().mSettings.mFog && !gMiniGames.back().mSettings.mGraveStones);
+	custom.definition.mName = "Override";
+	custom.definition.mBackground = type;
+	custom.cols = -1;
+	CHECK(ModResourceManager::RegisterNewMiniGame(&custom, &mod) == -1);
+	custom.cols = 12;
+	int overrideMode = ModResourceManager::RegisterNewMiniGame(&custom, &mod);
+	CHECK(overrideMode == fixed + 2 && !gMiniGames.back().mMapBackground);
+	struct Legacy : Level
+	{
+		int GetVTableVersion() override { return 2; }
+		bool GetMapDefinition(LawnMapDefinition&) override { CHECK(false); return false; }
+		bool MapMouseDown(Board*, IMiniGameMap*, const MiniGameCell&, int) override { CHECK(false); return false; }
+	} legacy;
+	legacy.definition.mName = "Legacy";
+	legacy.definition.mBackground = type;
+	int legacyMode = ModResourceManager::RegisterNewMiniGame(&legacy, &mod);
+	CHECK(legacyMode == fixed + 3 && !gMiniGames.back().mMapCallbacks);
+
+	registered.clear();
+	ModResourceManager::Init();
+	CHECK(MiniGameManager::InitHooks());
+	auto b = (Board*)calloc(1, sizeof(Board));
+	auto app = (LawnApp*)calloc(1, sizeof(LawnApp));
+	auto c = (Challenge*)calloc(1, sizeof(Challenge));
+	auto canvas = (Sexy::Graphics*)calloc(1, sizeof(Sexy::Graphics));
+	b->mChallenge = c;
+	c->mBoard = b;
+	b->mApp = app;
+	app->mBoard = b;
+	Register reg = {};
+	int frame[20] = {};
+	auto fire = [&](int site) {
+		reg.esp = (int)frame;
+		reg.eip = 0;
+		registered.at(site)(reg);
+	};
+	auto start = [&](int mode) {
+		app->mGameMode = (GameMode)mode;
+		frame[1] = (int)b;
+		fire(0x40AF90);
+		reg.esi = (int)b;
+		fire(0x40A635);
+		reg.ebp = (int)b;
+		fire(0x40B00D);
+		reg.edi = (int)b;
+		fire(0x40BE2E);
+		CHECK(b->mBackground == type);
+		int renderFrame[] = { 0, 0, (int)b, (int)canvas };
+		reg.ebp = (int)renderFrame;
+		fire(0x4172CC);
+		CHECK(graphicsStack.empty());
+	};
+	auto waterTerrain = [&]() {
+		reg.eax = type;
+		fire(0x41C0D0);
+		return reg.eax;
+	};
+	auto& map = gGame.mMap;
+	start(fixed);
+	CHECK(stream.draws == 1 && map.Row(1) == PLANTROW_POOL && b->mPlantRow[1] == PLANTROW_POOL);
+	CHECK(map.GetRowY(0, 0) == 20 && map.HasPool() && waterTerrain() == BACKGROUND_4_FOG);
+	reg.eax = type;
+	fire(0x41653F);
+	CHECK(reg.eax == BACKGROUND_2_NIGHT);
+	frame[1] = VK_RIGHT;
+	reg.ecx = (int)b;
+	fire(0x41B820);
+	CHECK(map.GetCameraX() == 40);
+	CHECK(map.SetTile(0, 0, { 1, GRIDSQUARE_DIRT, false }));
+	reg.ecx = (int)c;
+	reg.ebx = reg.edi = 0;
+	frame[1] = SEED_PEASHOOTER;
+	fire(0x425550);
+	CHECK(reg.eip && reg.eax == PLANTING_NOT_HERE);
+
+	bytes.clear();
+	SaveGameContext save = {};
+	MiniGameManager::SyncGame(&save, b);
+	CHECK(!save.mFailed && bytes.size() >= 24);
+	CHECK(gMiniGames.front().mSaveVersion == 1 && !gMiniGames.front().mSave);
+	// Old definition-only MG02 files used version 0 with no custom payload.
+	int legacyVersion = 0;
+	memcpy(bytes.data() + 2 * sizeof(int), &legacyVersion, sizeof(int));
+	start(fixed);
+	CHECK(map.GetCameraX() == 0 && map.Tile(0, 0).mCanPlant);
+	reg.ebp = (int)app;
+	fire(0x44F804);
+	auto load = Reader();
+	MiniGameManager::SyncGame(&load, b);
+	CHECK(!load.mFailed && load.mBuffer.mReadBitPos == bytes.size() * 8);
+	fire(0x44F817);
+	CHECK(b->mBackground == type && map.GetCameraX() == 40 && !map.Tile(0, 0).mCanPlant);
+
+	start(fallback);
+	CHECK(stream.draws == 3 && inherited.ready == 1 && inherited.draws == 1);
+	CHECK(map.GetCameraX() == 0 && map.Tile(0, 0).mCanPlant && map.Row(1) == PLANTROW_POOL);
+	start(overrideMode);
+	CHECK(stream.draws == 3 && custom.ready == 1 && custom.draws == 1);
+	CHECK(map.GetColumns() == 12 && map.GetRows() == 7 && map.GetRowY(0, 0) == 0);
+	CHECK(!map.HasPool() && waterTerrain() == BACKGROUND_2_NIGHT);
+	CHECK(map.SetTile(0, 0, { 0, GRIDSQUARE_POOL, true }) && waterTerrain() == BACKGROUND_4_FOG);
+	CHECK(map.SetTile(0, 0, {}) && waterTerrain() == BACKGROUND_2_NIGHT);
+	start(legacyMode);
+	CHECK(stream.draws == 4 && legacy.ready == 0 && legacy.draws == 0);
+	frame[1] = (int)c;
+	frame[2] = 100;
+	frame[3] = 150;
+	frame[4] = 1;
+	fire(0x421F10);
+	CHECK(!reg.eip);
+	reg.edi = (int)app;
+	fire(0x44F380);
+	gMiniGames.clear();
+	gRegistrationClosed = false;
+	gBackgroundSettings.clear();
+	mgr.getINewBackgrounds().clear();
+	registered.clear();
+	bytes.clear();
+	free(canvas);
+	free(c);
+	free(app);
+	free(b);
+	puts("PASS: custom terrain, inherited and overridden maps, independent water, drawing, input and MG02");
+}
+
+static void TestBackgroundRules(ModManager& mgr)
+{
+	struct RulesGame : DefinitionGame
+	{
+		bool GetMapDefinition(LawnMapDefinition& d) override
+		{
+			d.mRows = 8;
+			d.mColumns = 12;
+			return true;
+		}
+		void GetLevelSettings(MiniGameSettings& s) override
+		{
+			s.mGraveStones = 0;
+			s.mFog = 0;
+			s.mSuperMowerMode = 0;
+			s.mSunCountDown = 0;
+		}
+	} game;
+	ModInformation mod;
+	mod.mModId = "Rules";
+	mod.mNewBackgroundStartType = NUM_BACKGROUND_TYPES;
+	TestBackground invalid("invalid");
+	invalid.settings.mTerrain = BACKGROUND_GREENHOUSE;
+	CHECK(ModResourceManager::RegisterBackground(&invalid, &mod) == -1);
+	invalid.settings = {};
+	invalid.settings.mFlags = MINIGAME_MANUAL_SPAWN;
+	CHECK(ModResourceManager::RegisterBackground(&invalid, &mod) == -1);
+	invalid.settings = {};
+	invalid.settings.mMusicTune = 0;
+	CHECK(ModResourceManager::RegisterBackground(&invalid, &mod) == -1);
+	TestBackground types[6];
+	for (int i = 0; i < 6; ++i)
+	{
+		auto& type = types[i];
+		type.id = "terrain" + std::to_string(i);
+		type.settings.mTerrain = (BackgroundType)i;
+		if (i == BACKGROUND_4_FOG)
+		{
+			type.settings.mStartingSun = 150;
+			type.settings.mMusicTune = 4;
+			type.settings.mGraveStones = 1;
+			type.settings.mFog = 1;
+			type.settings.mSuperMowerMode = 1;
+			type.settings.mSunCountDown = 80;
+			type.settings.mFogBlownCountDown = 250;
+			type.settings.mFlags = MINIGAME_NO_SUN;
+		}
+		int number = ModResourceManager::RegisterBackground(&type, &mod);
+		CHECK(number == NUM_BACKGROUND_TYPES + i);
+		type.settings = {}; // registration takes a snapshot
+		auto& d = game.definition;
+		d.mName = type.id.c_str();
+		d.mBackground = number;
+		d.mStartingSun = 0;
+		CHECK(ModResourceManager::RegisterNewMiniGame(&game, &mod) == NUM_GAME_MODES + i);
+		const auto& info = gMiniGames.back();
+		bool pool = i == BACKGROUND_3_POOL || i == BACKGROUND_4_FOG;
+		bool roof = i == BACKGROUND_5_ROOF || i == BACKGROUND_6_BOSS;
+		CHECK(info.mMap.Row(2) == (pool ? PLANTROW_POOL : PLANTROW_NORMAL));
+		CHECK(info.mMap.Ground(4, 3) == (pool ? GRIDSQUARE_POOL : GRIDSQUARE_GRASS));
+		CHECK(info.mMap.GetRowY(0, 0) == (roof ? 100 : 0));
+		CHECK(info.mMap.GetRowY(400, 1) == (pool || roof ? 85 : 100));
+		CHECK(!info.mStartingSun && !info.mSettings.mFog && !info.mSettings.mGraveStones);
+		CHECK(!info.mSettings.mSuperMowerMode && !info.mSettings.mSunCountDown);
+	}
+	struct Legacy : TestBackground { int GetVTableVersion() override { return 1; } } legacy;
+	legacy.settings.mTerrain = BACKGROUND_5_ROOF;
+	int old = ModResourceManager::RegisterBackground(&legacy, &mod);
+	CHECK(old == NUM_BACKGROUND_TYPES + 6 && ModResourceManager::GetTerrain(old) == BACKGROUND_1_DAY);
+	DefinitionGame plain;
+	auto& d = plain.definition;
+	d.mName = "static";
+	d.mBackground = NUM_BACKGROUND_TYPES + BACKGROUND_4_FOG;
+	d.mFlags = MINIGAME_NO_MOWERS;
+	CHECK(ModResourceManager::RegisterNewMiniGame(&plain, &mod) == NUM_GAME_MODES + 6);
+	const auto& info = gMiniGames.back();
+	CHECK(info.mStartingSun == 150 && info.mSettings.mMusicTune == 4 && info.mSettings.mFog == 1);
+	CHECK(info.mSettings.mGraveStones == 1 && info.mSettings.mSuperMowerMode == 1);
+	CHECK(info.mSettings.mSunCountDown == 80 && info.mSettings.mFogBlownCountDown == 250);
+	CHECK(info.mFlags == (MINIGAME_NO_SUN | MINIGAME_NO_MOWERS));
+	registered.clear();
+	ModResourceManager::Init();
+	CHECK(MiniGameManager::InitHooks());
+	auto b = (Board*)calloc(1, sizeof(Board));
+	auto app = (LawnApp*)calloc(1, sizeof(LawnApp));
+	app->mBoard = b;
+	b->mApp = app;
+	int frame[] = { 0, (int)b };
+	int fallback[] = { 0x4162DB, 0x4162E3, 0x4162EB, 0x4162F3, 0x4162FB, 0x416303 };
+	for (int i = 0; i < 6; ++i)
+	{
+		Register reg = {};
+		reg.esp = (int)frame;
+		app->mGameMode = (GameMode)(NUM_GAME_MODES + i);
+		registered.at(0x40AF90)(reg);
+		reg.esi = (int)b;
+		registered.at(0x40A635)(reg);
+		CHECK(b->mBackground == i && gGame.mNativeBackground == i);
+		reg.ebp = (int)b;
+		registered.at(0x40B00D)(reg);
+		int actual = NUM_BACKGROUND_TYPES + i;
+		CHECK(b->mBackground == actual);
+		registered.at(0x40A175)(reg);
+		CHECK(reg.eax == i && reg.eip == 0x40A17B);
+		reg.eax = actual;
+		registered.at(0x4162D2)(reg);
+		CHECK(reg.eip == fallback[i]);
+		for (int site : { 0x41C010, 0x41C0B0, 0x41C0D0, 0x41C6CA, 0x41653F, 0x45807D })
+		{
+			reg.eax = actual;
+			registered.at(site)(reg);
+			CHECK(reg.eax == i && b->mBackground == actual);
+		}
+		reg.eflags = 0x243;
+		registered.at(0x40B93D)(reg);
+		CHECK(reg.eflags == 0x203); // explicit mFog = 0 even on fog terrain
+		reg.edi = (int)app;
+		registered.at(0x44F380)(reg);
+	}
+	Register reg = {};
+	reg.ebp = (int)b;
+	app->mGameMode = (GameMode)info.mGameMode;
+	b->mBackground = (BackgroundType)info.mBackground;
+	registered.at(0x40B93D)(reg);
+	CHECK(reg.eflags & 0x40);
+	reg.esi = (int)b;
+	reg.eflags = 0;
+	registered.at(0x40A89E)(reg);
+	CHECK(reg.eflags & 0x40);
+	ApplySettings(b, info);
+	CHECK(b->mSunMoney == 150 && b->mSunCountDown == 80 && b->mSuperMowerMode && b->mFogBlownCountDown == 250);
+	free(b);
+	free(app);
+	gMiniGames.clear();
+	gBackgroundSettings.clear();
+	mgr.getINewBackgrounds().clear();
+	registered.clear();
+	gRegistrationClosed = false;
+	puts("PASS: six terrain presets, map defaults, fallback, level overrides, fog, graves, flags and v1");
+}
 
 static void TestBackgroundTypes(ModManager& mgr)
 {
@@ -898,6 +1255,7 @@ static void TestBackgroundTypes(ModManager& mgr)
 	mods[1].mModId = "B";
 	mods[1].mNewBackgroundStartType = first + 2;
 	TestBackground meadow("meadow"), dusk("dusk"), other("meadow");
+	dusk.settings.mTerrain = BACKGROUND_2_NIGHT;
 	TestBackground tooLong;
 	tooLong.id.assign(MAX_SYNCED_MOD_ID_SIZE, 'a');
 	CHECK(ModResourceManager::RegisterBackground(&tooLong, &mods[0]) == -1);
@@ -908,12 +1266,13 @@ static void TestBackgroundTypes(ModManager& mgr)
 	CHECK(ModResourceManager::RegisterBackground(&other, &mods[1]) == first + 2);
 	mods[0].mNewBackgroundCount = 2;
 	mods[1].mNewBackgroundCount = 1;
-	MiniGameDefinition level;
+	DefinitionGame plain;
+	auto& level = plain.definition;
 	level.mName = "Background";
 	level.mBackground = first + 3;
-	CHECK(ModResourceManager::RegisterMiniGame(level, &mods[0]) == -1);
+	CHECK(ModResourceManager::RegisterNewMiniGame(&plain, &mods[0]) == -1);
 	level.mBackground = first;
-	CHECK(ModResourceManager::RegisterMiniGame(level, &mods[0]) == NUM_GAME_MODES);
+	CHECK(ModResourceManager::RegisterNewMiniGame(&plain, &mods[0]) == NUM_GAME_MODES);
 	registered.clear();
 	ModResourceManager::Init();
 	CHECK(ModResourceManager::RegisterBackground(&other, &mods[1]) == -1);
@@ -972,16 +1331,20 @@ static void TestBackgroundTypes(ModManager& mgr)
 	CHECK(!save.mFailed && !bytes.empty());
 	reg.edi = (int)app;
 	fire(0x44F380);
-	mgr.getINewBackgrounds() = { &other, &dusk, &meadow };
-	mods[1].mNewBackgroundStartType = first;
-	mods[0].mNewBackgroundStartType = first + 1;
-	gMiniGames.front().mBackground = first + 2;
-	// Insert one extra type before A to ensure the selected number also changes.
+	// Simulate registration in a new process, with B before A and one extra type.
 	TestBackground extra("extra");
-	mgr.getINewBackgrounds().insert(mgr.getINewBackgrounds().begin()+1, &extra);
+	gRegistrationClosed = false;
+	mgr.getINewBackgrounds().clear();
+	gBackgroundSettings.clear();
+	mods[1].mNewBackgroundStartType = first;
 	mods[1].mNewBackgroundCount = 2;
-	mods[0].mNewBackgroundStartType++;
-	gMiniGames.front().mBackground++;
+	mods[0].mNewBackgroundStartType = first + 2;
+	CHECK(ModResourceManager::RegisterBackground(&other, &mods[1]) == first);
+	CHECK(ModResourceManager::RegisterBackground(&extra, &mods[1]) == first + 1);
+	CHECK(ModResourceManager::RegisterBackground(&dusk, &mods[0]) == first + 2);
+	CHECK(ModResourceManager::RegisterBackground(&meadow, &mods[0]) == first + 3);
+	gRegistrationClosed = true;
+	gMiniGames.front().mBackground = first + 3;
 	reg.ebp = (int)app;
 	fire(0x44F804);
 	auto load = Reader();
@@ -993,10 +1356,11 @@ static void TestBackgroundTypes(ModManager& mgr)
 	reg.ebp = (int)b;
 	reg.ebx = (int)&load;
 	fire(0x481C57);
-	CHECK(b->mBackground == BACKGROUND_1_DAY);
+	CHECK(b->mBackground == BACKGROUND_2_NIGHT);
 	reg.ebp = (int)app;
 	fire(0x44F817);
 	CHECK(ModResourceManager::GetBackground(b->mBackground) == &dusk);
+	CHECK(gGame.mNativeBackground == BACKGROUND_2_NIGHT);
 	fire(0x44F380);
 	mods.erase(mods.begin());
 	mgr.getINewBackgrounds().resize(2);
@@ -1015,6 +1379,7 @@ static void TestBackgroundTypes(ModManager& mgr)
 	acceptCleanup = false;
 	gMiniGames.clear();
 	gRegistrationClosed = false;
+	gBackgroundSettings.clear();
 	registered.clear();
 	mods.clear();
 	mgr.getINewBackgrounds().clear();
@@ -1025,21 +1390,74 @@ static void TestBackgroundTypes(ModManager& mgr)
 	puts("PASS: BackgroundType allocation, delayed image, draw fallback, reordered TID2, level and missing Mod");
 }
 
+static void TestLoadFailureChoices()
+{
+	registered.clear();
+	HasWarning::InitHook(); // Also installed with no mod minigames.
+	auto app = (LawnApp*)calloc(1, sizeof(LawnApp));
+	Register r = {};
+	r.esi = r.edi = (int)app;
+	auto fire = [&](int site) { r.eip = 0; registered.at(site)(r); };
+	testChallengeTable[GAMEMODE_CHALLENGE_WAR_AND_PEAS - 1].mPage = CHALLENGE_PAGE_PUZZLE;
+	for (auto mode : { GAMEMODE_ADVENTURE, GAMEMODE_CHALLENGE_WAR_AND_PEAS, (GameMode)(NUM_GAME_MODES + 120) })
+		for (bool repairFirst : { false, true })
+			for (bool yes : { false, true })
+			{
+				app->mGameMode = mode;
+				TestGameCalls::returnPage = -1;
+				acceptCleanup = yes;
+				cleanupPrompts = 0;
+				fire(0x44F7FD);
+				if (repairFirst)
+				{
+					fire(0x4819D0);
+					CHECK(HasWarning::ConfirmCleanup() == yes && HasWarning::ConfirmCleanup() == yes);
+				}
+				fire(0x44F851);
+				fire(0x44F593);
+				int page = mode == GAMEMODE_ADVENTURE ? -2 :
+					mode == GAMEMODE_CHALLENGE_WAR_AND_PEAS ? CHALLENGE_PAGE_PUZZLE : CHALLENGE_PAGE_CHALLENGE;
+				CHECK(cleanupPrompts == 1 && r.eip == (yes ? 0 : 0x44F5DE));
+				CHECK(TestGameCalls::returnPage == (yes ? -1 : page) && app->mGameMode == mode);
+				CHECK(!HasWarning::Cleaning() && !HasWarning::Cancelled());
+				fire(0x44F593); // no file or explicit restart
+				CHECK(!r.eip && cleanupPrompts == 1);
+			}
+	free(app);
+	registered.clear();
+	acceptCleanup = false;
+	puts("PASS: restart or keep save, one prompt per attempt, adventure, challenge and custom level");
+}
+
 int main()
 {
+	TestLoadFailureChoices();
 	ModManager mgr;
 	gModManager = &mgr;
 	TestProjectileExtraClass(mgr);
 	TestAnimations(mgr);
+	TestObjectDefinitions(mgr);
 	TestBoardTypes(mgr);
+	TestModResourceFiles();
+	TestHighGround(mgr);
+	TestTerraces();
+	TestMapPriority(mgr);
+	TestBackgroundRules(mgr);
 	TestBackgroundTypes(mgr);
 	TestBackground resumed("legacy");
 	mgr.getINewBackgrounds().push_back(&resumed);
 	mgr.getINewZombies().resize(100);
 	gZombieTypeCount = NUM_ZOMBIE_TYPES + 100;
+	struct UnsupportedGame : DefinitionGame
+	{
+		int GetVTableVersion() override { return 6; }
+		MiniGameDefinition GetMiniGameDefinition() override { CHECK(false); return {}; }
+	} unsupported;
+	CHECK(ModResourceManager::RegisterNewMiniGame(nullptr, nullptr) == -1);
+	CHECK(ModResourceManager::RegisterNewMiniGame(&unsupported, nullptr) == -1);
 	Game g;
 	int pool[] = {120}, seeds[] = {SEED_PEASHOOTER, SEED_SUNFLOWER};
-	MiniGameDefinition def;
+	auto& def = g.definition;
 	def.mName = "test";
 	def.mWaveCount = 101;
 	def.mZombieTypes = pool;
@@ -1049,7 +1467,7 @@ int main()
 	def.mSeedTypes = seeds;
 	def.mSeedCount = 2;
 	def.mFlags = MINIGAME_NO_SUN;
-	auto add = [&]() { return ModResourceManager::RegisterMiniGame(def, nullptr, &g); };
+	auto add = [&]() { return ModResourceManager::RegisterNewMiniGame(&g, nullptr); };
 	CHECK(add() == -1);
 	def.mWaveCount = 100;
 	pool[0] = -1;
@@ -1079,6 +1497,7 @@ int main()
 	b->mChallenge = c;
 	c->mBoard = b;
 	b->mSeedBank = bank;
+	HasWarning::InitHook();
 	CHECK(MiniGameManager::InitHooks());
 	int frame[10] = {0, (int)b};
 	Register r = {};
@@ -1249,8 +1668,13 @@ int main()
 	MiniGameManager::SyncGame(&read, b);
 	CHECK(read.mFailed && !g.restored);
 	fire(0x44f851);
-	CHECK(gLoadFailed && !gLoad.mBoard && !g.restored);
-	gLoadFailed = false;
+	fire(0x44f380);
+	CHECK(!gLoad.mBoard && !g.restored);
+	acceptCleanup = false;
+	cleanupPrompts = 0;
+	r.esi = (int)app;
+	fire(0x44f593);
+	CHECK(r.eip == 0x44F5DE && TestGameCalls::returnPage == CHALLENGE_PAGE_CHALLENGE && cleanupPrompts == 1);
 	bytes.push_back(last);
 	fire(0x44f804);
 	read = Reader();
@@ -1328,9 +1752,10 @@ int main()
 	basic = game;
 	basic.mGameMode += 20;
 	app->mGameMode = (GameMode)basic.mGameMode;
-	basic.mMiniGame = nullptr;
+	DefinitionGame plain;
+	basic.mMiniGame = basic.mMapCallbacks = &plain;
 	basic.mSave = nullptr;
-	basic.mSaveVersion = 0;
+	basic.mSaveVersion = plain.GetSaveVersion();
 	gGame.mBoard = b;
 	gGame.mInfo = &basic;
 	MiniGameManager::SyncGame(&save, b);

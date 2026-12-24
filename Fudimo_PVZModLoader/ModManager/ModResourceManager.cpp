@@ -1,4 +1,5 @@
 #include "ModResourceManager.h"
+#include "MiniGameManager.h"
 #include "../ModInterface/INewMiniGame.h"
 #include "../ModInterface/INewBackground.h"
 #include "ModManager.h"
@@ -9,12 +10,15 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <deque>
+#include <initializer_list>
 #include <cstring>
 #include <string>
 #include <vector>
 
 namespace
 {
+#include "BackgroundHooks.inl"
+
 	// 兼容直接传入图片的接口。deque 保证后续注册不会使已保存的对象地址失效。
 	class ImageBackground : public INewBackground
 	{
@@ -28,6 +32,22 @@ namespace
 	std::deque<ImageBackground> gImageBackgrounds;
 	// 旧接口允许开局后才传入图片。临时背景排在所有正式类型之后，不占用 Mod 的类型段。
 	std::deque<ImageBackground> gTemporaryBackgrounds;
+	struct RegisteredBackground : BackgroundSettings
+	{
+		MiniGameMap mMap;
+	};
+	std::vector<RegisteredBackground> gBackgroundSettings;
+
+	bool ValidBackgroundSettings(const BackgroundSettings& s)
+	{
+		return (s.mTerrain == BACKGROUND_CUSTOM || (s.mTerrain >= BACKGROUND_1_DAY && s.mTerrain <= BACKGROUND_6_BOSS)) &&
+			s.mGraveStones >= -1 && s.mGraveStones <= 1 && s.mFog >= -1 && s.mFog <= 1 &&
+			s.mSuperMowerMode >= -1 && s.mSuperMowerMode <= 1 &&
+			s.mStartingSun >= -1 && s.mStartingSun <= 9990 && s.mSunCountDown >= -1 &&
+			s.mFogBlownCountDown >= -1 && s.mRiseFromGraveCounter >= -1 &&
+			(s.mMusicTune == -1 || (s.mMusicTune >= 1 && s.mMusicTune <= 13)) &&
+			!(s.mFlags & ~(MINIGAME_NO_SUN | MINIGAME_NO_MOWERS));
+	}
 	std::vector<ModMiniGameInfo> gMiniGames;
 	bool gRegistrationClosed = false;
 	constexpr int LEGACY_DEFAULT_TEMPLATE = (int)GAMEMODE_CHALLENGE_WAR_AND_PEAS;
@@ -83,7 +103,25 @@ namespace
 
 int ModResourceManager::RegisterBackground(INewBackground* theBackground, ModInformation* theMod)
 {
-	if (gRegistrationClosed || !theMod || !theBackground || theBackground->GetVTableVersion() != 1) return -1;
+	if (gRegistrationClosed || !theMod || !theBackground) return -1;
+	int aVersion = theBackground->GetVTableVersion();
+	if (aVersion < 1 || aVersion > 4) return -1;
+	RegisteredBackground aSettings;
+	if (aVersion >= 2) theBackground->GetBackgroundSettings(aSettings);
+	if (!ValidBackgroundSettings(aSettings)) return -1;
+	if (aSettings.mTerrain == BACKGROUND_CUSTOM)
+	{
+		if (aVersion < 3) return -1;
+		// 自定义夜间和水路不自动附加墓碑或浓雾。
+		if (aSettings.mGraveStones < 0) aSettings.mGraveStones = 0;
+		if (aSettings.mFog < 0) aSettings.mFog = 0;
+	}
+	if (aVersion >= 3)
+	{
+		LawnMapDefinition aMap;
+		// v3 的 MiniGameTile 步长是 12 字节。不可按新版大小读取旧 DLL 的数组。
+		if (theBackground->GetMapDefinition(aMap) && (aVersion < 4 || !aSettings.mMap.Build(aMap, aSettings.mTerrain))) return -1;
+	}
 	auto& aBackgrounds = gModManager->getINewBackgrounds();
 	int aStart = theMod->mNewBackgroundStartType;
 	int aType = NUM_BACKGROUND_TYPES + (int)aBackgrounds.size();
@@ -98,6 +136,7 @@ int ModResourceManager::RegisterBackground(INewBackground* theBackground, ModInf
 		if (aId && *aId && aPreviousId && !strcmp(aPreviousId, aId)) return -1;
 	}
 	aBackgrounds.push_back(theBackground);
+	gBackgroundSettings.push_back(std::move(aSettings));
 	return aType;
 }
 
@@ -126,6 +165,35 @@ INewBackground* ModResourceManager::GetBackground(int theType)
 	return aIndex < gTemporaryBackgrounds.size() ? &gTemporaryBackgrounds[aIndex] : nullptr;
 }
 
+const BackgroundSettings& ModResourceManager::GetBackgroundSettings(int theType)
+{
+	static const BackgroundSettings aDefault;
+	if (theType < NUM_BACKGROUND_TYPES) return aDefault;
+	size_t aIndex = theType - NUM_BACKGROUND_TYPES;
+	if (aIndex >= gBackgroundSettings.size()) return aDefault;
+	return gBackgroundSettings[aIndex];
+}
+
+const MiniGameMap* ModResourceManager::GetBackgroundMap(int theType)
+{
+	if (theType < NUM_BACKGROUND_TYPES) return nullptr;
+	size_t index = theType - NUM_BACKGROUND_TYPES;
+	if (index >= gBackgroundSettings.size()) return nullptr;
+	const auto& map = gBackgroundSettings[index].mMap;
+	return map.Enabled() ? &map : nullptr;
+}
+
+BackgroundType ModResourceManager::GetTerrain(int theType)
+{
+	if (theType < 0) return BACKGROUND_1_DAY;
+	if (theType < NUM_BACKGROUND_TYPES) return (BackgroundType)theType;
+	const auto& settings = GetBackgroundSettings(theType);
+	if (settings.mTerrain != BACKGROUND_CUSTOM) return settings.mTerrain;
+	// 原版底图、昼夜与屋顶判断仍需要合法的原版编号。水路判断独立读取所选地图。
+	if (settings.mHasRoof) return settings.mIsNight ? BACKGROUND_6_BOSS : BACKGROUND_5_ROOF;
+	return settings.mIsNight ? BACKGROUND_2_NIGHT : BACKGROUND_1_DAY;
+}
+
 const std::vector<ModMiniGameInfo>& ModResourceManager::GetMiniGames()
 {
 	return gMiniGames;
@@ -139,16 +207,19 @@ const ModMiniGameInfo* ModResourceManager::GetMiniGame(int theGameMode)
 	return anIndex < gMiniGames.size() ? &gMiniGames[anIndex] : nullptr;
 }
 
-int ModResourceManager::RegisterMiniGame(const MiniGameDefinition& theDefinition, ModInformation* theMod, INewMiniGame* theMiniGame)
+int ModResourceManager::RegisterNewMiniGame(INewMiniGame* theMiniGame, ModInformation* theMod)
 {
-	const MiniGameDefinition& d = theDefinition;
-	if (gRegistrationClosed || !d.mName || !*d.mName || d.mStartingSun < -1 || d.mStartingSun > 9990 ||
+	if (gRegistrationClosed || !theMiniGame) return -1;
+	int aVersion = theMiniGame->GetVTableVersion();
+	if (aVersion < 1 || aVersion > 5) return -1;
+
+	const auto d = theMiniGame->GetMiniGameDefinition();
+	if (!d.mName || !*d.mName || d.mStartingSun < -1 || d.mStartingSun > 9990 ||
 		d.mWaveCount < 0 || d.mWaveCount > MAX_ZOMBIE_WAVES || d.mConveyorBelt < -1 || d.mConveyorBelt > 1 ||
 		d.mSeedCount < 0 || d.mSeedCount > SEEDBANK_MAX || (d.mSeedCount && !d.mSeedTypes) ||
 		d.mZombieTypeCount < 0 || (d.mZombieTypeCount && !d.mZombieTypes) ||
 		d.mBackground < -1 || (d.mBackground > BACKGROUND_6_BOSS && !GetBackground(d.mBackground)) ||
 		(d.mFlags & ~(MINIGAME_NO_SUN | MINIGAME_NO_MOWERS | MINIGAME_MANUAL_SPAWN)) ||
-		((d.mFlags & MINIGAME_MANUAL_SPAWN) && !theMiniGame) ||
 		(d.mUseCustomPlacement && (d.mPage < -1 || d.mPage >= (INT_MAX / 20) - 1)) ||
 		(d.mTemplateMode && d.mTemplateMode != LegacySaveTemplate(d.mTemplateMode)) ||
 		d.mTemplateMode == GAMEMODE_TREE_OF_WISDOM || d.mTemplateMode == GAMEMODE_CHALLENGE_ZEN_GARDEN)
@@ -175,65 +246,80 @@ int ModResourceManager::RegisterMiniGame(const MiniGameDefinition& theDefinition
 		}
 	}
 	ModMiniGameInfo anInfo;
-	anInfo.mName = theDefinition.mName;
-	anInfo.mIconIndex = theDefinition.mIconIndex;
-	anInfo.mCoverImage = theDefinition.mCoverImage;
+	anInfo.mName = d.mName;
+	anInfo.mIconIndex = d.mIconIndex;
+	anInfo.mCoverImage = d.mCoverImage;
 	anInfo.mGameMode = NUM_GAME_MODES + (int)gMiniGames.size();
-	anInfo.mLegacyTemplate = LegacySaveTemplate(theDefinition.mTemplateMode);
+	anInfo.mLegacyTemplate = LegacySaveTemplate(d.mTemplateMode);
 	anInfo.mModId = theMod != nullptr ? theMod->mModId : std::string();
 	anInfo.mMiniGame = theMiniGame;
 	anInfo.mFirstSpecialSeed = SEED_ZOMBIE_IMP + 1 + (int)gModManager->getINewPlants().size();
-	if (theMiniGame)
+	auto& aSettings = anInfo.mSettings;
+	theMiniGame->GetLevelSettings(aSettings);
+	if (aVersion >= 3)
 	{
-		auto& aSettings = anInfo.mSettings;
-		theMiniGame->GetLevelSettings(aSettings);
-		if (theMiniGame->GetVTableVersion() >= 3)
+		anInfo.mMapCallbacks = theMiniGame;
+		LawnMapDefinition aMap;
+		if (theMiniGame->GetMapDefinition(aMap))
 		{
-			MiniGameMapDefinition aMap;
-			if (theMiniGame->GetMapDefinition(aMap) && !anInfo.mMap.Build(aMap, d.mBackground)) return -1;
+			// 明确设置的关卡地图必须独立校验。无效时拒绝注册，不回退到背景地图。
+			auto terrain = GetBackgroundSettings(d.mBackground).mTerrain == BACKGROUND_CUSTOM ?
+				BACKGROUND_CUSTOM : GetTerrain(d.mBackground);
+			if (aVersion < 4 || !anInfo.mMap.Build(aMap, terrain)) return -1;
 		}
-		if (theMiniGame->GetVTableVersion() >= 2)
-		{
-			anInfo.mSave = theMiniGame->GetMiniGameSave();
-			anInfo.mSaveVersion = theMiniGame->GetSaveVersion();
-			if (anInfo.mSaveVersion < 1 || (anInfo.mSave && anInfo.mSave->GetVTableVersion() != 1))
-			{
-				return -1;
-			}
-		}
-		for (int aValue : { aSettings.mChooseSeeds, aSettings.mShowShovel, aSettings.mShowBowlingLine,
-			aSettings.mGraveStones, aSettings.mFog, aSettings.mMustacheMode, aSettings.mSuperMowerMode,
-			aSettings.mFutureMode, aSettings.mPinataMode, aSettings.mDanceMode, aSettings.mDaisyMode, aSettings.mSukhbirMode })
-		{
-			if (aValue < -1 || aValue > 1)
-			{
-				return -1;
-			}
-		}
-		for (int aValue : { aSettings.mFirstWaveDelay, aSettings.mWaveInterval, aSettings.mConveyorDelay,
-			aSettings.mSunCountDown, aSettings.mMaxSunPlants, aSettings.mChallengeScore,
-			aSettings.mChallengeStateCounter, aSettings.mSurvivalStage, aSettings.mChallengeState,
-			aSettings.mConveyorBeltCounter, aSettings.mLastConveyorSeedType, aSettings.mSlotMachineRollCount,
-			aSettings.mScaryPotterPots, aSettings.mRainCounter, aSettings.mBoardRandSeed,
-			aSettings.mFogBlownCountDown, aSettings.mRiseFromGraveCounter, aSettings.mTimeStopCounter, aSettings.mNumSunsFallen })
-		{
-			if (aValue < -1)
-			{
-				return -1;
-			}
-		}
-		if (aSettings.mChallengeState > STATECHALLENGE_TREE_BABBLING ||
-			(aSettings.mLastConveyorSeedType >= 0 && !IsValidMiniGameSeed(aSettings.mLastConveyorSeedType)) ||
-			aSettings.mSeedSlots < -1 || aSettings.mSeedSlots > SEEDBANK_MAX ||
-			(aSettings.mChooseSeeds == 1 && (aSettings.mSeedSlots == 0 || d.mSeedCount || d.mConveyorBelt == 1)) ||
-			aSettings.mWavesPerFlag < -1 || aSettings.mWavesPerFlag == 0 || aSettings.mWavesPerFlag > MAX_ZOMBIE_WAVES ||
-			aSettings.mMusicTune < -1 || aSettings.mMusicTune == 0 || aSettings.mMusicTune > 13 ||
-			aSettings.mFirstWaveDelay == 0 || aSettings.mWaveInterval == 0 || aSettings.mConveyorDelay == 0)
+	}
+	if (aVersion >= 2)
+	{
+		anInfo.mSave = theMiniGame->GetMiniGameSave();
+		anInfo.mSaveVersion = theMiniGame->GetSaveVersion();
+		if (anInfo.mSaveVersion < 1 || (anInfo.mSave && anInfo.mSave->GetVTableVersion() != 1))
 		{
 			return -1;
 		}
 	}
-	const char* aLevelId = theMiniGame ? theMiniGame->GetLevelId() : nullptr;
+	for (int aValue : { aSettings.mChooseSeeds, aSettings.mShowShovel, aSettings.mShowBowlingLine,
+		aSettings.mGraveStones, aSettings.mFog, aSettings.mMustacheMode, aSettings.mSuperMowerMode,
+		aSettings.mFutureMode, aSettings.mPinataMode, aSettings.mDanceMode, aSettings.mDaisyMode, aSettings.mSukhbirMode })
+	{
+		if (aValue < -1 || aValue > 1)
+		{
+			return -1;
+		}
+	}
+	for (int aValue : { aSettings.mFirstWaveDelay, aSettings.mWaveInterval, aSettings.mConveyorDelay,
+		aSettings.mSunCountDown, aSettings.mMaxSunPlants, aSettings.mChallengeScore,
+		aSettings.mChallengeStateCounter, aSettings.mSurvivalStage, aSettings.mChallengeState,
+		aSettings.mConveyorBeltCounter, aSettings.mLastConveyorSeedType, aSettings.mSlotMachineRollCount,
+		aSettings.mScaryPotterPots, aSettings.mRainCounter, aSettings.mBoardRandSeed,
+		aSettings.mFogBlownCountDown, aSettings.mRiseFromGraveCounter, aSettings.mTimeStopCounter, aSettings.mNumSunsFallen })
+	{
+		if (aValue < -1)
+		{
+			return -1;
+		}
+	}
+	if (aSettings.mChallengeState > STATECHALLENGE_TREE_BABBLING ||
+		(aSettings.mLastConveyorSeedType >= 0 && !IsValidMiniGameSeed(aSettings.mLastConveyorSeedType)) ||
+		aSettings.mSeedSlots < -1 || aSettings.mSeedSlots > SEEDBANK_MAX ||
+		(aSettings.mChooseSeeds == 1 && (aSettings.mSeedSlots == 0 || d.mSeedCount || d.mConveyorBelt == 1)) ||
+		aSettings.mWavesPerFlag < -1 || aSettings.mWavesPerFlag == 0 || aSettings.mWavesPerFlag > MAX_ZOMBIE_WAVES ||
+		aSettings.mMusicTune < -1 || aSettings.mMusicTune == 0 || aSettings.mMusicTune > 13 ||
+		aSettings.mFirstWaveDelay == 0 || aSettings.mWaveInterval == 0 || aSettings.mConveyorDelay == 0)
+	{
+		return -1;
+	}
+	// 每个关卡复制一份默认地图，进关时再复制到本局，互不共享镜头和格子变化。
+	if (!anInfo.mMap.Enabled())
+	{
+		if (const auto* map = GetBackgroundMap(d.mBackground))
+		{
+			anInfo.mMap = *map;
+			anInfo.mMapBackground = GetBackground(d.mBackground);
+		}
+	}
+	// 沿用背景地图时也会通过 GetCell 回写新版 MiniGameCell。
+	if (anInfo.mMap.Enabled() && anInfo.mMapCallbacks && aVersion < 4) return -1;
+	const char* aLevelId = theMiniGame->GetLevelId();
 	anInfo.mLevelId = aLevelId && *aLevelId ? aLevelId : d.mName;
 	anInfo.mSaveId = MakeSaveId(anInfo.mModId, anInfo.mLevelId);
 	for (const auto& aGame : gMiniGames)
@@ -243,22 +329,31 @@ int ModResourceManager::RegisterMiniGame(const MiniGameDefinition& theDefinition
 			return -1;
 		}
 	}
-	anInfo.mBackground = theDefinition.mBackground;
-	anInfo.mStartingSun = theDefinition.mStartingSun;
-	anInfo.mConveyorBelt = theDefinition.mConveyorBelt;
-	anInfo.mWaveCount = theDefinition.mWaveCount;
-	anInfo.mFlags = theDefinition.mFlags;
-	anInfo.mUseCustomPlacement = (theDefinition.mUseCustomPlacement == 1);
-	anInfo.mPage = anInfo.mUseCustomPlacement && theDefinition.mPage >= 0 ? theDefinition.mPage : -1;
-	anInfo.mRow = anInfo.mUseCustomPlacement && theDefinition.mRow >= 0 && theDefinition.mRow < 4 ? theDefinition.mRow : -1;
-	anInfo.mCol = anInfo.mUseCustomPlacement && theDefinition.mCol >= 0 && theDefinition.mCol < 5 ? theDefinition.mCol : -1;
-	if (theDefinition.mSeedTypes != nullptr && theDefinition.mSeedCount > 0)
+	// 关卡未指定的设置继承背景默认值。显式指定的 0 也要保留。
+	const auto& aBackground = GetBackgroundSettings(d.mBackground);
+	if (aSettings.mGraveStones < 0) aSettings.mGraveStones = aBackground.mGraveStones;
+	if (aSettings.mFog < 0) aSettings.mFog = aBackground.mFog;
+	if (aSettings.mFogBlownCountDown < 0) aSettings.mFogBlownCountDown = aBackground.mFogBlownCountDown;
+	if (aSettings.mRiseFromGraveCounter < 0) aSettings.mRiseFromGraveCounter = aBackground.mRiseFromGraveCounter;
+	if (aSettings.mMusicTune < 0) aSettings.mMusicTune = aBackground.mMusicTune;
+	if (aSettings.mSunCountDown < 0) aSettings.mSunCountDown = aBackground.mSunCountDown;
+	if (aSettings.mSuperMowerMode < 0) aSettings.mSuperMowerMode = aBackground.mSuperMowerMode;
+	anInfo.mBackground = d.mBackground;
+	anInfo.mStartingSun = d.mStartingSun < 0 ? aBackground.mStartingSun : d.mStartingSun;
+	anInfo.mConveyorBelt = d.mConveyorBelt;
+	anInfo.mWaveCount = d.mWaveCount;
+	anInfo.mFlags = d.mFlags | aBackground.mFlags;
+	anInfo.mUseCustomPlacement = (d.mUseCustomPlacement == 1);
+	anInfo.mPage = anInfo.mUseCustomPlacement && d.mPage >= 0 ? d.mPage : -1;
+	anInfo.mRow = anInfo.mUseCustomPlacement && d.mRow >= 0 && d.mRow < 4 ? d.mRow : -1;
+	anInfo.mCol = anInfo.mUseCustomPlacement && d.mCol >= 0 && d.mCol < 5 ? d.mCol : -1;
+	if (d.mSeedTypes != nullptr && d.mSeedCount > 0)
 	{
-		anInfo.mSeedTypes.assign(theDefinition.mSeedTypes, theDefinition.mSeedTypes + theDefinition.mSeedCount);
+		anInfo.mSeedTypes.assign(d.mSeedTypes, d.mSeedTypes + d.mSeedCount);
 	}
-	if (theDefinition.mZombieTypes != nullptr && theDefinition.mZombieTypeCount > 0)
+	if (d.mZombieTypes != nullptr && d.mZombieTypeCount > 0)
 	{
-		anInfo.mZombieTypes.assign(theDefinition.mZombieTypes, theDefinition.mZombieTypes + theDefinition.mZombieTypeCount);
+		anInfo.mZombieTypes.assign(d.mZombieTypes, d.mZombieTypes + d.mZombieTypeCount);
 	}
 	gMiniGames.push_back(std::move(anInfo));
 	return gMiniGames.back().mGameMode;
@@ -276,53 +371,68 @@ bool ModResourceManager::IsValidMiniGameSeed(int theType)
 
 void ModResourceManager::Init()
 {
-	gRegistrationClosed = true;
-	for (auto& aGame : gMiniGames) FinalizeMiniGameSeeds(aGame);
-	//调试小游戏分页
+	// 仅在显式启用分页调试时添加关卡，也走与 Mod 相同的注册和校验流程。
 	char aDebugCount[32] = {};
 	if (GetEnvironmentVariableA("FUDIMO_DEBUG_MINIGAMES", aDebugCount, sizeof(aDebugCount)) > 0)
 	{
-		int aCount = atoi(aDebugCount);
-		for (int i = 0; i < aCount; i++)
+		struct DebugMiniGame : INewMiniGame
 		{
-			ModMiniGameInfo anInfo;
-			char aName[64];
-			sprintf_s(aName, sizeof(aName), "Test MiniGame %d", i + 1);
-			anInfo.mName = aName;
-			anInfo.mIconIndex = i % 22;
-			anInfo.mGameMode = NUM_GAME_MODES + (int)gMiniGames.size();
-			anInfo.mLegacyTemplate = LEGACY_DEFAULT_TEMPLATE;
-			anInfo.mModId = "debug";
-			anInfo.mLevelId = aName;
-			anInfo.mSaveId = MakeSaveId(anInfo.mModId, anInfo.mLevelId);
-			gMiniGames.push_back(anInfo);
+			char mName[64];
+			int mIconIndex;
+			explicit DebugMiniGame(int index) : mIconIndex(index % 22)
+			{
+				sprintf_s(mName, "Test MiniGame %d", index + 1);
+			}
+			MiniGameDefinition GetMiniGameDefinition() override
+			{
+				MiniGameDefinition d;
+				d.mName = mName;
+				d.mIconIndex = mIconIndex;
+				return d;
+			}
+		};
+		static std::deque<DebugMiniGame> aGames;
+		ModInformation aMod;
+		aMod.mModId = "debug";
+		int aCount = atoi(aDebugCount);
+		for (int i = 0; i < aCount; ++i)
+		{
+			aGames.emplace_back(i);
+			if (RegisterNewMiniGame(&aGames.back(), &aMod) < 0) aGames.pop_back();
 		}
 	}
+	gRegistrationClosed = true;
+	for (auto& aGame : gMiniGames) FinalizeMiniGameSeeds(aGame);
 
 	// LoadBackgroundImages 在续关时也会执行。只替换资源选择用的寄存器，保留场地上的真实类型。
 	auto aLoad = HookBegin((LPVOID)0x40A175, [](Register& reg) {
 		auto aBoard = (Board*)reg.esi;
 		if ((unsigned)aBoard->mBackground < NUM_BACKGROUND_TYPES) return;
-		reg.eax = BACKGROUND_1_DAY;
+		reg.eax = GetTerrain(aBoard->mBackground);
 		reg.eip = 0x40A17B;
 		});
 
 	// 1051 的 DrawBackdrop 对越界类型会把未初始化的栈数据当作图片。
-	// 替换底图分支，画完从原版后续图层继续。图片未就绪时走白天草地分支。
+	// 替换底图分支，画完从原版后续图层继续。图片未就绪时走对应地形的原版分支。
 	auto aDraw = HookBegin((LPVOID)0x4162D2, [](Register& reg) {
 		if ((unsigned)reg.eax < NUM_BACKGROUND_TYPES) return;
 		auto aBackground = GetBackground(reg.eax);
 		auto aImage = aBackground ? aBackground->GetImage() : nullptr;
 		if (!aImage)
 		{
-			reg.eip = 0x4162DB;
+			// 1051 的底图跳转表 0x416664，前六项对应六种关卡地形。
+			static constexpr int aDrawTerrain[] = { 0x4162DB, 0x4162E3, 0x4162EB, 0x4162F3, 0x4162FB, 0x416303 };
+			reg.eip = aDrawTerrain[GetTerrain(reg.eax)];
 			return;
 		}
 		auto g = (Sexy::Graphics*)reg.ebp;
 		g->DrawImage(aImage, aBackground->GetOffsetX(), aBackground->GetOffsetY());
 		reg.eip = 0x416527;
 		});
-	if (aLoad != ErrorOk || aDraw != ErrorOk)
+	bool aNeedRules = !gBackgroundSettings.empty();
+	for (const auto& game : gMiniGames)
+		aNeedRules |= game.mSettings.mFog >= 0 || game.mSettings.mGraveStones >= 0;
+	if (aLoad != ErrorOk || aDraw != ErrorOk || (aNeedRules && !InstallBackgroundRules()))
 	{
 		MessageBoxA(nullptr, "关卡背景初始化失败，请检查游戏版本和其他 Mod。", "Fudimo", MB_ICONERROR);
 		exit(1);

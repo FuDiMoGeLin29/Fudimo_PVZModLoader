@@ -351,22 +351,6 @@ int FudimoObjectRegistry::RegisterBackground(INewBackground* theNewBackground)
 	return ModResourceManager::RegisterBackground(theNewBackground, gModManager->getCurrentMod(_ReturnAddress()));
 }
 
-int FudimoObjectRegistry::RegisterMiniGame(const char* theName, int theIconIndex)
-{
-	MiniGameDefinition aDefinition = {};
-	aDefinition.mName = theName;
-	aDefinition.mIconIndex = theIconIndex;
-	aDefinition.mBackground = -1;
-	aDefinition.mStartingSun = -1;
-	aDefinition.mConveyorBelt = -1;
-	return ModResourceManager::RegisterMiniGame(aDefinition, gModManager->getCurrentMod(_ReturnAddress()));
-}
-
-int FudimoObjectRegistry::RegisterMiniGame(const MiniGameDefinition& theDefinition)
-{
-	return ModResourceManager::RegisterMiniGame(theDefinition, gModManager->getCurrentMod(_ReturnAddress()));
-}
-
 void FudimoObjectRegistry::RegisterZombieEvent(IZombieEvent* theZombieEvent)
 {
 	if (theZombieEvent != nullptr)
@@ -452,12 +436,7 @@ void FudimoObjectRegistry::RegisterGridItem(INewGridItem* theNewGridItem)
 
 int FudimoObjectRegistry::RegisterNewMiniGame(INewMiniGame* theMiniGame)
 {
-	if (theMiniGame == nullptr || theMiniGame->GetVTableVersion() < 1 || theMiniGame->GetVTableVersion() > 3)
-	{
-		return -1;
-	}
-	return ModResourceManager::RegisterMiniGame(theMiniGame->GetMiniGameDefinition(),
-		gModManager->getCurrentMod(_ReturnAddress()), theMiniGame);
+	return ModResourceManager::RegisterNewMiniGame(theMiniGame, gModManager->getCurrentMod(_ReturnAddress()));
 }
 
 int FudimoObjectRegistry::GetCurrentMiniGame(Board* theBoard)

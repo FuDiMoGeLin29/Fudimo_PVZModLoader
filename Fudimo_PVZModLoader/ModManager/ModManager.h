@@ -133,6 +133,25 @@ public:
 	FudimoIModInformation* getIModInformation();
 
 	ModInformation* getCurrentMod(LPVOID theReturnAddress);
+	// 原版资源函数会重入。即便在 ModInit 中也要区分调用来自 Mod、游戏还是加载器。
+	ModInformation* getModByAddress(LPVOID theReturnAddress)
+	{
+		if (!theReturnAddress) return nullptr;
+		HMODULE aModule = nullptr;
+		if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+			(LPCWSTR)theReturnAddress, &aModule))
+		{
+			return nullptr;
+		}
+		for (ModInformation& aMod : mMods)
+		{
+			if (aMod.mModuleHandle == aModule)
+			{
+				return &aMod;
+			}
+		}
+		return nullptr;
+	}
 	//子弹相关
 	INewProjectile* getNewProjectile(int theId);
 	std::vector<INewProjectile*>& getINewProjectiles();

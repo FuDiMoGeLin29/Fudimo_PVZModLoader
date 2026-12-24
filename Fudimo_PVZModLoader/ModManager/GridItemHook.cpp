@@ -6,6 +6,7 @@
 #include "ModManager.h"
 #include "FudimoIExtraClass.h"
 #include "ExtraClassSyncFuncs.h"
+#include "ObjectAnimation.h"
 
 static INewGridItem* GetNewGridItem(GridItem* theGridItem)
 {
@@ -33,6 +34,24 @@ void GridItemHook::Initialize(GridItem* aGridItem)
 	INewGridItem* aNewGridItem = GetNewGridItem(aGridItem);
 	if (aNewGridItem != nullptr)
 	{
+		if (aNewGridItem->GetVTableVersion() >= 3)
+		{
+			const auto& aDef = GetGridItemDefinition(aGridItem->mGridItemType);
+			aGridItem->mGridItemState = aDef.mState;
+			aGridItem->mGridItemCounter = aDef.mLifeTime;
+			aGridItem->mPosX += aDef.mOffsetX;
+			aGridItem->mPosY += aDef.mOffsetY;
+			aGridItem->mRenderOrder = Board::MakeRenderOrder(aDef.mRenderLayer, aGridItem->mGridY, aDef.mLayerOffset);
+			// 原版 GridItem 会更新、绘制并释放 mGridItemReanimID。
+			auto aAnim = ObjectAnimation::Create(aGridItem->mApp, aDef.mReanimationType,
+				aGridItem->mPosX, aGridItem->mPosY, aGridItem->mRenderOrder);
+			if (aAnim)
+			{
+				ObjectAnimation::Play(aAnim, aDef.mAnimTrack, aDef.mAnimRate);
+				aAnim->OverrideScale(aDef.mScale, aDef.mScale);
+				aGridItem->mGridItemReanimID = aGridItem->mApp->ReanimationGetID(aAnim);
+			}
+		}
 		aNewGridItem->Initialize(aGridItem, gModManager->getIExtraClass());
 	}
 	for (IGridItemEvent* aEvent : gModManager->getIGridItemEvents())
@@ -66,6 +85,10 @@ void GridItemHook::InitHooks()
 				aEvent->Update(aGridItem, gModManager->getIExtraClass());
 			}
 		}
+		if (aNewGridItem && aNewGridItem->GetVTableVersion() >= 3 && !aGridItem->mDead &&
+			GetGridItemDefinition(aGridItem->mGridItemType).mLifeTime > 0 && --aGridItem->mGridItemCounter <= 0)
+			aGridItem->GridItemDie();
+		if (aGridItem->mDead) reg.eip = Asm_Ret();
 		});
 	HookBegin((LPVOID)0x44D140, [](Register& reg) {
 		GridItem* aGridItem = (GridItem*)reg.edx;

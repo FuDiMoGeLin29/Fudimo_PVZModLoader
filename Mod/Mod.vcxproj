@@ -165,6 +165,8 @@
     <ClInclude Include="FudimoLib\RectEx.h" />
     <ClInclude Include="GameNewOperator.h" />
     <ClInclude Include="Mod.h" />
+    <ClInclude Include="HighGround.inl" />
+    <ClInclude Include="TerraceTerrain.inl" />
     <ClInclude Include="ModInterface\IExtraClass.h" />
     <ClInclude Include="ModInterface\IModInformation.h" />
     <ClInclude Include="ModInterface\INewPlant.h" />
@@ -175,6 +177,9 @@
     <ClInclude Include="ModInterface\Internal\IAsmFunc.h" />
     <ClInclude Include="ModInterface\Internal\IHookAsm.h" />
     <ClInclude Include="ModInterface\Internal\ModInterface.h" />
+    <ClInclude Include="ModInterface\Internal\LawnMowerDefinition.h" />
+    <ClInclude Include="ModInterface\Internal\CoinDefinition.h" />
+    <ClInclude Include="ModInterface\Internal\GridItemDefinition.h" />
     <ClInclude Include="ModInterface\Internal\NewSpecialSeedCardDefinition.h" />
     <ClInclude Include="ModInterface\IObjectRegistry.h" />
     <ClInclude Include="ModInterface\IObjectSave.h" />
@@ -252,6 +257,10 @@
     <ClInclude Include="PVZ\Point.h" />
     <ClInclude Include="PVZ\Projectile.h" />
     <ClInclude Include="ModInterface\Internal\MiniGameDefinition.h" />
+    <ClInclude Include="ModInterface\Internal\BackgroundSettings.h" />
+    <ClInclude Include="ModInterface\Internal\LawnMapDefinition.h" />
+    <ClInclude Include="ModInterface\Internal\MiniGameSettings.h" />
+    <ClInclude Include="ModInterface\Internal\MiniGameWave.h" />
     <ClInclude Include="PVZ\PVZ.h" />
     <ClInclude Include="PVZ\Ratio.h" />
     <ClInclude Include="PVZ\ReanimationLawn.h" />
@@ -374,6 +383,12 @@
     <MASM Include="PVZ\AlmanacDialogVFunc.asm" />
     <MASM Include="PVZ\BoardVFunc.asm" />
   </ItemGroup>
+  <ItemGroup>
+    <ModResource Include="images\fudimo_high_ground.png;images\fudimo_terraces.png;properties\resources.xml" />
+  </ItemGroup>
+  <Target Name="CopyModResources" AfterTargets="Build">
+    <Copy SourceFiles="@(ModResource)" DestinationFiles="@(ModResource->'$(OutDir)%(Identity)')" SkipUnchangedFiles="true" />
+  </Target>
   <Import Project="ModMetadata.targets" />
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

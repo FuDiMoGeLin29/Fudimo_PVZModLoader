@@ -242,6 +242,12 @@
     <ClInclude Include="Mod.h">
       <Filter>头文件</Filter>
     </ClInclude>
+    <ClInclude Include="TerraceTerrain.inl">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="HighGround.inl">
+      <Filter>头文件</Filter>
+    </ClInclude>
     <ClInclude Include="ModInterface\IExtraClass.h">
       <Filter>ModInterface</Filter>
     </ClInclude>
@@ -270,6 +276,15 @@
       <Filter>ModInterface\Internal</Filter>
     </ClInclude>
     <ClInclude Include="ModInterface\Internal\ModInterface.h">
+      <Filter>ModInterface\Internal</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\Internal\LawnMowerDefinition.h">
+      <Filter>ModInterface\Internal</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\Internal\CoinDefinition.h">
+      <Filter>ModInterface\Internal</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\Internal\GridItemDefinition.h">
       <Filter>ModInterface\Internal</Filter>
     </ClInclude>
     <ClInclude Include="ModInterface\Internal\NewSpecialSeedCardDefinition.h">
@@ -657,6 +672,18 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="ModInterface\Internal\MiniGameDefinition.h">
+      <Filter>ModInterface\Internal</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\Internal\BackgroundSettings.h">
+      <Filter>ModInterface\Internal</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\Internal\LawnMapDefinition.h">
+      <Filter>ModInterface\Internal</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\Internal\MiniGameSettings.h">
+      <Filter>ModInterface\Internal</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\Internal\MiniGameWave.h">
       <Filter>ModInterface\Internal</Filter>
     </ClInclude>
   </ItemGroup>

@@ -296,8 +296,8 @@ namespace BoardTypeSave
 					!SyncName(theSave, aKey.first) || !SyncName(theSave, aKey.second)) return false;
 				aPrevious = aOld;
 				auto aFound = aTable.mTypes.find(aKey);
-				if (aFound == aTable.mTypes.end() && theSave->mReading &&
-					!gModManager->getModInformation(aKey.first.c_str()))
+				// Mod 仍在但新版本移除了某个类型时，也能按旧编号清理该类型及其引用。
+				if (aFound == aTable.mTypes.end() && theSave->mReading && aRequired)
 				{
 					if (!HasWarning::ConfirmCleanup()) return false;
 					gMissing[i].insert(aOld);

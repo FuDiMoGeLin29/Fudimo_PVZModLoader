@@ -136,6 +136,7 @@ void ModManager::LoadMods()
 		}
 		modInfo.mDllName = aModFileName + mModExtension;
 		modInfo.mDllDirectory = directory;
+		modInfo.mGameDirectory = currentDir;
 		modInfo.mModuleHandle = hModule;
 		ModIdFunc ModId = (ModIdFunc)GetProcAddress(hModule, "ModId");
 		if (!ModId)
@@ -348,21 +349,7 @@ ModInformation* ModManager::getCurrentMod(LPVOID theReturnAddress)
 	{
 		return mCurrentInitMod;
 	}
-
-	HMODULE aModule = nullptr;
-	if (!GetModuleHandleEx(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-		(LPCTSTR)theReturnAddress, &aModule))
-	{
-		return nullptr;
-	}
-	for (ModInformation& aMod : mMods)
-	{
-		if (aMod.mModuleHandle == aModule)
-		{
-			return &aMod;
-		}
-	}
-	return nullptr;
+	return getModByAddress(theReturnAddress);
 }
 
 ExtraClassManager& ModManager::getProjectileExtraClass()

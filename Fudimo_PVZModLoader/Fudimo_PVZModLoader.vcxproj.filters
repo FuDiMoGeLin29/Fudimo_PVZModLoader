@@ -971,6 +971,15 @@
     <ClInclude Include="ModInterface\Internal\IAsmFunc.h">
       <Filter>ModInterface\Internal</Filter>
     </ClInclude>
+    <ClInclude Include="ModInterface\Internal\LawnMowerDefinition.h">
+      <Filter>ModInterface\Internal</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\Internal\CoinDefinition.h">
+      <Filter>ModInterface\Internal</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\Internal\GridItemDefinition.h">
+      <Filter>ModInterface\Internal</Filter>
+    </ClInclude>
     <ClInclude Include="ModInterface\Internal\NewSpecialSeedCardDefinition.h">
       <Filter>ModInterface\Internal</Filter>
     </ClInclude>
@@ -1025,6 +1034,15 @@
     <ClInclude Include="ModManager\MiniGameMapHooks.inl">
       <Filter>ModManager</Filter>
     </ClInclude>
+    <ClInclude Include="ModManager\MapPreview.inl">
+      <Filter>ModManager</Filter>
+    </ClInclude>
+    <ClInclude Include="ModManager\BackgroundHooks.inl">
+      <Filter>ModManager</Filter>
+    </ClInclude>
+    <ClInclude Include="ModManager\DirectResourceHooks.inl">
+      <Filter>ModManager</Filter>
+    </ClInclude>
     <ClInclude Include="ModManager\MiniGameMap.h">
       <Filter>ModManager</Filter>
     </ClInclude>
@@ -1050,6 +1068,9 @@
       <Filter>ModManager</Filter>
     </ClInclude>
     <ClInclude Include="ModManager\LoadImageHook.h">
+      <Filter>ModManager</Filter>
+    </ClInclude>
+    <ClInclude Include="ModManager\ModResourceFiles.h">
       <Filter>ModManager</Filter>
     </ClInclude>
     <ClInclude Include="ModManager\ModListDialogWidget.h">
@@ -1448,6 +1469,9 @@
     <ClCompile Include="ModManager\CoinHook.cpp">
       <Filter>ModManager</Filter>
     </ClCompile>
+    <ClCompile Include="ModManager\NewObjectManager.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
     <ClCompile Include="ModManager\NewZombieManager.cpp">
       <Filter>ModManager</Filter>
     </ClCompile>
@@ -1466,7 +1490,13 @@
     <ClInclude Include="ModManager\LawnMowerHook.h">
       <Filter>ModManager</Filter>
     </ClInclude>
+    <ClInclude Include="ModManager\ObjectAnimation.h">
+      <Filter>ModManager</Filter>
+    </ClInclude>
     <ClInclude Include="ModManager\CoinHook.h">
+      <Filter>ModManager</Filter>
+    </ClInclude>
+    <ClInclude Include="ModManager\NewObjectManager.h">
       <Filter>ModManager</Filter>
     </ClInclude>
     <ClInclude Include="ModManager\NewZombieManager.h">
@@ -1523,6 +1553,18 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="ModInterface\Internal\MiniGameDefinition.h">
+      <Filter>ModInterface\Internal</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\Internal\BackgroundSettings.h">
+      <Filter>ModInterface\Internal</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\Internal\LawnMapDefinition.h">
+      <Filter>ModInterface\Internal</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\Internal\MiniGameSettings.h">
+      <Filter>ModInterface\Internal</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\Internal\MiniGameWave.h">
       <Filter>ModInterface\Internal</Filter>
     </ClInclude>
   </ItemGroup>

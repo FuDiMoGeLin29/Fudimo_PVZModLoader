@@ -9,12 +9,11 @@
 #include "../PatchFunction.h"
 #include <stdint.h>
 
-// Page zero uses the original almanac. Extra plant pages repaint the seed
-// grid. Extra zombie pages reuse the game's portrait loop and image cache.
+// Extra pages replace only the plant grid or zombie portrait slots.
+// The game draws and handles the separate Imitater icon on every plant page.
 namespace
 {
 	// Image pointers and functions that the PVZ headers do not expose yet.
-	Sexy::Image*& IMAGE_ALMANAC_PLANTBACK = *(Sexy::Image**)0x6A7A14;
 	Sexy::Image*& IMAGE_SEEDPACKETFLASH = *(Sexy::Image**)0x6A7AFC;
 
 	// DrawSeedPacket lives in GameCalls.h: the game passes theGrayness in ECX,
@@ -43,13 +42,6 @@ namespace
 	constexpr int PLANT_GRID_Y = 92;
 	constexpr int PLANT_CELL_W = 52;
 	constexpr int PLANT_CELL_H = 78;
-
-	// Vanilla 49 items occupy the grid up to y = 482 + 70 = 552; everything
-	// from y = 60 to y = 560 can safely be repainted.
-	constexpr int ERASE_X = 0;
-	constexpr int ERASE_Y = 60;
-	constexpr int ERASE_W = 455;
-	constexpr int ERASE_H = 500;
 
 	constexpr int PAGE_BUTTON_X = 378;
 	constexpr int PAGE_BUTTON_Y = 552;
@@ -136,9 +128,14 @@ namespace
 			theY >= aPosY && theY < aPosY + SEED_PACKET_HEIGHT;
 	}
 
+	bool IsModPlantPage(const AlmanacDialog* theDialog)
+	{
+		return theDialog && theDialog->mOpenPage == ALMANAC_PAGE_PLANTS && gAlmanacPlantPage > 0;
+	}
+
 	SeedType HitTestNewPlants(AlmanacDialog* theDialog, int theX, int theY)
 	{
-		if (theDialog == nullptr || theDialog->mOpenPage != ALMANAC_PAGE_PLANTS || gAlmanacPlantPage <= 0)
+		if (!IsModPlantPage(theDialog) || !theDialog->mMouseVisible)
 		{
 			return SEED_NONE;
 		}
@@ -200,17 +197,6 @@ namespace
 
 	void DrawNewPlants(AlmanacDialog* theDialog, Sexy::Graphics* theGraphics)
 	{
-		if (IMAGE_ALMANAC_PLANTBACK == nullptr)
-		{
-			return;
-		}
-		// Repaint exactly the background region the vanilla seed packets were
-		// drawn on: same image, same coordinates, so the result is identical
-		// to "nothing was drawn there".
-		theGraphics->DrawImage(IMAGE_ALMANAC_PLANTBACK,
-			Sexy::Rect(ERASE_X, ERASE_Y, ERASE_W, ERASE_H),
-			Sexy::Rect(ERASE_X, ERASE_Y, ERASE_W, ERASE_H));
-
 		int aCount = GetNewPlantCount();
 		int aStart = (gAlmanacPlantPage - 1) * PLANT_SLOTS;
 		int aMouseX = theDialog->mApp->mWidgetManager->mLastMouseX;
@@ -221,7 +207,7 @@ namespace
 			GetPlantSlotPosition(aSlot, aPosX, aPosY);
 			DrawSeedPacket(theGraphics, (float)aPosX, (float)aPosY, GetNewPlantSeedType(aStart + aSlot),
 				SEED_NONE, 0.0f, 255, true, false);
-			if (IMAGE_SEEDPACKETFLASH != nullptr && IsPointInPlantSlot(aSlot, aMouseX, aMouseY))
+			if (theDialog->mMouseVisible && IMAGE_SEEDPACKETFLASH && IsPointInPlantSlot(aSlot, aMouseX, aMouseY))
 			{
 				theGraphics->DrawImage(IMAGE_SEEDPACKETFLASH, aPosX, aPosY);
 			}
@@ -339,7 +325,7 @@ namespace
 	void __fastcall AlmanacDrawHook(AlmanacDialog* theDialog, void*, Sexy::Graphics* theGraphics)
 	{
 		AlmanacDrawOriginal(theDialog, nullptr, theGraphics);
-		if (theDialog->mOpenPage == ALMANAC_PAGE_PLANTS && gAlmanacPlantPage > 0)
+		if (IsModPlantPage(theDialog))
 		{
 			DrawNewPlants(theDialog, theGraphics);
 		}
@@ -429,15 +415,18 @@ void AlmanacHook::InitHooks()
 		DestroyPageButton();
 		});
 
-	// Redirect seed hit testing to the mod page when one is open. The original
-	// function is only replaced while a mod page is visible, so the vanilla
-	// page keeps using the untouched implementation.
+	// DrawPlants has just initialized the loop counter and saved the hovered seed.
+	// Start at the Imitater on mod pages so no vanilla cards need to be painted over.
+	HookBegin((LPVOID)0x40219A, [](Register& reg) {
+		if (IsModPlantPage((AlmanacDialog*)reg.ebx)) reg.edi = SEED_IMITATER;
+		}, OriginalCodeLocation_Front);
+
+	// Let the original SeedHitTest handle the header, including unlock and hover.
 	HookBegin((LPVOID)0x403940, [](Register& reg) {
-		AlmanacDialog* aDialog = *(AlmanacDialog**)(reg.esp + 4);
-		if (aDialog != nullptr && aDialog->mOpenPage == ALMANAC_PAGE_PLANTS && gAlmanacPlantPage > 0)
-		{
+		auto dialog = *(AlmanacDialog**)(reg.esp + 4);
+		int y = *(int*)(reg.esp + 12);
+		if (IsModPlantPage(dialog) && y >= PLANT_GRID_Y)
 			reg.eip = (int32_t)(uintptr_t)&SeedHitTestEx;
-		}
 		});
 
 	// ZombieHitTest is shared by Update, DrawZombies and MouseDown. Keep the

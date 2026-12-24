@@ -8,7 +8,6 @@
 #include "ILawnMowerSave.h"
 #include "ICoinSave.h"
 #include "IZombieSave.h"
-#include "Internal/MiniGameDefinition.h"
 #include <Windows.h>
 
 class IModInformation;
@@ -203,11 +202,6 @@ public:
 	/// </summary>
 	virtual int RegisterNewBackground(Sexy::Image* theImage, int theOffsetX) = 0;
 	/// <summary>
-	/// 注册小游戏，返回加载器分配的编号，失败返回 -1
-	/// </summary>
-	virtual int RegisterMiniGame(const char* theName, int theIconIndex) = 0;
-	virtual int RegisterMiniGame(const MiniGameDefinition& theDefinition) = 0;
-	/// <summary>
 	/// 注册僵尸事件
 	/// </summary>
 	virtual void RegisterZombieEvent(IZombieEvent* theZombieEvent) = 0;
@@ -232,7 +226,8 @@ public:
 	// 创建时从 Board::mGridItems 分配对象，再调用 GridItemInitialize。
 	virtual void RegisterGridItem(INewGridItem* theNewGridItem) = 0;
 
-	//只在 ModInit 注册。返回独立的关卡编号，失败返回 -1。
+	// 在 ModInit 中注册小游戏，返回独立的 GameMode，失败返回 -1。
+	// 仅配置关卡时只需实现 GetMiniGameDefinition。对象须在游戏运行期间有效。
 	virtual int RegisterNewMiniGame(INewMiniGame* theMiniGame) = 0;
 	//非新增小游戏或场地不匹配时返回 -1。
 	virtual int GetCurrentMiniGame(Board* theBoard) = 0;

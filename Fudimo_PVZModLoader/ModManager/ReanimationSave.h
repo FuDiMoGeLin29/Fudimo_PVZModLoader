@@ -115,25 +115,26 @@ namespace ReanimationSave
 			if (aOld < NUM_REANIMS || aTracks < -1 || (!theTypes.empty() && aOld <= theTypes.back().mOldStart) ||
 				!SyncName(theSave, aKey.first) || !SyncName(theSave, aKey.second)) return false;
 			auto aFound = aCurrent.find(aKey);
-			if (aFound == aCurrent.end() && theSave->mReading && theMissing &&
-				!gModManager->getModInformation(aKey.first.c_str()))
+			// 重复标识无法确定归属。缺少定义或轨道布局变化时，可以按存档中的旧轨道数跳过。
+			if (aFound != aCurrent.end() && aFound->second < NUM_REANIMS) return false;
+			if (!theSave->mReading)
 			{
-				if (!HasWarning::ConfirmCleanup()) return false;
-				theMissing->emplace(aOld, aTracks);
-				theTypes.push_back({ aOld, 0, 0 });
+				if (aFound == aCurrent.end()) return false;
 				continue;
 			}
-			if (aFound == aCurrent.end() || aFound->second < NUM_REANIMS) return false;
-			if (theSave->mReading)
+			bool aMissing = aFound == aCurrent.end();
+			if (!aMissing && aTracks >= 0)
 			{
-				int aType = aFound->second;
-				if (aTracks >= 0)
-				{
-					theLoad(aType);
-					if (theDefs[aType].mTrackCount != aTracks) return false;
-				}
-				theTypes.push_back({ aOld, aType, 1 });
+				theLoad(aFound->second);
+				aMissing = theDefs[aFound->second].mTrackCount != aTracks;
 			}
+			if (aMissing)
+			{
+				if (!theMissing || aTracks > DATA_ARRAY_MAX_SIZE || !HasWarning::ConfirmCleanup()) return false;
+				theMissing->emplace(aOld, aTracks);
+				theTypes.push_back({ aOld, 0, 0 });
+			}
+			else theTypes.push_back({ aOld, aFound->second, 1 });
 		}
 		return !theSave->mFailed;
 	}

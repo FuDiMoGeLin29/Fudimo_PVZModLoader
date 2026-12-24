@@ -1,5 +1,6 @@
 #pragma once
 #include "../PVZ/SeedChooserScreen.h"
+#include "../PVZ/Rect.h"
 #include "../ModInterface/INewPlant.h"
 #include "../ModInterface/INewSpecialSeedCard.h"
 #include <vector>
@@ -19,6 +20,14 @@ private:
 public:
 	static constexpr int SEEDS_PER_PAGE = NUM_SEEDS_IN_CHOOSER - 1;
 	static constexpr int FIRST_MOD_SEED = SEED_ZOMBIE_IMP + 1;
+
+	// 选卡框底栏。第六排卡片最下端为 543，开始按钮占用 x = [154, 310)。
+	static Sexy::Rect GetPageButtonRect(bool theNext, bool theCompact)
+	{
+		if (theCompact)
+			return Sexy::Rect(theNext ? 314 : 122, 552, 28, 28);
+		return Sexy::Rect(theNext ? 370 : 46, 543, 48, 48);
+	}
 
 	// 模仿者有独立按钮。普通卡、特殊植物和 Mod 卡按显示顺序连续排位。
 	SeedChooserPages() : mSlots(FIRST_MOD_SEED, -1)

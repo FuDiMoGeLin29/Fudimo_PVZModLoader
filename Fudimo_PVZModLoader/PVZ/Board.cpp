@@ -304,11 +304,6 @@ int Board::MakeRenderOrder(RenderLayer theRenderLayer, int theRow, int theLayerO
 	return theRow * (int)RenderLayer::RENDER_LAYER_ROW_OFFSET + theRenderLayer + theLayerOffset;
 }
 
-bool Board::StageHasPool()
-{
-	return (this->mBackground == BACKGROUND_3_POOL || this->mBackground == BACKGROUND_4_FOG);
-}
-
 Plant* Board::NewPlant(int theGridX, int theGridY, SeedType theSeedType, SeedType theImitaterType)
 {
 	uintptr_t func = 0x40CE20;

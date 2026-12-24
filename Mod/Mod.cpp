@@ -9,9 +9,12 @@
 #include "GameNewOperator.h"
 #include"ModInterface/ModInterfaceIncludes.h"
 #include "PVZ/PVZ.h"
+#include "HighGround.inl"
+#include "TerraceTerrain.inl"
 #include "PtrAPI.h"
 #include <Windows.h>
 #pragma comment(lib, "user32.lib")
+#include <algorithm>
 #include <cmath>
 #include <corecrt_math_defines.h>
 //// 这是导出变量的一个示例
@@ -239,6 +242,17 @@ class MyNewLawnMower : public INewLawnMower
 {
 public:
 	const char* GetTypeId() override { return "TestMower"; }
+	LawnMowerDefinition GetLawnMowerDefinition() override
+	{
+		LawnMowerDefinition aDef = ::GetLawnMowerDefinition(LAWNMOWER_LAWN);
+		aDef.mStartTrack = "anim_normal";
+		aDef.mAnimRate = 80.0f;
+		aDef.mScale = 0.85f;
+		aDef.mSpeed = 4.0f;
+		aDef.mAttackRect = Sexy::Rect(0, 0, 55, 80);
+		aDef.mAutoTrigger = false; // 由测试卡牌主动启动
+		return aDef;
+	}
 	void StartMower(LawnMower* theLawnMower, IExtraClass* theIExtraClass) override
 	{
 		//启动时在原地留下一枚可拾取的测试掉落物。
@@ -260,71 +274,64 @@ class MyNewCoin : public INewCoin
 {
 public:
 	const char* GetTypeId() override { return "TestCoin"; }
+	CoinDefinition GetCoinDefinition() override
+	{
+		CoinDefinition aDef = ::GetCoinDefinition(COIN_SUN);
+		aDef.mReanimationType = REANIM_NONE; // 加号由 Draw 绘制
+		return aDef;
+	}
 	void Draw(Coin* theCoin, IExtraClass* theIExtraClass, Sexy::Graphics* g) override
 	{
 		int x = (int)theCoin->mPosX + theCoin->mWidth / 2;
 		int y = (int)theCoin->mPosY + theCoin->mHeight / 2;
+		int aBox = (int)std::round(18 * theCoin->mScale);
+		int aLength = (int)std::round(12 * theCoin->mScale);
+		int aWidth = (int)std::round(4 * theCoin->mScale);
 		g->SetColor(Sexy::Color(30, 90, 125));
-		g->FillRect(x - 18, y - 18, 36, 36);
+		g->FillRect(x - aBox, y - aBox, aBox * 2, aBox * 2);
 		g->SetColor(Sexy::Color(255, 225, 50));
-		g->FillRect(x - 12, y - 4, 24, 8);
-		g->FillRect(x - 4, y - 12, 8, 24);
+		g->FillRect(x - aLength, y - aWidth, aLength * 2, aWidth * 2);
+		g->FillRect(x - aWidth, y - aLength, aWidth * 2, aLength * 2);
 	}
 	void Collect(Coin* theCoin, IExtraClass* theIExtraClass) override
 	{
-		Board* aBoard = theCoin->mBoard;
-		if (aBoard != nullptr && aBoard->mSunMoney < 9990)
-		{
-			aBoard->mSunMoney += 50;
-			if (aBoard->mSunMoney > 9990)
-			{
-				aBoard->mSunMoney = 9990;
-			}
-		}
+		theCoin->mRenderOrder = RENDER_LAYER_ABOVE_UI + 2;
 	}
-};
-
-struct MyGridItemExtraClass
-{
-	int mTimeLeft;
+	void GetCollectTarget(Coin* theCoin, IExtraClass* theIExtraClass, float& theX, float& theY) override
+	{
+		// 原版阳光槽的目标位置，沿用 INewCoin 默认的飞行和缩放。
+		theX = 15.0f;
+		theY = 0.0f;
+	}
+	void ScoreCoin(Coin* theCoin, IExtraClass* theIExtraClass) override
+	{
+		if (theCoin->mBoard) theCoin->mBoard->AddSunMoney(50);
+	}
 };
 
 class MyNewGridItem : public INewGridItem
 {
-private:
 	static constexpr int LIFE_TIME = 600;
-
 public:
 	const char* GetTypeId() override { return "TestGridItem"; }
-	void Initialize(GridItem* theGridItem, IExtraClass* theIExtraClass) override
+	GridItemDefinition GetGridItemDefinition() override
 	{
-		MyGridItemExtraClass* aData = (MyGridItemExtraClass*)theIExtraClass->getGridItemExtraClassPointer(theGridItem);
-		if (aData != nullptr)
-		{
-			aData->mTimeLeft = LIFE_TIME;
-		}
-	}
-	void Update(GridItem* theGridItem, IExtraClass* theIExtraClass) override
-	{
-		MyGridItemExtraClass* aData = (MyGridItemExtraClass*)theIExtraClass->getGridItemExtraClassPointer(theGridItem);
-		if (aData == nullptr || --aData->mTimeLeft <= 0)
-		{
-			theGridItem->GridItemDie();
-		}
+		GridItemDefinition aDef = ::GetGridItemDefinition(GRIDITEM_NONE);
+		aDef.mLifeTime = LIFE_TIME;
+		aDef.mOffsetX = 10;
+		aDef.mOffsetY = 68;
+		aDef.mRenderLayer = RENDER_LAYER_PLANT;
+		aDef.mLayerOffset = 800;
+		return aDef;
 	}
 	void Draw(GridItem* theGridItem, IExtraClass* theIExtraClass, Sexy::Graphics* g) override
 	{
-		MyGridItemExtraClass* aData = (MyGridItemExtraClass*)theIExtraClass->getGridItemExtraClassPointer(theGridItem);
-		if (aData == nullptr)
-		{
-			return;
-		}
-		int x = (int)theGridItem->mPosX + 10;
-		int y = (int)theGridItem->mPosY + 68;
+		int x = (int)theGridItem->mPosX;
+		int y = (int)theGridItem->mPosY;
 		g->SetColor(Sexy::Color(20, 50, 60));
 		g->FillRect(x - 2, y - 2, 64, 10);
 		g->SetColor(Sexy::Color(80, 255, 100));
-		g->FillRect(x, y, 60 * aData->mTimeLeft / LIFE_TIME, 6);
+		g->FillRect(x, y, 60 * theGridItem->mGridItemCounter / LIFE_TIME, 6);
 	}
 };
 
@@ -339,7 +346,7 @@ public:
 		aReturn.mRefreshTime = 0;
 		aReturn.mSunMoney = 0;
 		aReturn.mName = "小推车";
-		aReturn.mTooltip = "启动测试小推车，拾取加号获得50阳光";
+		aReturn.mTooltip = "启动测试小推车，加号飞到阳光槽后获得50阳光";
 		if (aLawnApp->mReanimatorCache->mLawnMowers[LawnMowerType::LAWNMOWER_LAWN] == nullptr)
 		{
 			aLawnApp->mReanimatorCache->mLawnMowers[LawnMowerType::LAWNMOWER_LAWN] = ReanimatorCache::MakeCachedMowerFrame(LawnMowerType::LAWNMOWER_LAWN);
@@ -360,6 +367,7 @@ public:
 		LawnMower* aMower = theBoard->mLawnMowers.DataArrayAlloc();
 		aMower->LawnMowerInitialize(theGridY, (LawnMowerType)gNewLawnMowerStartType);
 		aMower->mPosX = (float)theBoard->GridToPixelX(theGridX, theGridY);
+		aMower->mPosY = theBoard->GetPosYBasedOnRow(aMower->mPosX + 40, theGridY) + 23;
 		GridItem* aItem = theBoard->mGridItems.DataArrayAlloc();
 		aItem->GridItemInitialize(theGridX, theGridY, (GridItemType)gNewGridItemStartType);
 		// 两个对象都初始化完毕后再启动小推车，触发 MyNewLawnMower::StartMower 中的掉落逻辑。
@@ -566,7 +574,7 @@ public:
 		s.mWavesPerFlag = 5;
 	}
 
-	bool GetMapDefinition(MiniGameMapDefinition& d) override
+	bool GetMapDefinition(LawnMapDefinition& d) override
 	{
 		static const int aWidths[COLS] = { 80, 80, 84, 84, 88, 88, 80, 80, 76, 76, 80, 80 };
 		static const int aHeights[ROWS] = { 104, 100, 94, 96, 96, 94, 100, 104 };
@@ -590,6 +598,16 @@ public:
 	void OnMapReady(Board*, IMiniGameMap* theMap, bool) override { mMap = theMap; }
 	void EndLevel(Board*, bool) override { mMap = nullptr; }
 
+	bool MapMouseWheel(Board*, IMiniGameMap* map, int x, int y, int delta) override
+	{
+		// 每格滚轮改变 10 个百分点。最小倍率显示整张草坪，放大时仍以鼠标为中心。
+		float fit = (std::min)((float)VIEW_WIDTH / map->GetWidth(), (float)VIEW_HEIGHT / map->GetHeight());
+		float ticks = map->GetZoom() * 10;
+		float next = delta > 0 ? std::floor(ticks + 0.001f) : std::ceil(ticks - 0.001f);
+		map->SetZoom((std::max)(fit, (std::min)(2.0f, (next + delta) / 10)), x, y);
+		return true;
+	}
+
 	bool KeyDown(Board* theBoard, int theKey) override
 	{
 		// 方向键由本关处理，其余按键继续交给游戏。
@@ -608,7 +626,7 @@ public:
 		int dy = aKeys[Sexy::KEYCODE_DOWN] - aKeys[Sexy::KEYCODE_UP];
 		if (dx || dy)
 		{
-			int aSpeed = dx && dy ? 3 : 4;
+			int aSpeed = (int)std::round((dx && dy ? 3 : 4) / mMap->GetZoom());
 			mMap->SetCamera(mMap->GetCameraX() + dx * aSpeed, mMap->GetCameraY() + dy * aSpeed);
 		}
 		return MINIGAME_PLAYING;
@@ -661,7 +679,7 @@ public:
 		g->SetColor(Sexy::Color(247, 218, 93));
 		g->FillRect(310 + 180 * mMap->GetCameraX() / mMap->GetWidth(),
 			582 + 14 * mMap->GetCameraY() / mMap->GetHeight(),
-			180 * VIEW_WIDTH / mMap->GetWidth(), 14 * VIEW_HEIGHT / mMap->GetHeight());
+			180 * mMap->GetVisibleWidth() / mMap->GetWidth(), 14 * mMap->GetVisibleHeight() / mMap->GetHeight());
 	}
 };
 
@@ -690,14 +708,171 @@ namespace ExampleHooks
 	class MyNewBackground : public INewBackground
 	{
 		const char* mTypeId;
+		BackgroundType mTerrain;
 		Sexy::Image* mImage = nullptr;
 	public:
-		MyNewBackground(IObjectRegistry* registry, const char* theId, const char* theFile) : mTypeId(theId)
+		MyNewBackground(IObjectRegistry* registry, const char* theId, BackgroundType theTerrain, const char* theFile) :
+			mTypeId(theId), mTerrain(theTerrain)
 		{
 			registry->RegisterNewImageFromFilename(theFile, mImage);
 		}
 		const char* GetTypeId() override { return mTypeId; }
 		Sexy::Image* GetImage() override { return mImage; }
+		void GetBackgroundSettings(BackgroundSettings& s) override
+		{
+			s.mTerrain = mTerrain;
+			if (mTerrain == BACKGROUND_2_NIGHT)
+			{
+				s.mStartingSun = 150;
+				s.mGraveStones = 1;
+			}
+			if (mTerrain == BACKGROUND_4_FOG) s.mFogBlownCountDown = 800;
+		}
+	};
+
+	// 该背景同时供两个关卡使用。第 2、4 行为水路，坡度独立于屋顶规则。
+	class MoonStreamBackground : public INewBackground
+	{
+	public:
+		const char* GetTypeId() override { return "MoonStream"; }
+		Sexy::Image* GetImage() override { return nullptr; } // 底图使用原版夜间草地
+
+		void GetBackgroundSettings(BackgroundSettings& s) override
+		{
+			s.mTerrain = BACKGROUND_CUSTOM;
+			s.mIsNight = true;
+			s.mStartingSun = 500;
+		}
+
+		bool GetMapDefinition(LawnMapDefinition& d) override
+		{
+			static const PlantRowType aRows[] = {
+				PLANTROW_NORMAL, PLANTROW_POOL, PLANTROW_NORMAL, PLANTROW_POOL, PLANTROW_NORMAL
+			};
+			static const int aHeights[] = { 96, 92, 100, 92, 96 };
+			static const int aHill[] = { 0, 0, 6, 16, 24, 24, 16, 8, 0, 0 };
+			d.mRows = _countof(aRows);
+			d.mColumns = _countof(aHill) - 1;
+			d.mPlantRows = aRows;
+			d.mRowHeights = aHeights;
+			d.mElevation = aHill;
+			return true;
+		}
+
+		void DrawMap(Board* b, IMiniGameMap* map, Sexy::Graphics* g) override
+		{
+			// 按格子的真实斜边画河岸和水纹，避免原版泳池特效仍画在中间两行。
+			for (int y = 0; y < map->GetRows(); ++y)
+			{
+				for (int x = 0; x < map->GetColumns(); ++x)
+				{
+					MiniGameCell c;
+					if (!map->GetCell(x, y, c)) continue;
+					bool water = c.mTile.mGround == GRIDSQUARE_POOL;
+					Sexy::Color color = water ? Sexy::Color(31, 92, 133) :
+						(x + y) % 2 ? Sexy::Color(47, 93, 81) : Sexy::Color(55, 106, 86);
+					for (int dx = 0; dx < c.mWidth; dx += 4)
+					{
+						int left = c.mX + dx;
+						int top = c.mY + (c.mRightY - c.mY) * dx / c.mWidth;
+						g->SetColor(color);
+						g->FillRect(left, top, 4, c.mHeight);
+						if (!water) continue;
+						g->SetColor(Sexy::Color(79, 154, 169));
+						g->FillRect(left, top, 4, 3);
+						g->FillRect(left, top + c.mHeight - 3, 4, 3);
+					}
+					if (!water) continue;
+					g->SetColor(Sexy::Color(105, 185, 201));
+					for (int i = 0; i < 3; ++i)
+					{
+						int dx = (b->mMainCounter / 5 + 19 * x + 31 * i) % 60;
+						int top = c.mY + (c.mRightY - c.mY) * dx / c.mWidth;
+						g->FillRect(c.mX + dx, top + 20 + i * 22, 12, 2);
+					}
+				}
+			}
+		}
+	};
+
+	// 沿用起伏草坪的方向键、镜头小图与出怪规则。
+	class TerraceGame : public MyHillsGame
+	{
+		TerraceTerrain mTerrain;
+	public:
+		Sexy::Image* mImage = nullptr;
+
+		const char* GetLevelId() override { return "TerraceHeights"; }
+		MiniGameDefinition GetMiniGameDefinition() override
+		{
+			auto d = MyHillsGame::GetMiniGameDefinition();
+			static const int seeds[] = { SEED_PEASHOOTER, SEED_SUNFLOWER, SEED_SNOWPEA, SEED_WALLNUT, SEED_CABBAGEPULT };
+			d.mName = "层峦草坪";
+			d.mSeedTypes = seeds;
+			d.mSeedCount = _countof(seeds);
+			return d;
+		}
+
+		bool GetMapDefinition(LawnMapDefinition& d) override
+		{
+			mTerrain.GetMapDefinition(d);
+			return true;
+		}
+
+		void DrawMap(Board*, IMiniGameMap*, Sexy::Graphics* g) override
+		{
+			if (mImage) g->DrawImage(mImage, -260, -80);
+		}
+
+		void StartLevel(Board* b) override
+		{
+			// 地面、第一层和第二层各一株，分别受下一个台阶阻挡。
+			for (int row = 0; row < 3; ++row)
+				b->AddPlant(1 + row * 3, row, SEED_PEASHOOTER);
+			b->AddPlant(1, 3, SEED_CABBAGEPULT);
+			b->AddPlant(1, 4, SEED_PEASHOOTER);
+			b->AddPlant(1, 7, SEED_PEASHOOTER);
+			for (int row : { 0, 1, 2, 3, 4, 7 })
+				b->AddZombieInRow(ZOMBIE_NORMAL, row, Zombie::ZOMBIE_WAVE_DEBUG);
+		}
+	};
+
+	// 只提供关卡定义，沿用背景的 9×5 地图和地形规则。
+	class MoonStreamGame : public INewMiniGame
+	{
+		int mBackground;
+	public:
+		explicit MoonStreamGame(int theBackground) : mBackground(theBackground) {}
+		// 旧版以关卡名保存进度，保留这个标识以便续关。
+		const char* GetLevelId() override { return "月下溪谷"; }
+		MiniGameDefinition GetMiniGameDefinition() override
+		{
+			static const int aSeeds[] = { SEED_SUNFLOWER, SEED_PEASHOOTER, SEED_LILYPAD, SEED_SNOWPEA, SEED_WALLNUT };
+			MiniGameDefinition d;
+			d.mName = "月下溪谷";
+			d.mIconIndex = 4;
+			d.mBackground = mBackground;
+			d.mSeedTypes = aSeeds;
+			d.mSeedCount = _countof(aSeeds);
+			d.mWaveCount = 10;
+			return d;
+		}
+	};
+
+	// 继承 MyHillsGame 的 GetMapDefinition 和 DrawMap，覆盖同一背景的整套地形。
+	class MoonHillsGame : public MyHillsGame
+	{
+		int mBackground;
+	public:
+		explicit MoonHillsGame(int theBackground) : mBackground(theBackground) {}
+		const char* GetLevelId() override { return "MoonHills"; }
+		MiniGameDefinition GetMiniGameDefinition() override
+		{
+			auto d = MyHillsGame::GetMiniGameDefinition();
+			d.mName = "月下山坡";
+			d.mBackground = mBackground;
+			return d;
+		}
 	};
 
 	class ExampleReanimationEvent : public IReanimationEvent
@@ -743,39 +918,40 @@ namespace ExampleHooks
 		gModResource = registry->getIModInformation()->getIModResource();
 
 		// 测试包位于游戏的 mods\ModTemplete 下，复用游戏目录已有图片。
-		// 两个背景只改变底图，均使用白天草地的地形规则。
+		// 分别注册六种地形的背景，保留背景类型顺序。
 		gNewBackgroundStartType = registry->getIModInformation()->getNewBackgroundStartType();
-		static MyNewBackground aDay(registry, "Meadow", "..\\..\\images\\background1.jpg");
-		static MyNewBackground aDusk(registry, "Dusk", "..\\..\\images\\background2.jpg");
-		if (gNewBackgroundStartType < NUM_BACKGROUND_TYPES ||
-			registry->RegisterBackground(&aDay) != gNewBackgroundStartType ||
-			registry->RegisterBackground(&aDusk) != gNewBackgroundStartType + 1)
-			return false;
+		static MyNewBackground aBackgrounds[] =
+		{
+			{ registry, "Meadow", BACKGROUND_1_DAY, "images\\background1.jpg" },
+			{ registry, "Dusk", BACKGROUND_2_NIGHT, "images\\background2.jpg" },
+			{ registry, "Pool", BACKGROUND_3_POOL, "images\\background3.jpg" },
+			{ registry, "Fog", BACKGROUND_4_FOG, "images\\background4.jpg" },
+			{ registry, "Roof", BACKGROUND_5_ROOF, "images\\background5.jpg" },
+			{ registry, "NightRoof", BACKGROUND_6_BOSS, "images\\background6boss.jpg" }
+		};
+		if (gNewBackgroundStartType < NUM_BACKGROUND_TYPES) return false;
+		for (int i = 0; i < _countof(aBackgrounds); ++i)
+		{
+			if (registry->RegisterBackground(&aBackgrounds[i]) != gNewBackgroundStartType + i) return false;
+		}
 		registry->RegisterReanimationEvent(new ExampleReanimationEvent());
 		registry->RegisterPlantEvent(new ExamplePlantEvent());
 
-		Sexy::Image* aCovers[] =
-		{
-			Sexy::IMAGE_ALMANAC_INDEXBUTTON,
-			Sexy::IMAGE_ALMANAC_CLOSEBUTTON,
-			Sexy::IMAGE_REANIM_ZOMBIE_CONE1,
-			Sexy::IMAGE_REANIM_CORNPULT_BUTTER_SPLAT,
-			Sexy::IMAGE_ZEN_NEXTGARDEN
-		};
-		for (int i = 0; i < 18; i++)
-		{
-			char aName[64];
-			sprintf_s(aName, sizeof(aName), "Mod MiniGame %d", i + 1);
-			MiniGameDefinition aDef = {};
-			aDef.mName = aName;
-			aDef.mIconIndex = i % 22;
-			aDef.mBackground = i < 2 ? gNewBackgroundStartType + i : -1;
-			aDef.mStartingSun = -1;
-			aDef.mConveyorBelt = -1;
-			aDef.mCoverImage = aCovers[i % 5];
-			if (registry->RegisterMiniGame(aDef) < 0) return false;
-		}
-		return true;
+		static MoonStreamBackground aStream;
+		int aStreamType = registry->RegisterBackground(&aStream);
+		if (aStreamType < 0) return false;
+		if (registry->RegisterNewMiniGame(new MoonStreamGame(aStreamType)) < 0 ||
+			registry->RegisterNewMiniGame(new MoonHillsGame(aStreamType)) < 0) return false;
+
+		// 用同一份 LoadingImages 清单检查包内的 XIAOHUI 和文件夹里的高地背景。
+		static HighGroundBackground aHighGround;
+		registry->RegisterNewImage("IMAGE_FUDIMO_HIGH_GROUND", aHighGround.mImage);
+		int aHighGroundType = registry->RegisterBackground(&aHighGround);
+		if (aHighGroundType < 0 || registry->RegisterNewMiniGame(new HighGroundGame(aHighGroundType)) < 0) return false;
+
+		auto terraces = new TerraceGame();
+		registry->RegisterNewImage("IMAGE_FUDIMO_TERRACES", terraces->mImage);
+		return registry->RegisterNewMiniGame(terraces) >= 0;
 	}
 }
 MOD_API bool ModInit(IObjectRegistry* registry)
@@ -808,7 +984,6 @@ MOD_API bool ModInit(IObjectRegistry* registry)
 	registry->RegisterLawnMower(new MyNewLawnMower());
 	registry->RegisterCoin(new MyNewCoin());
 	registry->RegisterGridItem(new MyNewGridItem());
-	registry->RegisterGridItemExtraClass(sizeof(MyGridItemExtraClass));
 	registry->RegisterSpecialSeedCard(new MySpecialSeedCard());
 
 	//registry->RegisterNewImageFromFilename("images\\xiaohui.jpg", IMAGE_XIAOHUI);

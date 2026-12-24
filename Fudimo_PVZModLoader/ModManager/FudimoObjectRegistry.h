@@ -159,11 +159,6 @@ public:
 	/// 注册已有图片，返回类型或 -1。ModInit 之后仅作临时背景。延迟加载请使用 RegisterBackground。
 	/// </summary>
 	virtual int RegisterNewBackground(Sexy::Image* theImage, int theOffsetX) override;
-	/// <summary>
-	/// 注册小游戏，返回加载器分配的编号，失败返回 -1
-	/// </summary>
-	virtual int RegisterMiniGame(const char* theName, int theIconIndex) override;
-	virtual int RegisterMiniGame(const MiniGameDefinition& theDefinition) override;
 	virtual void RegisterZombieEvent(IZombieEvent* theZombieEvent) override;
 	virtual void RegisterZombieExtraClass(size_t theExtraClassSize) override;
 	virtual void RegisterZombieSave(IZombieSave* theZombieSave) override;

@@ -6,11 +6,13 @@
 #include "ExtraClassSyncFuncs.h"
 #include "../PVZ/CursorObject.h"
 #include "../ModInterface/INewMiniGame.h"
+#include "../ModInterface/INewBackground.h"
 #include "../PVZ/PVZ.h"
 #include "../PVZ/CutScene.h"
 #include "../HookAsm/HookAsm.h"
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <map>
 #include <string>
 
@@ -33,6 +35,7 @@ namespace
 		const ModMiniGameInfo* mInfo = nullptr;
 		int mSeedIndex = 0;
 		int mNativeBackground = BACKGROUND_1_DAY;
+		bool mStreetReady = false;
 		bool mStarted = false;
 		bool mWon = false;
 	};
@@ -51,7 +54,6 @@ namespace
 		std::vector<ObjectTypeRange> mSeedRanges;
 	};
 	MiniGameLoad gLoad;
-	bool gLoadFailed = false;
 
 	const ModMiniGameInfo* GetGame(Board* theBoard)
 	{
@@ -88,7 +90,7 @@ namespace
 		{
 			map->Bind(b);
 			if (loading) FinishMapMowerIntro(b, *map);
-			gGame.mInfo->mMiniGame->OnMapReady(b, map, loading);
+			if (auto game = gGame.mInfo->mMapCallbacks) game->OnMapReady(b, map, loading);
 		}
 	}
 
@@ -399,12 +401,32 @@ namespace
 		}
 	}
 
-	// MG02 只用于新地图。旧关卡仍写 MG01，不能把另一种布局的数据交给原版 Board。
-	void SyncMap(SaveGameContext* save, const ModMiniGameInfo& info)
+	constexpr int MG01 = 0x3130474D, MG02 = 0x3230474D, MG03 = 0x3330474D, MG04 = 0x3430474D;
+	// 非默认倍率使用 MG04，在原有地图数据前记录地形格式和倍率。先恢复倍率再校验镜头边界。
+	void SyncMap(SaveGameContext* save, const ModMiniGameInfo& info, int format)
 	{
 		if (!info.mMap.Enabled() || save->mFailed) return;
 		auto& map = save->mReading ? gLoad.mMap : gGame.mMap;
 		if (save->mReading) map = info.mMap;
+		if (format == MG04)
+		{
+			format = map.HasRelief() ? MG03 : MG02;
+			save->SyncInt(format);
+			float zoom = map.GetZoom();
+			int bits;
+			static_assert(sizeof(bits) == sizeof(zoom));
+			std::memcpy(&bits, &zoom, sizeof(bits));
+			save->SyncInt(bits);
+			std::memcpy(&zoom, &bits, sizeof(zoom));
+			if (save->mFailed || (format != MG03 && (format != MG02 || info.mMap.HasRelief())) ||
+				!std::isfinite(zoom) || zoom < 0.1f || zoom > 4.0f)
+			{
+				save->mFailed = true;
+				return;
+			}
+			if (save->mReading) map.SetZoom(zoom, map.mViewX, map.mViewY);
+		}
+		bool relief = format == MG03;
 		int version = map.mVersion, cols = map.GetColumns(), rows = map.GetRows();
 		int x = map.GetCameraX(), y = map.GetCameraY();
 		save->SyncInt(version);
@@ -413,12 +435,11 @@ namespace
 		save->SyncInt(x);
 		save->SyncInt(y);
 		if (save->mFailed || version != info.mMap.mVersion || cols != info.mMap.GetColumns() ||
-			rows != info.mMap.GetRows() || x < 0 || x > map.MaxX() || y < 0 || y > map.MaxY())
+			rows != info.mMap.GetRows() || x < 0 || x > map.MaxX() || y < 0)
 		{
 			save->mFailed = true;
 			return;
 		}
-		map.SetCamera(x, y);
 		for (int row = 0; row < rows && !save->mFailed; row++)
 		{
 			auto& pick = map.mPicks[row];
@@ -448,33 +469,39 @@ namespace
 				save->SyncInt(tile.mType);
 				save->SyncInt(ground);
 				save->SyncInt(plant);
+				if (relief)
+				{
+					save->SyncInt(tile.mGroundHeight);
+					save->SyncInt(tile.mSlopeHeight);
+				}
 				tile.mGround = (GridSquareType)ground;
 				tile.mCanPlant = plant != 0;
 				if (plant < 0 || plant > 1 || !MiniGameMap::Valid(tile)) save->mFailed = true;
-				else if (save->mReading && !save->mFailed) map.SetTile(col, row, tile);
+				else if (save->mReading && !save->mFailed) map.RestoreTile(col, row, tile);
 			}
 		}
+		if (relief && !save->mFailed)
+		{
+			if (save->mReading) map.MeasureTerrain();
+			int count = (int)map.mLaunchHeights.size();
+			save->SyncInt(count);
+			if (save->mFailed || count < 0 || count > DATA_ARRAY_MAX_SIZE)
+			{
+				save->mFailed = true;
+				return;
+			}
+			if (save->mReading) map.mLaunchHeights.resize(count);
+			for (auto& height : map.mLaunchHeights)
+			{
+				save->SyncInt(height);
+				if (height < -196608 || height > 65536) save->mFailed = true;
+				if (save->mFailed) break;
+			}
+		}
+		if (y > map.MaxY()) save->mFailed = true;
+		if (!save->mFailed) map.SetCamera(x, y);
 	}
 
-	void ShowLoadError(LawnApp* theApp)
-	{
-		if (!HasWarning::Cancelled())
-		{
-			MessageBoxA(nullptr, "小游戏存档读取失败，请检查 Mod 和关卡版本。已保留原存档。", "Fudimo", MB_ICONWARNING);
-		}
-		int aPage = CHALLENGE_PAGE_CHALLENGE;
-		if (theApp->mGameMode > GAMEMODE_ADVENTURE && theApp->mGameMode < NUM_GAME_MODES)
-		{
-			aPage = gChallengeDefs[(int)theApp->mGameMode - 1].mPage;
-		}
-		uintptr_t func = 0x44FC30;
-		_asm
-		{
-			mov esi, theApp
-			push aPage
-			call func
-		}
-	}
 }
 
 void MiniGameManager::SyncGame(SaveGameContext* theSave, Board* theBoard)
@@ -489,8 +516,9 @@ void MiniGameManager::SyncGame(SaveGameContext* theSave, Board* theBoard)
 	}
 
 	//MG01 位于原版 Board 数据之前。先验证关卡和玩法格式，避免把别的关卡读进当前场地。
-	const int aFormat = aInfo->mMap.Enabled() ? 0x3230474D : 0x3130474D;
-	int aMagic = aFormat;
+	const auto& aMap = aReading ? aInfo->mMap : gGame.mMap;
+	const int aFormat = !aMap.Enabled() ? MG01 : aMap.HasRelief() ? MG03 : MG02;
+	int aMagic = aMap.Enabled() && aMap.GetZoom() != 1 ? MG04 : aFormat;
 	// 保持旧 MG01 字段布局。关卡身份只依赖稳定标识，不写入本次注册的 GameMode。
 	int aTemplate = aInfo->mLegacyTemplate;
 	int aVersion = aInfo->mSaveVersion;
@@ -503,7 +531,13 @@ void MiniGameManager::SyncGame(SaveGameContext* theSave, Board* theBoard)
 	theSave->SyncInt(aHasSave);
 	theSave->SyncInt(aSeedIndex);
 	theSave->SyncInt(aBackground);
-	if (theSave->mFailed || aMagic != aFormat || aTemplate != aInfo->mLegacyTemplate || aVersion != aInfo->mSaveVersion ||
+	// 初始地图为平地的关卡也可能通过 SetTile 在运行时创建高地。
+	const bool validFormat = aMagic == aFormat || (aFormat == MG02 && aMagic == MG03) ||
+		(aMap.Enabled() && aMagic == MG04);
+	// 旧版仅传定义的关卡写入版本 0。迁移到默认版本 1 时，两边都没有玩法数据才兼容。
+	const bool legacyDefinition = aReading && aVersion == 0 && aInfo->mSaveVersion == 1 && !aHasSave && !aInfo->mSave;
+	if (theSave->mFailed || !validFormat || aTemplate != aInfo->mLegacyTemplate ||
+		(aVersion != aInfo->mSaveVersion && !legacyDefinition) ||
 		aHasSave != (aInfo->mSave != nullptr) || aSeedIndex < 0 ||
 		aBackground < BACKGROUND_1_DAY || aBackground > BACKGROUND_TREEOFWISDOM ||
 		(aSeedIndex && (size_t)aSeedIndex >= aInfo->mSeedTypes.size()) ||
@@ -517,7 +551,7 @@ void MiniGameManager::SyncGame(SaveGameContext* theSave, Board* theBoard)
 		gLoad.mSeedIndex = aSeedIndex;
 		gLoad.mNativeBackground = aBackground;
 	}
-	SyncMap(theSave, *aInfo);
+	SyncMap(theSave, *aInfo, aMagic);
 	if (theSave->mFailed) return;
 	SyncSeedRanges(theSave);
 	if (aReading) BoardTypeSave::SetLegacySeeds(gLoad.mSeedRanges);
@@ -555,6 +589,12 @@ void MiniGameManager::SyncGame(SaveGameContext* theSave, Board* theBoard)
 	if (!aReading && aData) aSave->SavingDataFree(aData);
 }
 
+const MiniGameMap* MiniGameManager::GetCurrentMap(int theBackground)
+{
+	if (!gGame.mInfo || gGame.mInfo->mBackground != theBackground) return nullptr;
+	return gGame.mMap.Enabled() ? &gGame.mMap : nullptr;
+}
+
 int MiniGameManager::GetCurrentMiniGame(Board* theBoard)
 {
 	const auto* aInfo = GetGame(theBoard);
@@ -585,18 +625,9 @@ void MiniGameManager::StartGame(LawnApp* theApp, int theIndex)
 	{
 		return;
 	}
-	gLoadFailed = false;
 	GameMode aMode = (GameMode)aGames[theIndex].mGameMode;
 	GameCalls::KillChallengeScreen(theApp);
 	GameCalls::PreNewGame(theApp, aMode, true);
-}
-
-bool MiniGameManager::HandleLoadError(LawnApp* theApp)
-{
-	if (!gLoadFailed && !(HasWarning::Cancelled() && theApp->mGameMode != GAMEMODE_ADVENTURE)) return false;
-	gLoadFailed = false;
-	ShowLoadError(theApp);
-	return true;
 }
 
 bool MiniGameManager::InitHooks()
@@ -648,13 +679,12 @@ bool MiniGameManager::InitHooks()
 		if (aSettings.mSurvivalStage >= 0) aBoard->mChallenge->mSurvivalStage = aSettings.mSurvivalStage;
 		});
 
-	// PickBackground 对新增编号直接跳到加载资源处。未指定地形或自定义图片使用白天草地。
+	// PickBackground 按基础地形初始化原版行列和资源，初始化完成后恢复新增类型。
 	Install((LPVOID)0x40A635, [](Register& reg) {
 		Board* aBoard = (Board*)reg.esi;
 		if (const auto* aInfo = GetGame(aBoard))
 		{
-			aBoard->mBackground = aInfo->mBackground >= 0 && aInfo->mBackground <= BACKGROUND_6_BOSS ?
-				(BackgroundType)aInfo->mBackground : BACKGROUND_1_DAY;
+			aBoard->mBackground = ModResourceManager::GetTerrain(aInfo->mBackground);
 			gGame.mNativeBackground = aBoard->mBackground;
 		}
 		});
@@ -664,11 +694,11 @@ bool MiniGameManager::InitHooks()
 		// 原版已按地形建立行列。让 Initialize 和后续事件都能读到分配的 BackgroundType。
 		if (aInfo && ModResourceManager::GetBackground(aInfo->mBackground))
 			aBoard->mBackground = (BackgroundType)aInfo->mBackground;
-		if (aInfo && aInfo->mMiniGame)
+		if (aInfo)
 		{
 			gGame.mMap = aInfo->mMap;
 			BindMap(aBoard, false);
-			aInfo->mMiniGame->Initialize(aBoard);
+			if (aInfo->mMiniGame) aInfo->mMiniGame->Initialize(aBoard);
 		}
 		});
 	//原版已确定默认波数，尚未进入选怪循环。
@@ -869,9 +899,8 @@ bool MiniGameManager::InitHooks()
 		Board* aBoard = ((Challenge*)reg.ecx)->mBoard;
 		const auto* aInfo = GetGame(aBoard);
 		auto map = ActiveMap(aBoard);
-		if (aInfo && aInfo->mMiniGame && ((map && (!map->Contains(reg.ebx, reg.edi) ||
-			!map->Tile(reg.ebx, reg.edi).mCanPlant)) ||
-			!aInfo->mMiniGame->CanPlantAt(aBoard, reg.ebx, reg.edi, *(SeedType*)(reg.esp + 4))))
+		if ((map && (!map->Contains(reg.ebx, reg.edi) || !map->Tile(reg.ebx, reg.edi).mCanPlant)) ||
+			(aInfo && aInfo->mMiniGame && !aInfo->mMiniGame->CanPlantAt(aBoard, reg.ebx, reg.edi, *(SeedType*)(reg.esp + 4))))
 		{
 			reg.eax = PLANTING_NOT_HERE;
 			reg.eip = Asm_Ret(4);
@@ -895,8 +924,8 @@ bool MiniGameManager::InitHooks()
 		const auto* aInfo = GetGame(aBoard);
 		auto map = ActiveMap(aBoard);
 		MiniGameCell cell;
-		if (map && gGame.mStarted && !aBoard->mPaused && map->ScreenToCell(aStack[2], aStack[3], cell) &&
-			aInfo->mMiniGame->MapMouseDown(aBoard, map, cell, aStack[4]))
+		if (map && aInfo->mMapCallbacks && gGame.mStarted && !aBoard->mPaused && map->ScreenToCell(aStack[2], aStack[3], cell) &&
+			aInfo->mMapCallbacks->MapMouseDown(aBoard, map, cell, aStack[4]))
 		{
 			reg.eax = 1;
 			reg.eip = Asm_Ret(16);
@@ -931,7 +960,7 @@ bool MiniGameManager::InitHooks()
 		const auto* aInfo = GetGame(aBoard);
 		int key = *(int*)(reg.esp + 4);
 		auto map = ActiveMap(aBoard);
-		if (gGame.mStarted && aInfo && aInfo->mMiniGame && (aInfo->mMiniGame->KeyDown(aBoard, key) ||
+		if (gGame.mStarted && aInfo && ((aInfo->mMiniGame && aInfo->mMiniGame->KeyDown(aBoard, key)) ||
 			(map && !aBoard->mPaused && map->Scroll(key))))
 		{
 			reg.eip = Asm_Ret(4);
@@ -983,9 +1012,13 @@ bool MiniGameManager::InitHooks()
 		auto aBoard = (Board*)reg.ebp;
 		if (aSave->mReading && !aSave->mFailed && gLoad.mBoard == aBoard && gLoad.mInfo)
 		{
-			// 此时类型已经换算。先让原版按地形加载资源，成功后还原局中切换的背景。
+			// TID2 已经换算到本次的背景类型。局中可能换过底图，资源应随实际背景加载。
+			// 旧档没有背景标识时仍保留存档头的原版地形。
 			if (ModResourceManager::GetBackground(aBoard->mBackground))
+			{
 				gLoad.mRestoredBackground = aBoard->mBackground;
+				gLoad.mNativeBackground = ModResourceManager::GetTerrain(aBoard->mBackground);
+			}
 			aBoard->mBackground = (BackgroundType)gLoad.mNativeBackground;
 		}
 		}, OriginalCodeLocation_Front);
@@ -1014,13 +1047,6 @@ bool MiniGameManager::InitHooks()
 			aInfo->mMiniGame->OnLoaded(aBoard);
 		}
 		});
-	Install((LPVOID)0x44F851, [](Register& reg) {
-		if (gLoad.mBoard && gLoad.mBoard == ((LawnApp*)reg.edi)->mBoard)
-		{
-			gLoad = {};
-			gLoadFailed = true;
-		}
-		});
 	//CheckForGameEnd 已确认通关，跳过原版的解锁和计分，返回小游戏页。
 	Install((LPVOID)0x452510, [](Register& reg) {
 		LawnApp* aApp = (LawnApp*)reg.esi;
@@ -1034,6 +1060,7 @@ bool MiniGameManager::InitHooks()
 		});
 	Install((LPVOID)0x44F380, [](Register& reg) {
 		LawnApp* aApp = (LawnApp*)reg.edi;
+		if (gLoad.mBoard && gLoad.mBoard == aApp->mBoard) gLoad = {};
 		const auto* aInfo = GetGame(aApp->mBoard);
 		if (!aInfo)
 		{

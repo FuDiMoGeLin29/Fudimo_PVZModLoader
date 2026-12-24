@@ -20,16 +20,20 @@ namespace
 	GameButton* gPrevPageButton = nullptr;
 	int gSeedCount = 0;
 
-	GameButton* MakePageButton(SeedChooserScreen* theScreen, int theId, int theY)
+	GameButton* MakePageButton(SeedChooserScreen* theScreen, int theId)
 	{
-		Sexy::Image* aImage = Sexy::IMAGE_ZEN_NEXTGARDEN;
+		bool aNext = theId == SeedChooserScreen_NextPage;
+		GameButton* aSideButton = aNext ? theScreen->mRandomButton : theScreen->mViewLawnButton;
+		bool aCompact = aSideButton && !aSideButton->mBtnNoDraw;
+		auto aRect = SeedChooserPages::GetPageButtonRect(aNext, aCompact);
+		// 生存模式重新选卡和调试模式的底栏已有按钮，给它们留出独立的点击区域。
+		if (aCompact)
+			aSideButton->mX = aNext ? aRect.mX + aRect.mWidth + 4 : aRect.mX - aSideButton->mWidth - 4;
+
 		GameButton* aButton = new GameButton(theId);
 		aButton->mApp = theScreen->mApp;
 		aButton->mParentWidget = theScreen;
-		aButton->mButtonImage = aImage;
-		aButton->mOverImage = aImage;
-		aButton->mDownImage = aImage;
-		aButton->Resize(465, theY, aImage->GetWidth(), aImage->GetHeight());
+		aButton->Resize(aRect.mX, aRect.mY, aRect.mWidth, aRect.mHeight);
 		return aButton;
 	}
 
@@ -39,9 +43,8 @@ namespace
 		if (gPages.GetPageCount() <= 1 || !Sexy::IMAGE_ZEN_NEXTGARDEN)
 			return;
 
-		gNextPageButton = MakePageButton(theScreen, SeedChooserScreen_NextPage, 450);
-		gPrevPageButton = MakePageButton(theScreen, SeedChooserScreen_PrevPage,
-			gNextPageButton->mY - gNextPageButton->mHeight - 6);
+		gPrevPageButton = MakePageButton(theScreen, SeedChooserScreen_PrevPage);
+		gNextPageButton = MakePageButton(theScreen, SeedChooserScreen_NextPage);
 	}
 
 	void DestroyPages()
@@ -81,8 +84,13 @@ namespace
 		if (!gNextPageButton)
 			return;
 
-		g->DrawImageMirror(Sexy::IMAGE_ZEN_NEXTGARDEN, gPrevPageButton->mX, gPrevPageButton->mY, true);
-		gNextPageButton->Draw(g);
+		auto image = Sexy::IMAGE_ZEN_NEXTGARDEN;
+		Sexy::Rect src(0, 0, image->GetWidth(), image->GetHeight());
+		for (auto button : { gPrevPageButton, gNextPageButton })
+		{
+			Sexy::Rect dst(button->mX, button->mY, button->mWidth, button->mHeight);
+			g->DrawImageMirror(image, dst, src, button == gPrevPageButton);
+		}
 
 		char aBuffer[64];
 		ModUiStrings::FormatPageOf(aBuffer, sizeof(aBuffer), gPages.GetPage(), gPages.GetPageCount());

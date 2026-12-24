@@ -16,6 +16,7 @@ public:
 	HMODULE mModuleHandle;
 	std::string mDllName;
 	std::string mDllDirectory;
+	std::string mGameDirectory;
 	std::vector<std::string> mDependModIds;
 	int mNewProjectileStartType;
 	int mNewReanimationStartType;

@@ -1,6 +1,10 @@
 #pragma once
 #include "../ModInterface/IMiniGameMap.h"
+#include "../PVZ/LawnApp.h"
+#include "../PVZ/EffectSystem.h"
+#include "../PVZ/TodParticle.h"
 #include <algorithm>
+#include <cmath>
 #include <vector>
 
 // 地图定义在注册时复制。每次进关另建一份，镜头和运行中修改的格子不会污染下一局。
@@ -9,7 +13,37 @@ class MiniGameMap : public IMiniGameMap
 	std::vector<int> mLeft, mTop, mSlope;
 	std::vector<MiniGameTile> mTiles;
 	int mCameraX = 0, mCameraY = 0;
+	float mZoom = 1;
+	int mWaterTiles = 0;
+	bool mHasWaterRow = false;
 	Board* mBoard = nullptr;
+	bool mRelief = false;
+	int mOriginY = 0;	//最高格对齐世界坐标 0
+	int mMinShift = 0, mMaxShift = 0;	//由高度范围缩小选格时需要检查的行区间
+
+	struct ScreenParticle
+	{
+		unsigned int mID;
+		float mX, mY, mOffsetX, mOffsetY;
+	};
+	std::vector<ScreenParticle> mScreenParticles;
+
+	// 镜头变化时从最初的屏幕坐标重新计算，避免多次滚轮缩放积累误差。
+	void UpdateScreenParticles()
+	{
+		if (mScreenParticles.empty() || !mBoard || !mBoard->mApp->mEffectSystem) return;
+		auto& pool = mBoard->mApp->mEffectSystem->mParticleHolder->mParticleSystems;
+		std::erase_if(mScreenParticles, [&](const ScreenParticle& p) {
+			auto system = pool.DataArrayTryToGet(p.mID);
+			if (!system || system->mDead) return true;
+			// SystemMove 移动发射点，OverrideScale 只影响贴图，不影响发射点到粒子中心的偏移。
+			float x = mViewX + mCameraX + (p.mX + p.mOffsetX - ViewLeft()) / mZoom;
+			float y = mViewY + mCameraY + (p.mY + p.mOffsetY - ViewTop()) / mZoom;
+			system->SystemMove(x - p.mOffsetX, y - p.mOffsetY);
+			system->OverrideScale(1.0f / mZoom);
+			return false;
+		});
+	}
 
 	static bool BuildAxis(std::vector<int>& theAxis, int theCount, const int* theSizes, int theDefault)
 	{
@@ -42,6 +76,7 @@ public:
 	std::vector<RowPick> mPicks;
 
 	bool Enabled() const { return mVersion > 0; }
+	bool HasPool() const { return mHasWaterRow || mWaterTiles > 0; }
 	// 1051 以 [Board + index * 4] 取格子。用无符号 32 位差值保留向低地址寻址的情况。
 	int GroundIndex(Board* b, int x, int y) const
 	{
@@ -52,6 +87,7 @@ public:
 	int BoardRow(int x, int y) const
 	{
 		if (x < mViewX || y < mViewY) return -1;
+		if (mRelief) return SurfaceRow((std::min)(x - mViewX, GetWidth() - 1), y - mViewY);
 		int top = mViewY + (int)Slope((float)(x - mViewX));
 		return std::clamp(Index(mTop, y - top), 0, GetRows() - 1);
 	}
@@ -63,8 +99,43 @@ public:
 	int GetCameraY() const override { return mCameraY; }
 	int RightEdge() const { return mViewX + GetWidth() + 40; }
 	int BottomEdge() const { return mViewY + GetHeight() + 20; }
-	int MaxX() const { return (std::max)(0, GetWidth() - mViewWidth); }
-	int MaxY() const { return (std::max)(0, GetHeight() - mViewHeight); }
+	float GetZoom() const override { return mZoom; }
+	int GetVisibleWidth() const override { return std::clamp((int)(mViewWidth / mZoom + 0.0005f), 1, GetWidth()); }
+	int GetVisibleHeight() const override { return std::clamp((int)(mViewHeight / mZoom + 0.0005f), 1, GetHeight()); }
+	int MaxX() const { return GetWidth() - GetVisibleWidth(); }
+	int MaxY() const { return GetHeight() - GetVisibleHeight(); }
+
+	// 缩小到整张地图都可见后，短边居中。原始倍率保留 Mod 指定的视口原点。
+	int ViewLeft() const { return mViewX + (mZoom < 1 ? (std::max)(0, (int)((mViewWidth - GetWidth() * mZoom) / 2)) : 0); }
+	int ViewTop() const { return mViewY + (mZoom < 1 ? (std::max)(0, (int)((mViewHeight - GetHeight() * mZoom) / 2)) : 0); }
+	int WorldX(int x) const { return mCameraX + (int)std::floor((x - ViewLeft()) / mZoom); }
+	int WorldY(int y) const { return mCameraY + (int)std::floor((y - ViewTop()) / mZoom); }
+
+	void SetZoom(float zoom, int x, int y) override
+	{
+		if (!std::isfinite(zoom)) return;
+		zoom = std::clamp(zoom, 0.1f, 4.0f);
+		if (zoom == mZoom) return;
+		x = std::clamp(x, mViewX, mViewX + mViewWidth - 1);
+		y = std::clamp(y, mViewY, mViewY + mViewHeight - 1);
+		float dx = (x - ViewLeft()) / mZoom, dy = (y - ViewTop()) / mZoom;
+		mZoom = zoom;
+		SetCamera(mCameraX + (int)std::round(dx - (x - ViewLeft()) / zoom),
+			mCameraY + (int)std::round(dy - (y - ViewTop()) / zoom));
+	}
+
+	// 原版对象的坐标包含草坪原点。拾取后转为固定的屏幕坐标。
+	void BoardToScreen(float& x, float& y) const
+	{
+		x = ViewLeft() + (x - mViewX - mCameraX) * mZoom;
+		y = ViewTop() + (y - mViewY - mCameraY) * mZoom;
+	}
+	bool InWorldView(int x, int y) const
+	{
+		// 在非整数倍率下，屏幕最末一个像素可能落在只显示了一部分的世界像素上。
+		return x >= mCameraX && y >= mCameraY && x < GetWidth() && y < GetHeight() &&
+			x <= WorldX(mViewX + mViewWidth - 1) && y <= WorldY(mViewY + mViewHeight - 1);
+	}
 	bool Contains(int x, int y) const { return (unsigned)x < (unsigned)GetColumns() && (unsigned)y < mRows.size(); }
 	bool InView(int x, int y) const
 	{
@@ -75,10 +146,12 @@ public:
 	GridSquareType Ground(int x, int y) const { return Contains(x, y) ? Tile(x, y).mGround : GRIDSQUARE_NONE; }
 	static bool Valid(const MiniGameTile& t)
 	{
-		return t.mGround >= GRIDSQUARE_NONE && t.mGround <= GRIDSQUARE_HIGH_GROUND && t.mType >= 0;
+		return t.mGround >= GRIDSQUARE_NONE && t.mGround <= GRIDSQUARE_HIGH_GROUND && t.mType >= 0 &&
+			t.mGroundHeight >= -65536 && t.mGroundHeight <= 65536 &&
+			t.mSlopeHeight >= -65536 && t.mSlopeHeight <= 65536;
 	}
 
-	bool Build(const MiniGameMapDefinition& d, int theBackground)
+	bool Build(const LawnMapDefinition& d, int theBackground)
 	{
 		if (d.mVersion < 1 || d.mColumns < 1 || d.mRows < 1 || d.mRows > 65536 / d.mColumns ||
 			d.mViewX < 0 || d.mViewY < 0 || d.mViewWidth <= 0 || d.mViewHeight <= 0 ||
@@ -100,13 +173,21 @@ public:
 		for (int& h : mSlope) h = aPeak - h;
 		mRows.resize(d.mRows);
 		mPicks.assign(d.mRows, {});
-		mTiles.resize(d.mRows * d.mColumns);
+		mTiles.assign(d.mRows * d.mColumns, {});
+		mBoard = nullptr;
+		mRelief = false;
+		mOriginY = 0;
+		mLaunchHeights.clear();
+		mScreenParticles.clear();
+		mWaterTiles = 0;
+		mHasWaterRow = false;
 		bool aLane = false;
 		for (int y = 0; y < d.mRows; y++)
 		{
 			auto aRow = d.mPlantRows ? d.mPlantRows[y] : (aPool && (y == 2 || y == 3) ? PLANTROW_POOL : PLANTROW_NORMAL);
 			if (aRow < PLANTROW_DIRT || aRow > PLANTROW_HIGH_GROUND) return false;
 			mRows[y] = aRow;
+			if (aRow == PLANTROW_POOL) mHasWaterRow = true;
 			if (aRow != PLANTROW_DIRT) aLane = true;
 			for (int x = 0; x < d.mColumns; x++)
 			{
@@ -116,15 +197,19 @@ public:
 				else t.mGround = aRow == PLANTROW_POOL ? GRIDSQUARE_POOL : aRow == PLANTROW_DIRT ? GRIDSQUARE_DIRT :
 					aRow == PLANTROW_HIGH_GROUND ? GRIDSQUARE_HIGH_GROUND : GRIDSQUARE_GRASS;
 				if (!Valid(t)) return false;
+				if (t.mGroundHeight || t.mSlopeHeight) mRelief = true;
+				if (t.mGround == GRIDSQUARE_POOL) ++mWaterTiles;
 			}
 		}
 		if (!aLane) return false;
+		if (mRelief) MeasureTerrain();
 		mVersion = d.mVersion;
 		mViewX = d.mViewX;
 		mViewY = d.mViewY;
 		mViewWidth = d.mViewWidth;
 		mViewHeight = d.mViewHeight;
 		mScrollStep = d.mScrollStep;
+		mZoom = 1;
 		SetCamera(d.mCameraX, d.mCameraY);
 		mIceMinX.assign(d.mRows, RightEdge());
 		mIceTimer.assign(d.mRows, 0);
@@ -153,18 +238,48 @@ public:
 		}
 	}
 
+	// 读档时一次恢复所有格子后再计算包围盒，避免对大地图逐格重复扫描。
+	void RestoreTile(int x, int y, const MiniGameTile& t)
+	{
+		auto& old = mTiles[y * GetColumns() + x];
+		mWaterTiles += (t.mGround == GRIDSQUARE_POOL) - (old.mGround == GRIDSQUARE_POOL);
+		old = t;
+	}
+
 	bool SetTile(int x, int y, const MiniGameTile& t) override
 	{
 		if (!Contains(x, y) || !Valid(t)) return false;
-		mTiles[y * GetColumns() + x] = t;
+		const auto& old = Tile(x, y);
+		bool changed = Lift(old) != Lift(t) || old.mSlopeHeight != t.mSlopeHeight;
+		bool enable = !mRelief && (t.mGroundHeight || t.mSlopeHeight);
+		int delta = Lift(old) - Lift(t);
+		int slopeDelta = old.mSlopeHeight - t.mSlopeHeight;
+		RestoreTile(x, y, t);
+		if (enable || (mRelief && changed))
+		{
+			int origin = mOriginY;
+			MeasureTerrain();
+			int offset = mOriginY - origin;
+			SetCamera(mCameraX, mCameraY + offset);
+			MoveObjects(x, y, offset, delta, slopeDelta, enable);
+		}
 		if (mBoard && x < MAX_GRID_SIZE_X && y < MAX_GRID_SIZE_Y) mBoard->mGridSquareType[x][y] = t.mGround;
 		return true;
+	}
+
+	// 保存完整 ID，粒子结束后即使原槽位被复用，也不会移动新的场景粒子。
+	void PinScreenParticle(TodParticleSystem* system, float x, float y, float offsetX, float offsetY)
+	{
+		auto id = system->mParticleHolder->mParticleSystems.DataArrayGetID(system);
+		mScreenParticles.push_back({ id, x, y, offsetX, offsetY });
+		UpdateScreenParticles();
 	}
 
 	void SetCamera(int x, int y) override
 	{
 		mCameraX = std::clamp(x, 0, MaxX());
 		mCameraY = std::clamp(y, 0, MaxY());
+		UpdateScreenParticles();
 	}
 
 	bool Scroll(int key)
@@ -184,9 +299,66 @@ public:
 		return mSlope[c] + (mSlope[c + 1] - mSlope[c]) * ((x - mLeft[c]) / (mLeft[c + 1] - mLeft[c]));
 	}
 
+	bool HasRelief() const { return mRelief; }
+
+	static int Lift(const MiniGameTile& t)
+	{
+		return !t.mGroundHeight && t.mGround == GRIDSQUARE_HIGH_GROUND ? HIGH_GROUND_HEIGHT : t.mGroundHeight;
+	}
+
+	// 相邻两格各自保留边界高度。不能用下一格左端代替这一格右端。
+	int Surface(int col, int row, bool right = false) const
+	{
+		const auto& t = Tile(col, row);
+		int lift = mRelief ? Lift(t) + (right ? t.mSlopeHeight : 0) : 0;
+		return mOriginY + mTop[row] + mSlope[col + right] - lift;
+	}
+
+	void MeasureTerrain()
+	{
+		mRelief = true;
+		mOriginY = 0;
+		int top = INT_MAX, bottom = INT_MIN;
+		mMinShift = INT_MAX;
+		mMaxShift = INT_MIN;
+		for (int y = 0; y < GetRows(); ++y)
+			for (int x = 0; x < GetColumns(); ++x)
+			{
+				int left = Surface(x, y), right = Surface(x, y, true);
+				mMinShift = (std::min)(mMinShift, (std::min)(left, right) - mTop[y]);
+				mMaxShift = (std::max)(mMaxShift, (std::max)(left, right) - mTop[y]);
+				top = (std::min)(top, (std::min)(left, right));
+				bottom = (std::max)(bottom, (std::max)(left, right) + mTop[y + 1] - mTop[y]);
+			}
+		mOriginY = -top;
+		mMinShift += mOriginY;
+		mMaxShift += mOriginY;
+		mRange = bottom - top - mTop.back();
+	}
+
 	float GetRowY(float x, int y) const override
 	{
-		return mTop[std::clamp(y, 0, GetRows())] + Slope(x);
+		if (!mRelief) return mTop[std::clamp(y, 0, GetRows())] + Slope(x);
+		x = std::clamp(x, 0.0f, (float)GetWidth());
+		int col = Column((int)x);
+		int row = std::clamp(y, 0, GetRows() - 1);
+		int left = Surface(col, row), right = Surface(col, row, true);
+		float t = (x - mLeft[col]) / (mLeft[col + 1] - mLeft[col]);
+		return left + (right - left) * t + (y >= GetRows() ? mTop.back() - mTop[row] : 0);
+	}
+
+	// 绘制和点击使用相同的前后顺序。前排遮挡后排时选择前排，裸露的断崖不能种植。
+	int SurfaceRow(int x, int y) const
+	{
+		if (!mRelief) return Index(mTop, y - (int)Slope((float)x));
+		int last = (std::min)(GetRows() - 1, Index(mTop, y - mMinShift));
+		int first = (std::max)(0, Index(mTop, y - mMaxShift));
+		for (int row = last; row >= first; --row)
+		{
+			int top = (int)GetRowY((float)x, row);
+			if (y >= top && y < top + mTop[row + 1] - mTop[row]) return row;
+		}
+		return -1;
 	}
 
 	bool GetCell(int x, int y, MiniGameCell& c) const override
@@ -195,8 +367,8 @@ public:
 		c.mCol = x;
 		c.mRow = y;
 		c.mX = mLeft[x];
-		c.mY = mTop[y] + mSlope[x];
-		c.mRightY = mTop[y] + mSlope[x + 1];
+		c.mY = Surface(x, y);
+		c.mRightY = Surface(x, y, true);
 		c.mWidth = mLeft[x + 1] - c.mX;
 		c.mHeight = mTop[y + 1] - mTop[y];
 		c.mTile = Tile(x, y);
@@ -206,17 +378,133 @@ public:
 	bool WorldToCell(int x, int y, MiniGameCell& c) const override
 	{
 		if (x < 0 || x >= GetWidth() || y < 0 || y >= GetHeight()) return false;
-		return GetCell(Column(x), Index(mTop, y - (int)Slope((float)x)), c);
+		return GetCell(Column(x), SurfaceRow(x, y), c);
 	}
 	bool ScreenToCell(int x, int y, MiniGameCell& c) const override
 	{
-		return InView(x, y) && WorldToCell(x - mViewX + mCameraX, y - mViewY + mCameraY, c);
+		return InView(x, y) && WorldToCell(WorldX(x), WorldY(y), c);
 	}
 	void WorldToScreen(int x, int y, int& sx, int& sy) const override
 	{
-		sx = x + mViewX - mCameraX;
-		sy = y + mViewY - mCameraY;
+		sx = ViewLeft() + (int)std::round((x - mCameraX) * mZoom);
+		sy = ViewTop() + (int)std::round((y - mCameraY) * mZoom);
 	}
+	// 发射瞬间的地面高度按原版子弹槽保存。槽被复用时重新填写，读档不依赖内存地址。
+	std::vector<int> mLaunchHeights;
+	int ShotSlot(const Projectile* shot) const
+	{
+		if (!mBoard || !mBoard->mProjectiles.mBlock) return -1;
+		auto& pool = mBoard->mProjectiles;
+		uintptr_t offset = (uintptr_t)shot - (uintptr_t)pool.mBlock;
+		auto slot = offset / sizeof(*pool.mBlock);
+		return slot < pool.mMaxUsedCount && slot < DATA_ARRAY_MAX_SIZE && offset % sizeof(*pool.mBlock) == 0 ?
+			(int)slot : -1;
+	}
+
+	void RecordLaunch(const Projectile* shot, int col, int row)
+	{
+		if (!mRelief || !Contains(col, row)) return;
+		int slot = ShotSlot(shot);
+		if (slot < 0) return;
+		if ((size_t)slot >= mLaunchHeights.size()) mLaunchHeights.resize(slot + 1);
+		mLaunchHeights[slot] = Lift(Tile(col, row)) - mSlope[col];
+	}
+
+	// 连续斜坡由原版子弹离地距离判断。只有向上的断面才与发射高度比较。
+	bool BlocksShot(const Projectile* shot, int toX) const
+	{
+		int row = shot->mRow;
+		if (!mRelief || !Contains(0, row) || shot->mMotionType == MOTION_BACKWARDS ||
+			shot->mMotionType == MOTION_HOMING || shot->mMotionType == MOTION_LOBBED) return false;
+		switch (shot->mProjectileType)
+		{
+		case PROJECTILE_PEA: case PROJECTILE_SNOWPEA: case PROJECTILE_FIREBALL:
+		case PROJECTILE_STAR: case PROJECTILE_PUFF: break;
+		default: return false;
+		}
+		int slot = ShotSlot(shot);
+		int launch = (unsigned)slot < mLaunchHeights.size() ? mLaunchHeights[slot] :
+			(shot->mOnHighGround ? HIGH_GROUND_HEIGHT : 0);
+		int first = Column(shot->mX - mViewX);
+		int last = Column(toX - mViewX);
+		// 从上一帧位置扫到弹头，避免窄格或高速子弹穿墙。
+		for (int x = first + 1; x <= last; ++x)
+		{
+			int left = Lift(Tile(x, row));
+			auto& prev = Tile(x - 1, row);
+			if (left > Lift(prev) + prev.mSlopeHeight && left - mSlope[x] > launch) return true;
+		}
+		return false;
+	}
+
+	int LandingY(float x, int y) const
+	{
+		if (!mRelief || SurfaceRow((int)x, y) >= 0) return y;
+		int best = 0, distance = INT_MAX;
+		for (int row = 0; row < GetRows(); ++row)
+		{
+			int top = (int)GetRowY(x, row);
+			int onGrass = std::clamp(y, top, top + mTop[row + 1] - mTop[row] - 1);
+			int delta = std::abs(onGrass - y);
+			if (delta < distance) { distance = delta; best = onGrass; }
+		}
+		return best;
+	}
+
 private:
+	// 编辑地形时同步已种下的植物。抬高整张图的原点时，空中的对象也需同步平移。
+	void MoveObjects(int col, int row, int offset, int delta, int slopeDelta, bool enable)
+	{
+		if (!mBoard) return;
+		Plant* plant = nullptr;
+		while (mBoard->mPlants.IterateNext(plant))
+			plant->mY += offset + (plant->mRow == row && plant->mPlantCol == col ? delta : 0);
+		LawnMower* mower = nullptr;
+		while (mBoard->mLawnMowers.IterateNext(mower))
+			mower->mPosY = mViewY + GetRowY(mower->mPosX + 40 - mViewX, mower->mRow) + 23;
+		Projectile* shot = nullptr;
+		while (mBoard->mProjectiles.IterateNext(shot))
+		{
+			float x = std::clamp(shot->mPosX - mViewX, 0.0f, (float)GetWidth());
+			float change = 0;
+			if (shot->mRow == row && Column((int)x) == col)
+				change = delta + slopeDelta * ((x - Left(col)) / (Left(col + 1) - Left(col)));
+			if (enable)
+			{
+				// 平地局中首次启用独立高度，补记已经在飞行的子弹。
+				int slot = ShotSlot(shot);
+				if (slot >= 0)
+				{
+					if ((size_t)slot >= mLaunchHeights.size()) mLaunchHeights.resize(slot + 1);
+					mLaunchHeights[slot] = (shot->mOnHighGround ? HIGH_GROUND_HEIGHT : 0) - (int)Slope(x);
+				}
+			}
+			shot->mPosY += offset;
+			shot->mShadowY += offset + change;
+			if (shot->mMotionType == MOTION_LOBBED)
+			{
+				shot->mPosY += change;
+				shot->mPosZ -= change;
+			}
+			else if (shot->mMotionType == MOTION_FLOAT_OVER) shot->mPosY += change;
+			shot->mY = (int)(shot->mPosY + shot->mPosZ);
+		}
+		if (!offset) return;
+		Zombie* zombie = nullptr;
+		while (mBoard->mZombies.IterateNext(zombie))
+		{
+			zombie->mY += offset;
+			zombie->mPosY += offset;
+		}
+		Coin* coin = nullptr;
+		while (mBoard->mCoins.IterateNext(coin))
+		{
+			if (coin->mIsBeingCollected) continue;
+			coin->mY += offset;
+			coin->mPosY += offset;
+			coin->mGroundY += offset;
+		}
+	}
+
 	int mRange = 0;
 };

@@ -68,6 +68,29 @@ gRes->StopNewMusic(bgm);
 - 走独立 channel，不会覆盖游戏自己的 `mCurMusicTune`，也不会被原版切歌逻辑误伤。
 - 不要用 `Music::PlayMusic` 传自定义 tune（它会走 `default` 分支且重置原版曲目状态）。
 
+### 2.2.1 文件夹资源和高地防线
+
+1051 按实际请求的文件名先查已挂载的 PAK。查包未命中时，仅从发起请求的 Mod 目录和游戏根目录依次查找，保留完整的相对路径。以 `aaa\\bbb\\c.png` 为例，依次尝试 `mods/当前Mod/aaa/bbb/c.png` 和 `aaa/bbb/c.png`，不搜索其他 Mod 的文件夹。延迟加载的清单资源在解析时记录所属目录，以免不同 Mod 的同名图片共享缓存。清单中的路径是相对于 Mod 根目录的路径，建议用独立的文件名和资源 ID。
+
+将构建产物中的 images 和 properties 子目录与 ModTemplete.dll 放在一起，保留原有 main.pak。LoadingImages 同时包含包内的 IMAGE_XIAOHUI 和文件夹中的 IMAGE_FUDIMO_HIGH_GROUND，后者对应 images/fudimo_high_ground.png。
+
+只启用模板时，「高地防线」在第二个 Mod 页第 5 格。前四行的第 5–9 列是高地，使用原版 GRIDSQUARE_HIGH_GROUND 和 30 像素高度。开局看第 2 行的低处豌豆撞到台阶，第 3 行的台上豌豆和第 5 行的平地豌豆正常命中。第 2 行僵尸走下台阶后可以被击中。续关不重复放置开局单位。
+
+### 2.2.2 直接调用原版资源函数
+
+在游戏图像系统就绪后，可以从已登记的 Mod DLL 直接调用原版函数。传入相对路径即可。下面两行展示路径写法，实际使用时按需加载，避免每帧重复创建图片。
+
+```cpp
+auto image = theApp->GetImage("images\\111.png", true);
+auto nested = theApp->GetImage("aaa\\bbb\\c.png", true);
+```
+
+1051 加载器根据调用者地址识别当前 Mod。原版的 `GetImage`、`GetSharedImage`、`SetSharedImage`、`ImageLib::GetImage`、`ReadBufferFromFile`、`ParseResourcesFile`、两个 `LoadSound` 重载和 `LoadMusic` 都会传递资源归属。原版 `p_fopen` 的只读请求也支持目录回退。
+
+PAK 索引由游戏和各个 Mod 共享，包内同名文件沿用游戏的挂载结果。只有查包失败才依次查当前 Mod 目录、游戏目录。共享图片和音效的文件名缓存按 Mod 区分。原版资源 ID 仍然全局共享。
+
+自动识别依赖返回地址位于已登记的 Mod DLL 内。其他 DLL 代为调用、编译器消除调用栈帧或跨线程转发时无法保证识别。直接使用 CRT 的 `fopen` 或 Win32 的 `CreateFile` 会按各自的原有规则打开文件。
+
 ### 2.3 场景背景
 
 在 `ModInit` 中注册背景，随后用返回的类型注册关卡。示例中的图片路径相对于 Mod DLL 所在目录。
@@ -79,6 +102,25 @@ public:
     Sexy::Image* mImage = nullptr;
     const char* GetTypeId() override { return "Meadow"; }
     Sexy::Image* GetImage() override { return mImage; }
+    void GetBackgroundSettings(BackgroundSettings& s) override
+    {
+        s.mTerrain = BACKGROUND_2_NIGHT;
+        s.mGraveStones = 1;
+        s.mStartingSun = 150;
+    }
+};
+
+class MeadowGame : public INewMiniGame
+{
+public:
+    int mBackground = -1;
+    MiniGameDefinition GetMiniGameDefinition() override
+    {
+        MiniGameDefinition d;
+        d.mName = "草地测试";
+        d.mBackground = mBackground;
+        return d;
+    }
 };
 
 bool RegisterMeadow(IObjectRegistry* registry)
@@ -92,17 +134,70 @@ bool RegisterMeadow(IObjectRegistry* registry)
     int type = registry->RegisterBackground(&meadow);
     if (type < 0) return false;
 
-    MiniGameDefinition d;
-    d.mName = "草地测试";
-    d.mBackground = type;
-    return registry->RegisterMiniGame(d) >= 0;
+    static MeadowGame game;
+    game.mBackground = type;
+    return registry->RegisterNewMiniGame(&game) >= 0;
 }
 ```
 
 - `BackgroundType` 从原版最后一个背景之后连续分配。调用 `info->getNewBackgroundStartType()` 获取本 Mod 的起始编号，或用 `info->getNewBackgroundStartType("OtherMod")` 查询已加载的其他 Mod。运行中可将注册结果转为 `BackgroundType` 赋给 `Board::mBackground`。
-- 背景对象和接收图片的变量须保持有效。绘制时才调用 `GetImage()`，返回空指针时尝试绘制原版白天草地。默认偏移为 (-220, 0)，可重写 `GetOffsetX()` 和 `GetOffsetY()`。新增背景默认按白天草地处理，夜景图片本身不会改变关卡规则。
+- 背景对象和接收图片的变量须保持有效。绘制时才调用 `GetImage()`，返回空指针时使用所选地形的原版底图。默认偏移为 (-220, 0)，可重写 `GetOffsetX()` 和 `GetOffsetY()`。第 1 版背景仍按白天草地处理。
+- 第 2 版 `INewBackground` 的 `GetBackgroundSettings` 在注册时调用一次。`mTerrain` 可以选用 `BACKGROUND_1_DAY` 至 `BACKGROUND_6_BOSS` 六种地形。夜间屋顶不自动开启僵王战。地图未指定的行高、水行与斜坡沿用所选地形，实际背景编号保持为注册时的返回值。
+- 可设置 `mGraveStones`、`mFog`、`mSuperMowerMode` 开关，以及 `mStartingSun`、`mMusicTune`、`mSunCountDown`、`mFogBlownCountDown` 和 `mRiseFromGraveCounter`。默认值 -1 表示沿用原版，开关取 0 或 1。关卡中显式填写的同名属性优先。`mFlags` 允许禁用自然阳光和初始小推车，与关卡标志按位合并。
+- 地形在开局时建立。进行中直接改 `Board::mBackground` 不会重建地形数组或场上对象。
 - `GetTypeId()` 在本 Mod 的背景中保持唯一且固定，最多 509 字节。存档用 Mod ID 和这个标识重新定位背景。没有指定时使用本 Mod 内的注册顺序。仅使用新增背景时写入 TID2 类型表，旧档仍可读取。
 - 传入现成图片的 `RegisterNewBackground(image, x)` 仍可用。在 `ModInit` 中调用时占用一个正式编号，初始化结束后调用只产生本次运行的临时背景，续关时回到关卡定义的背景。
+
+### 2.4 背景地图和关卡地图
+
+`INewBackground` 和 `INewMiniGame` 共用 `LawnMapDefinition`。两个接口的地图回调均从第 3 版开始。关卡返回 true 时，以关卡的整套地图为准。未设置关卡地图时继承背景地图。两边都未设置时使用原版场地。
+
+```cpp
+void GetBackgroundSettings(BackgroundSettings& s) override
+{
+    s.mTerrain = BACKGROUND_CUSTOM;
+    s.mIsNight = true;
+    s.mHasRoof = false;
+}
+
+bool GetMapDefinition(LawnMapDefinition& d) override
+{
+    static const PlantRowType rows[] = {
+        PLANTROW_NORMAL, PLANTROW_POOL, PLANTROW_NORMAL, PLANTROW_POOL, PLANTROW_NORMAL
+    };
+    d.mRows = _countof(rows);
+    d.mPlantRows = rows;
+    return true;
+}
+```
+
+自定义地形的水路取自实际地图，水面由 `DrawMap` 绘制。背景地图被覆盖时，背景的地表绘制也会停用。昼夜、屋顶、墓碑等属性独立于地图，关卡显式设置的同名参数优先。修改不兼容的尺寸或格子布局时递增地图的 `mVersion`。
+
+### 2.4.1 每格高度与斜坡
+
+「层峦草坪」使用 16×8 格、10 波和方向键镜头。前三行分别从地面、24 像素和 48 像素平台开火，在第 4、7、10 列遇到下一层。最高平台为 72 像素。第 4、5 行使用连续坡面，分别放置卷心菜投手和豌豆射手。第 6、7 行有两处独立突起，右侧平台本身有坡。第 8 行只跟随整列的公共坡面。
+
+`mElevation` 控制整列共享的坡面。单格左端在此基础上增加 `mGroundHeight`，右端增加 `mGroundHeight + mSlopeHeight`。两项以像素为单位，分别接受 −65536 到 65536。正值向上，负值向下，层数无需预先声明。普通格用 `GRIDSQUARE_GRASS`，沿用原版 `GRIDSQUARE_HIGH_GROUND` 且未指定高度时默认升高 30 像素。
+
+```cpp
+bool GetMapDefinition(LawnMapDefinition& d) override
+{
+    static MiniGameTile tiles[5 * 9] = {};
+    // 第二行第 3 列直接升到 30，第 4 列从 30 爬到 60，第 5 列接平，再升到 90。
+    tiles[9 + 2].mGroundHeight = 30;
+    tiles[9 + 3].mGroundHeight = 30;
+    tiles[9 + 3].mSlopeHeight = 30;
+    tiles[9 + 4].mGroundHeight = 60;
+    tiles[9 + 5].mGroundHeight = 90;
+    d.mTiles = tiles;
+    return true;
+}
+```
+
+- `GetCell` 的 `mY` 和 `mRightY` 是格子自身左右端的世界纵坐标。`GetRowY` 在格内线性插值，边界上取右侧格子。绘制台阶时需要分别读左右两格。重叠部分优先选中前排，垂直断面不接受种植。
+- 豌豆、冰豌豆、火豌豆、孢子和星星遇到高于发射平台的上升断面时进入原版撞击流程。连续坡面沿用原版离地距离判定，追踪、反向及抛物线运动不走这个断面判断。僵尸按脚下高度逐帧移动，推车、投掷物和弹影使用同一坡面。
+- `SetTile` 能在局中修改高度。整张 PNG 不会随修改重绘。动态关卡应当用 `DrawMap` 读取格子绘制地表。「层峦草坪」的静态背景按 `TerraceTerrain.inl` 的坐标预先生成。
+- 使用新版地图需用第 4 版 `INewBackground` 和 `INewMiniGame` 头文件重新编译相应的 Mod。第 3 版的格子数组步长较小，加载器会拒绝注册旧版的自定义地图。关卡未使用独立高度时仍走原版单层高地逻辑。修改已有地图的布局时递增 `mVersion`。
 
 ### 2.5 GridItem / LawnMower / Coin 额外类
 
@@ -158,7 +253,11 @@ registry->RegisterCoinEvent(new MyCoinEvent()); // getCoinType() 返回 CoinType
 registry->RegisterCoinSave(new MyCoinSave());
 ```
 
-- 掉落物支持 Initialize、Update、Draw、Collect 和 Die。自定义掉落物由 Draw 绘制，在 Collect 中发放奖励，返回后加载器会移除掉落物。
+- 新版 `INewCoin`（虚表版本 3）在原有方法末尾增加了三个虚函数。已编译的旧版 Mod 仍在 `Collect` 后立即移除物品。使用新头文件重新编译时，建议将奖励逻辑移到 `ScoreCoin`。
+- `Collect` 在拾取时调用一次，`mCollectX/Y` 记录起点。大地图会先转换成屏幕坐标，后续飞行不跟随镜头。
+- `GetCollectTarget(Coin*, IExtraClass*, float& theX, float& theY)` 每帧返回目标位置，对应 800×600 画面中的 `mPosX/Y`。默认目标为起点，原版阳光槽为 (15, 0)。
+- `UpdateCollected(Coin*, IExtraClass*, float theTargetX, float theTargetY)` 每帧返回是否到达。默认每帧走剩余距离的 1/21，距离小于 8 像素时结算。可重写该函数，用从 1 开始的 `mDisappearCounter` 控制轨迹和 `mScale`。自定义 `Draw` 需应用该缩放。
+- `ScoreCoin(Coin*, IExtraClass*)` 在到达或原版过关提前结算时调用一次。此时已执行 `Die`，仍可读取物品和场地。单独调用 `Die` 只移除物品。
 - Coin 存档点在 `SyncDataArray<Coin>` 之后（0x481A2D），与 GridItem/LawnMower 相同的 `'OBJ1'` 块格式。
 
 存档（可选，每 Mod 每种对象一个）：
@@ -180,7 +279,7 @@ registry->RegisterLawnMowerSave(new MyLawnMowerSave());
 
 ### 2.6 新增小游戏关卡
 
-在 ModInit 中先注册需要的植物和僵尸。只需要静态参数时用 `RegisterMiniGame(const MiniGameDefinition&)`，需要编排波次和玩法时用 `RegisterNewMiniGame(INewMiniGame*)`。调用新增接口前确认 `registry->GetVTableVersion() >= 5`。注册失败返回 -1。
+在 `ModInit` 中先注册关卡使用的背景、植物和僵尸，再调用 `registry->RegisterNewMiniGame(INewMiniGame*)`。只需配置参数的关卡实现 `GetMiniGameDefinition()` 即可，其他虚函数按需重写。成功返回本次加载分配的 `GameMode`，失败返回 `-1`。注册表已移除两个旧虚函数，使用旧版头文件的 Mod 需要重新编译。
 
 ```cpp
 class MyLevel : public INewMiniGame
@@ -226,7 +325,7 @@ public:
 |---|---|
 | 名称和封面 | `mName` 必填，`mIconIndex` 选用原版缩略图，也可以传入长期有效的 `mCoverImage`。 |
 | 位置 | `mUseCustomPlacement = 1` 后用 `mPage/mRow/mCol`，均从 0 开始，每页 4 行 5 列。空缺和冲突的位置自动分配。 |
-| 模式和地形 | 新关卡直接使用注册返回的 `GameMode`。`mTemplateMode` 仅保留 MG01 存档兼容性，旧 Mod 应显式配置所需玩法。未指定背景和自定义图片默认使用白天草地地形。 |
+| 模式和地形 | 新关卡直接使用注册返回的 `GameMode`。`mTemplateMode` 仅保留 MG01 存档兼容性，旧 Mod 应显式配置所需玩法。未指定地形时默认使用白天草地。 |
 | 卡槽 | `mConveyorBelt` 取 -1、0、1，分别为继承、普通卡槽、传送带。`mSeedTypes/mSeedCount` 最多 10 项，用于预设卡槽或循环发卡。主动选卡不能同时指定固定卡组或开启传送带。 |
 | 出怪 | `mZombieTypes/mZombieTypeCount` 指定候选池，`mWaveCount` 取 0 沿用通用波数或 1 到 100。每波上限 50。新僵尸使用注册后的类型编号，原版生成但不在池中的类型会替换为池中的类型。 |
 | 阳光和规则 | `mStartingSun` 为 -1 或 0 到 9990。`mFlags` 可组合 `MINIGAME_NO_SUN`、`MINIGAME_NO_MOWERS`、`MINIGAME_MANUAL_SPAWN`。手动出怪必须实现关卡回调，自行生成僵尸和判定胜负。 |
@@ -304,6 +403,25 @@ int otherType = registry->getIModInformation()->getNewZombieStartType("OtherMod"
 - **类型定义规则**：必须直接使用 `PVZ/Zombie.h` 的 `ZombieDefinition`，不要另建同布局结构（加载器内部也一样，见 ARCHITECTURE §8.4）。
 
 ### 2.8 注册和创建新小推车、掉落物、场地物品
+
+加载器在 Mod 注册完毕后建立三张按类型号索引的连续表。前段是 1051 的基础参数，后段是注册的类型。每个新版类型的定义回调只在建表时执行一次。可在回调中复制原版条目再修改。原版游戏中依赖关卡、地形、贴图尺寸或随机数的分支仍由原版执行。复制原版定义只继承表中的参数，额外的行为由回调实现。
+
+```cpp
+LawnMowerDefinition GetLawnMowerDefinition() override
+{
+    auto def = ::GetLawnMowerDefinition(LAWNMOWER_LAWN);
+    def.mSpeed = 4.0f;
+    def.mAttackRect = Sexy::Rect(0, 0, 55, 80);
+    return def;
+}
+```
+
+- `::GetLawnMowerDefinition(type)` 提供待机和启动轨道、动画类型、播放速度、缩放、初始位置和高度、可见性、速度、攻击矩形与自动触发开关。关闭自动触发时由 Mod 调用 `StartMower()`。
+- `::GetCoinDefinition(type)` 提供尺寸、绘制顺序、倍率、落地后消失时间和可选的附件动画。飞行和结算见 2.5。自绘加号复制阳光的基础参数并清除动画。
+- `::GetGridItemDefinition(type)` 提供状态、位置偏移、图层、寿命和动画。正寿命使用原版对象的 `mGridItemCounter` 保存剩余帧数，零表示不自动倒计时。
+- 这些全局函数返回只读引用。定义回调内可复制原版条目，所有 Mod 的新增条目在建表完成后才能查询。无效编号返回类型为 -1 的定义。类型号由加载器回填，跨存档使用稳定的 `GetTypeId()`。轨道名请使用字符串常量或生命周期覆盖整个游戏的字符串。
+- 三个接口均为虚表版本 3。请同步更新头文件、加载器和导入库后重新编译。旧版二进制仍走兼容分支。
+
 
 在 ModInit 中为每种类型注册一个接口实例，实例应在 Mod 工作期间保持有效。每类对象的第一个类型由 IModInformation 返回，后续按本 Mod 的注册顺序加一。
 
@@ -386,14 +504,14 @@ const char* GetTypeId() override { return "IcePea"; }
 
 | # | 验证点 | 示例行为 | 怎么看 |
 |---|---|---|---|
-| 1 | 小游戏分页 | 18 个分页示例和 4 个玩法示例 | 检查两页共 22 张卡。进入守住左三列验证禁种和第 5、10 波，进入夜间传送带验证发卡，进入坚守六十秒验证重开和 6000 次更新后的胜利。 |
+| 1 | 小游戏注册 | 通过 RegisterNewMiniGame 注册 8 个关卡 | 单独加载测试 Mod 时检查 8 张关卡卡片。进入守住左三列验证禁种和第 5、10 波，进入夜间传送带验证发卡，进入坚守六十秒验证重开和 6000 次更新后的胜利。 |
 | 2 | 动画显示回调 | `ExampleReanimationEvent` 对 `REANIM_PEASHOOTER` 设置 `FILTER_EFFECT_WASHED_OUT` | 场上豌豆射手动画变淡色（验证 `IReanimationEvent::OverrideColor` 与版本 guard） |
-| 3 | 自定义场景背景 | 在 ModInit 中注册 Meadow 和 Dusk 两个背景 | 分别打开 Mod MiniGame 1 和 2，检查白天、夜间两张底图，再中途退出并续关。种下豌豆射手时不切换背景。 |
+| 3 | 自定义场景背景 | 在 ModInit 中注册六种地形背景 | 检查六种背景的类型编号连续。「月下溪谷」继承 9×5 背景地图，「月下山坡」使用同一背景但由关卡覆盖为 12×8 的旱地。 |
 | 4 | 音效接口（可选） | 种下豌豆射手时尝试加载 `sounds\example.ogg` 并播放一次 | 把任意 ogg 放到 `game\mods\ModTemplete\sounds\example.ogg` 即可听到；没有文件时静默返回 -1 |
 | 5 | 僵尸图鉴 | 默认注册 100 种，隐藏 002 | 仅启用本模板时，共 5 页。第 2 至 5 页首项依次是 001、027、052、077。第 5 页最后一格为空，前一格选中 Test Zombie 100。检查左右回绕、返回目录再进入、空格不改变选中项 |
 | 6 | 自然出怪 | 最后一种权重为 1000，其他测试种类权重为 0 | 普通冒险关按原版规则选怪，出现时有青色血条，初始本体生命值为 500。每波不保证出现 |
 | 7 | 新小推车 | 在选卡界面带上免费的小推车卡，放到草地空格 | 小推车从该格启动，上方有青色标记 |
-| 8 | 新掉落物 | 小推车启动时掉落蓝底黄色加号 | 点击后增加 50 阳光，上限 9990，掉落物消失 |
+| 8 | 新掉落物 | 小推车启动时掉落蓝底黄色加号 | 飞到阳光槽后增加 50 阳光，上限 9990 |
 | 9 | 新场地物品 | 放卡的位置显示绿色倒计时条 | 经过 600 次更新后消失。可中途存档再读档，检查剩余时间是否延续 |
 
 在 Config.h 里修改 TEST_ZOMBIE_COUNT 后重新编译 Release Win32。设为 1 可只测试自然出怪，设为 26 可检查 25 个可见条目刚好占满一页的情况，设为 27 可检查下一页只有一个条目。更换注册数量后请新开一局测试。
