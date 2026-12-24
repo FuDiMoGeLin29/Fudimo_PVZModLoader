@@ -43,7 +43,7 @@ namespace ExampleHooks
 				result.fill(HighGroundRowHeight);
 				return result;
 			}();
-			static_assert(_countof(rows) == HighGroundRows);
+			static_assert(_countof(rows) == HighGroundRows, "HighGroundRows must match the row layout");
 			d.mColumns = 9;
 			d.mRows = HighGroundRows;
 			d.mViewY = HighGroundTop;

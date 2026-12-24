@@ -1,4 +1,10 @@
+#pragma once
+
+#include "MapPreview.inl"
+
 // 此文件只在 MiniGameManager.cpp 的匿名命名空间内使用。地址和寄存器对应 1051。
+namespace
+{
 using MapRegister = int32_t Register::*;
 
 // 这些位置连续两条 lea 计算 (0x168 / 4 + x * 6 + y)。只替换最终索引，
@@ -255,8 +261,6 @@ void UpdateMapMowerIntro(CutScene* scene, const MiniGameMap& map, const int* sta
 		mower->mPosX = (float)TodAnimateCurve(start, start + 250, scene->mCutsceneTime, -80, -21, CURVE_EASE_IN_OUT);
 	}
 }
-
-#include "MapPreview.inl"
 
 template<class Installer>
 void InstallMapHooks(Installer install)
@@ -949,4 +953,5 @@ void InstallMapHooks(Installer install)
 		if (z->mZombieType == ZOMBIE_FLAG)
 			if (auto map = SpawnMap(z)) z->mPosX = (float)map->RightEdge();
 	});
+}
 }

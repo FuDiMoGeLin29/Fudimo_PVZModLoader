@@ -93,9 +93,12 @@ namespace
 			if (auto game = gGame.mInfo->mMapCallbacks) game->OnMapReady(b, map, loading);
 		}
 	}
+}
 
 #include "MiniGameMapHooks.inl"
 
+namespace
+{
 	//原版 mChallengeRecords 只有 100 项。单独按玩家、Mod 和关卡标识保存。
 	std::map<std::string, bool> gRecords;
 

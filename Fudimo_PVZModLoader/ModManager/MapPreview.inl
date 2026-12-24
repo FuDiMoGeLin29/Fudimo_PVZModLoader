@@ -1,3 +1,7 @@
+#pragma once
+
+namespace
+{
 // 开场和战斗共用同一个绘制变换。开场只临时替换原版横移，不改玩家的镜头。
 // 地图右边留出街道，宽度按 1051 的 800 个逻辑像素计算，不依赖窗口分辨率。
 constexpr int PreviewStreetWidth = 240;
@@ -206,4 +210,5 @@ void InstallMapPreviewHooks(Installer install)
 		tip->mX = (int)std::round((tip->mX + b->mX + view.mOffsetX - map->GetCameraX()) * view.mScale) - b->mX;
 		tip->mY = (int)std::round((tip->mY + b->mY + view.mOffsetY - map->GetCameraY()) * view.mScale) - b->mY;
 	});
+}
 }

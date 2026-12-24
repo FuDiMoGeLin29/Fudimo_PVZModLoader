@@ -15,10 +15,10 @@
 #include <string>
 #include <vector>
 
-namespace
-{
 #include "BackgroundHooks.inl"
 
+namespace
+{
 	// 兼容直接传入图片的接口。deque 保证后续注册不会使已保存的对象地址失效。
 	class ImageBackground : public INewBackground
 	{

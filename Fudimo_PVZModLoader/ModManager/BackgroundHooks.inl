@@ -1,3 +1,7 @@
+#pragma once
+
+namespace
+{
 // 1051 会内联 StageIsNight、StageHasPool、StageHasRoof 等判断。
 // 只换算 mov 取出的临时值，Board、Mod 回调、底图绘制和存档始终使用真实类型。
 static_assert(offsetof(Board, mBackground) == 0x554C);
@@ -99,4 +103,5 @@ bool InstallBackgroundRules()
 	install(CompareTerrain<&Register::edx, BACKGROUND_2_NIGHT, false>, { 0x426943 });
 	install(CompareTerrain<&Register::ebp, BACKGROUND_3_POOL>, { 0x415FC1 }); // 白天水面反光
 	return success;
+}
 }
