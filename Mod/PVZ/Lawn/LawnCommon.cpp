@@ -6,7 +6,8 @@ Sexy::Checkbox* MakeNewCheckbox(int theId, Sexy::CheckboxListener* theListener, 
     Sexy::Checkbox* result;
     _asm
     {
-        push theDefault;
+        movzx eax, theDefault;
+		push eax;
         push theListener;
         push theId;
         call func;

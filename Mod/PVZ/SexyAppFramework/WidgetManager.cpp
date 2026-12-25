@@ -1,7 +1,7 @@
 #include "WidgetManager.h"
 #include "../../PtrAPI.h"
 
-Sexy::WidgetManager::WidgetManager(SexyAppBase* theApplet)
+Sexy::WidgetManager::WidgetManager(SexyAppBase* theApplet) : WidgetContainer(NativeConstructor{})
 {
 	uintptr_t func = 0x5384A0;
 
@@ -13,13 +13,24 @@ Sexy::WidgetManager::WidgetManager(SexyAppBase* theApplet)
 	}
 }
 
-Sexy::WidgetManager::~WidgetManager()
+void Sexy::WidgetManager::SetPopupCommandWidget(Widget* theList)
 {
-	uintptr_t func = 0x538610;
+	mPopupCommandWidget = theList;
+	if (theList)
+		AddWidget(theList);
+}
 
-	_asm
-	{
-		push this;
-        call func;
-	}
+bool Sexy::WidgetManager::IsLeftButtonDown()
+{
+	return (mActualDownButtons & 1) != 0;
+}
+
+bool Sexy::WidgetManager::IsMiddleButtonDown()
+{
+	return (mActualDownButtons & 4) != 0;
+}
+
+bool Sexy::WidgetManager::IsRightButtonDown()
+{
+	return (mActualDownButtons & 2) != 0;
 }

@@ -47,11 +47,11 @@ public:
 	ReanimationID			mReanimCursorID;		//+0x48
 
 public:
-	//CursorObject();
+	CursorObject();
+	void Die();
 
-	//void					Update();
-	//void					Draw(Sexy::Graphics* g);
-	//void					Die();
+	void					Update();
+	void					Draw(Sexy::Graphics* g);
 };
 
 class CursorPreview : public GameObject

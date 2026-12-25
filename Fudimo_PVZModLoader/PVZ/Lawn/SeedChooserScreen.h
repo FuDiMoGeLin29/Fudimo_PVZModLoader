@@ -112,7 +112,7 @@ public:
 	virtual void ButtonDepress(int theId);
 
 
-	//static int				PickFromWeightedArrayUsingSpecialRandSeed(TodWeightedArray* theArray, int theCount, Sexy::MTRand& theLevelRNG);
+	static int PickFromWeightedArrayUsingSpecialRandSeed(TodWeightedArray* theArray, int theCount, Sexy::MTRand& theLevelRNG);
 	void CrazyDavePickSeeds();
 	bool Has7Rows();
 	void GetSeedPositionInChooser(int theIndex, int& x, int& y);
@@ -131,11 +131,11 @@ public:
 	void PickRandomSeeds();
 	SeedType SeedHitTest(int x, int y);
 	SeedType FindSeedInBank(int theIndexInBank);
-	//void					EnableStartButton(bool theEnabled);
+	void EnableStartButton(bool theEnabled);
 	void ClickedSeedInBank(ChosenSeed& theChosenSeed);
 	void ClickedSeedInChooser(ChosenSeed& theChosenSeed);
-	//void					ShowToolTip();
-	//void					RemoveToolTip();
+	void ShowToolTip();
+	void RemoveToolTip();
 	void CancelLawnView();
 	void UpdateImitaterButton();
 	bool					PickedPlantType(SeedType theSeedType);

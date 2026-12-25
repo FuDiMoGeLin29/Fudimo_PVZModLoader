@@ -26,7 +26,8 @@ namespace Sexy
 
 		_asm
 		{
-			push theValue;
+			movzx eax, theValue;
+			push eax;
 			mov ebx, theValueName;
 			mov edx, this;
 			call func;
@@ -131,6 +132,7 @@ namespace Sexy
 		{
 			push theArg;
 			call func;
+			add esp, 4;
 		}
 	}
 
@@ -153,6 +155,7 @@ namespace Sexy
 		{
 			push theArg;
 			call func;
+			add esp, 4;
 		}
 	}
 
@@ -184,7 +187,7 @@ namespace Sexy
 
 		_asm
 		{
-			mov ecx, this;
+			push this;
 			call func;
 		}
 	}

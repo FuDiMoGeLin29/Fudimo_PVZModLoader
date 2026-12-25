@@ -329,7 +329,12 @@
     <ClCompile Include="PVZ\SexyAppFramework\Flags.cpp" />
     <ClCompile Include="PVZ\SexyAppFramework\Font.cpp" />
     <ClCompile Include="PVZ\Lawn\GameButton.cpp" />
+    <ClCompile Include="PVZ\Lawn\CursorObject.cpp" />
     <ClCompile Include="PVZ\Lawn\GameObject.cpp" />
+    <ClCompile Include="PVZ\SexyAppFramework\BassLoader.cpp" />
+    <ClCompile Include="PVZ\SexyAppFramework\D3DTester.cpp" />
+    <ClCompile Include="PVZ\SexyAppFramework\DescParser.cpp" />
+    <ClCompile Include="PVZ\SexyAppFramework\FModLoader.cpp" />
     <ClCompile Include="PVZ\SexyAppFramework\Graphics.cpp" />
     <ClCompile Include="PVZ\Lawn\GridItem.cpp" />
     <ClCompile Include="PVZ\SexyAppFramework\Image.cpp" />
@@ -342,6 +347,8 @@
     <ClCompile Include="PVZ\SexyAppFramework\ListWidget.cpp" />
     <ClCompile Include="PVZ\SexyAppFramework\MemoryImage.cpp" />
     <ClCompile Include="PVZ\PakLib\PakInterface.cpp" />
+    <ClCompile Include="PVZ\Lawn\DataSync.cpp" />
+    <ClCompile Include="PVZ\Lawn\PlayerInfo.cpp" />
     <ClCompile Include="PVZ\Lawn\Plant.cpp" />
     <ClCompile Include="PVZ\Lawn\SeedPacket.cpp" />
     <ClCompile Include="PVZ\Lawn\ChallengeScreen.cpp" />
@@ -361,6 +368,7 @@
     <ClCompile Include="PVZ\SexyAppFramework\Slider.cpp" />
     <ClCompile Include="PVZ\std_string_PVZ.cpp" />
     <ClCompile Include="PVZ\TodLib\TodCommon.cpp" />
+    <ClCompile Include="PVZ\TodLib\TodList.cpp" />
     <ClCompile Include="PVZ\TodLib\TodParticle.cpp" />
     <ClCompile Include="PVZ\TodLib\TodStringFile.cpp" />
     <ClCompile Include="PVZ\Lawn\ToolTipWidget.cpp" />
@@ -379,6 +387,10 @@
     <MASM Include="PVZ\Lawn\ReanimationWidgetVFunc.asm" />
     <MASM Include="PVZ\SexyAppFramework\WidgetContainerVFunc.asm" />
     <MASM Include="PVZ\SexyAppFramework\WidgetVFunc.asm" />
+    <MASM Include="PVZ\SexyAppFramework\FModLoaderVFunc.asm" />
+    <MASM Include="PVZ\SexyAppFramework\GraphicsVFunc.asm" />
+    <MASM Include="PVZ\SexyAppFramework\ListenerVFunc.asm" />
+    <MASM Include="PVZ\SexyAppFramework\WidgetManagerVFunc.asm" />
     <MASM Include="PVZ\SexyAppFramework\FontVFunc.asm" />
     <MASM Include="PVZ\Lawn\SeedChooserScreenVFunc.asm" />
     <MASM Include="PVZ\Lawn\ChallengeScreenVFunc.asm" />

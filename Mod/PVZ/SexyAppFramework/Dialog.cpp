@@ -11,7 +11,8 @@ void Sexy::Dialog::EnsureFonts()
 	}
 }
 
-Sexy::Dialog::Dialog(int theId, bool isModal, const SexyString& theDialogHeader, const SexyString& theDialogLines, const SexyString& theDialogFooter, int theButtonMode)
+Sexy::Dialog::Dialog(int theId, bool isModal, const SexyString& theDialogHeader, const SexyString& theDialogLines, const SexyString& theDialogFooter, int theButtonMode) :
+	Widget(NativeConstructor{})
 {
 	uintptr_t func = 0x53FE40;
 
@@ -21,7 +22,8 @@ Sexy::Dialog::Dialog(int theId, bool isModal, const SexyString& theDialogHeader,
 		push theDialogFooter;
 		push theDialogLines;
 		push theDialogHeader;
-		push isModal;
+		movzx eax, isModal;
+		push eax;
 		push theId;
 		push this;
 		call func;

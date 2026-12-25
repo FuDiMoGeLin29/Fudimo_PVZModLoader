@@ -1,4 +1,9 @@
 #include "LawnApp.h"
+#include "ChallengeScreen.h"
+#include "PlayerInfo.h"
+#include "SeedPacket.h"
+#include "StoreScreen.h"
+#include "Zombie.h"
 #include "../TodLib/EffectSystem.h"
 #include <stdint.h>
 #include "../../PtrAPI.h"
@@ -7,11 +12,42 @@
 
 ReanimationParams* gLawnReanimationArray = (ReanimationParams*)0x6A1340;
 
+ParticleSystemID LawnApp::ParticleGetID(TodParticleSystem* theParticle)
+{
+	if (!theParticle)
+		return PARTICLESYSTEMID_NULL;
+
+	return static_cast<ParticleSystemID>(mEffectSystem->mParticleHolder->mParticleSystems.DataArrayGetID(theParticle));
+}
+
+TodParticleSystem* LawnApp::ParticleGet(ParticleSystemID theParticleID)
+{
+	return mEffectSystem->mParticleHolder->mParticleSystems.DataArrayGet(theParticleID);
+}
+
+TodParticleSystem* LawnApp::ParticleTryToGet(ParticleSystemID theParticleID)
+{
+	return mEffectSystem->mParticleHolder->mParticleSystems.DataArrayTryToGet(theParticleID);
+}
+
+void LawnApp::RemoveParticle(ParticleSystemID theParticleID)
+{
+	TodParticleSystem* aParticle = ParticleTryToGet(theParticleID);
+	if (aParticle)
+		aParticle->ParticleSystemDie();
+}
+
 ReanimationID LawnApp::ReanimationGetID(Reanimation* theReanimation)
 {
-	ReanimationID result = (ReanimationID)((unsigned int*)theReanimation)[(sizeof(Reanimation) + 4) / 4 - 1];
-	//(ReanimationID)mEffectSystem->mReanimationHolder->mReanimations.DataArrayGetID(theReanimation)
-	return result;
+	if (!theReanimation)
+		return REANIMATIONID_NULL;
+
+	return static_cast<ReanimationID>(mEffectSystem->mReanimationHolder->mReanimations.DataArrayGetID(theReanimation));
+}
+
+Reanimation* LawnApp::ReanimationGet(ReanimationID theReanimationID)
+{
+	return mEffectSystem->mReanimationHolder->mReanimations.DataArrayGet(theReanimationID);
 }
 
 Reanimation* LawnApp::ReanimationTryToGet(ReanimationID theReanimationID)
@@ -191,4 +227,79 @@ int LawnApp::LawnMessageBox(int theDialogId, const SexyChar* theHeaderName, cons
 		mov result, eax;
 	}
 	return result;
+}
+
+bool LawnApp::IsAdventureMode()
+{
+	return mGameMode == GameMode::GAMEMODE_ADVENTURE;
+}
+
+int LawnApp::GetCurrentChallengeIndex()
+{
+	return (int)mGameMode - (int)GameMode::GAMEMODE_SURVIVAL_NORMAL_STAGE_1;
+}
+
+ChallengeDefinition& LawnApp::GetCurrentChallengeDef()
+{
+	return GetChallengeDefinition(GetCurrentChallengeIndex());
+}
+
+bool LawnApp::IsSurvivalNormal(GameMode theGameMode)
+{
+	return theGameMode >= GAMEMODE_SURVIVAL_NORMAL_STAGE_1 && theGameMode <= GAMEMODE_SURVIVAL_NORMAL_STAGE_5;
+}
+
+bool LawnApp::IsSurvivalHard(GameMode theGameMode)
+{
+	return theGameMode >= GAMEMODE_SURVIVAL_HARD_STAGE_1 && theGameMode <= GAMEMODE_SURVIVAL_HARD_STAGE_5;
+}
+
+bool LawnApp::IsSurvivalEndless(GameMode theGameMode)
+{
+	return theGameMode >= GAMEMODE_SURVIVAL_ENDLESS_STAGE_1 && theGameMode <= GAMEMODE_SURVIVAL_ENDLESS_STAGE_5;
+}
+
+bool LawnApp::IsEndlessScaryPotter(GameMode theGameMode)
+{
+	return theGameMode == GAMEMODE_SCARY_POTTER_ENDLESS;
+}
+
+bool LawnApp::IsEndlessIZombie(GameMode theGameMode)
+{
+	return theGameMode == GAMEMODE_PUZZLE_I_ZOMBIE_ENDLESS;
+}
+
+bool LawnApp::IsArtChallenge()
+{
+	return mBoard && (mGameMode == GAMEMODE_CHALLENGE_ART_CHALLENGE_WALLNUT ||
+		mGameMode == GAMEMODE_CHALLENGE_ART_CHALLENGE_SUNFLOWER || mGameMode == GAMEMODE_CHALLENGE_SEEING_STARS);
+}
+
+bool LawnApp::IsNight()
+{
+	if (!mPlayerInfo)
+		return false;
+
+	const int aLevel = mPlayerInfo->GetLevel();
+	return (aLevel >= 11 && aLevel <= 20) || (aLevel >= 31 && aLevel <= 40) || aLevel == 50;
+}
+
+PottedPlant* LawnApp::GetPottedPlantByIndex(int thePottedPlantIndex)
+{
+	if (!mPlayerInfo || thePottedPlantIndex < 0 || thePottedPlantIndex >= mPlayerInfo->mNumPottedPlants)
+		return nullptr;
+	return &mPlayerInfo->mPottedPlant[thePottedPlantIndex];
+}
+
+bool LawnApp::SeedTypeAvailable(SeedType theSeedType)
+{
+	if (theSeedType == SEED_GATLINGPEA && mPlayerInfo && mPlayerInfo->mPurchases[STORE_ITEM_PLANT_GATLINGPEA])
+		return true;
+	return HasSeedType(theSeedType);
+}
+
+bool LawnApp::CanSpawnYetis()
+{
+	return mPlayerInfo && HasFinishedAdventure() && (mPlayerInfo->mFinishedAdventure >= 2 ||
+		mPlayerInfo->GetLevel() >= GetZombieDefinition(ZOMBIE_YETI).mStartingLevel);
 }

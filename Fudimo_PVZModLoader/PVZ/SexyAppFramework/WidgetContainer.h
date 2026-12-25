@@ -6,6 +6,7 @@
 #include "Flags.h"
 #include "../UnknownClass.h"
 #include "Rect.h"
+#include "Point.h"
 
 #pragma code_seg(".WidgetContainerVFunc")
 
@@ -19,6 +20,11 @@ namespace Sexy
 
 	class WidgetContainer
 	{
+	protected:
+		// Native derived constructors already call 0x536F00 to allocate mWidgets.
+		struct NativeConstructor {};
+		explicit WidgetContainer(NativeConstructor) {}
+
 	public:
         WidgetList mWidgets; // 0x4
         WidgetManager* mWidgetManager; // 0x10
@@ -58,7 +64,7 @@ namespace Sexy
         virtual void PutInfront(Widget* theWidget, Widget* theRefWidget);
 
         // 返回 TPoint 的指针，通过 result 输出
-        virtual Rect GetAbsPos();
+        virtual Point GetAbsPos();
 
         // 重载函数：MarkDirty 和 MarkDirtyFull
         virtual void MarkDirty();  //MarkDirty_2
@@ -79,6 +85,7 @@ namespace Sexy
 
 public:
 	Sexy::Widget* GetWidgetAtHelper(int x, int y, int theFlags, bool* found, int* theWidgetX, int* theWidgetY);  // 0x537290
+	void InsertWidgetHelper(const WidgetIteratorList& where, Widget* theWidget);  // 0x537580
 	bool IsBelowHelper(Sexy::Widget* theWidget1, Sexy::Widget* theWidget2, bool* found);  // 0x537470
 };
 }

@@ -14,6 +14,9 @@ class ButtonListener;
 
 class ButtonWidget : public Widget
 {
+protected:
+	explicit ButtonWidget(NativeConstructor theTag) : Widget(theTag) {}
+
 public:
 	enum {
 		BUTTON_LABEL_LEFT	= -1,

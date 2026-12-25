@@ -61,7 +61,7 @@ public:
 	static Sexy::MemoryImage* MakeCachedPlantFrame(SeedType theSeedType, DrawVariation theDrawVariation);
 	static Sexy::MemoryImage* MakeCachedMowerFrame(LawnMowerType theMowerType);
 	//Sexy::MemoryImage* MakeCachedZombieFrame(ZombieType theZombieType);
-	//void					GetPlantImageSize(SeedType theSeedType, int& theOffsetX, int& theOffsetY, int& theWidth, int& theHeight);
+	void GetPlantImageSize(SeedType theSeedType, int& theOffsetX, int& theOffsetY, int& theWidth, int& theHeight);
 	void static					DrawReanimatorFrame(Sexy::Graphics* g, float thePosX, float thePosY, ReanimationType theReanimationType, const char* theTrackName, DrawVariation theDrawVariation);
 	//void					UpdateReanimationForVariation(Reanimation* theReanim, DrawVariation theDrawVariation);
 

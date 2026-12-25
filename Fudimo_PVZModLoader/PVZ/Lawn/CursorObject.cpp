@@ -1,4 +1,5 @@
 #include "CursorObject.h"
+#include "LawnApp.h"
 #include "../SexyAppFramework/Graphics.h"
 #include <stdint.h>
 
@@ -39,4 +40,9 @@ void CursorObject::Draw(Sexy::Graphics* g)
 		push this;
 		call func;
 	}
+}
+
+void CursorObject::Die()
+{
+	mApp->RemoveReanimation(mReanimCursorID);
 }

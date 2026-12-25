@@ -33,10 +33,10 @@ public:
 	bool				mReading;			//+0x21
 
 public:
-	//int					ByteLeftToRead();
+	int ByteLeftToRead();
 	void				SyncBytes(void* theDest, int theReadSize);
 	void				SyncInt(int& theInt);
-	//void				SyncUint(unsigned int& theInt);
+	void SyncUint(unsigned int& theInt);
 	//void				SyncReanimationDef(ReanimatorDefinition*& theDefinition);
 	//void				SyncParticleDef(TodParticleDefinition*& theDefinition);
 	//void				SyncTrailDef(TrailDefinition*& theDefinition);
@@ -53,7 +53,6 @@ public:
 //void					SyncParticleEmitter(TodParticleSystem* theParticleSystem, TodParticleEmitter* theParticleEmitter, SaveGameContext& theContext);
 //void					SyncParticleSystem(Board* theBoard, TodParticleSystem* theParticleSystem, SaveGameContext& theContext);
 //void					SyncReanimation(Board* theBoard, Reanimation* theReanimation, SaveGameContext& theContext);
-//void					SyncTrail(Board* theBoard, Trail* theTrail, SaveGameContext& theContext);
 //void					SyncBoard(SaveGameContext& theContext, Board* theBoard);
 //void					FixBoardAfterLoad(Board* theBoard);
 //bool					LawnLoadGame(Board* theBoard, const std::string& theFilePath);
@@ -66,6 +65,8 @@ void SyncParticleEmitter(TodParticleSystem* theParticleSystem, TodParticleEmitte
 void SyncParticleSystem(Board* theBoard, TodParticleSystem* theParticleSystem, SaveGameContext& theContext);  // 0x481880
 
 void SyncReanimation(Board* theBoard, Reanimation* theReanimation, SaveGameContext& theContext);  // 0x4818F0
+
+void SyncTrail(Board* theBoard, Trail* theTrail, SaveGameContext& theContext);  // inlined at 0x481C9A
 
 void SyncBoard(SaveGameContext& theContext, Board* theBoard);  // 0x4819D0
 

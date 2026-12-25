@@ -518,6 +518,7 @@ public:
 	bool IterateProjectiles(Projectile*& theProjectile);
 	bool IterateReanimations(Reanimation*& theReanimation);
 	Zombie* ZombieTryToGet(ZombieID theZombieID);
+	Zombie* ZombieGet(ZombieID theZombieID);
 	Plant* PlantTryToGet(PlantID thePlantID);
 	/// <summary>
 	/// 在指定行创建子弹。
@@ -538,16 +539,26 @@ public:
 	/// <param name="theRow">出怪行，从 0 开始</param>
 	/// <param name="theFromWave">记录僵尸来源的波次或特殊标记，不控制生成时间</param>
 	Zombie* AddZombieInRow(ZombieType theZombieType, int theRow, int theFromWave);
+	Zombie* AddZombie(ZombieType theZombieType, int theFromWave);
 	ZombieID						ZombieGetID(Zombie* theZombie);
 	PlantID						    PlantGetID(Plant* thePlant);
 	void GetPlantsOnLawn(int theGridX, int theGridY, PlantsOnLawn* thePlantOnLawn);
+	Plant* GetTopPlantAt(int theGridX, int theGridY, PlantPriority thePriority = TOPPLANT_ANY);
 	float GetPosYBasedOnRow(float thePosX, int theRow);
 	int GridToPixelX(int theGridX, int theGridY);
 	int GridToPixelY(int theGridX, int theGridY);
 	void ShakeBoard(int theShakeAmountX, int theShakeAmountY);
 	static int MakeRenderOrder(RenderLayer theRenderLayer, int theRow, int theLayerOffset);
 	GridItem* GetGriditemAt(GridItemType theGridItemType, int theGridX, int theGridY);
+	GridItem* GetGridItemAt(GridItemType theGridItemType, int theGridX, int theGridY);
+	GridItem* GetCraterAt(int theGridX, int theGridY);
+	GridItem* GetGraveStoneAt(int theGridX, int theGridY);
+	GridItem* GetLadderAt(int theGridX, int theGridY);
+	GridItem* GetScaryPotAt(int theGridX, int theGridY);
+	GridItem* GetSquirrelAt(int theGridX, int theGridY);
+	GridItem* GetZenToolAt(int theGridX, int theGridY);
 	bool StageHasPool();
+	bool StageHas6Rows();
 	Plant* NewPlant(int theGridX, int theGridY, SeedType theSeedType, SeedType theImitaterType);
 	void PickUpTool(GameObjectType theGameObjectType);
 	void ClearCursor();
@@ -555,6 +566,7 @@ public:
 	Plant* GetFlowerPotAt(int theGridX, int theGridY);
 	void DrawUIBottom(Sexy::Graphics* g);
 	void DrawUICoinBank(Sexy::Graphics* g);
+	void ShowCoinBank(int theDuration = 1000);
 	void DrawUITop(Sexy::Graphics* g);
 	void DrawBackdrop(Sexy::Graphics* g);
 	void LoadBackgroundImages();
@@ -568,6 +580,7 @@ public:
 	bool NeedSaveGame();
 	GridItem* GetRake();
 	bool CanAddGraveStoneAt(int theGridX, int theGridY);
+	GridItem* AddAGraveStone(int theGridX, int theGridY);
 	GridItem* AddALadder(int theGridX, int theGridY);
 	void AddGraveStones(int theGridX, int theCount, Sexy::MTRand& theLevelRNG);
 	int GetNumWavesPerFlag();
@@ -579,11 +592,14 @@ public:
 	void FreezeEffectsForCutscene(bool theFreeze);
 	void InitSurvivalStage();
 	void InitLevel();
+	void ResetFPSStats();
 	void PlaceRake();
+	Reanimation* CreateRakeReanim(float theRakeX, float theRakeY, int theRenderOrder);
 	void InitLawnMowers();
 	bool ChooseSeedsOnCurrentLevel();
 	void StartLevel();
 	LawnMower* GetBottomLawnMower();
+	LawnMower* FindLawnMowerInRow(int theRow);
 	void UpdateLevelEndSequence();
 	void CompleteEndLevelSequenceForSaving();
 	void FadeOutLevel();
@@ -617,12 +633,14 @@ public:
 	void MouseDownCobcannonFire(int x, int y, int theClickCount);
 	void MouseDownWithPlant(int x, int y, int theClickCount);
 	Plant* ToolHitTestHelper(HitResult* theHitResult);
+	Plant* ToolHitTest(int theX, int theY);
 	void TutorialArrowRemove();
 	void MouseDownWithTool(int x, int y, int theClickCount, CursorType theCursorType);
 	Plant* SpecialPlantHitTest(int x, int y);
 	bool CanInteractWithBoardButtons();
 	void Pause(bool thePause);
 	int GetGraveStonesCount();
+	int GetGraveStoneCount();
 	void PickSpecialGraveStone();
 	void SpawnZombiesFromPool();
 	void BungeeDropZombie(BungeeDropGrid* theBungeeDropGrid, ZombieType theZombieType);
@@ -638,6 +656,7 @@ public:
 	bool IsFinalSurvivalStage();
 	bool IsSurvivalStageWithRepick();
 	bool IsLastStandStageWithRepick();
+	bool IsLastStandFinalStage();
 	bool HasLevelAwardDropped();
 	void UpdateSunSpawning();
 	void NextWaveComing();
@@ -673,6 +692,8 @@ public:
 	void SetPinataMode(bool theEnablePinata);
 	void SetDanceMode(bool theEnableDance);
 	void SetSuperMowerMode(bool theEnableSuperMower);
+	void SetDaisyMode(bool theEnableDaisy);
+	void SetSukhbirMode(bool theEnableSukhbir);
 	void DoTypingCheck(Sexy::KeyCode theKey);
 	void AddSunMoney(int theAmount);
 	int CountSunBeingCollected();
@@ -690,6 +711,7 @@ public:
 	int GetSeedBankExtraWidth();
 	int PlantingPixelToGridX(int theX, int theY, SeedType theSeedType);
 	int PlantingPixelToGridY(int theX, int theY, SeedType theSeedType);
+	void OffsetYForPlanting(int& theY, SeedType theSeedType);
 	int PixelToGridXKeepOnBoard(int theX, int theY);
 	int PixelToGridYKeepOnBoard(int theX, int theY);
 	bool IterateCoins(Coin*& theCoin);
@@ -700,6 +722,7 @@ public:
 	bool CanDropLoot();
 	bool BungeeIsTargetingCell(int theGridX, int theGridY);
 	Zombie* GetBossZombie();
+	Zombie* GetWinningZombie();
 	void DoFwoosh(int theRow);
 	void UpdateFwoosh();
 	void UpdateGridItems();
@@ -712,28 +735,41 @@ public:
 
 public:
 	int CountEnemyZombiesOnScreen();  // 0x408B60
+	int CountZombiesOnScreen();
+	int CountZombieByType(ZombieType theZombieType);
 	bool LoadGame(const std_string_PVZ& theFileName);  // 0x408DE0
+	void SaveGame(const std_string_PVZ& theFileName);
 	void PutZombieInWave(ZombieType theZombieType, int theWaveNumber, ZombiePicker* theZombiePicker);  // 0x409240
 	void PutInMissingZombies(int theWaveNumber, ZombiePicker* theZombiePicker);  // 0x409290
 	void PickBackground();  // 0x40A550
 	Sexy::Rect GetShovelButtonRect();  // 0x40AE70
 	Sexy::Rect& GetZenButtonRect(GameObjectType theObjectType, Sexy::Rect& theRect);  // 0x40AF00
 	void DisplayAdviceAgain(const std_string_PVZ& theAdvice, MessageStyle theMessageStyle, AdviceType theHelpIndex);  // 0x40CA10
+	void DisplayAdvice(const std_string_PVZ& theAdvice, MessageStyle theMessageStyle, AdviceType theHelpIndex);
 	int CountEmptyPotsOrLillies(SeedType theSeedType);  // 0x40D430
+	int CountEmptyPotsOrLilies(SeedType theSeedType);
 	bool IsValidCabCannonSpotHelper(int theGridX, int theGridY);  // 0x40D4F0
+	bool IsValidCobCannonSpotHelper(int theGridX, int theGridY);
 	static bool CanZombieSpawnOnLevel(ZombieType theZombieType, int theLevel);  // 0x40D660
+	bool IsZombieWaveDistributionOk();
+	static bool IsZombieTypePoolOnly(ZombieType theZombieType);
+	static bool IsZombieTypeSpawnedOnly(ZombieType theZombieType);
 	ZombieType PickGraveRisingZombieType();  // 0x40D770
 	ZombieType PickZombieType(int theZombiePoints, int theWaveIndex, ZombiePicker* theZombiePicker);  // 0x40D8A0
 	TodParticleSystem* TutorialArrowShow(int x, int y);  // 0x410FA0
 	bool MouseHitTestPlant(int x, int y, HitResult* theHitResult);  // 0x411470
 	bool MouseHitTest(int x, int y, HitResult* theHitResult);  // 0x411730
 	static void SetupBungeeDrop(BungeeDropGrid* theBungeeDropGrid);  // 0x412A90
-	bool TotalZombiesHealthInWave(int theWaveIndex);  // 0x412E30
-	bool GetSurvivalFlagsCompleted();  // 0x413260
+	int TotalZombiesHealthInWave(int theWaveIndex);  // 0x412E30
+	int NumberZombiesInWave(int theWaveIndex);
+	int GetSurvivalFlagsCompleted();  // 0x413260
 	void DrawIce(Sexy::Graphics* g, int theRow);  // 0x416140
+	int GetIceZPos(int theRow);
 	bool IterateGriditems(GridItem*& theGridItem);  // 0x41CAD0
+	bool IterateGridItems(GridItem*& theGridItem);
 	bool IterateParticleSystems(TodParticleSystem*& theParticle);  // 0x41CB30
-	void KillAllPlantsInRadius(int theY, int theX);  // 0x41CBF0
+	bool IterateParticles(TodParticleSystem*& theParticle);
+	void KillAllPlantsInRadius(int theX, int theY);  // 0x41CBF0
 };
 
 int GetRectOverlap(const Sexy::Rect& rect1, const Sexy::Rect& rect2);

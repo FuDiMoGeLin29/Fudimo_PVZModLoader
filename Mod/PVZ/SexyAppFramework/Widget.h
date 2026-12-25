@@ -25,6 +25,9 @@ typedef UnknownClass<0x10> ColorVector;
 
 class Widget : public WidgetContainer
 {
+protected:
+	explicit Widget(NativeConstructor theTag) : WidgetContainer(theTag) {}
+
 public:
 	bool mVisible; // 0x54
 	bool mMouseVisible; // 0x55

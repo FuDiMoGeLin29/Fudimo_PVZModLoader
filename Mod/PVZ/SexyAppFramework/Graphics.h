@@ -25,8 +25,6 @@ namespace Sexy
 	class GraphicsState
 	{
 	public:
-		//static Image			mStaticImage;
-		void* data;
 		Image* mDestImage;
 		float					mTransX;
 		float					mTransY;
@@ -54,7 +52,7 @@ public:
 	class GraphicsStateList
 	{
 	public:
-		uint8_t data[0x10];
+		uint8_t data[0x0C];
 	};
 
 	class Graphics : public GraphicsState
@@ -74,6 +72,8 @@ public:
 		GraphicsStateList		mStateStack;
 	public:
 		Graphics(const Graphics& theGraphics);
+		Graphics(Image* theDestImage = nullptr);
+		virtual ~Graphics();
 		void Translate(int theTransX, int theTransY);
 		void SetScale(float theScaleX, float theScaleY, float theOrigX, float theOrigY);
 		void SetColorizeImages(bool colorizeImages);
@@ -128,8 +128,12 @@ namespace Sexy
 class GraphicsAutoState
 {
 public:
-	Sexy::Graphics* mG;	// +0x0
+	Graphics* mG;	// +0x0
 
+	explicit GraphicsAutoState(Graphics* theG);
+	~GraphicsAutoState();
+	GraphicsAutoState(const GraphicsAutoState&) = delete;
+	GraphicsAutoState& operator=(const GraphicsAutoState&) = delete;
 };
 }
 

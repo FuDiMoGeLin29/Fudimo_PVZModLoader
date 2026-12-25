@@ -402,6 +402,78 @@ namespace
 		gAlmanacZombiePage = 0;
 		gAlmanacPageHandCursor = false;
 	}
+
+	int FindRegisteredZombie(ZombieType theType)
+	{
+		for (int i = 0; i < NewZombieManager::GetRegisteredCount(); ++i)
+		{
+			if (NewZombieManager::GetRegisteredType(i) == theType)
+				return i;
+		}
+		return -1;
+	}
+}
+
+// Page state belongs to the loader and is shared by every Mod.
+void AlmanacDialog::ShowPlant(SeedType theSeedType)
+{
+	if (theSeedType < 0)
+		return;
+
+	const int anIndex = theSeedType - (SEED_ZOMBIE_IMP + 1);
+	if (anIndex >= 0 && (!gModManager || anIndex >= GetNewPlantCount()))
+		return;
+	if (anIndex < 0 && theSeedType >= NUM_SEED_TYPES)
+		return;
+
+	gAlmanacPlantPage = anIndex < 0 ? 0 : 1 + anIndex / PLANT_SLOTS;
+	mSelectedSeed = theSeedType;
+	SetPage(ALMANAC_PAGE_PLANTS);
+}
+
+void AlmanacDialog::ShowZombie(ZombieType theZombieType)
+{
+	if (theZombieType < 0)
+		return;
+
+	const int anIndex = theZombieType < NUM_ZOMBIE_TYPES ? -1 : FindRegisteredZombie(theZombieType);
+	if (theZombieType >= NUM_ZOMBIE_TYPES && anIndex < 0)
+		return;
+
+	gAlmanacZombiePage = anIndex < 0 ? 0 : 1 + anIndex / ZOMBIE_SLOTS;
+	mSelectedZombie = theZombieType;
+	SetPage(ALMANAC_PAGE_ZOMBIES);
+}
+
+ZombieType AlmanacDialog::GetZombieType(int theIndex)
+{
+	if (theIndex < 0)
+		return ZOMBIE_INVALID;
+	if (theIndex < NUM_ZOMBIE_TYPES)
+		return static_cast<ZombieType>(theIndex);
+
+	return static_cast<ZombieType>(NewZombieManager::GetRegisteredType(theIndex - NUM_ZOMBIE_TYPES));
+}
+
+void AlmanacDialog::GetZombiePosition(ZombieType theZombieType, int& x, int& y)
+{
+	if (theZombieType == ZOMBIE_BOSS)
+	{
+		x = 192;
+		y = 486;
+		return;
+	}
+
+	int aSlot = theZombieType;
+	if (theZombieType >= NUM_ZOMBIE_TYPES)
+		aSlot = FindRegisteredZombie(theZombieType) % ZOMBIE_SLOTS;
+	if (aSlot < 0)
+	{
+		x = y = -1;
+		return;
+	}
+	x = ZOMBIE_GRID_X + aSlot % ZOMBIE_COLUMNS * ZOMBIE_CELL_W;
+	y = ZOMBIE_GRID_Y + aSlot / ZOMBIE_COLUMNS * ZOMBIE_CELL_H;
 }
 
 void AlmanacHook::InitHooks()

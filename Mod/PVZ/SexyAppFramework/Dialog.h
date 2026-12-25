@@ -20,6 +20,9 @@ extern SexyString DIALOG_CANCEL_STRING;
 
 class Dialog : public Widget, public ButtonListener
 {
+protected:
+	explicit Dialog(NativeConstructor theTag) : Widget(theTag) {}
+
 public:
 	enum
 	{

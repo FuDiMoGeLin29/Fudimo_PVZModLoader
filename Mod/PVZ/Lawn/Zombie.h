@@ -372,8 +372,8 @@ public:
 	int								mLastPortalX;								//+0x154
 
 	//public:
-	//	Zombie();
-	//	~Zombie();
+	Zombie();  // 0x522510
+	~Zombie();  // 0x531930
 	//
 	void							ZombieInitialize(int theRow, ZombieType theType, bool theVariant, Zombie* theParentZombie, int theFromWave);
 	void Animate();
@@ -384,14 +384,16 @@ public:
 	void							DieNoLoot();
 	void							DieWithLoot();
 	void Draw(Sexy::Graphics* g);
-	//	void							DrawZombie(Sexy::Graphics* g, const ZombieDrawPosition& theDrawPos);
+	void DrawZombie(Sexy::Graphics* g, const ZombieDrawPosition& theDrawPos);
 	//	void							DrawZombieWithParts(Sexy::Graphics* g, const ZombieDrawPosition& theDrawPos);
-	//	void							DrawZombiePart(Sexy::Graphics* g, Sexy::Image* theImage, int theFrame, int theRow, const ZombieDrawPosition& theDrawPos);
-	//	void							DrawBungeeCord(Sexy::Graphics* g, int theOffsetX, int theOffsetY);
+	void DrawZombiePart(Sexy::Graphics* g, int theFrame, const ZombieDrawPosition& theDrawPos);
+	void DrawZombiePart(Sexy::Graphics* g, Sexy::Image* theImage, int theFrame, int theRow, const ZombieDrawPosition& theDrawPos);
+	void DrawBungeeCord(Sexy::Graphics* g, int theOffsetX);  // 0x52D7C0
+	void DrawBungeeCord(Sexy::Graphics* g, int theOffsetX, int theOffsetY);
 	void							TakeDamage(int theDamage, unsigned int theDamageFlags);
-	//	void							SetRow(int theRow);
+	void SetRow(int theRow);
 	float							GetPosYBasedOnRow(int theRow);
-	//	void							ApplyChill(bool theIsIceTrap);
+	void ApplyChill(bool theIsIceTrap);  // 0x530950
 	void UpdateZombieBungee();
 	void BungeeLanding();
 	bool							EffectedByDamage(unsigned int theDamageRangeFlags);
@@ -401,7 +403,8 @@ public:
 	void PickBungeeZombieTarget(int theColumn);
 	int CountBungeesTargetingSunFlowers();
 	Plant* FindPlantTarget(ZombieAttackType theAttackType);
-	//	void							CheckSquish(ZombieAttackType theAttackType);
+	void CheckSquish();  // 0x52EDB0
+	void CheckSquish(ZombieAttackType theAttackType);
 	void RiseFromGrave(int theCol, int theRow);
 	void UpdateZombieRiseFromGrave();
 	void UpdateDamageStates(unsigned int theDamageFlags);
@@ -419,12 +422,12 @@ public:
 	//	void							DrawZombieHead(Sexy::Graphics* g, const ZombieDrawPosition& theDrawPos, int theFrame);
 	void UpdateZombiePosition();
 	Sexy::Rect						GetZombieRect();
-	//	Sexy::Rect						GetZombieAttackRect();
+	Sexy::Rect GetZombieAttackRect();  // 0x532140
 	void UpdateZombieWalking();
 	void UpdateZombieBobsled();
 	void BobsledCrash();
-	//	Plant*							IsStandingOnSpikeweed();
-	//	void							CheckForZombieStep();
+	Plant* IsStandingOnSpikeweed();
+	void CheckForZombieStep();
 	//	void							CountExpectedMowers() { ; }
 	void OverrideParticleColor(TodParticleSystem* aParticle);
 	void							OverrideParticleScale(TodParticleSystem* aParticle);
@@ -445,14 +448,14 @@ public:
 	void BungeeStealTarget();
 	void BungeeLiftTarget();
 	void UpdateYuckyFace();
-	//	void							DrawIceTrap(Sexy::Graphics* g, const ZombieDrawPosition& theDrawPos, bool theFront);
+	void DrawIceTrap(Sexy::Graphics* g, const ZombieDrawPosition& theDrawPos, bool theFront);  // 0x52E020
 	void							HitIceTrap();
 	int GetHelmDamageIndex();
 	int GetShieldDamageIndex();
 	void DrawReanim(Sexy::Graphics* g, const ZombieDrawPosition& theDrawPos, int theBaseRenderGroup);
 	void UpdatePlaying();
 	bool NeedsMoreBackupDancers();
-	//	void							ConvertToNormalZombie();
+	void ConvertToNormalZombie();
 	//	void							UpdateDancerWalking() { ; }
 	void							StartEating();
 	void							StopEating();
@@ -463,7 +466,7 @@ public:
 	void DrawShadow(Sexy::Graphics* g);
 	bool HasShadow();
 	Reanimation* LoadReanim(ReanimationType theReanimationType);
-	//	int								TakeFlyingDamage(int theDamage, unsigned int theDamageFlags);
+	int TakeFlyingDamage(int theDamage, unsigned int theDamageFlags);
 	int TakeShieldDamage(int theDamage, unsigned int theDamageFlags);
 	int TakeHelmDamage(int theDamage, unsigned int theDamageFlags);
 	void TakeBodyDamage(int theDamage, unsigned int theDamageFlags);
@@ -472,8 +475,9 @@ public:
 	void UpdateReanim();
 	void							GetTrackPosition(const char* theTrackName, float& thePosX, float& thePosY);
 	void LoadPlainZombieReanim();
-	//	void							ShowDoorArms(bool theShow);
-	//	void							ReanimShowTrack(const char* theTrackName, int theRenderGroup);
+	void ShowDoorArms(bool theShow);  // 0x524210
+	void ReanimShowTrack(const char* theTrackName);  // 0x533200
+	void ReanimShowTrack(const char* theTrackName, int theRenderGroup);
 	void PlayZombieAppearSound();
 	void							StartMindControlled();
 	bool							IsFlying();
@@ -486,41 +490,44 @@ public:
 	void UpdateZombieGargantuar();
 	int GetBodyDamageIndex();
 	void							ApplyBurn();
-	//	void							UpdateBurn();
+	void UpdateBurn();
 	bool ZombieNotWalking();
 	Zombie* FindZombieTarget();
 	void							PlayZombieReanim(const char* theTrackName, ReanimLoopType theLoopType, int theBlendTime, float theAnimRate);
+	void PlayZombieReanimation(const char* theTrackName, ReanimLoopType theLoopType, int theBlendTime, float theAnimRate);  // 0x528B00
 	void UpdateZombieBackupDancer();
-	//	ZombiePhase						GetDancerPhase();
+	ZombiePhase GetDancerPhase();  // 0x52DFE0
 	bool IsMovingAtChilledSpeed();
 	void							StartWalkAnim(int theBlendTime);
 	Reanimation* AddAttachedReanim(int thePosX, int thePosY, ReanimationType theReanimType);
 	void							DragUnder();
-	//	static void						SetupDoorArms(Reanimation* aReanim, bool theShow);
-	//	static void						SetupReanimLayers(Reanimation* aReanim, ZombieType theZombieType);
+	static void SetupDoorArms(Reanimation* aReanim, bool theShow);  // 0x524040
+	static void SetupReanimLayers(Reanimation* aReanim, ZombieType theZombieType);  // 0x5240B0
 	bool							IsOnBoard();
 	void DrawButter(Sexy::Graphics* g, const ZombieDrawPosition& theDrawPos);
-	//	bool							IsImmobilizied();
+	bool IsImmobilizied();
 	void							ApplyButter();
 	float							ZombieTargetLeadX(float theTime);
 	void UpdateZombieImp();
-	//	void							SquishAllInSquare(int theX, int theY, ZombieAttackType theAttackType);
+	void SquishAllInSquare(int theGridX, int theGridY, ZombieAttackType theAttackType);  // 0x52E920
 	void RemoveIceTrap();
 	bool IsBouncingPogo();
 	int								GetBobsledPosition();
-	//	void							DrawBobsledReanim(Sexy::Graphics* g, const ZombieDrawPosition& theDrawPos, bool theBeforeZombie);
+	void DrawBobsledReanim(Sexy::Graphics* g, const ZombieDrawPosition& theDrawPos, bool theBeforeZombieDrawn);  // 0x52C6D0
 	void BobsledDie();
 	void BobsledBurn();
 	bool							IsBobsledTeamWithSled();
 	bool							CanBeFrozen();
 	bool CanBeChilled();
 	void UpdateZombieSnorkel();
-	//	void							ReanimIgnoreClipRect(const char* theTrackName, bool theIgnoreClipRect);
+	void ReanimIgnoreClipRect(const char* theTrackName, bool theIgnoreClipRect);  // 0x524280
 	void							SetAnimRate(float theAnimRate);
 	void ApplyAnimRate(float theAnimRate);
 	bool							IsDeadOrDying();
-	//	void							DrawDancerReanim(Sexy::Graphics* g, const ZombieDrawPosition& theDrawPos);
-	//	void							DrawBungeeReanim(Sexy::Graphics* g, const ZombieDrawPosition& theDrawPos);
+	void DrawDancerReanim(Sexy::Graphics* g);  // 0x52CDF0
+	void DrawDancerReanim(Sexy::Graphics* g, const ZombieDrawPosition& theDrawPos);
+	void DrawBungeeReanim(Sexy::Graphics* g);  // 0x52CA90
+	void DrawBungeeReanim(Sexy::Graphics* g, const ZombieDrawPosition& theDrawPos);
 	void DrawBungeeTarget(Sexy::Graphics* g);
 	void BungeeDie();
 	void ZamboniDeath(unsigned int theDamageFlags);
@@ -531,12 +538,12 @@ public:
 	void UpdateZombieChimney();
 	void UpdateLadder();
 	void DropArm(unsigned int theDamageFlags);
-	//	bool							CanLoseBodyParts();
+	bool CanLoseBodyParts();
 	void DropHelm(unsigned int theDamageFlags);
 	void DropShield(unsigned int theDamageFlags);
 	void							ReanimReenableClipping();
 	void UpdateBoss();
-	//	void							BossPlayIdle();
+	void BossPlayIdle();  // 0x534920
 	void BossRVLanding();
 	void BossStompContact();
 	bool BossAreBungeesDone();
@@ -555,9 +562,10 @@ public:
 	void UpdateBossFireball();
 	void BossDestroyFireball();
 	void							BossDestroyIceballInRow(int theRow);
+	void BossDestroyIceball();  // 0x535630
 	void DiggerLoseAxe();
 	void BungeeDropZombie(Zombie* theDroppedZombie, int theGridX, int theGridY);
-	//	void							ShowYuckyFace(bool theShow);
+	void ShowYuckyFace(bool isShow);  // 0x52B5B0
 	void AnimateChewSound();
 	void AnimateChewEffect();
 	void UpdateActions();
@@ -570,14 +578,15 @@ public:
 	void DropFlag();
 	void DropPole();
 	void DrawBossBackArm(Sexy::Graphics* g, const ZombieDrawPosition& theDrawPos);
-	//	static void						PreloadZombieResources(ZombieType theZombieType);
-	//	void							BossStartDeath();
+	static void PreloadZombieResources(ZombieType theZombieType);  // 0x5369E0
+	void BossStartDeath();  // 0x535FB0
 	void							RemoveColdEffects();
 	void BossHeadSpitEffect();
-	//	void							DrawBossFireBall(Sexy::Graphics* g, const ZombieDrawPosition& theDrawPos);
+	void DrawBossFireBall(Sexy::Graphics* g);  // 0x534960
+	void DrawBossFireBall(Sexy::Graphics* g, const ZombieDrawPosition& theDrawPos);
 	void UpdateZombiePeaHead();
 	void UpdateZombieJalapenoHead();
-	//	void							ApplyBossSmokeParticles(bool theEnable);
+	void ApplyBossSmokeParticles(bool theEnable);  // 0x536B00
 	void UpdateZombiquarium();
 	bool ZombiquariumFindClosestBrain();
 	void UpdateZombieGatlingHead();
@@ -585,57 +594,26 @@ public:
 	bool IsTanglekelpTarget();
 	bool HasYuckyFaceImage();
 	bool							IsTangleKelpTarget();
-	//	bool							IsFireResistant();
-	//	void							EnableMustache(bool theEnableMustache);
-	//	void							EnableFuture(bool theEnableFuture);
-	//	void							EnableDance(bool theEnableDance);
+	bool IsFireResistant();
+	void EnableMustache(bool theEnableMustache);  // 0x536C90
+	void EnableFuture(bool theEnableFuture);  // 0x536D90
+	void EnableDance(bool theEnableDance);
 	void BungeeDropPlant();
 	void							RemoveButter();
 	void							BalloonPropellerHatSpin(bool theSpinning);
 	void DoDaisies();
-	//	static bool						ZombieTypeCanGoOnHighGround(ZombieType theZombieType);
-	//	static bool						ZombieTypeCanGoInPool(ZombieType theZombieType);
+	static bool ZombieTypeCanGoOnHighGround(ZombieType theZombieType);
+	static bool ZombieTypeCanGoInPool(ZombieType theZombieType);  // 0x532060
 	void SetupWaterTrack(const char* theTrackName);
-	//	void							BurnRow(int theRow);
-	//	void							SetupReanimForLostHead();
-	//	void							SetupReanimForLostArm(unsigned int theDamageFlags);
-	//	bool							IsSquashTarget(Plant* theExcept);
+	void BurnRow(int theRow);
+	void SetupReanimForLostHead();
+	void SetupReanimForLostArm(unsigned int theDamageFlags);
+	bool IsSquashTarget(Plant* theExcept);
 	bool							IsImmobilized();
 	static bool						IsZombotany(ZombieType theZombieType);
 
 	bool                            IsOntheGridX(int theGridX, int theGridXExWidth = 0);
 
-public:
-	Zombie();  // 0x522510
-	static void SetupDoorArms(Reanimation* aReanim, bool theShow);  // 0x524040
-	static void SetupReanimLayers(Reanimation* aReanim, ZombieType theZombieType);  // 0x5240B0
-	void ShowDoorArms(bool theShow);  // 0x524210
-	void ReanimIgnoreClipRect(const char* theTrackName, bool theIgnoreClipRect);  // 0x524280
-	void PlayZombieReanimation(const char* theTrackName, ReanimLoopType theLoopType, int theBlendTime, float theAnimRate);  // 0x528B00
-	void ShowYuckyFace(bool isShow);  // 0x52B5B0
-	void DrawZombie(Sexy::Graphics* g, const ZombieDrawPosition& theDrawPos);  // 0x52BE80
-	void DrawZombiePart(Sexy::Graphics* g, int theFrame, const ZombieDrawPosition& theDrawPos);  // 0x52BF60
-	void DrawBobsledReanim(Sexy::Graphics* g, const ZombieDrawPosition& theDrawPos, bool theBeforeZombieDrawn);  // 0x52C6D0
-	void DrawBungeeReanim(Sexy::Graphics* g);  // 0x52CA90
-	void DrawDancerReanim(Sexy::Graphics* g);  // 0x52CDF0
-	void DrawBungeeCord(Sexy::Graphics* g, int theOffsetX);  // 0x52D7C0
-	ZombiePhase GetDancerPhase();  // 0x52DFE0
-	void DrawIceTrap(Sexy::Graphics* g, const ZombieDrawPosition& theDrawPos, bool theFront);  // 0x52E020
-	void SquishAllInSquare(int theGridX, int theGridY, ZombieAttackType theAttackType);  // 0x52E920
-	void CheckSquish();  // 0x52EDB0
-	void ApplyChill(bool theIsIceTrap);  // 0x530950
-	~Zombie();  // 0x531930
-	static bool ZombieTypeCanGoInPool(ZombieType theZombieType);  // 0x532060
-	Sexy::Rect GetZombieAttackRect();  // 0x532140
-	void ReanimShowTrack(const char* theTrackName);  // 0x533200
-	void BossPlayIdle();  // 0x534920
-	void DrawBossFireBall(Sexy::Graphics* g);  // 0x534960
-	void BossDestroyIceball();  // 0x535630
-	void BossStartDeath();  // 0x535FB0
-	static void PreloadZombieResources(ZombieType theZombieType);  // 0x5369E0
-	void ApplyBossSmokeParticles(bool theEnable);  // 0x536B00
-	void EnableMustache(bool theEnableMustache);  // 0x536C90
-	void EnableFuture(bool theEnableFuture);  // 0x536D90
 };
 
 class ZombieDefinition

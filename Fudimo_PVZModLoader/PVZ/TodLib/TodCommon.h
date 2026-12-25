@@ -130,6 +130,8 @@ void TodDrawImageCenterScaledF(Sexy::Graphics* g, Sexy::Image* theImage, float t
 
 unsigned long AverageNearByPixels(Sexy::MemoryImage* theImage, unsigned long* thePixel, int x, int y);  // 0x512AC0
 
+void TodSandImageIfNeeded(Sexy::MemoryImage* theImage);
+
 void FixPixelsOnAlphaEdgeForBlending(Sexy::Image* theImage);  // 0x512C60
 
 void SexyMatrix3Inverse(const Sexy::SexyMatrix3& m, Sexy::SexyMatrix3& r);  // 0x512D00

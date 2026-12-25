@@ -32,7 +32,7 @@ public:
 	//void					FromWebString(const std::string& theString);
 	//void					WriteByte(uchar theByte);
 	//void					WriteNumBits(int theNum, int theBits);
-	//static int				GetBitsRequired(int theNum, bool isSigned);
+	static int GetBitsRequired(int theNum, bool isSigned);
 	//void					WriteBoolean(bool theBool);
 	//void					WriteShort(short theShort);
 	//void					WriteLong(long theLong);
@@ -59,11 +59,11 @@ public:
 
 	const unsigned char*			GetDataPtr() const;
 	//int						GetDataLen() const;	
-	//int						GetDataLenBits() const;
+	int GetDataLenBits() const;
 	//ulong					GetCRC32(ulong theSeed = 0) const;
 
 	//bool					AtEnd() const;
-	//bool					PastEnd() const;
+	bool PastEnd() const;
 
 public:
 	Buffer();  // 0x5D60A0

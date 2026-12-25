@@ -12,8 +12,7 @@ namespace Sexy
 class StringEqualNoCase
 {
 public:
-	unsigned char mReserved0[0x1];
-
+	bool operator()(const std_string_PVZ& s1, const std_string_PVZ& s2) const;
 };
 }
 
@@ -22,8 +21,7 @@ namespace Sexy
 class StringGreaterNoCase
 {
 public:
-	unsigned char mReserved0[0x1];
-
+	bool operator()(const std_string_PVZ& s1, const std_string_PVZ& s2) const;
 };
 }
 
@@ -32,8 +30,7 @@ namespace Sexy
 class StringLessNoCase
 {
 public:
-	unsigned char mReserved0[0x1];
-
+	bool operator()(const std_string_PVZ& s1, const std_string_PVZ& s2) const;
 };
 }
 

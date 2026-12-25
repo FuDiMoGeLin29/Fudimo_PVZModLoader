@@ -1,15 +1,16 @@
 #include "TodParticle.h"
+#include "Definition.h"
 #include <stdint.h>
 
 void TodParticleSystem::SystemMove(float theX, float theY)
 {
-	// 1051 TodParticleEmitter::SystemMove 使用 EDX 传 this，两个坐标由被调方出栈。
-	using MoveEmitter = void (__fastcall*)(void*, TodParticleEmitter*, float, float);
-	auto move = reinterpret_cast<MoveEmitter>(0x518480);
-	for (auto node = mEmitterList.mHead; node; node = node->mNext)
+	uintptr_t func = 0x518440;
+	_asm
 	{
-		auto emitter = mParticleHolder->mEmitters.DataArrayGet((unsigned int)node->mValue);
-		move(nullptr, emitter, theX, theY);
+		push theY;
+		push theX;
+		mov edi, this;
+		call func;
 	}
 }
 
@@ -51,7 +52,7 @@ void TodParticleSystem::OverrideImage(const char* theEmitterName, Sexy::Image* t
 TodParticleSystem* TodParticleHolder::AllocParticleSystem(float theX, float theY, int theRenderOrder, ParticleEffect theParticleEffect)
 {
 	uintptr_t func = 0x518A70;
-
+	TodParticleSystem* result;
 	_asm
 	{
 		push theParticleEffect;
@@ -60,5 +61,40 @@ TodParticleSystem* TodParticleHolder::AllocParticleSystem(float theX, float theY
 		push theX;
 		mov esi, this;
 		call func;
+		mov result, eax;
 	}
+	return result;
+}
+
+float TodParticleEmitter::SystemTrackEvaluate(FloatParameterTrack& theTrack, ParticleSystemTracks theSystemTrack)
+{
+	return FloatTrackEvaluate(theTrack, mSystemTimeValue, mTrackInterp[theSystemTrack]);
+}
+
+float TodParticleEmitter::ParticleTrackEvaluate(FloatParameterTrack& theTrack, TodParticle* theParticle, ParticleTracks theParticleTrack)
+{
+	return FloatTrackEvaluate(theTrack, theParticle->mParticleTimeValue, theParticle->mParticleInterp[theParticleTrack]);
+}
+
+TodParticleSystem* TodParticleHolder::AllocParticleSystemFromDef(float theX, float theY, int theRenderOrder,
+	TodParticleDefinition* theDefinition, ParticleEffect theParticleEffect)
+{
+	if (!theDefinition || theDefinition->mEmitterDefCount < 0 ||
+		static_cast<unsigned int>(theDefinition->mEmitterDefCount) > DATA_ARRAY_SLOT_LIMIT - mEmitters.mSize ||
+		!mEmitters.Reserve(mEmitters.mSize + theDefinition->mEmitterDefCount))
+		return nullptr;
+
+	TodParticleSystem* aSystem = mParticleSystems.DataArrayAlloc();
+	if (aSystem)
+	{
+		aSystem->mParticleHolder = this;
+		aSystem->TodParticleInitializeFromDef(theX, theY, theRenderOrder, theDefinition, theParticleEffect);
+	}
+	return aSystem;
+}
+
+bool TodParticleHolder::IsOverLoaded()
+{
+	constexpr unsigned int MAX_PARTICLES_SIZE = 900;
+	return mParticleSystems.mSize > MAX_PARTICLES_SIZE || mEmitters.mSize > MAX_PARTICLES_SIZE || mParticles.mSize > MAX_PARTICLES_SIZE;
 }

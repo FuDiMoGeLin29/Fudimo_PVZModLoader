@@ -29,8 +29,8 @@ class ControlSite;
 class FlashListener
 {
 public:
-	virtual void			FlashAnimEnded(int theId) {}
-	virtual void			FlashCommand(int theId, const std_string_PVZ& theCommand, const std_string_PVZ& theParam) {}
+	virtual void			FlashAnimEnded(int theId);
+	virtual void			FlashCommand(int theId, const std_string_PVZ& theCommand, const std_string_PVZ& theParam);
 };
 
 class FlashWidget : public Widget

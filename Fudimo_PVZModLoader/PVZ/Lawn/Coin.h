@@ -83,14 +83,21 @@ public:
 	int						mTimesDropped;			//+0xCC
 
 public:
+	Coin() = default;
+	~Coin() = default;
+
 	void					CoinInitialize(int theX, int theY, CoinType theCoinType, CoinMotion theCoinMotion);
 	void					MouseDown(int theClickCount);
 	bool					MouseHitTest(int theX, int theY, HitResult* theHitResult);
 	void					Die();
 	void					Update();
+	void StartFade();
+	void UpdateFade();
+	void DroppedUsableSeed();
 	void					Draw(Sexy::Graphics* g);
 	void					Collect();
 	int						GetSunValue();
+	float GetSunScale();
 	static int				GetCoinValue(CoinType theCoinType);
 	void					UpdateFall();
 	void					ScoreCoin();

@@ -26,7 +26,6 @@ PVZ_405600 dd 0405600h
 PVZ_407AE0 dd 0407AE0h
 PVZ_407B10 dd 0407B10h
 PVZ_41F190 dd 041F190h
-PVZ_4438C0 dd 04438C0h
 PVZ_443920 dd 0443920h
 PVZ_443990 dd 0443990h
 PVZ_444020 dd 0444020h
@@ -4037,7 +4036,7 @@ PVZ_51BDD0 dd 051BDD0h
 	push esi
 	push edi
 	push ecx
-	mov ecx, dword ptr [ebp+8]
+	push dword ptr [ebp+8]
 	call dword ptr [PVZ_514EA0]
 	lea esp, [ebp-12]
 	pop edi
@@ -5637,24 +5636,6 @@ PVZ_51BDD0 dd 051BDD0h
 	pop ebp
 	ret
 ??0ReanimatorTransform@@QAE@XZ endp
-
-; void TodAllocator::Grow()
-?Grow@TodAllocator@@QAEXXZ proc public
-	push ebp
-	mov ebp, esp
-	push ebx
-	push esi
-	push edi
-	push ecx
-	mov esi, dword ptr [ebp-16]
-	call dword ptr [PVZ_4438C0]
-	lea esp, [ebp-12]
-	pop edi
-	pop esi
-	pop ebx
-	pop ebp
-	ret
-?Grow@TodAllocator@@QAEXXZ endp
 
 ; void TodFoley::PlayFoleyPitch(FoleyType theFoleyType, float thePitch)
 ?PlayFoleyPitch@TodFoley@@QAEXW4FoleyType@@M@Z proc public

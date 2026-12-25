@@ -64,14 +64,10 @@ class AttachmentHolder;
 class EffectSystem
 {
 public:
-	TodParticleHolder* mParticleHolder;
-	TrailHolder* mTrailHolder;
-	ReanimationHolder* mReanimationHolder;
-	AttachmentHolder* mAttachmentHolder;
-
-public:
-	//EffectSystem();
-	//~EffectSystem();
+	TodParticleHolder* mParticleHolder = nullptr;
+	TrailHolder* mTrailHolder = nullptr;
+	ReanimationHolder* mReanimationHolder = nullptr;
+	AttachmentHolder* mAttachmentHolder = nullptr;
 
 	//void						EffectSystemInitialize();
 	//void						EffectSystemDispose();
@@ -96,3 +92,6 @@ unsigned int Tod_teClip(Sexy::TriVertex** src, Sexy::TriVertex** dst, const floa
 unsigned int Tod_beClip(Sexy::TriVertex** src, Sexy::TriVertex** dst, const float edge);  // 0x446000
 
 unsigned int Tod_clipShape(Sexy::TriVertex** dst, Sexy::TriVertex* src, const float left, const float right, const float top, const float bottom);  // 0x446100
+
+// The game changes this pointer when it creates and tears down the effect system.
+extern EffectSystem* const& gEffectSystem;

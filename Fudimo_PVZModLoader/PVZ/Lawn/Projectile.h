@@ -86,10 +86,10 @@ public:
 	ZombieID				mTargetZombieID;		//+0x88
 	int						mLastPortalX;			//+0x8C
 
-//public:
-//	Projectile();
-//	~Projectile();
-//
+public:
+	Projectile() = default;
+	~Projectile() = default;
+
 	void ProjectileInitialize(int theX, int theY, int theRenderOrder, int theRow, ProjectileType theProjectileType);
 	void Update();
 	void Draw(Sexy::Graphics* g);

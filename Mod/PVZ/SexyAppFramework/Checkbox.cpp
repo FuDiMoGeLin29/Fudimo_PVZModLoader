@@ -1,6 +1,7 @@
 #include "Checkbox.h"
 
-Sexy::Checkbox::Checkbox(int theId, CheckboxListener* theCheckboxListener)
+Sexy::Checkbox::Checkbox(int theId, CheckboxListener* theCheckboxListener) :
+	Widget(NativeConstructor{})
 {
 	uintptr_t func = 0x53EF50;
 
@@ -13,7 +14,8 @@ Sexy::Checkbox::Checkbox(int theId, CheckboxListener* theCheckboxListener)
 	}
 }
 
-Sexy::Checkbox::Checkbox(Image* theUncheckedImage, Image* theCheckedImage, int theId, CheckboxListener* theCheckboxListener)
+Sexy::Checkbox::Checkbox(Image* theUncheckedImage, Image* theCheckedImage, int theId, CheckboxListener* theCheckboxListener) :
+	Widget(NativeConstructor{})
 {
 	uintptr_t func = 0x53EF50;
 

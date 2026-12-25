@@ -110,3 +110,8 @@ void LawnMower::EnableSuperMower()
 		call func;
 	}
 }
+
+Sexy::Rect LawnMower::GetLawnMowerAttackRect()
+{
+	return Sexy::Rect(static_cast<int>(mPosX), static_cast<int>(mPosY), 50, 80);
+}

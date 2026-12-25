@@ -8,7 +8,8 @@ ChallengeDefinition& GetChallengeDefinition(int theChallengeMode)
 	return gChallengeDefs[theChallengeMode];
 }
 
-ChallengeScreen::ChallengeScreen(LawnApp* theApp, ChallengePage thePage)
+ChallengeScreen::ChallengeScreen(LawnApp* theApp, ChallengePage thePage) :
+	Sexy::Widget(NativeConstructor{})
 {
 	uintptr_t func = 0x42DAE0;
 	_asm

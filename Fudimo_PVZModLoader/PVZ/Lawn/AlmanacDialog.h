@@ -1,5 +1,6 @@
 #pragma once
 #include "LawnDialog.h"
+#include "../../ModInterface/Internal/ModLoaderAPI.h"
 
 class Plant;
 class Zombie;
@@ -56,6 +57,13 @@ public:
 	void					SetupPlant();
 	void					SetupZombie();
 	void					SetPage(AlmanacPage thePage);
+	MODLOADOR_API void ShowPlant(SeedType theSeedType);
+	MODLOADOR_API void ShowZombie(ZombieType theZombieType);
+	void GetSeedPosition(SeedType theSeedType, int& x, int& y);
+	MODLOADOR_API void GetZombiePosition(ZombieType theZombieType, int& x, int& y);
+	// The entries following the vanilla types use the registered almanac order.
+	static MODLOADOR_API ZombieType GetZombieType(int theIndex);
+	bool ZombieHasSilhouette(ZombieType theZombieType);
 	void					DrawIndex(Sexy::Graphics* g);
 	void					DrawPlants(Sexy::Graphics* g);
 	void					DrawZombies(Sexy::Graphics* g);

@@ -88,7 +88,8 @@ public:
 class LawnStoneButton : public Sexy::DialogButton
 {
 public:
-	//LawnStoneButton(Sexy::Image* theComponentImage, int theId, Sexy::ButtonListener* theListener) : DialogButton(theComponentImage, theId, theListener);
+	LawnStoneButton() = default;
+	LawnStoneButton(Sexy::Image* theComponentImage, int theId, Sexy::ButtonListener* theListener);
 
 	//virtual void			Draw(Sexy::Graphics* g);
 	void					SetLabel(const SexyString& theLabel);
@@ -110,7 +111,7 @@ public:
 
 public:
 	NewLawnButton(Sexy::Image* theComponentImage, int theId, Sexy::ButtonListener* theListener);
-	//virtual ~NewLawnButton();
+	~NewLawnButton() override;
 
 	//virtual void			Draw(Sexy::Graphics* g);
 	//virtual bool			IsPointVisible(int x, int y);

@@ -1,0 +1,25 @@
+<Project DefaultTargets="Test">
+  <!-- Run from an x86 developer prompt. All outputs stay in the test directory. -->
+  <PropertyGroup>
+    <Mod>$(MSBuildThisFileDirectory)..\..\Mod</Mod>
+    <Work>$(TEMP)\FudimoPVZMemberTests</Work>
+    <Compile>cl.exe /nologo /c /EHsc /MT /std:c++20 /I"$(Mod)"</Compile>
+  </PropertyGroup>
+  <ItemGroup>
+    <MemberSource Include="$(Mod)\PVZ\**\*.cpp;$(Mod)\PVZ\**\*.asm" />
+  </ItemGroup>
+  <Target Name="Test">
+    <MSBuild Projects="$(Mod)\Mod.vcxproj" Targets="Build"
+             Properties="Configuration=Release;Platform=Win32;OutDir=$(Work)\out\;IntDir=$(Work)\obj\" />
+
+    <!-- Verify the SDK import library independently of the loader project. -->
+    <Exec WorkingDirectory="$(Work)" Command='$(Compile) "$(MSBuildThisFileDirectory)ModImportTests.cpp"' />
+    <Exec WorkingDirectory="$(Work)" Command='link.exe /nologo /DLL ModImportTests.obj "$(Mod)\Fudimo_PVZModLoader.lib" /OUT:ModImportTests.dll' />
+
+    <!-- Exclude the mod entry point, allocator and callbacks from the offline executable. -->
+    <Error Condition="!Exists('$(Work)\obj\%(MemberSource.Filename).obj')" Text="Missing Mod object for %(MemberSource.Identity)" />
+    <Exec WorkingDirectory="$(Work)" Command='$(Compile) "$(MSBuildThisFileDirectory)PVZMemberTests.cpp"' />
+    <Exec WorkingDirectory="$(Work)" Command='link.exe /nologo /LTCG /OPT:REF /LIBPATH:"$(Mod)" /OUT:PVZMemberTests.exe PVZMemberTests.obj @(MemberSource->&apos;obj\%(Filename).obj&apos;, &apos; &apos;) user32.lib gdi32.lib' />
+    <Exec WorkingDirectory="$(Work)" Command="PVZMemberTests.exe" />
+  </Target>
+</Project>

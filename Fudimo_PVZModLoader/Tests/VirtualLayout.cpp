@@ -1,11 +1,23 @@
 // Compile and link only. Constructors use the original game at runtime.
 #include <cstddef>
 #include <type_traits>
+#include <utility>
 #include "PVZ/TodStringFile.h"
 #include "PVZ/LawnCommon.h"
 static_assert(NUM_GAME_MODES == 73 && NUM_CHALLENGE_MODES == 72);
 #include "PVZ/PVZ.h"
 #include "PVZ/ChallengeScreen.h"
+
+// Check public signatures as well as object sizes. Counts and seed types use all of EAX.
+static_assert(std::is_same_v<decltype(std::declval<Board&>().TotalZombiesHealthInWave(0)), int>);
+static_assert(std::is_same_v<decltype(std::declval<Board&>().GetSurvivalFlagsCompleted()), int>);
+static_assert(std::is_same_v<decltype(std::declval<Challenge&>().BeghouledPickSeed(0, 0, nullptr, false)), SeedType>);
+static_assert(std::is_same_v<decltype(std::declval<Sexy::WidgetContainer&>().GetAbsPos()), Sexy::Point>);
+static_assert(std::is_same_v<decltype(std::declval<Plant&>().GetPlantAttackRect()), Sexy::Rect>);
+static_assert(std::is_same_v<decltype(std::declval<Zombie&>().GetZombieAttackRect()), Sexy::Rect>);
+static_assert(sizeof(std_string_PVZ) == 0x1C && sizeof(Sexy::Point) == 8);
+static_assert(Sexy::RESOURCE_ID_MAX == 0x272 && Sexy::IMAGE_REANIM_ZOMBIE_FOOTBALL_LEFTARM_UPPER2_ID == 253);
+static_assert(Sexy::SOUND_TAP_ID == 399 && Sexy::IMAGE_CHALLENGE_WINDOW_ID == 558);
 
 // 1051: ShowGameSelector (44F8E0), GameSelector (448CB0), MakeNewButton (448BC0).
 static_assert(sizeof(GameSelector) == 0x130 && sizeof(NewLawnButton) == 0x170);

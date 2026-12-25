@@ -1,9 +1,14 @@
 #include "Resources.h"
+#include <stdexcept>
 
 namespace Sexy
 {
 	Image*& IMAGE_REANIM_CORNPULT_BUTTER_SPLAT = *(Image**)0x6A78C8;
 	Font*& FONT_BRIANNETOD16 = *(Font**)0x6A7224;
+	Image*& IMAGE_CHALLENGE_WINDOW = *(Image**)0x6A72C8;
+	Image*& IMAGE_CHALLENGE_WINDOW_HIGHLIGHT = *(Image**)0x6A75AC;
+	Image*& IMAGE_CHALLENGE_THUMBNAILS = *(Image**)0x6A7614;
+	Font*& FONT_BRIANNETOD12 = *(Font**)0x6A77F8;
 	Image*& IMAGE_REANIM_ZOMBIE_CATAPULT_BASKETBALL = *(Image**)0x6A72F8;
 	Image*& IMAGE_REANIM_ZOMBIE_CONE1 = *(Image**)0x6A7504;
 	Image*& IMAGE_BLANK = *(Image**)0x6A77BC;
@@ -12,9 +17,10 @@ namespace Sexy
 	Image*& IMAGE_REANIM_ZOMBIE_BUCKET1 = *(Image**)0x6A73B8;
 	Image*& IMAGE_REANIM_ZOMBIE_BUCKET2 = *(Image**)0x6A7AF8;
 	Image*& IMAGE_REANIM_ZOMBIE_BUCKET3 = *(Image**)0x6A7330;
-	int& SOUND_TAP = *(int*)0x6A7980;
 	Font*& FONT_DWARVENTODCRAFT12 = *(Font**)0x6A7630;
 
+	extern int& SOUND_BUTTONCLICK = *(int*)0x6A7594;
+	int& SOUND_TAP = *(int*)0x6A7980;
 	int& SOUND_GRAVEBUTTON = *(int*)0x6A76A0;
 	int& SOUND_BLOVER = *(int*)0x6A7970;
 	int& SOUND_DIAMOND = *(int*)0x6A7708;
@@ -28,11 +34,92 @@ namespace Sexy
 	bool ExtractDelayLoad_ChallengeScreenResources(ResourceManager* theManager)
 	{
 		uintptr_t func = 0x475BD0;
-
+		bool result;
 		_asm
 		{
 			mov ecx, theManager;
 			call func;
+			mov result, al;
 		}
+		return result;
+	}
+}
+
+namespace Sexy
+{
+	// GetIdByVariable (0x47FBC0) walks 626 addresses of live resource variables.
+	static_assert(RESOURCE_ID_MAX == 0x272);
+	static void* const* const gResources = (void* const*)0x69E6B0;
+
+	static bool IsImageId(ResourceId theId)
+	{
+		return (theId >= IMAGE_BLANK_ID && theId <= IMAGE_REANIM_SODROLLCAP_ID) ||
+			(theId >= IMAGE_EDITBOX_ID && theId <= IMAGE_REANIM_ZOMBIE_MUSTACHE3_ID) ||
+			(theId >= IMAGE_BACKGROUND1_ID && theId <= IMAGE_ZOMBIE_NOTE_HELP_ID) ||
+			(theId >= IMAGE_REANIM_SUNFLOWER_HEAD_SING1_ID && theId <= IMAGE_CREDITS_PLAYBUTTON_ID);
+	}
+
+	static bool IsFontId(ResourceId theId)
+	{
+		return theId == FONT_BRIANNETOD16_ID ||
+			(theId >= FONT_IMAGE_HOUSEOFTERROR28_ID && theId <= FONT_BRIANNETOD12_ID) ||
+			(theId >= FONT_BRIANNETOD32_ID && theId <= FONT_BRIANNETOD32BLACK_ID);
+	}
+
+	static bool IsSoundId(ResourceId theId)
+	{
+		return (theId >= SOUND_BUTTONCLICK_ID && theId <= SOUND_LOADINGBAR_ZOMBIE_ID) ||
+			(theId >= SOUND_AWOOGA_ID && theId <= SOUND_CRAZYDAVESCREAM2_ID);
+	}
+
+	Image*& GetImageRefById(ResourceId theId)
+	{
+		if (!IsImageId(theId))
+			throw std::out_of_range("GetImageRefById");
+		return *(Image**)gResources[theId];
+	}
+
+	Font*& GetFontRefById(ResourceId theId)
+	{
+		if (!IsFontId(theId))
+			throw std::out_of_range("GetFontRefById");
+		return *(Font**)gResources[theId];
+	}
+
+	int& GetSoundRefById(ResourceId theId)
+	{
+		if (!IsSoundId(theId))
+			throw std::out_of_range("GetSoundRefById");
+		return *(int*)gResources[theId];
+	}
+
+	Image* GetImageById(ResourceId theId)
+	{
+		return IsImageId(theId) ? *(Image**)gResources[theId] : nullptr;
+	}
+
+	Font* GetFontById(ResourceId theId)
+	{
+		return IsFontId(theId) ? *(Font**)gResources[theId] : nullptr;
+	}
+
+	int GetSoundById(ResourceId theId)
+	{
+		return IsSoundId(theId) ? *(int*)gResources[theId] : -1;
+	}
+
+	ResourceId GetIdByImage(Image* theImage)
+	{
+		return GetIdByVariable(theImage);
+	}
+
+	ResourceId GetIdByFont(Font* theFont)
+	{
+		return GetIdByVariable(theFont);
+	}
+
+	ResourceId GetIdBySound(int theSound)
+	{
+		return GetIdByVariable((void*)theSound);
 	}
 }

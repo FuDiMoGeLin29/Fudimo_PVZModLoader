@@ -99,8 +99,23 @@
     <ClCompile Include="PVZ\Lawn\GameButton.cpp">
       <Filter>PVZ\Lawn</Filter>
     </ClCompile>
+    <ClCompile Include="PVZ\Lawn\CursorObject.cpp">
+      <Filter>PVZ\Lawn</Filter>
+    </ClCompile>
     <ClCompile Include="PVZ\Lawn\GameObject.cpp">
       <Filter>PVZ\Lawn</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\SexyAppFramework\BassLoader.cpp">
+      <Filter>PVZ\SexyAppFramework</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\SexyAppFramework\D3DTester.cpp">
+      <Filter>PVZ\SexyAppFramework</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\SexyAppFramework\DescParser.cpp">
+      <Filter>PVZ\SexyAppFramework</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\SexyAppFramework\FModLoader.cpp">
+      <Filter>PVZ\SexyAppFramework</Filter>
     </ClCompile>
     <ClCompile Include="PVZ\SexyAppFramework\Graphics.cpp">
       <Filter>PVZ\SexyAppFramework</Filter>
@@ -137,6 +152,12 @@
     </ClCompile>
     <ClCompile Include="PVZ\PakLib\PakInterface.cpp">
       <Filter>PVZ\PakLib</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\Lawn\DataSync.cpp">
+      <Filter>PVZ\Lawn</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\Lawn\PlayerInfo.cpp">
+      <Filter>PVZ\Lawn</Filter>
     </ClCompile>
     <ClCompile Include="PVZ\Lawn\Plant.cpp">
       <Filter>PVZ\Lawn</Filter>
@@ -193,6 +214,9 @@
       <Filter>PVZ</Filter>
     </ClCompile>
     <ClCompile Include="PVZ\TodLib\TodCommon.cpp">
+      <Filter>PVZ\TodLib</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\TodLib\TodList.cpp">
       <Filter>PVZ\TodLib</Filter>
     </ClCompile>
     <ClCompile Include="PVZ\TodLib\TodParticle.cpp">
@@ -655,6 +679,18 @@
       <Filter>PVZ\SexyAppFramework</Filter>
     </MASM>
     <MASM Include="PVZ\SexyAppFramework\WidgetVFunc.asm">
+      <Filter>PVZ\SexyAppFramework</Filter>
+    </MASM>
+    <MASM Include="PVZ\SexyAppFramework\FModLoaderVFunc.asm">
+      <Filter>PVZ\SexyAppFramework</Filter>
+    </MASM>
+    <MASM Include="PVZ\SexyAppFramework\GraphicsVFunc.asm">
+      <Filter>PVZ\SexyAppFramework</Filter>
+    </MASM>
+    <MASM Include="PVZ\SexyAppFramework\ListenerVFunc.asm">
+      <Filter>PVZ\SexyAppFramework</Filter>
+    </MASM>
+    <MASM Include="PVZ\SexyAppFramework\WidgetManagerVFunc.asm">
       <Filter>PVZ\SexyAppFramework</Filter>
     </MASM>
     <MASM Include="PVZ\SexyAppFramework\FontVFunc.asm">

@@ -37,18 +37,28 @@ NewLawnButton* MakeNewButton(int theId, Sexy::ButtonListener* theListener, const
     return result;
 }
 
-NewLawnButton::NewLawnButton(Sexy::Image* theComponentImage, int theId, Sexy::ButtonListener* theListener)
+LawnStoneButton::LawnStoneButton(Sexy::Image* theComponentImage, int theId, Sexy::ButtonListener* theListener) :
+	Sexy::DialogButton(theComponentImage, theId, theListener)
 {
-    uintptr_t func = 0x4486C0;
+}
 
-    _asm
-    {
-        push theListener;
-        mov ecx,theId;
-        push this;
-        call func;
-    }
-    mComponentImage = theComponentImage;
+NewLawnButton::NewLawnButton(int theId, Sexy::ButtonListener* theListener) :
+	Sexy::DialogButton(NativeConstructor{})
+{
+	uintptr_t func = 0x4486C0;
+	_asm
+	{
+		push theListener;
+		push this;
+		mov ecx, theId;
+		call func;
+	}
+}
+
+NewLawnButton::NewLawnButton(Sexy::Image* theComponentImage, int theId, Sexy::ButtonListener* theListener) :
+	NewLawnButton(theId, theListener)
+{
+	mComponentImage = theComponentImage;
 }
 
 void NewLawnButton::SetLabel(const SexyString& theLabel)

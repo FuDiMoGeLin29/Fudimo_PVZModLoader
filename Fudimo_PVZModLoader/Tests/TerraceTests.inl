@@ -104,6 +104,7 @@ static void TestTerraces()
 	MiniGameCell picked;
 	CHECK(steps.WorldToCell(201, 1, picked) && picked.mCol == 100);
 	Projectile testShot = {};
+	testShot.mRow = 0;
 	testShot.mX = steps.mViewX;
 	CHECK(steps.BlocksShot(&testShot, steps.mViewX + 198));
 	TerraceTest game;

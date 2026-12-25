@@ -220,3 +220,18 @@ void GridItem::UpdateRake()
 		call func;
 	}
 }
+
+bool GridItem::IsOpenPortal()
+{
+	return (mGridItemType == GRIDITEM_PORTAL_CIRCLE || mGridItemType == GRIDITEM_PORTAL_SQUARE)
+		&& mGridItemState != GRIDITEM_STATE_PORTAL_CLOSED;
+}
+
+void GridItem::UpdateBrain()
+{
+	if (mGridItemState == GRIDITEM_STATE_BRAIN_SQUISHED && --mGridItemCounter <= 0)
+		GridItemDie();
+
+	if (mTransparentCounter > 0)
+		--mTransparentCounter;
+}

@@ -106,21 +106,13 @@ public:
 	PottedPlant			mPottedPlant[MAX_POTTED_PLANTS];	//+0x358
 
 public:
-	//PlayerInfo();
-
-	//void				Reset();
-	//void				AddCoins(int theAmount);
-	//void				SyncSummary(DataSync& theSync);
-	//void				SyncDetails(DataSync& theSync);
-	//void				DeleteUserFiles();
-	//void				LoadDetails();
-	//void				SaveDetails();
-	//int					GetLevel() const;
-	//void				SetLevel(int theLevel);
-	//void				ResetChallengeRecord(GameMode theGameMode);
-
-public:
-	PlayerInfo(const PlayerInfo& __that);  // 0x46BBC0
+	PlayerInfo();
+	PlayerInfo(const PlayerInfo& theOther);  // 0x46BBC0
+	PlayerInfo& operator=(const PlayerInfo& theOther);  // 0x46AA30
+	void AddCoins(int theAmount);
+	int GetLevel() const;
+	void SetLevel(int theLevel);
+	void ResetChallengeRecord(GameMode theGameMode);
 	void SyncSummary(DataSync& theSync);  // 0x468310
 	void SyncDetails(DataSync& theSync);  // 0x468390
 	void LoadDetails();  // 0x469400

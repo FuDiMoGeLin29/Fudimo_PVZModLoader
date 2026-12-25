@@ -1,4 +1,12 @@
 #include "SeedChooserScreen.h"
+#include "Board.h"
+#include "GameButton.h"
+#include "LawnApp.h"
+#include "Plant.h"
+#include "ToolTipWidget.h"
+#include "../SexyAppFramework/MTRand.h"
+#include "../SexyAppFramework/WidgetManager.h"
+#include <limits.h>
 
 bool SeedChooserScreen::DisplayRepickWarningDialog(const char* theMessage)
 {
@@ -30,7 +38,8 @@ bool SeedChooserScreen::PickedPlantType(SeedType theSeedType)
     return result;
 }
 
-SeedChooserScreen::SeedChooserScreen()
+SeedChooserScreen::SeedChooserScreen() :
+	Sexy::Widget(NativeConstructor{})
 {
 	uintptr_t func = 0x483380;
 	_asm
@@ -300,4 +309,104 @@ void SeedChooserScreen::UpdateAfterPurchase()
 		push this
 		call func
 	}
+}
+
+int SeedChooserScreen::PickFromWeightedArrayUsingSpecialRandSeed(TodWeightedArray* theArray, int theCount, Sexy::MTRand& theLevelRNG)
+{
+	int aTotalWeight = 0;
+	for (int i = 0; i < theCount; ++i)
+	{
+		const int aWeight = theArray[i].mWeight;
+		if (aWeight < 0 || aWeight > INT_MAX - aTotalWeight)
+			return -1;
+		aTotalWeight += aWeight;
+	}
+	if (aTotalWeight == 0)
+		return -1;
+
+	int aPick = static_cast<int>(theLevelRNG.Next(static_cast<unsigned long>(aTotalWeight)));
+	for (int i = 0; i < theCount; ++i)
+	{
+		aPick -= theArray[i].mWeight;
+		if (aPick < 0)
+			return theArray[i].mItem;
+	}
+	return -1;
+}
+
+void SeedChooserScreen::EnableStartButton(bool theEnabled)
+{
+	mStartButton->SetDisabled(!theEnabled);
+	mStartButton->mColors[GameButton::COLOR_LABEL] = theEnabled ? Sexy::Color(255, 255, 255) : Sexy::Color(64, 64, 64);
+}
+
+void SeedChooserScreen::RemoveToolTip()
+{
+	mToolTip->mVisible = false;
+	mToolTipSeed = SEED_NONE;
+}
+
+void SeedChooserScreen::ShowToolTip()
+{
+	if (!mApp->mWidgetManager->mMouseIn || !mApp->mActive || mApp->GetDialogCount() > 0 || mChooseState == CHOOSE_VIEW_LAWN)
+	{
+		RemoveToolTip();
+		return;
+	}
+	if (mSeedsInFlight > 0)
+		return;
+
+	if (mImitaterButton && mImitaterButton->IsMouseOver() && mMouseVisible)
+	{
+		mToolTipSeed = SEED_NONE;
+		mToolTip->SetLabel(Plant::GetToolTip(SEED_IMITATER));
+		mToolTip->SetTitle(Plant::GetNameString(SEED_IMITATER));
+		mToolTip->SetWarningText("");
+		mToolTip->mX = mImitaterButton->mX + (SEED_PACKET_WIDTH - mToolTip->mWidth) / 2;
+		mToolTip->mY = mImitaterButton->mY - mToolTip->mHeight;
+		mToolTip->mVisible = true;
+		return;
+	}
+
+	const SeedType aType = SeedHitTest(mLastMouseX, mLastMouseY);
+	if (aType < 0)
+	{
+		RemoveToolTip();
+		return;
+	}
+	if (aType == mToolTipSeed && mToolTip->mVisible)
+		return;
+
+	// SeedHitTest only returns allocated slots. ExpandChosenSeeds stores extra cards after the full screen.
+	const ChosenSeed& aSeed = aType < NUM_SEED_TYPES ? mChosenSeeds[aType] :
+		reinterpret_cast<ChosenSeed*>(this + 1)[aType - NUM_SEED_TYPES];
+	const unsigned int aFlags = SeedNotRecommendedToPick(aType);
+	const char* aWarning = "";
+	if (SeedNotAllowedToPick(aType))
+		aWarning = "[NOT_ALLOWED_ON_THIS_LEVEL]";
+	else if (SeedNotAllowedDuringTrial(aType))
+		aWarning = "[FULL_VERSION_ONLY]";
+	else if (aSeed.mSeedState == SEED_IN_BANK && aSeed.mCrazyDavePicked)
+		aWarning = "[CRAZY_DAVE_WANTS]";
+	else if (aFlags)
+		aWarning = (aFlags & (1U << NOT_RECOMMENDED_NOCTURNAL)) ? "[NOCTURNAL_WARNING]" : "[NOT_RECOMMENDED_FOR_LEVEL]";
+
+	mToolTip->SetWarningText(aWarning);
+	const SeedType anImitater = aType == SEED_IMITATER ? aSeed.mImitaterType : SEED_NONE;
+	mToolTip->SetTitle(Plant::GetNameString(aType, anImitater));
+	mToolTip->SetLabel(Plant::GetToolTip(anImitater != SEED_NONE ? anImitater : aType));
+
+	int aSeedX, aSeedY;
+	if (aSeed.mSeedState == SEED_IN_BANK)
+		GetSeedPositionInBank(aSeed.mSeedIndexInBank, aSeedX, aSeedY);
+	else
+		GetSeedPositionInChooser(aType, aSeedX, aSeedY);
+
+	int aLeft = aSeedX + (SEED_PACKET_WIDTH - mToolTip->mWidth) / 2;
+	if (aLeft > WIDE_BOARD_WIDTH - mToolTip->mWidth)
+		aLeft = WIDE_BOARD_WIDTH - mToolTip->mWidth;
+	mToolTip->mX = aLeft < 0 ? 0 : aLeft;
+	mToolTip->mY = aSeedY + SEED_PACKET_HEIGHT;
+	mToolTip->mVisible = true;
+	mToolTipSeed = aType;
 }

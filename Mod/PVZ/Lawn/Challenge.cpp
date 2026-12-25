@@ -4,6 +4,7 @@
 #include "LawnApp.h"
 #include "Resources.h"
 #include "CursorObject.h"
+#include "PlayerInfo.h"
 #include "GameButton.h"
 #include "ReanimationLawn.h"
 
@@ -1696,4 +1697,432 @@ bool Challenge::MouseUp()
 		mov result, al
 	}
 	return result;
+}
+
+Challenge::Challenge()
+{
+	uintptr_t func = 0x41F1B0;
+	_asm
+	{
+		mov edi, this;
+		call func;
+	}
+}
+
+void Challenge::LoadBeghouledBoardState(BeghouledBoardState* theBoardState)
+{
+	uintptr_t func = 0x41F320;
+	_asm
+	{
+		push this;
+		mov ebx, theBoardState;
+		call func;
+	}
+}
+
+bool Challenge::BeghouledTwistValidMove(int theGridX, int theGridY, BeghouledBoardState* theBoardState)
+{
+	uintptr_t func = 0x420150;
+	bool result;
+	_asm
+	{
+		mov ecx, theBoardState;
+		mov edx, theGridY;
+		mov eax, theGridX;
+		call func;
+		mov result, al;
+	}
+	return result;
+}
+
+bool Challenge::BeghouledTwistMoveCausesMatch(int theGridX, int theGridY, BeghouledBoardState* theBoardState)
+{
+	uintptr_t func = 0x420190;
+	bool result;
+	_asm
+	{
+		mov edi, theBoardState;
+		mov ecx, theGridY;
+		mov eax, theGridX;
+		call func;
+		mov result, al;
+	}
+	return result;
+}
+
+bool Challenge::BeghouledIsValidMove(int theFromColumn, int theFromRow, int theToColumn, int theToRow, BeghouledBoardState* theBoardState)
+{
+	uintptr_t func = 0x4206E0;
+	bool result;
+	_asm
+	{
+		push theToRow;
+		push theFromRow;
+		mov esi, theBoardState;
+		mov ecx, theToColumn;
+		mov eax, theFromColumn;
+		mov edx, this;
+		call func;
+		mov result, al;
+	}
+	return result;
+}
+
+void Challenge::BeghouledClearCrater()
+{
+	uintptr_t func = 0x420E10;
+	_asm
+	{
+		push this;
+		call func;
+	}
+}
+
+void Challenge::BeghouledScore(int theGridX, int theGridY, int theNumPlants, bool theIsHorizontal)
+{
+	uintptr_t func = 0x420EF0;
+	_asm
+	{
+		movzx eax, theIsHorizontal;
+		push eax;
+		push theNumPlants;
+		push theGridY;
+		push theGridX;
+		push this;
+		call func;
+	}
+}
+
+int Challenge::BeghouledHorizontalMatchLength(int theGridX, int theGridY, BeghouledBoardState* theBoardState)
+{
+	uintptr_t func = 0x4214C0;
+	int result;
+	_asm
+	{
+		mov edi, theBoardState;
+		mov edx, theGridY;
+		mov ecx, theGridX;
+		call func;
+		mov result, eax;
+	}
+	return result;
+}
+
+int Challenge::BeghouledVerticalMatchLength(int theGridX, int theGridY, BeghouledBoardState* theBoardState)
+{
+	uintptr_t func = 0x421520;
+	int result;
+	_asm
+	{
+		mov ecx, theBoardState;
+		mov edx, theGridY;
+		mov eax, theGridX;
+		call func;
+		mov result, eax;
+	}
+	return result;
+}
+
+bool Challenge::BeghouledBoardHasMatch(BeghouledBoardState* theBoardState)
+{
+	uintptr_t func = 0x421590;
+	bool result;
+	_asm
+	{
+		mov eax, theBoardState;
+		call func;
+		mov result, al;
+	}
+	return result;
+}
+
+SeedType Challenge::BeghouledPickSeed(int theGridX, int theGridY, BeghouledBoardState* theBoardState, bool theAllowMatches)
+{
+	uintptr_t func = 0x4215E0;
+	SeedType result;
+	_asm
+	{
+		movzx eax, theAllowMatches;
+		push eax;
+		push theBoardState;
+		push theGridY;
+		push this;
+		mov eax, theGridX;
+		call func;
+		mov result, eax;
+	}
+	return result;
+}
+
+void Challenge::BeghouledFillHoles(BeghouledBoardState* theBoardState, bool theAllowMatches)
+{
+	uintptr_t func = 0x4216E0;
+	_asm
+	{
+		movzx eax, theAllowMatches;
+		push eax;
+		push theBoardState;
+		push this;
+		call func;
+	}
+}
+
+Sexy::Rect Challenge::SlotMachineGetHandleRect()
+{
+	uintptr_t func = 0x4221B0;
+	Sexy::Rect result;
+	Sexy::Rect* pResult = &result;
+	_asm
+	{
+		mov eax, pResult;
+		mov ecx, this;
+		call func;
+	}
+	return result;
+}
+
+void Challenge::ZombieAtePlant(Plant* thePlant)
+{
+	uintptr_t func = 0x424590;
+	_asm
+	{
+		push this;
+		mov ecx, thePlant;
+		call func;
+	}
+}
+
+float Challenge::PortalCombatRowSpawnWeight(int theGridY)
+{
+	uintptr_t func = 0x427800;
+	float result;
+	_asm
+	{
+		mov edi, theGridY;
+		mov ebx, this;
+		call func;
+		fstp result;
+	}
+	return result;
+}
+
+void Challenge::BeghouledShuffle()
+{
+	uintptr_t func = 0x427C70;
+	_asm
+	{
+		mov edi, this;
+		call func;
+	}
+}
+
+void Challenge::ScaryPotterChangePotType(int theCount)
+{
+	uintptr_t func = 0x428620;
+	_asm
+	{
+		push this;
+		mov eax, theCount;
+		call func;
+	}
+}
+
+bool Challenge::ScaryPotterIsCompleted()
+{
+	uintptr_t func = 0x4296A0;
+	bool result;
+	_asm
+	{
+		mov edi, this;
+		call func;
+		mov result, al;
+	}
+	return result;
+}
+
+ZombieType Challenge::IZombieSeedTypeToZombieType(SeedType theSeedType)
+{
+	uintptr_t func = 0x42A040;
+	ZombieType result;
+	_asm
+	{
+		mov eax, theSeedType;
+		call func;
+		mov result, eax;
+	}
+	return result;
+}
+
+bool Challenge::IsZombieSeedType(SeedType theSeedType)
+{
+	uintptr_t func = 0x42B530;
+	bool result;
+	_asm
+	{
+		mov eax, theSeedType;
+		call func;
+		mov result, al;
+	}
+	return result;
+}
+
+void Challenge::IZombieScoreBrain(GridItem* theBrain)
+{
+	uintptr_t func = 0x42B8B0;
+	_asm
+	{
+		mov ebx, theBrain;
+		mov esi, this;
+		call func;
+	}
+}
+
+void Challenge::IZombieSquishBrain(GridItem* theBrain)
+{
+	uintptr_t func = 0x42BA30;
+	_asm
+	{
+		push this;
+		mov eax, theBrain;
+		call func;
+	}
+}
+
+bool Challenge::TreeOfWisdomHitTest(int theX, int theY, HitResult* theHitResult)
+{
+	uintptr_t func = 0x42D9E0;
+	bool result;
+	_asm
+	{
+		push theY;
+		mov ebx, theHitResult;
+		mov edi, theX;
+		mov eax, this;
+		call func;
+		mov result, al;
+	}
+	return result;
+}
+
+SeedType Challenge::BeghouledGetPlantAt(int theGridX, int theGridY, BeghouledBoardState* theBoardState)
+{
+	if (!theBoardState || (unsigned int)theGridX >= MAX_GRID_SIZE_X || (unsigned int)theGridY >= MAX_GRID_SIZE_Y)
+		return SeedType::SEED_NONE;
+	return theBoardState->mSeedType[theGridX][theGridY];
+}
+
+void Challenge::BeghouledDragStart(int x, int y)
+{
+	if (mBoard->HasLevelAwardDropped())
+		return;
+	mBeghouledMouseCapture = true;
+	mBeghouledMouseDownX = x;
+	mBeghouledMouseDownY = y;
+}
+
+void Challenge::BeghouledDragCancel()
+{
+	mBeghouledMouseCapture = false;
+}
+
+void Challenge::BeghouledMakeStartBoard()
+{
+	BeghouledBoardState anEmptyBoard;
+	BeghouledBoardState aBoard;
+	LoadBeghouledBoardState(&anEmptyBoard);
+	aBoard = anEmptyBoard;
+	BeghouledFillHoles(&aBoard, false);
+	if (!BeghouledBoardHasMatch(&aBoard))
+		BeghouledCreatePlants(&anEmptyBoard, &aBoard);
+}
+
+void Challenge::BeghouledClearCrater(int theCount)
+{
+	if (theCount <= 0)
+		return;
+	if (theCount == 1)
+	{
+		BeghouledClearCrater();
+		return;
+	}
+
+	mBoard->ClearAdvice(AdviceType::ADVICE_BEGHOULED_USE_CRATER_1);
+	mBoard->ClearAdvice(AdviceType::ADVICE_BEGHOULED_USE_CRATER_2);
+	bool aChanged = false;
+	for (int x = 0; x < MAX_GRID_SIZE_X && theCount > 0; ++x)
+	{
+		for (int y = 0; y < BEGHOULED_MAX_GRIDSIZEY && theCount > 0; ++y)
+		{
+			if (!mBeghouledEated[x][y])
+				continue;
+			mBeghouledEated[x][y] = false;
+			aChanged = true;
+			--theCount;
+		}
+	}
+	if (aChanged)
+		BeghouledUpdateCraters();
+}
+
+void Challenge::ZombieAtePlant(Zombie* /*theZombie*/, Plant* thePlant)
+{
+	ZombieAtePlant(thePlant);
+}
+
+void Challenge::ScaryPotterDontPlaceInCol(int theCol, TodWeightedGridArray* theGridArray, int theGridArrayCount)
+{
+	for (int i = 0; i < theGridArrayCount; ++i)
+	{
+		if (theGridArray[i].mX == theCol)
+			theGridArray[i].mWeight = 0;
+	}
+}
+
+void Challenge::ScaryPotterFillColumnWithPlant(int theCol, SeedType theSeedType, TodWeightedGridArray* theGridArray, int theGridArrayCount)
+{
+	ScaryPotterDontPlaceInCol(theCol, theGridArray, theGridArrayCount);
+	for (int aRow = 0; aRow < MAX_GRID_SIZE_Y - 1; ++aRow)
+	{
+		Plant* aPlant = mBoard->NewPlant(theCol, aRow, theSeedType, SeedType::SEED_NONE);
+		if (aPlant && theSeedType == SeedType::SEED_POTATOMINE)
+			aPlant->mStateCountdown = 10;
+	}
+}
+
+int Challenge::ScaryPotterCountSunInPot(GridItem* theScaryPot)
+{
+	return theScaryPot->mSunCount;
+}
+
+void Challenge::SquirrelPeek(GridItem* theSquirrel)
+{
+	theSquirrel->mGridItemCounter = 50;
+	theSquirrel->mGridItemState = GridItemState::GRIDITEM_STATE_SQUIRREL_PEEKING;
+}
+
+bool Challenge::TreeOfWisdomMouseOn(int theX, int theY)
+{
+	HitResult aHit{};
+	return mBoard->MouseHitTest(theX, theY, &aHit) && aHit.mObjectType == GameObjectType::OBJECT_TYPE_TREE_OF_WISDOM &&
+		mBoard->mCursorObject->mCursorType == CursorType::CURSOR_TYPE_TREE_FOOD;
+}
+
+int Challenge::TreeOfWisdomGetSize()
+{
+	// The original PlayerInfo has a fixed number of challenge records.
+	const int anIndex = mApp->GetCurrentChallengeIndex();
+	PlayerInfo* aPlayer = mApp->mPlayerInfo;
+	if (!aPlayer || (unsigned int)anIndex >= _countof(aPlayer->mChallengeRecords))
+		return 0;
+	return aPlayer->mChallengeRecords[anIndex];
+}
+
+void Challenge::TreeOfWisdomToolUpdate(GridItem* theZenTool)
+{
+	Reanimation* aReanim = mApp->ReanimationTryToGet(theZenTool->mGridItemReanimID);
+	if (aReanim && aReanim->mLoopCount > 0)
+	{
+		TreeOfWisdomGrow();
+		theZenTool->GridItemDie();
+	}
 }

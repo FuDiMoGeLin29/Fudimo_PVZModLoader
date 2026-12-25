@@ -2,7 +2,8 @@
 #include "LawnApp.h"
 #include "../TodLib/EffectSystem.h"
 
-ReanimationWidget::ReanimationWidget()
+ReanimationWidget::ReanimationWidget() :
+	Sexy::Widget(NativeConstructor{})
 {
 	uintptr_t func = 0x4579A0;
 
@@ -34,10 +35,11 @@ void ReanimationWidget::AddReanimation(float x, float y, ReanimationType theRean
 	if (mReanim->TrackExists("anim_idle"))
 		mReanim->SetFramesForLayer("anim_idle");
 
-	Resize(x, y, 10, 10);
+	Resize(static_cast<int>(x), static_cast<int>(y), 10, 10);
 }
 
-LawnDialog::LawnDialog(LawnApp* theApp, int theId, bool isModal, const SexyString& theDialogHeader, const SexyString& theDialogLines, const SexyString& theDialogFooter, int theButtonMode)
+LawnDialog::LawnDialog(LawnApp* theApp, int theId, bool isModal, const SexyString& theDialogHeader, const SexyString& theDialogLines, const SexyString& theDialogFooter, int theButtonMode) :
+	Sexy::Dialog(NativeConstructor{})
 {
 	uintptr_t func = 0x456A80;
 
@@ -47,7 +49,8 @@ LawnDialog::LawnDialog(LawnApp* theApp, int theId, bool isModal, const SexyStrin
 		push theDialogFooter;
 		push theDialogLines;
 		mov ecx, theDialogHeader;
-		push isModal;
+		movzx eax, isModal;
+		push eax;
 		push theId;
 		push theApp;
 		push this;

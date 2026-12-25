@@ -32,23 +32,18 @@ public:
 		bool mOwnsUnshared; // 0x8
 	public:
 		SharedImageRef();
+		SharedImageRef(const SharedImageRef& theSharedImageRef);  // 0x59A890
+		SharedImageRef(SharedImage* theSharedImage);
 		~SharedImageRef();
 
-		operator Sexy::Image* ()
-		{
-			uintptr_t func = 0x59A980;
-			Sexy::Image* result;
-			_asm
-			{
-				mov ecx, this;
-				call func;
-				mov result, eax;
-			}
-			return result;
-		}
-
-public:
-	SharedImageRef(const Sexy::SharedImageRef& theSharedImageRef);  // 0x59A890
-	void Release();  // 0x59A8D0
-};
+		void Release();  // 0x59A8D0
+		SharedImageRef& operator=(const SharedImageRef& theSharedImageRef);
+		SharedImageRef& operator=(SharedImage* theSharedImage);
+		SharedImageRef& operator=(MemoryImage* theUnsharedImage);
+		SharedImageRef& operator=(decltype(nullptr));
+		operator Image*();
+		operator MemoryImage*();
+		operator DDImage*();
+		explicit operator bool() const;
+	};
 }

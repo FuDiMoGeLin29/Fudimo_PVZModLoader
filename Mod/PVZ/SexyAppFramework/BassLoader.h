@@ -61,6 +61,12 @@ public:
 
 	BASS_INSTANCE();  // 0x5C8020
 	virtual ~BASS_INSTANCE();  // 0x5C85E0
+
+	int BASS_MusicSetAmplify(unsigned long handle, unsigned long amp);
+	int BASS_MusicPlay(unsigned long handle);
+	int BASS_MusicPlayEx(unsigned long handle, unsigned long pos, int flags);
+	int BASS_ChannelResume(unsigned long handle);
+	int BASS_StreamPlay(unsigned long handle, int flush, unsigned long flags);
 };
 }
 

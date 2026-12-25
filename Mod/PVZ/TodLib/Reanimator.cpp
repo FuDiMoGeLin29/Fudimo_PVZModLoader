@@ -1,6 +1,13 @@
 #include "Reanimator.h"
+#include "Attachment.h"
+#include "EffectSystem.h"
+#include "TodList.h"
+#include "ReanimAtlas.h"
+#include "TodCommon.h"
 #include <stdint.h>
 
+int& gReanimatorDefCount = *(int*)0x6A9EE4;
+ReanimatorDefinition*& gReanimatorDefArray = *(ReanimatorDefinition**)0x6A9EE8;
 ReanimationParams*& gReanimationParamArray = *(ReanimationParams**)0x6A9EF0;
 int& gReanimationParamArraySize = *(int*)0x6A9EEC;
 
@@ -193,4 +200,97 @@ Reanimation* ReanimationHolder::AllocReanimation(float theX, float theY, int the
 		mov result, eax;
 	}
 	return result;
+}
+
+void ReanimationHolder::InitializeHolder()
+{
+	mReanimations.DataArrayInitialize(1024, "reanims");
+}
+
+void ReanimationHolder::DisposeHolder()
+{
+	mReanimations.DataArrayDispose();
+}
+
+void Reanimation::Draw(Sexy::Graphics* g)
+{
+	DrawRenderGroup(g, RENDER_GROUP_NORMAL);
+}
+
+void Reanimation::SetShakeOverride(const char* theTrackName, float theShakeAmount)
+{
+	// FindTrackIndex returns 0 both for the first track and for a missing name.
+	if (mDefinition && mTrackInstances && theTrackName && TrackExists(theTrackName))
+		GetTrackInstanceByName(theTrackName)->mShakeOverride = theShakeAmount;
+}
+
+void Reanimation::SetBasePoseFromAnim(const char* theTrackName)
+{
+	if (!mDefinition || !theTrackName || !TrackExists(theTrackName))
+		return;
+
+	int aFrameStart, aFrameCount;
+	GetFramesForLayer(theTrackName, aFrameStart, aFrameCount);
+	mFrameBasePose = aFrameStart;
+}
+
+void Reanimation::PropogateColorToAttachments()
+{
+	if (!mDefinition || !mTrackInstances)
+		return;
+
+	for (int i = 0; i < mDefinition->mTrackCount; ++i)
+	{
+		AttachmentPropogateColor(mTrackInstances[i].mAttachmentID, mColorOverride,
+			mEnableExtraAdditiveDraw, mExtraAdditiveColor, mEnableExtraOverlayDraw, mExtraOverlayColor);
+	}
+}
+
+void Reanimation::TodTriangleGroupDraw(Sexy::Graphics* g, TodTriangleGroup* theTriangleGroup)
+{
+	theTriangleGroup->DrawGroup(g);
+}
+
+void Reanimation::ReanimationDelete()
+{
+	// Same allocation size as the inlined cleanup at 0x471A20.
+	if (!mDead || !mDefinition || !mTrackInstances)
+		return;
+
+	const int anItemSize = mDefinition->mTrackCount * sizeof(ReanimatorTrackInstance);
+	FindGlobalAllocator(anItemSize)->Free(mTrackInstances, anItemSize);
+	mTrackInstances = nullptr;
+}
+
+void ReanimationFillInMissingData(float& thePrev, float& theValue)
+{
+	if (theValue == DEFAULT_FIELD_PLACEHOLDER)
+		theValue = thePrev;
+	else
+		thePrev = theValue;
+}
+
+void ReanimationFillInMissingData(void*& thePrev, void*& theValue)
+{
+	if (!theValue)
+		theValue = thePrev;
+	else
+		thePrev = theValue;
+}
+
+void ReanimationPreload(ReanimationType theReanimationType)
+{
+	// 1051 inlines this sequence at 0x4341C5. Both tables grow when a Mod registers animations.
+	if (theReanimationType < 0 || theReanimationType >= gReanimatorDefCount ||
+		theReanimationType >= gReanimationParamArraySize || !gReanimatorDefArray || !gReanimationParamArray)
+		return;
+
+	ReanimatorEnsureDefinitionLoaded(theReanimationType, true);
+	ReanimatorDefinition* aDefinition = &gReanimatorDefArray[theReanimationType];
+	if (!aDefinition->mTracks)
+		return;
+
+	ReanimationCreateAtlas(aDefinition, theReanimationType);
+	if (aDefinition->mReanimAtlas)
+		TodSandImageIfNeeded(aDefinition->mReanimAtlas->mMemoryImage);
 }

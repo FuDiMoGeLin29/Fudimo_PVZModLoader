@@ -3,6 +3,7 @@
 #ifndef __CHALLENGE_H__
 #define __CHALLENGE_H__
 
+#include "../../ModInterface/Internal/ModLoaderAPI.h"
 #include "LawnCommon.h"
 #include "Zombie.h"
 #include "SeedPacket.h"
@@ -88,19 +89,19 @@ public:
 	int						mTreeOfWisdomTalkIndex;								//+0xB8
 
 public:
-	//Challenge();
+	Challenge();  // 0x41F1B0
 
 	void StartLevel();
 	void BeghouledPopulateBoard();
-	//void					LoadBeghouledBoardState(BeghouledBoardState* theState);
-	//SeedType				BeghouledPickSeed(int theGridX, int theGridY, BeghouledBoardState* theBoardState, bool theAllowMatches);
-	//bool					BeghouledBoardHasMatch(BeghouledBoardState* theBoardState);
-	//SeedType				BeghouledGetPlantAt(int theGridX, int theGridY, BeghouledBoardState* theBoardState);
-	//int						BeghouledVerticalMatchLength(int theGridX, int theGridY, BeghouledBoardState* theBoardState);
-	//int						BeghouledHorizontalMatchLength(int theGridX, int theGridY, BeghouledBoardState* theBoardState);
-	//void					BeghouledDragStart(int x, int y);
+	void LoadBeghouledBoardState(BeghouledBoardState* theBoardState);  // 0x41F320
+	SeedType BeghouledPickSeed(int theGridX, int theGridY, BeghouledBoardState* theBoardState, bool theAllowMatches);  // 0x4215E0
+	static bool BeghouledBoardHasMatch(BeghouledBoardState* theBoardState);  // 0x421590
+	SeedType BeghouledGetPlantAt(int theGridX, int theGridY, BeghouledBoardState* theBoardState);
+	static int BeghouledVerticalMatchLength(int theGridX, int theGridY, BeghouledBoardState* theBoardState);  // 0x421520
+	static int BeghouledHorizontalMatchLength(int theGridX, int theGridY, BeghouledBoardState* theBoardState);  // 0x4214C0
+	void BeghouledDragStart(int x, int y);
 	void BeghouledDragUpdate(int x, int y);
-	//void					BeghouledDragCancel();
+	void BeghouledDragCancel();
 	bool MouseMove(int x, int y);
 	bool MouseDown(int x, int y, int theClickCount, HitResult* theHitResult);
 	bool MouseUp();
@@ -113,7 +114,8 @@ public:
 	bool UpdateBeghouledPlant(Plant* thePlant);
 	void BeghouledFallIntoSquare(int theGridX, int theGridY, BeghouledBoardState* theBoardState);
 	void BeghouledMakePlantsFall(BeghouledBoardState* theBoardState);
-	//void					ZombieAtePlant(Zombie* theZombie, Plant* thePlant);
+	void ZombieAtePlant(Plant* thePlant);  // 0x424590
+	void ZombieAtePlant(Zombie* theZombie, Plant* thePlant);
 	void DrawBackdrop(Sexy::Graphics* g);
 	void DrawArtChallenge(Sexy::Graphics* g);
 	void CheckForCompleteArtChallenge(int theGridX, int theGridY);
@@ -121,19 +123,20 @@ public:
 	void PlantAdded(Plant* thePlant);
 	PlantingReason CanPlantAt(int theGridX, int theGridY, SeedType theSeedType);
 	void DrawBeghouled(Sexy::Graphics* g);
-	//bool					BeghouledIsValidMove(int theFromX, int theFromY, int theToX, int theToY, BeghouledBoardState* theBoardState);
+	bool BeghouledIsValidMove(int theFromColumn, int theFromRow, int theToColumn, int theToRow, BeghouledBoardState* theBoardState);  // 0x4206E0
 	bool BeghouledCheckForPossibleMoves(BeghouledBoardState* theBoardState);
 	void BeghouledCheckStuckState();
 	void InitZombieWavesSurvival();
-	//void					InitZombieWavesFromList(ZombieType* theZombieList, int theListLength);
+	MODLOADOR_API void InitZombieWavesFromList(ZombieType* theZombieList, int theListLength);
 	void InitZombieWaves();
-	//Sexy::Rect				SlotMachineGetHandleRect();
+	Sexy::Rect SlotMachineGetHandleRect();  // 0x4221B0
 	void UpdateSlotMachine();
 	void DrawSlotMachine(Sexy::Graphics* g);
 	bool UpdateToolTip(int theX, int theY);
 	void WhackAZombieSpawning();
 	bool UpdateZombieSpawning();
-	//void					BeghouledClearCrater(int theCount);
+	void BeghouledClearCrater();  // 0x420E10
+	void BeghouledClearCrater(int theCount);
 	void MouseDownWhackAZombie(int theX, int theY);
 	void DrawStormNight(Sexy::Graphics* g);
 	void UpdateStormyNight();
@@ -142,7 +145,7 @@ public:
 	void GraveDangerSpawnRandomGrave();
 	void GraveDangerSpawnGraveAt(int theGridX, int theGridY);
 	void SpawnLevelAward(int theGridX, int theGridY);
-	//void					BeghouledScore(int theGridX, int theGridY, int theNumPlants, bool theIsHorizontal);
+	void BeghouledScore(int theGridX, int theGridY, int theNumPlants, bool theIsHorizontal);  // 0x420EF0
 	void DrawStormFlash(Sexy::Graphics* g, int theTime, int theMaxAmount);
 	void UpdateRainingSeeds();
 	void PlayBossEnter();
@@ -151,7 +154,7 @@ public:
 	void UpdatePortalCombat();
 	GridItem* GetOtherPortal(GridItem* thePortal);
 	void UpdatePortal(GridItem* thePortal);
-	//float					PortalCombatRowSpawnWeight(int theGridY);
+	float PortalCombatRowSpawnWeight(int theGridY);  // 0x427800
 	bool CanTargetZombieWithPortals(Plant* thePlant, Zombie* theZombie);
 	GridItem* GetPortalToRight(int theGridX, int theGridY);
 	GridItem* GetPortalAt(int theGridX, int theGridY);
@@ -159,7 +162,7 @@ public:
 	int GetPortalDistanceToMower(int theGridY);
 	GridItem* GetPortalToLeft(int theGridX, int theGridY);
 	void BeghouledPacketClicked(SeedPacket* theSeedPacket);
-	//void					BeghouledShuffle();
+	void BeghouledShuffle();  // 0x427C70
 	bool BeghouledCanClearCrater();
 	void BeghouledUpdateCraters();
 	Zombie* ZombiquariumSpawnSnorkle();
@@ -173,22 +176,22 @@ public:
 	void ScaryPotterUpdate();
 	void ScaryPotterOpenPot(GridItem* theScaryPot);
 	void ScaryPotterJackExplode(int thePosX, int thePosY);
-	//bool					ScaryPotterIsCompleted();
-	//void					ScaryPotterChangePotType(GridItemState thePotType, int theCount);
+	bool ScaryPotterIsCompleted();  // 0x4296A0
+	void ScaryPotterChangePotType(int theCount);  // 0x428620
 	void ScaryPotterPopulate();
-	//void					ScaryPotterDontPlaceInCol(int theCol, TodWeightedGridArray* theGridArray, int theGridArrayCount);
-	//void					ScaryPotterFillColumnWithPlant(int theCol, SeedType theSeedType, TodWeightedGridArray* theGridArray, int theGridArrayCount);
+	void ScaryPotterDontPlaceInCol(int theCol, TodWeightedGridArray* theGridArray, int theGridArrayCount);
+	void ScaryPotterFillColumnWithPlant(int theCol, SeedType theSeedType, TodWeightedGridArray* theGridArray, int theGridArrayCount);
 	void PuzzleNextStageClear();
 	void ScaryPotterMalletPot(GridItem* theScaryPot);
-	//static ZombieType		IZombieSeedTypeToZombieType(SeedType theSeedType);
-	//static bool				IsZombieSeedType(SeedType theSeedType);
+	static ZombieType IZombieSeedTypeToZombieType(SeedType theSeedType);  // 0x42A040
+	static bool IsZombieSeedType(SeedType theSeedType);  // 0x42B530
 	void IZombieMouseDownWithZombie(int theX, int theY, int theClickCount);
 	void IZombieStart();
 	void IZombiePlacePlants(SeedType theSeedType, int theCount, int theGridY);
 	void IZombieUpdate();
 	void IZombieDrawPlant(Sexy::Graphics* g, Plant* thePlant);
 	void IZombieSetPlantFilterEffect(Plant* thePlant, FilterEffect theFilterEffect);
-	//int						ScaryPotterCountSunInPot(GridItem* theScaryPot);
+	int ScaryPotterCountSunInPot(GridItem* theScaryPot);
 	int ScaryPotterCountPots();
 	void IZombieInitLevel();
 	void DrawRain(Sexy::Graphics* g);
@@ -197,7 +200,7 @@ public:
 	int SquirrelCountUncaught();
 	void SquirrelStart();
 	void SquirrelFound(GridItem* theSquirrel);
-	//void					SquirrelPeek(GridItem* theSquirrel);
+	void SquirrelPeek(GridItem* theSquirrel);
 	void SquirrelChew(GridItem* theSquirrel);
 	void SquirrelUpdateOne(GridItem* theSquirrel);
 	void					IZombieSetupPlant(Plant* thePlant);
@@ -210,19 +213,19 @@ public:
 	void BeghouledFlashAMatch();
 	bool BeghouledFlashFromBoardState(BeghouledBoardState* theBoardState, int theFromX, int theFromY, int theToX, int theToY);
 	void IZombiePlantDropRemainingSun(Plant* thePlant);
-	//void					IZombieSquishBrain(GridItem* theBrain);
-	//void					IZombieScoreBrain(GridItem* theBrain);
+	void IZombieSquishBrain(GridItem* theBrain);  // 0x42BA30
+	void IZombieScoreBrain(GridItem* theBrain);  // 0x42B8B0
 	void LastStandUpdate();
 	void WhackAZombiePlaceGraves(int theGraveCount);
 	bool BeghouledTwistSquareFromMouse(int theX, int theY, int& theGridX, int& theGridY);
-	//bool					BeghouledTwistValidMove(int theGridX, int theGridY, BeghouledBoardState* theBoardState);
+	static bool BeghouledTwistValidMove(int theGridX, int theGridY, BeghouledBoardState* theBoardState);  // 0x420150
 	void BeghouledTwistMouseDown(int x, int y);
-	//bool					BeghouledTwistMoveCausesMatch(int theGridX, int theGridY, BeghouledBoardState* theBoardState);
+	static bool BeghouledTwistMoveCausesMatch(int theGridX, int theGridY, BeghouledBoardState* theBoardState);  // 0x420190
 	bool BeghouledTwistFlashMatch(BeghouledBoardState* theBoardState, int theGridX, int theGridY);
 	void BeghouledCancelMatchFlashing();
 	void BeghouledStartFalling(ChallengeState theState);
-	//void					BeghouledFillHoles(BeghouledBoardState* theBoardState, bool theAllowMatches);
-	//void					BeghouledMakeStartBoard();
+	void BeghouledFillHoles(BeghouledBoardState* theBoardState, bool theAllowMatches);  // 0x4216E0
+	void BeghouledMakeStartBoard();
 	void BeghouledCreatePlants(BeghouledBoardState* theOldBoardState, BeghouledBoardState* theNewBoardState);
 	void PuzzlePhaseComplete(int theGridX, int theGridY);
 	bool PuzzleIsAwardStage();
@@ -232,45 +235,21 @@ public:
 	void TreeOfWisdomUpdate();
 	void TreeOfWisdomFertilize();
 	void TreeOfWisdomInit();
-	//bool					TreeOfWisdomMouseOn(int theX, int theY);
-	//int						TreeOfWisdomGetSize();
+	bool TreeOfWisdomMouseOn(int theX, int theY);
+	int TreeOfWisdomGetSize();
 	void TreeOfWisdomDraw(Sexy::Graphics* g);
 	void TreeOfWisdomNextGarden();
-	//void					TreeOfWisdomToolUpdate(GridItem* theZenTool);
+	void TreeOfWisdomToolUpdate(GridItem* theZenTool);
 	void TreeOfWisdomOpenStore();
 	void TreeOfWisdomLeave();
 	void TreeOfWisdomGrow();
 	void TreeOfWisdomTool(int theMouseX, int theMouseY);
-	//bool					TreeOfWisdomHitTest(int theX, int theY, HitResult* theHitResult);
+	bool TreeOfWisdomHitTest(int theX, int theY, HitResult* theHitResult);  // 0x42D9E0
 	void TreeOfWisdomBabble();
 	void TreeOfWisdomGiveWisdom();
 	void TreeOfWisdomSayRepeat();
 	bool TreeOfWisdomCanFeed();
 
-public:
-	Challenge();  // 0x41F1B0
-	void LoadBeghouledBoardState(BeghouledBoardState* theBoardState);  // 0x41F320
-	static bool BeghouledTwistValidMove(int theGridX, int theGridY, BeghouledBoardState* theBoardState);  // 0x420150
-	static bool BeghouledTwistMoveCausesMatch(int theGridX, int theGridY, BeghouledBoardState* theBoardState);  // 0x420190
-	bool BeghouledIsValidMove(int theFromColumn, int theFromRow, int theToColumn, int theToRow, BeghouledBoardState* theBoardState);  // 0x4206E0
-	void BeghouledClearCrater();  // 0x420E10
-	void BeghouledScore(int theGridX, int theGridY, int theNumPlants, bool theIsHorizontal);  // 0x420EF0
-	static int BeghouledHorizontalMatchLength(int theGridX, int theGridY, BeghouledBoardState* theBoardState);  // 0x4214C0
-	static int BeghouledVerticalMatchLength(int theGridX, int theGridY, BeghouledBoardState* theBoardState);  // 0x421520
-	static bool BeghouledBoardHasMatch(BeghouledBoardState* theBoardState);  // 0x421590
-	bool BeghouledPickSeed(int theGridX, int theGridY, BeghouledBoardState* theBoardState, bool theAllowMatches);  // 0x4215E0
-	void BeghouledFillHoles(BeghouledBoardState* theBoardState, bool theAllowMatches);  // 0x4216E0
-	Sexy::Rect SlotMachineGetHandleRect();  // 0x4221B0
-	void ZombieAtePlant(Plant* thePlant);  // 0x424590
-	float PortalCombatRowSpawnWeight(int theGridY);  // 0x427800
-	void BeghouledShuffle();  // 0x427C70
-	void ScaryPotterChangePotType(int theCount);  // 0x428620
-	bool ScaryPotterIsCompleted();  // 0x4296A0
-	static ZombieType IZombieSeedTypeToZombieType(SeedType theSeedType);  // 0x42A040
-	static bool IsZombieSeedType(SeedType theSeedType);  // 0x42B530
-	void IZombieScoreBrain(GridItem* theBrain);  // 0x42B8B0
-	void IZombieSquishBrain(GridItem* theBrain);  // 0x42BA30
-	bool TreeOfWisdomHitTest(int theX, int theY, HitResult* theHitResult);  // 0x42D9E0
 };
 
 //extern SeedType gArtChallengeWallnut[MAX_GRID_SIZE_Y][ART_CHALLEGE_SIZE_X];

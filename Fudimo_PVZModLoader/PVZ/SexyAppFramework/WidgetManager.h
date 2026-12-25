@@ -115,7 +115,7 @@ public:
 	//bool					DrawScreen();
 	//bool					UpdateFrame();				
 	//bool					UpdateFrameF(float theFrac);
-	//void					SetPopupCommandWidget(Widget* theList);
+	void SetPopupCommandWidget(Widget* theList);
 	//void					RemovePopupCommandWidget();	
 	//void					MousePosition(int x, int y);	
 	//void					RehupMouse();
@@ -130,9 +130,9 @@ public:
 	//bool					KeyDown(KeyCode key);
 	//bool					KeyUp(KeyCode key);
 
-	//bool					IsLeftButtonDown();
-	//bool					IsMiddleButtonDown();
-	//bool					IsRightButtonDown();
+	bool IsLeftButtonDown();
+	bool IsMiddleButtonDown();
+	bool IsRightButtonDown();
 
 public:
 	virtual void DisableWidget(Sexy::Widget* theWidget) override;  // 0x538660

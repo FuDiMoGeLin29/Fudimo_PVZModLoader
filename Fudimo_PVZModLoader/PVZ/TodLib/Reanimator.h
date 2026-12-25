@@ -41,9 +41,9 @@ enum ReanimFlags
 class ReanimatorTrack
 {
 public:
-	const char*						mName;							//+0x0：轨道名称
-	ReanimatorTransform*			mTransforms;					//+0x4：每一帧的动画变换的数组
-	int								mTransformCount;				//+0x8：动画变换数量，即帧数量
+	const char*						mName = "";							//+0x0：轨道名称
+	ReanimatorTransform*			mTransforms = nullptr;					//+0x4：每一帧的动画变换的数组
+	int								mTransformCount = 0;				//+0x8：动画变换数量，即帧数量
 	
 public:
 	//ReanimatorTrack();
@@ -57,16 +57,13 @@ public:
 class ReanimatorDefinition
 {
 public:
-	ReanimatorTrack*				mTracks;
-	int								mTrackCount;
-	float							mFPS;
-	ReanimAtlas*					mReanimAtlas;
-
-public:
-	//ReanimatorDefinition();
+	ReanimatorTrack*				mTracks = nullptr;
+	int								mTrackCount = 0;
+	float							mFPS = 12.0f;
+	ReanimAtlas*					mReanimAtlas = nullptr;
 };
-//extern int gReanimatorDefCount;						//[0x6A9EE4]
-//extern ReanimatorDefinition* gReanimatorDefArray;   //[0x6A9EE8]
+extern int& gReanimatorDefCount;						//[0x6A9EE4]
+extern ReanimatorDefinition*& gReanimatorDefArray;   //[0x6A9EE8]
 
 //void* __cdecl					   ReanimatorTransformConstructor(void* thePointer);   //0x471570
 //void* __cdecl					   ReanimatorTrackConstructor(void* thePointer);	   //0x4715B0
@@ -244,8 +241,8 @@ public:
 extern int& gReanimationParamArraySize;			  //[0x6A9EEC]
 extern ReanimationParams*& gReanimationParamArray;   //[0x6A9EF0]
 
-//void								ReanimationFillInMissingData(float& thePrev, float& theValue);
-//void								ReanimationFillInMissingData(void*& thePrev, void*& theValue);
+void ReanimationFillInMissingData(float& thePrev, float& theValue);
+void ReanimationFillInMissingData(void*& thePrev, void*& theValue);
 //bool								ReanimationLoadDefinition(const std::string& theFileName, ReanimatorDefinition* theDefinition);
 //void								ReanimationFreeDefinition(ReanimatorDefinition* theDefinition);
 //void								ReanimatorEnsureDefinitionLoaded(ReanimationType theReanimType, bool theIsPreloading);
@@ -273,11 +270,11 @@ public:
 	DataArray<Reanimation>		  mReanimations;
 
 public:
-	//ReanimationHolder();
+	ReanimationHolder() = default;
 	//~ReanimationHolder();
 
-	//void							InitializeHolder();
-	//void							DisposeHolder();
+	void InitializeHolder();
+	void DisposeHolder();
 	Reanimation*					AllocReanimation(float theX, float theY, int theRenderOrder, ReanimationType theReanimationType);
 
 public:
@@ -400,7 +397,7 @@ public:
 	//void							ReanimationInitializeType(float theX, float theY, ReanimationType theReanimType);
 	void							ReanimationDie();
 	//void							Update();
-	//void							Draw(Sexy::Graphics* g);
+	void Draw(Sexy::Graphics* g);
 	//void							DrawRenderGroup(Sexy::Graphics* g, int theRenderGroup);
 	//bool							DrawTrack(Sexy::Graphics* g, int theTrackIndex, int theRenderGroup, TodTriangleGroup* theTriangleGroup);
 	//void							GetCurrentTransform(int theTrackIndex, ReanimatorTransform* theTransformCurrent);
@@ -413,7 +410,7 @@ public:
 	//static void						MatrixFromTransform(const ReanimatorTransform& theTransform, Sexy::SexyMatrix3& theMatrix);
 	bool							TrackExists(const char* theTrackName);
 	//void							StartBlend(int theBlendTime);
-	//void							SetShakeOverride(const char* theTrackName, float theShakeAmount);
+	void SetShakeOverride(const char* theTrackName, float theShakeAmount);
 	void							SetPosition(float theX, float theY);
 	void							OverrideScale(float theScaleX, float theScaleY);
 	//float							GetTrackVelocity(const char* theTrackName);
@@ -423,23 +420,23 @@ public:
 	void							GetTrackMatrix(int theTrackIndex, Sexy::SexyTransform2D& theMatrix);
 	void							AssignRenderGroupToTrack(const char* theTrackName, int theRenderGroup);
 	void							AssignRenderGroupToPrefix(const char* theTrackName, int theRenderGroup);
-	//void							PropogateColorToAttachments();
+	void PropogateColorToAttachments();
 	bool							ShouldTriggerTimedEvent(float theEventTime);
-	//static void						TodTriangleGroupDraw(Sexy::Graphics* g, TodTriangleGroup* theTriangleGroup);
+	static void TodTriangleGroupDraw(Sexy::Graphics* g, TodTriangleGroup* theTriangleGroup);
 	//Sexy::Image*					GetCurrentTrackImage(const char* theTrackName);
 	//AttachEffect*					AttachParticleToTrack(const char* theTrackName, TodParticleSystem* theParticleSystem, float thePosX, float thePosY);
 	//void							GetTrackBasePoseMatrix(int theTrackIndex, Sexy::SexyTransform2D& theBasePosMatrix);
 	//bool							IsTrackShowing(const char* theTrackName);
 	//void							SetTruncateDisappearingFrames(const char* theTrackName = nullptr, bool theTruncateDisappearingFrames = false);
 	void							PlayReanim(const char* theTrackName, ReanimLoopType theLoopType, int theBlendTime, float theAnimRate);
-	//void							ReanimationDelete();
+	void ReanimationDelete();
 	ReanimatorTrackInstance*		GetTrackInstanceByName(const char* theTrackName);
 	//void							GetFramesForLayer(const char* theTrackName, int& theFrameStart, int& theFrameCount);
 	//void							UpdateAttacherTrack(int theTrackIndex);
 	//static void						ParseAttacherTrack(const ReanimatorTransform& theTransform, AttacherInfo& theAttacherInfo);
 	//void							AttacherSynchWalkSpeed(int theTrackIndex, Reanimation* theAttachReanim, AttacherInfo& theAttacherInfo);
 	bool							IsAnimPlaying(const char* theTrackName);
-	//void							SetBasePoseFromAnim(const char* theTrackName);
+	void SetBasePoseFromAnim(const char* theTrackName);
 	//void							ReanimBltMatrix(Sexy::Graphics* g, Sexy::Image* theImage, Sexy::SexyMatrix3& theTransform, const Sexy::Rect& theClipRect, const Sexy::Color& theColor, int theDrawMode, const Sexy::Rect& theSrcRect);
 	//Reanimation*					FindSubReanim(ReanimationType theReanimType);
 	void							OverrideScaleByMultiplier(float theScaleXMultiplier, float theScaleYMultiplier);
@@ -478,7 +475,7 @@ public:
 };
 
 //void								ReanimationCreateAtlas(ReanimatorDefinition* theDefinition, ReanimationType theReanimationType);
-//void								ReanimationPreload(ReanimationType theReanimationType);
+void ReanimationPreload(ReanimationType theReanimationType);
 //void								BlendTransform(ReanimatorTransform* theResult, const ReanimatorTransform& theTransform1, const ReanimatorTransform& theTransform2, float theBlendFactor);
 
 #endif

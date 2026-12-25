@@ -1,4 +1,5 @@
 #include "Coin.h"
+#include "LawnApp.h"
 #include "../SexyAppFramework/Color.h"
 #include "../SexyAppFramework/Graphics.h"
 #include <stdint.h>
@@ -165,9 +166,10 @@ Sexy::Color Coin::GetColor()
 {
 	uintptr_t func = 0x4316F0;
 	Sexy::Color result;
+	Sexy::Color* pResult = &result;
 	_asm
 	{
-		lea esi, result;
+		mov esi, pResult;
 		mov ecx, this;
 		call func;
 	}
@@ -327,4 +329,41 @@ void Coin::PlayGroundSound()
 		mov eax, this;
 		call func;
 	}
+}
+
+void Coin::StartFade()
+{
+	mFadeCount = 15;
+}
+
+void Coin::UpdateFade()
+{
+	// Inlined in Coin::Update at 0x431550. A level award stays until it is collected.
+	if (mFadeCount <= 0)
+		return;
+
+	const GameMode aMode = mApp->mGameMode;
+	if (LawnApp::IsEndlessIZombie(aMode) || LawnApp::IsEndlessScaryPotter(aMode) ||
+		mType == COIN_NOTE || !IsLevelAward())
+	{
+		if (--mFadeCount == 0)
+			Die();
+	}
+}
+
+float Coin::GetSunScale()
+{
+	if (mType == COIN_SMALLSUN)
+		return 0.5f;
+	if (mType == COIN_LARGESUN)
+		return 2.0f;
+	return 1.0f;
+}
+
+void Coin::DroppedUsableSeed()
+{
+	mIsBeingCollected = false;
+	if (mTimesDropped == 0 && mDisappearCounter > 1200)
+		mDisappearCounter = 1200;
+	++mTimesDropped;
 }

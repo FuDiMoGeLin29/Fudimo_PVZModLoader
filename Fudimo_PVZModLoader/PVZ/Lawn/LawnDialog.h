@@ -102,6 +102,8 @@ public:
 class LawnDialog : public Sexy::Dialog
 {
 protected:
+	explicit LawnDialog(NativeConstructor theTag) : Sexy::Dialog(theTag) {}
+
 	LawnDialog() = default;
 
 public:

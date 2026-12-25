@@ -1,7 +1,7 @@
 #include "Widget.h"
 #include "../../PtrAPI.h"
 
-Sexy::Widget::Widget()
+Sexy::Widget::Widget() : WidgetContainer(NativeConstructor{})
 {
 	uintptr_t func = 0x5396F0;
 

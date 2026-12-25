@@ -48,6 +48,7 @@ public:
 
 public:
 	CursorObject();
+	void Die();
 
 	void					Update();
 	void					Draw(Sexy::Graphics* g);

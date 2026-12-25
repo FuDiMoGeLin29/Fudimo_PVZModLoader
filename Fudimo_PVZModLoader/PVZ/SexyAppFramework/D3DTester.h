@@ -59,7 +59,7 @@ public:
 	void WriteToRegistry();  // 0x569AB0
 	static bool FileContains(FILE* theFile, const char* theString);  // 0x569BA0
 	bool IsSupportedCard(const char* theDisplayDesc);  // 0x569D10
-	bool Init();  // 0x569DD0
+	bool Init(HWND theHWND, IDirectDraw7* theDDraw);  // 0x569DD0
 	static int PixelFormatsCallback(DDPIXELFORMAT* theFormat, void* lpContext);  // 0x56A770
 	void Cleanup();  // 0x56A790
 	bool Fail(const std_string_PVZ& theStr);  // 0x56A820
@@ -73,7 +73,7 @@ public:
 	bool TestClipProblem();  // 0x56B590
 	bool DoTest();  // 0x56B780
 	void SetVidMemoryConstraints(unsigned long theMin, unsigned long theRecommended);  // 0x56B7C0
-	void TestD3D();  // 0x56B7D0
+	void TestD3D(HWND theHWND, IDirectDraw7* theDDraw);  // 0x56B7D0
 };
 }
 

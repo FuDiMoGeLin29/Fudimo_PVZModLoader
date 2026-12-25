@@ -17,7 +17,7 @@ private:
 
 protected:
 
-	virtual ~RefCount() {}
+	virtual ~RefCount();
 
 public:
 	RefCount() : mRefCount(0) {}

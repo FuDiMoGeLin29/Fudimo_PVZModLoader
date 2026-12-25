@@ -1,9 +1,14 @@
 #include "AlmanacDialog.h"
+#include "LawnApp.h"
+#include "PlayerInfo.h"
+#include "SeedPacket.h"
+#include "Zombie.h"
 #include "../SexyAppFramework/Graphics.h"
 #include <stdint.h>
 
 // 0x401010: theApp and this on the stack (callee pops 8), returns this
-AlmanacDialog::AlmanacDialog(LawnApp* theApp)
+AlmanacDialog::AlmanacDialog(LawnApp* theApp) :
+	LawnDialog(NativeConstructor{})
 {
 	uintptr_t func = 0x401010;
 	_asm
@@ -163,3 +168,27 @@ ZombieType AlmanacDialog::ZombieHitTest(int x, int y)
 
 
 static_assert(sizeof(AlmanacDialog) == 0x7E4);
+
+void AlmanacDialog::GetSeedPosition(SeedType theSeedType, int& x, int& y)
+{
+	if (theSeedType == SEED_IMITATER)
+	{
+		x = 20;
+		y = 23;
+		return;
+	}
+
+	int aSlot = theSeedType;
+	if (theSeedType > SEED_ZOMBIE_IMP)
+		aSlot = (theSeedType - SEED_ZOMBIE_IMP - 1) % 48;
+	x = 26 + aSlot % 8 * 52;
+	y = 92 + aSlot / 8 * 78;
+}
+
+bool AlmanacDialog::ZombieHasSilhouette(ZombieType theZombieType)
+{
+	if (theZombieType != ZOMBIE_YETI || !mApp->mPlayerInfo || mApp->CanSpawnYetis())
+		return false;
+
+	return mApp->HasFinishedAdventure() || mApp->mPlayerInfo->GetLevel() > GetZombieDefinition(ZOMBIE_YETI).mStartingLevel;
+}

@@ -130,6 +130,8 @@ public:
 	void					OpenPortal();
 	void					Update();
 	void					ClosePortal();
+	bool IsOpenPortal();
+	void UpdateBrain();
 	void					DrawScaryPot(Sexy::Graphics* g);
 	void					UpdateScaryPot();
 	void					UpdatePortal();

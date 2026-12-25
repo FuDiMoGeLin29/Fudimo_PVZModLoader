@@ -1078,3 +1078,259 @@ void Plant::PlayIdleAnim(float theRate)
 		call func
 	}
 }
+
+void Plant::SetSleeping(bool theIsAsleep)
+{
+	uintptr_t func = 0x45E860;
+	_asm
+	{
+		movzx eax, theIsAsleep;
+		push eax;
+		mov eax, this;
+		call func;
+	}
+}
+
+void Plant::DoRowAreaDamage(unsigned int theDamageFlags)
+{
+	uintptr_t func = 0x45ED00;
+	_asm
+	{
+		push theDamageFlags;
+		push this;
+		call func;
+	}
+}
+
+bool Plant::MakeSun()
+{
+	uintptr_t func = 0x45F980;
+	bool result;
+	_asm
+	{
+		mov eax, this;
+		call func;
+		mov result, al;
+	}
+	return result;
+}
+
+void Plant::DrawSeedType(Sexy::Graphics* g, SeedType theSeedType, SeedType theImitaterType, DrawVariation theDrawVariation, float thePosX, float thePosY)
+{
+	uintptr_t func = 0x4660B0;
+	_asm
+	{
+		push thePosY;
+		push thePosX;
+		push theDrawVariation;
+		push g;
+		mov ecx, theImitaterType;
+		mov edx, theSeedType;
+		call func;
+		add esp, 0x10;
+	}
+}
+
+void Plant::MouseDown(int x, int y)
+{
+	uintptr_t func = 0x466390;
+	_asm
+	{
+		push y;
+		push x;
+		mov esi, this;
+		call func;
+	}
+}
+
+void Plant::BlowAwayFliers()
+{
+	uintptr_t func = 0x4665B0;
+	_asm
+	{
+		push this;
+		call func;
+	}
+}
+
+std_string_PVZ Plant::GetToolTip(SeedType theSeedType)
+{
+	uintptr_t func = 0x467DB0;
+	std_string_PVZ result;
+	std_string_PVZ* pResult = &result;
+	_asm
+	{
+		push theSeedType;
+		mov ecx, pResult;
+		call func;
+		add esp, 0x4;
+	}
+	return result;
+}
+
+int Plant::GetRefreshTime(SeedType theSeedType, SeedType theImitaterType)
+{
+	uintptr_t func = 0x467E30;
+	int result;
+	_asm
+	{
+		mov edx, theImitaterType;
+		mov ecx, theSeedType;
+		call func;
+		mov result, eax;
+	}
+	return result;
+}
+
+bool Plant::IsNocturnal(SeedType theSeedType)
+{
+	uintptr_t func = 0x467E60;
+	bool result;
+	_asm
+	{
+		mov eax, theSeedType;
+		call func;
+		mov result, al;
+	}
+	return result;
+}
+
+bool Plant::IsAquatic(SeedType theSeedType)
+{
+	uintptr_t func = 0x467EA0;
+	bool result;
+	_asm
+	{
+		mov eax, theSeedType;
+		call func;
+		mov result, al;
+	}
+	return result;
+}
+
+bool Plant::IsUpgrade(SeedType theSeedType)
+{
+	uintptr_t func = 0x467EC0;
+	bool result;
+	_asm
+	{
+		mov eax, theSeedType;
+		call func;
+		mov result, al;
+	}
+	return result;
+}
+
+Sexy::Rect Plant::GetPlantAttackRect(PlantWeapon thePlantWeapon)
+{
+	uintptr_t func = 0x467F90;
+	Sexy::Rect result;
+	Sexy::Rect* pResult = &result;
+	_asm
+	{
+		push thePlantWeapon;
+		mov eax, pResult;
+		mov ecx, this;
+		call func;
+	}
+	return result;
+}
+
+void Plant::PreloadPlantResources(SeedType theSeedType)
+{
+	uintptr_t func = 0x4681E0;
+	_asm
+	{
+		mov esi, theSeedType;
+		call func;
+	}
+}
+
+// 1051 inlines these helpers at their call sites.
+Sexy::Image* Plant::GetImage(SeedType theSeedType)
+{
+	if (theSeedType < 0)
+		return nullptr;
+	Sexy::Image** aPlantImage = GetPlantDefinition(theSeedType).mPlantImage;
+	return aPlantImage ? *aPlantImage : nullptr;
+}
+
+bool Plant::MakesSun()
+{
+	return MakeSun();
+}
+
+bool Plant::IsSpiky()
+{
+	return mSeedType == SeedType::SEED_SPIKEWEED || mSeedType == SeedType::SEED_SPIKEROCK;
+}
+
+void Plant::UpdateIceShroom()
+{
+	if (mIsAsleep || mState == PlantState::STATE_DOINGSPECIAL)
+		return;
+
+	mState = PlantState::STATE_DOINGSPECIAL;
+	mDoSpecialCountdown = 100;
+}
+
+void Plant::UpdateFlowerPot()
+{
+	if (mState == PlantState::STATE_FLOWERPOT_INVULNERABLE && mStateCountdown == 0)
+		mState = PlantState::STATE_NOTREADY;
+}
+
+void Plant::UpdateLilypad()
+{
+	if (mState == PlantState::STATE_LILYPAD_INVULNERABLE && mStateCountdown == 0)
+		mState = PlantState::STATE_NOTREADY;
+}
+
+void Plant::MouseDown(int x, int y, int theClickCount)
+{
+	if (theClickCount >= 0)
+		MouseDown(x, y);
+}
+
+void Plant::BlowAwayFliers(int /*theX*/, int /*theRow*/)
+{
+	// The original effect covers the entire board.
+	BlowAwayFliers();
+}
+
+void Plant::DoRowAreaDamage(int theDamage, unsigned int theDamageFlags)
+{
+	// 0x45ED00 has no damage argument. The retail code uses 20 at 0x45EDEE.
+	if (theDamage == 20)
+	{
+		DoRowAreaDamage(theDamageFlags);
+		return;
+	}
+
+	const int aRange = GetDamageRangeFlags();
+	const Sexy::Rect anAttackRect = GetPlantAttackRect();
+	const int aRowRange = mSeedType == SeedType::SEED_GLOOMSHROOM ? 1 : 0;
+	Zombie* aZombie = nullptr;
+	while (mBoard->IterateZombies(aZombie))
+	{
+		if (aZombie->mZombieType != ZombieType::ZOMBIE_BOSS && abs(aZombie->mRow - mRow) > aRowRange)
+			continue;
+		if (aZombie->mOnHighGround != IsOnHighGround() || !aZombie->EffectedByDamage(aRange))
+			continue;
+		if (GetRectOverlap(anAttackRect, aZombie->GetZombieRect()) <= 0)
+			continue;
+
+		int aDamage = theDamage;
+		if ((theDamageFlags & (1u << DamageFlags::DAMAGE_SPIKE)) &&
+			(aZombie->mZombieType == ZombieType::ZOMBIE_ZAMBONI || aZombie->mZombieType == ZombieType::ZOMBIE_CATAPULT))
+		{
+			aDamage = 1800;
+			if (mSeedType == SeedType::SEED_SPIKEROCK)
+				SpikeRockTakeDamage();
+			else
+				Die();
+		}
+		aZombie->TakeDamage(aDamage, theDamageFlags);
+		mApp->PlayFoley(FoleyType::FOLEY_SPLAT);
+	}
+}

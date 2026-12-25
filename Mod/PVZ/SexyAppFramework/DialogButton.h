@@ -10,6 +10,9 @@ namespace Sexy
 
 class DialogButton : public ButtonWidget
 {
+protected:
+	explicit DialogButton(NativeConstructor theTag) : ButtonWidget(theTag) {}
+
 public:	
 	Image*					mComponentImage;
 	int						mTranslateX, mTranslateY;

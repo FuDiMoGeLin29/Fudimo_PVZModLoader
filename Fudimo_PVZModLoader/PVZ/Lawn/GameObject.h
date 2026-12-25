@@ -69,12 +69,12 @@ public:
 	int							mRow;
 	int							mRenderOrder;
 
-//public:
-//	GameObject();
-//
+public:
+	GameObject();
+
 	bool						BeginDraw(Sexy::Graphics* g);
-//	void						EndDraw(Sexy::Graphics* g);
-//	void						MakeParentGraphicsFrame(Sexy::Graphics* g);
+	void EndDraw(Sexy::Graphics* g);
+	void MakeParentGraphicsFrame(Sexy::Graphics* g);
 };
 
 #endif

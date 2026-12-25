@@ -4,9 +4,6 @@
 #include "../SexyAppFramework/Image.h"
 #include "../SexyAppFramework/ResourceManager.h"
 
-
-
-
 namespace Sexy
 {
 	extern Image*& IMAGE_REANIM_CORNPULT_BUTTER_SPLAT;
@@ -178,7 +175,6 @@ enum ResourceId
 	IMAGE_TREEFOOD_ID,
 	IMAGE_PACKET_PLANTS_ID,
 	IMAGE_ZEN_NEED_ICONS_ID,
-	IMAGE_SQUIRREL_ID,
 	IMAGE_PROJECTILEPEA_ID,
 	IMAGE_PROJECTILESNOWPEA_ID,
 	IMAGE_PROJECTILECACTUS_ID,
@@ -207,7 +203,6 @@ enum ResourceId
 	IMAGE_PLANTSHADOW_ID,
 	IMAGE_PLANTSHADOW2_ID,
 	IMAGE_PEA_SHADOWS_ID,
-	IMAGE_GOOGLYEYE_ID,
 	IMAGE_WALLNUT_BOWLINGSTRIPE_ID,
 	IMAGE_ICE_ID,
 	IMAGE_ICE_CAP_ID,
@@ -673,6 +668,16 @@ enum ResourceId
 	IMAGE_CREDITS_PLAYBUTTON_ID,
 	RESOURCE_ID_MAX,
 };
+
+	Image*& GetImageRefById(ResourceId theId);
+	Font*& GetFontRefById(ResourceId theId);
+	int& GetSoundRefById(ResourceId theId);
+	Image* GetImageById(ResourceId theId);
+	Font* GetFontById(ResourceId theId);
+	int GetSoundById(ResourceId theId);
+	ResourceId GetIdByImage(Image* theImage);
+	ResourceId GetIdByFont(Font* theFont);
+	ResourceId GetIdBySound(int theSound);
 }
 
 namespace Sexy { bool ExtractResourcesByName(Sexy::ResourceManager* theManager, const char* theName); }  // 0x474700
@@ -734,3 +739,5 @@ namespace Sexy { bool ExtractLoadingImagesResources(Sexy::ResourceManager* theMa
 namespace Sexy { bool ExtractLoadingSoundsResources(Sexy::ResourceManager* theManager); }  // 0x47D9A0
 
 Sexy::ResourceId GetIdByVariable(void* theVariable);  // 0x47FBC0
+
+namespace Sexy { using ::GetIdByVariable; }

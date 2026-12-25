@@ -12,7 +12,8 @@ public:
 public:
 	std_string_PVZ();
 	std_string_PVZ(const char* _Ptr);
-	//std_string_PVZ(const std::string& str);
+	std_string_PVZ(const std_string_PVZ& theOther);
+	std_string_PVZ& operator=(const std_string_PVZ& theOther);
 	~std_string_PVZ();
 
 	void append(const char* _Ptr, unsigned int _Count);

@@ -30,6 +30,31 @@ std::vector<unsigned char>& NewZombieManager::GetExtraZombieAllowed(Board* theBo
 	return aAllowed;
 }
 
+// 1051 inlines this loop. Only the first 100 flags belong to Board itself.
+void Challenge::InitZombieWavesFromList(ZombieType* theZombieList, int theListLength)
+{
+	if (!mBoard || !theZombieList)
+		return;
+
+	for (int i = 0; i < theListLength; ++i)
+	{
+		const int aType = theZombieList[i];
+		if (aType < 0 || aType >= gZombieTypeCount)
+			continue;
+		if (aType < (int)sizeof(mBoard->mZombieAllowed))
+		{
+			mBoard->mZombieAllowed[aType] = true;
+		}
+		else
+		{
+			auto& anExtra = NewZombieManager::GetExtraZombieAllowed(mBoard);
+			const size_t anIndex = aType - sizeof(mBoard->mZombieAllowed);
+			if (anIndex < anExtra.size())
+				anExtra[anIndex] = 1;
+		}
+	}
+}
+
 void NewZombieManager::FreeExtraZombieAllowed(Board* theBoard)
 {
 	gExtraZombieAllowed.erase(theBoard);

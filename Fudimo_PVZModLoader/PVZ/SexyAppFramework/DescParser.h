@@ -62,6 +62,8 @@ public:
 	UnknownClass<0x10> mElementVector;	// +0x8
 
 	ListDataElement();  // 0x5B87B0
+	ListDataElement(const ListDataElement& theListDataElement);  // 0x5B88E0
+	ListDataElement& operator=(const ListDataElement& theListDataElement);  // 0x5B89A0
 	virtual ~ListDataElement();  // 0x5B8820
 	virtual Sexy::DataElement* Duplicate() override;  // 0x5B8AF0
 };

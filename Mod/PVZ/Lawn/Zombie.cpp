@@ -1,6 +1,9 @@
 #include "Board.h"
 #include "Zombie.h"
 #include "LawnCommon.h"
+#include "LawnApp.h"
+#include "Challenge.h"
+#include "Resources.h"
 #include <stdint.h>
 #include "../../ModInterface/Internal/IAsmFunc.h"
 void Zombie::ZombieInitialize(int theRow, ZombieType theType, bool theVariant, Zombie* theParentZombie, int theFromWave)
@@ -12,7 +15,8 @@ void Zombie::ZombieInitialize(int theRow, ZombieType theType, bool theVariant, Z
 	{
 		push theFromWave;
 		push theParentZombie;
-		push theVariant;
+		movzx eax, theVariant;
+		push eax;
 		push theType;
 		mov eax, theRow;
 		push this;
@@ -174,7 +178,8 @@ void Zombie::PoolSplash(bool theInToPoolSound)
 	uintptr_t func = 0x52F6D0;
 	_asm
 	{
-		push theInToPoolSound;
+		movzx eax, theInToPoolSound;
+		push eax;
 		mov eax, this;
 		call func;
 	}
@@ -447,16 +452,9 @@ void Zombie::ReanimReenableClipping()
 
 void Zombie::BossDestroyIceballInRow(int theRow)
 {
-	uintptr_t func = 0x535630;
-	if (mFireballRow != theRow)
+	if (mFireballRow == theRow)
 	{
-		return;
-	}
-
-	_asm
-	{
-		mov eax, this;
-		call func
+		BossDestroyIceball();
 	}
 }
 
@@ -507,7 +505,8 @@ void Zombie::BalloonPropellerHatSpin(bool theSpinning)
 
 	_asm
 	{
-		push theSpinning;
+		movzx eax, theSpinning;
+		push eax;
 		mov eax, this;
 		call func;
 	}
@@ -2080,5 +2079,736 @@ void Zombie::SetupWaterTrack(const char* theTrackName)
 		mov eax, this
 		push theTrackName
 		call func
+	}
+}
+
+Zombie::Zombie()
+{
+	uintptr_t func = 0x522510;
+	_asm
+	{
+		mov eax, this;
+		call func;
+	}
+}
+
+void Zombie::SetupDoorArms(Reanimation* aReanim, bool theShow)
+{
+	uintptr_t func = 0x524040;
+	_asm
+	{
+		movzx eax, theShow;
+		push eax;
+		mov ebx, aReanim;
+		call func;
+		add esp, 0x4;
+	}
+}
+
+void Zombie::SetupReanimLayers(Reanimation* aReanim, ZombieType theZombieType)
+{
+	uintptr_t func = 0x5240B0;
+	_asm
+	{
+		mov esi, theZombieType;
+		mov eax, aReanim;
+		call func;
+	}
+}
+
+void Zombie::ShowDoorArms(bool theShow)
+{
+	uintptr_t func = 0x524210;
+	_asm
+	{
+		movzx eax, theShow;
+		push eax;
+		mov esi, this;
+		call func;
+	}
+}
+
+void Zombie::ReanimIgnoreClipRect(const char* theTrackName, bool theIgnoreClipRect)
+{
+	uintptr_t func = 0x524280;
+	_asm
+	{
+		movzx eax, theIgnoreClipRect;
+		push eax;
+		push theTrackName;
+		mov ecx, this;
+		call func;
+	}
+}
+
+void Zombie::PlayZombieReanimation(const char* theTrackName, ReanimLoopType theLoopType, int theBlendTime, float theAnimRate)
+{
+	PlayZombieReanim(theTrackName, theLoopType, theBlendTime, theAnimRate);
+}
+
+void Zombie::ShowYuckyFace(bool isShow)
+{
+	uintptr_t func = 0x52B5B0;
+	_asm
+	{
+		movzx eax, isShow;
+		push eax;
+		mov eax, this;
+		call func;
+	}
+}
+
+void Zombie::DrawZombie(Sexy::Graphics* g, const ZombieDrawPosition& theDrawPos)
+{
+	// The retail sprite path at 0x52BE80 still uses a missing image.
+	DrawReanim(g, theDrawPos, RENDER_GROUP_NORMAL);
+}
+
+void Zombie::DrawZombiePart(Sexy::Graphics* g, int theFrame, const ZombieDrawPosition& theDrawPos)
+{
+	// 0x52BF60 passes a null image to GetCelWidth. Use a frame of the live
+	// animation for the old signature; the image overload handles sprite sheets.
+	Reanimation* aBody = mApp->ReanimationTryToGet(mBodyReanimID);
+	if (!aBody || theFrame < 0 || theFrame >= aBody->mFrameCount)
+		return;
+
+	const bool aFullLastFrame = aBody->mLoopType == REANIM_LOOP_FULL_LAST_FRAME ||
+		aBody->mLoopType == REANIM_PLAY_ONCE_FULL_LAST_FRAME ||
+		aBody->mLoopType == REANIM_PLAY_ONCE_FULL_LAST_FRAME_AND_HOLD;
+	const int aSpan = aBody->mFrameCount - (aFullLastFrame ? 0 : 1);
+	const float anOldTime = aBody->mAnimTime;
+	aBody->mAnimTime = aSpan ? (float)theFrame / aSpan : 0.0f;
+	DrawZombie(g, theDrawPos);
+	aBody->mAnimTime = anOldTime;
+}
+
+void Zombie::DrawBobsledReanim(Sexy::Graphics* g, const ZombieDrawPosition& theDrawPos, bool theBeforeZombieDrawn)
+{
+	uintptr_t func = 0x52C6D0;
+	_asm
+	{
+		push theDrawPos;
+		push g;
+		mov al, theBeforeZombieDrawn;
+		mov esi, this;
+		call func;
+	}
+}
+
+void Zombie::DrawBungeeReanim(Sexy::Graphics* g)
+{
+	uintptr_t func = 0x52CA90;
+	_asm
+	{
+		push g;
+		mov ecx, this;
+		call func;
+	}
+}
+
+void Zombie::DrawDancerReanim(Sexy::Graphics* g)
+{
+	uintptr_t func = 0x52CDF0;
+	_asm
+	{
+		push g;
+		mov edi, this;
+		call func;
+	}
+}
+
+void Zombie::DrawBungeeCord(Sexy::Graphics* g, int theOffsetX)
+{
+	uintptr_t func = 0x52D7C0;
+	_asm
+	{
+		push theOffsetX;
+		push this;
+		mov ebx, g;
+		call func;
+	}
+}
+
+ZombiePhase Zombie::GetDancerPhase()
+{
+	uintptr_t func = 0x52DFE0;
+	ZombiePhase result;
+	_asm
+	{
+		mov eax, this;
+		call func;
+		mov result, eax;
+	}
+	return result;
+}
+
+void Zombie::DrawIceTrap(Sexy::Graphics* g, const ZombieDrawPosition& theDrawPos, bool theFront)
+{
+	uintptr_t func = 0x52E020;
+	_asm
+	{
+		movzx eax, theFront;
+		push eax;
+		mov edx, theDrawPos;
+		mov ecx, g;
+		mov eax, this;
+		call func;
+	}
+}
+
+void Zombie::SquishAllInSquare(int theGridX, int theGridY, ZombieAttackType theAttackType)
+{
+	uintptr_t func = 0x52E920;
+	_asm
+	{
+		push theAttackType;
+		push theGridY;
+		push theGridX;
+		mov edi, this;
+		call func;
+	}
+}
+
+void Zombie::CheckSquish()
+{
+	uintptr_t func = 0x52EDB0;
+	_asm
+	{
+		push this;
+		call func;
+	}
+}
+
+void Zombie::ApplyChill(bool theIsIceTrap)
+{
+	uintptr_t func = 0x530950;
+	_asm
+	{
+		movzx eax, theIsIceTrap;
+		push eax;
+		mov eax, this;
+		call func;
+	}
+}
+
+Zombie::~Zombie()
+{
+	uintptr_t func = 0x531930;
+	_asm
+	{
+		mov esi, this;
+		call func;
+	}
+}
+
+bool Zombie::ZombieTypeCanGoInPool(ZombieType theZombieType)
+{
+	// Caller 0x40DB7D passes the type in EAX. Both exits use a plain RET.
+	uintptr_t func = 0x532060;
+	bool result;
+	_asm
+	{
+		mov eax, theZombieType;
+		call func;
+		mov result, al;
+	}
+	return result;
+}
+
+Sexy::Rect Zombie::GetZombieAttackRect()
+{
+	uintptr_t func = 0x532140;
+	Sexy::Rect result;
+	Sexy::Rect* pResult = &result;
+	_asm
+	{
+		mov edi, pResult;
+		mov ebx, this;
+		call func;
+	}
+	return result;
+}
+
+void Zombie::ReanimShowTrack(const char* theTrackName)
+{
+	uintptr_t func = 0x533200;
+	_asm
+	{
+		push theTrackName;
+		mov ecx, this;
+		call func;
+	}
+}
+
+void Zombie::BossPlayIdle()
+{
+	uintptr_t func = 0x534920;
+	_asm
+	{
+		mov eax, this;
+		call func;
+	}
+}
+
+void Zombie::DrawBossFireBall(Sexy::Graphics* g)
+{
+	uintptr_t func = 0x534960;
+	_asm
+	{
+		mov esi, g;
+		mov eax, this;
+		call func;
+	}
+}
+
+void Zombie::BossDestroyIceball()
+{
+	uintptr_t func = 0x535630;
+	_asm
+	{
+		mov eax, this;
+		call func;
+	}
+}
+
+void Zombie::BossStartDeath()
+{
+	uintptr_t func = 0x535FB0;
+	_asm
+	{
+		mov eax, this;
+		call func;
+	}
+}
+
+void Zombie::PreloadZombieResources(ZombieType theZombieType)
+{
+	uintptr_t func = 0x5369E0;
+	_asm
+	{
+		mov eax, theZombieType;
+		call func;
+	}
+}
+
+void Zombie::ApplyBossSmokeParticles(bool theEnable)
+{
+	uintptr_t func = 0x536B00;
+	_asm
+	{
+		movzx eax, theEnable;
+		push eax;
+		mov eax, this;
+		call func;
+	}
+}
+
+void Zombie::EnableMustache(bool theEnableMustache)
+{
+	uintptr_t func = 0x536C90;
+	_asm
+	{
+		movzx eax, theEnableMustache;
+		push eax;
+		mov eax, this;
+		call func;
+	}
+}
+
+void Zombie::EnableFuture(bool theEnableFuture)
+{
+	uintptr_t func = 0x536D90;
+	_asm
+	{
+		movzx eax, theEnableFuture;
+		push eax;
+		mov esi, this;
+		call func;
+	}
+}
+
+void Zombie::SetRow(int theRow)
+{
+	mRow = theRow;
+	mRenderOrder = Board::MakeRenderOrder(RenderLayer::RENDER_LAYER_ZOMBIE, mRow, ZombieRenderLayerOffset::ZOMBIE_LAYER_OFFSET_NORMAL);
+}
+
+bool Zombie::IsImmobilizied()
+{
+	return IsImmobilized();
+}
+
+Plant* Zombie::IsStandingOnSpikeweed()
+{
+	if (mZombieType == ZombieType::ZOMBIE_ZAMBONI || mZombieType == ZombieType::ZOMBIE_CATAPULT)
+		return nullptr;
+
+	const Sexy::Rect aZombieRect = GetZombieRect();
+	Plant* aPlant = nullptr;
+	while (mBoard->IteratePlants(aPlant))
+	{
+		if (aPlant->mRow != mRow || !aPlant->IsSpiky() || aPlant->NotOnGround())
+			continue;
+		if (mOnHighGround && !aPlant->IsOnHighGround())
+			continue;
+		if (GetRectOverlap(aPlant->GetPlantAttackRect(), aZombieRect) > 0)
+			return aPlant;
+	}
+	return nullptr;
+}
+
+void Zombie::CheckForZombieStep()
+{
+	if (!mFlatTires && (mZombieType == ZombieType::ZOMBIE_ZAMBONI || mZombieType == ZombieType::ZOMBIE_CATAPULT))
+		CheckSquish();
+}
+
+void Zombie::CheckSquish(ZombieAttackType theAttackType)
+{
+	// 1051 specializes CheckSquish for vehicle attacks.
+	if (theAttackType == ZombieAttackType::ATTACKTYPE_DRIVE_OVER)
+	{
+		CheckSquish();
+		return;
+	}
+
+	const Sexy::Rect anAttackRect = GetZombieAttackRect();
+	Plant* aPlant = nullptr;
+	while (mBoard->IteratePlants(aPlant))
+	{
+		if (aPlant->mRow != mRow || GetRectOverlap(anAttackRect, aPlant->GetPlantRect()) < 20)
+			continue;
+		if (!CanTargetPlant(aPlant, theAttackType) || aPlant->IsSpiky())
+			continue;
+		SquishAllInSquare(aPlant->mPlantCol, mRow, theAttackType);
+		break;
+	}
+
+	if (mApp->IsIZombieLevel())
+	{
+		GridItem* aBrain = mBoard->mChallenge->IZombieGetBrainTarget(this);
+		if (aBrain)
+			mBoard->mChallenge->IZombieSquishBrain(aBrain);
+	}
+}
+
+void Zombie::ConvertToNormalZombie()
+{
+	StopZombieSound();
+	mPosY = GetPosYBasedOnRow(mRow);
+	mX = (int)mPosX;
+	mY = (int)mPosY;
+	mZombieType = ZombieType::ZOMBIE_NORMAL;
+	mZombiePhase = ZombiePhase::PHASE_ZOMBIE_NORMAL;
+	mZombieAttackRect = Sexy::Rect(50, 0, 20, 115);
+	mAnimFrames = 12;
+	mAnimTicksPerFrame = 12;
+	mPhaseCounter = 0;
+	PickRandomSpeed();
+}
+
+int Zombie::TakeFlyingDamage(int theDamage, unsigned int theDamageFlags)
+{
+	if (!(theDamageFlags & (1u << DamageFlags::DAMAGE_DOESNT_CAUSE_FLASH)))
+		mJustGotShotCounter = 25;
+
+	const int aDamage = theDamage < mFlyingHealth ? theDamage : mFlyingHealth;
+	mFlyingHealth -= aDamage;
+	if (mFlyingHealth == 0)
+		LandFlyer(theDamageFlags);
+	return theDamage - aDamage;
+}
+
+void Zombie::UpdateBurn()
+{
+	if (--mPhaseCounter == 0)
+		DieWithLoot();
+}
+
+bool Zombie::CanLoseBodyParts()
+{
+	switch (mZombieType)
+	{
+	case ZombieType::ZOMBIE_ZAMBONI:
+	case ZombieType::ZOMBIE_BUNGEE:
+	case ZombieType::ZOMBIE_CATAPULT:
+	case ZombieType::ZOMBIE_GARGANTUAR:
+	case ZombieType::ZOMBIE_REDEYE_GARGANTUAR:
+	case ZombieType::ZOMBIE_BOSS:
+		return false;
+	default:
+		return mZombieHeight != ZombieHeight::HEIGHT_ZOMBIQUARIUM && !IsFlying() && !IsBobsledTeamWithSled();
+	}
+}
+
+bool Zombie::IsFireResistant()
+{
+	return mZombieType == ZombieType::ZOMBIE_CATAPULT || mZombieType == ZombieType::ZOMBIE_ZAMBONI ||
+		mShieldType == ShieldType::SHIELDTYPE_DOOR || mShieldType == ShieldType::SHIELDTYPE_LADDER;
+}
+
+bool Zombie::ZombieTypeCanGoOnHighGround(ZombieType theZombieType)
+{
+	return theZombieType != ZombieType::ZOMBIE_ZAMBONI && theZombieType != ZombieType::ZOMBIE_BOBSLED;
+}
+
+bool Zombie::IsSquashTarget(Plant* theExcept)
+{
+	const ZombieID anID = mBoard->ZombieGetID(this);
+	Plant* aPlant = nullptr;
+	while (mBoard->IteratePlants(aPlant))
+	{
+		if (aPlant != theExcept && aPlant->mSeedType == SeedType::SEED_SQUASH && aPlant->mTargetZombieID == anID)
+			return true;
+	}
+	return false;
+}
+
+void Zombie::EnableDance(bool /*theEnableDance*/)
+{
+	// StartWalkAnim reads the dance setting from the app.
+	if (!IsOnBoard() || ZombieNotWalking() || IsDeadOrDying())
+		return;
+	if (mZombieType == ZombieType::ZOMBIE_NORMAL || mZombieType == ZombieType::ZOMBIE_TRAFFIC_CONE || mZombieType == ZombieType::ZOMBIE_PAIL)
+		StartWalkAnim(0);
+}
+
+void Zombie::ReanimShowTrack(const char* theTrackName, int theRenderGroup)
+{
+	if (theRenderGroup == RENDER_GROUP_HIDDEN)
+	{
+		ReanimShowTrack(theTrackName);
+		return;
+	}
+
+	Reanimation* aBody = mApp->ReanimationTryToGet(mBodyReanimID);
+	if (aBody)
+		aBody->AssignRenderGroupToTrack(theTrackName, theRenderGroup);
+}
+
+void Zombie::SetupReanimForLostHead()
+{
+	ReanimShowPrefix("anim_head", RENDER_GROUP_HIDDEN);
+	ReanimShowPrefix("anim_hair", RENDER_GROUP_HIDDEN);
+	ReanimShowPrefix("anim_tongue", RENDER_GROUP_HIDDEN);
+}
+
+void Zombie::BurnRow(int theRow)
+{
+	Zombie* aZombie = nullptr;
+	while (mBoard->IterateZombies(aZombie))
+	{
+		if ((aZombie->mRow == theRow || aZombie->mZombieType == ZombieType::ZOMBIE_BOSS) && aZombie->EffectedByDamage(127))
+		{
+			aZombie->RemoveColdEffects();
+			aZombie->ApplyBurn();
+		}
+	}
+
+	GridItem* anItem = nullptr;
+	while (mBoard->IterateGridItems(anItem))
+	{
+		if (anItem->mGridY == theRow && anItem->mGridItemType == GridItemType::GRIDITEM_LADDER)
+			anItem->GridItemDie();
+	}
+
+	Zombie* aBoss = mBoard->GetBossZombie();
+	if (aBoss)
+		aBoss->BossDestroyIceballInRow(theRow);
+}
+
+void Zombie::DrawBungeeCord(Sexy::Graphics* g, int theOffsetX, int /*theOffsetY*/)
+{
+	DrawBungeeCord(g, theOffsetX);
+}
+
+void Zombie::DrawDancerReanim(Sexy::Graphics* g, const ZombieDrawPosition& /*theDrawPos*/)
+{
+	DrawDancerReanim(g);
+}
+
+void Zombie::DrawBossFireBall(Sexy::Graphics* g, const ZombieDrawPosition& /*theDrawPos*/)
+{
+	DrawBossFireBall(g);
+}
+
+void Zombie::DrawBungeeReanim(Sexy::Graphics* g, const ZombieDrawPosition& /*theDrawPos*/)
+{
+	// The Y offset only went to DrawBungeeCord, which does not use it in 1051.
+	DrawBungeeReanim(g);
+}
+
+void Zombie::SetupReanimForLostArm(unsigned int theDamageFlags)
+{
+	using namespace Sexy;
+
+	// DropArm checks equipment and changes mHasArm before this part of the effect.
+	// Keep the animation setup usable on its own, without changing the combat state.
+	struct ArmImages
+	{
+		ZombieType mType;
+		const char* mTrack;
+		ResourceId mUpper;
+		ResourceId mHand;
+	};
+	static const ArmImages aVariants[] =
+	{
+		{ ZOMBIE_FOOTBALL, "zombie_football_leftarm_upper", IMAGE_REANIM_ZOMBIE_FOOTBALL_LEFTARM_UPPER2_ID, IMAGE_REANIM_ZOMBIE_FOOTBALL_LEFTARM_HAND_ID },
+		{ ZOMBIE_NEWSPAPER, "Zombie_paper_leftarm_upper", IMAGE_REANIM_ZOMBIE_PAPER_LEFTARM_UPPER2_ID, IMAGE_REANIM_ZOMBIE_PAPER_LEFTARM_LOWER_ID },
+		{ ZOMBIE_POLEVAULTER, "Zombie_polevaulter_outerarm_upper", IMAGE_REANIM_ZOMBIE_POLEVAULTER_OUTERARM_UPPER2_ID, IMAGE_REANIM_ZOMBIE_OUTERARM_HAND_ID },
+		{ ZOMBIE_BALLOON, "Zombie_outerarm_upper", IMAGE_REANIM_ZOMBIE_BALLOON_OUTERARM_UPPER2_ID, IMAGE_REANIM_ZOMBIE_OUTERARM_HAND_ID },
+		{ ZOMBIE_IMP, "Zombie_imp_outerarm_upper", IMAGE_REANIM_ZOMBIE_IMP_ARM1_BONE_ID, IMAGE_REANIM_ZOMBIE_IMP_ARM2_ID },
+		{ ZOMBIE_DIGGER, "Zombie_digger_outerarm_upper", IMAGE_REANIM_ZOMBIE_DIGGER_OUTERARM_UPPER2_ID, IMAGE_ZOMBIEDIGGERARM_ID },
+		{ ZOMBIE_BOBSLED, "Zombie_dolphinrider_outerarm_upper", IMAGE_REANIM_ZOMBIE_BOBSLED_OUTERARM_UPPER2_ID, IMAGE_REANIM_ZOMBIE_BOBSLED_OUTERARM_HAND_ID },
+		{ ZOMBIE_JACK_IN_THE_BOX, "Zombie_jackbox_outerarm_lower", IMAGE_REANIM_ZOMBIE_JACKBOX_OUTERARM_LOWER2_ID, IMAGE_ZOMBIEJACKBOXARM_ID },
+		{ ZOMBIE_SNORKEL, "Zombie_snorkle_outerarm_upper", IMAGE_REANIM_ZOMBIE_SNORKLE_OUTERARM_UPPER2_ID, RESOURCE_ID_MAX },
+		{ ZOMBIE_DOLPHIN_RIDER, "Zombie_dolphinrider_outerarm_upper", IMAGE_REANIM_ZOMBIE_DOLPHINRIDER_OUTERARM_UPPER2_ID, IMAGE_REANIM_ZOMBIE_OUTERARM_HAND_ID },
+		{ ZOMBIE_POGO, "Zombie_outerarm_upper", IMAGE_REANIM_ZOMBIE_POGO_OUTERARM_UPPER2_ID, IMAGE_REANIM_ZOMBIE_OUTERARM_HAND_ID },
+		{ ZOMBIE_DANCER, "Zombie_Jackson_outerarm_upper", IMAGE_REANIM_ZOMBIE_JACKSON_OUTERARM_UPPER2_ID, IMAGE_REANIM_ZOMBIE_JACKSON_OUTERARM_HAND_ID },
+		{ ZOMBIE_BACKUP_DANCER, nullptr, RESOURCE_ID_MAX, IMAGE_REANIM_ZOMBIE_DANCER_INNERARM_HAND_ID },
+		{ ZOMBIE_LADDER, "Zombie_ladder_outerarm_upper", IMAGE_REANIM_ZOMBIE_LADDER_OUTERARM_UPPER2_ID, IMAGE_REANIM_ZOMBIE_OUTERARM_HAND_ID },
+		{ ZOMBIE_YETI, "Zombie_yeti_outerarm_upper", IMAGE_REANIM_ZOMBIE_YETI_OUTERARM_UPPER2_ID, IMAGE_REANIM_ZOMBIE_YETI_OUTERARM_HAND_ID }
+	};
+	const ArmImages aDefault = { ZOMBIE_NORMAL, "Zombie_outerarm_upper", IMAGE_REANIM_ZOMBIE_OUTERARM_UPPER2_ID, RESOURCE_ID_MAX };
+	const ArmImages* anArm = &aDefault;
+	for (const ArmImages& aVariant : aVariants)
+	{
+		if (aVariant.mType == mZombieType)
+		{
+			anArm = &aVariant;
+			break;
+		}
+	}
+
+	const char* aHandTrack = "Zombie_outerarm_lower";
+	switch (mZombieType)
+	{
+	case ZOMBIE_FOOTBALL:
+		ReanimShowPrefix("Zombie_football_leftarm_lower", RENDER_GROUP_HIDDEN);
+		ReanimShowPrefix("Zombie_football_leftarm_hand", RENDER_GROUP_HIDDEN);
+		aHandTrack = "zombie_football_leftarm_hand";
+		break;
+	case ZOMBIE_NEWSPAPER:
+		ReanimShowTrack("Zombie_paper_hands");
+		ReanimShowTrack("Zombie_paper_leftarm_lower");
+		aHandTrack = "Zombie_paper_leftarm_lower";
+		break;
+	case ZOMBIE_POLEVAULTER:
+		ReanimShowTrack("Zombie_polevaulter_outerarm_lower");
+		ReanimShowTrack("Zombie_outerarm_hand");
+		aHandTrack = "Zombie_polevaulter_outerarm_lower";
+		break;
+	default:
+		ReanimShowPrefix("Zombie_outerarm_lower", RENDER_GROUP_HIDDEN);
+		ReanimShowPrefix("Zombie_outerarm_hand", RENDER_GROUP_HIDDEN);
+		if (mZombieType == ZOMBIE_LADDER || mZombieType == ZOMBIE_YETI)
+			aHandTrack = "Zombie_outerarm_hand";
+		else if (mZombieType == ZOMBIE_JACK_IN_THE_BOX)
+			aHandTrack = "Zombie_jackbox_outerarm_lower";
+		break;
+	}
+
+	ZombieDrawPosition aDrawPos;
+	GetDrawPos(aDrawPos);
+	float aPosX = mPosX + aDrawPos.mImageOffsetX + (IsWalkingBackwards() ? 81.0f : 45.0f);
+	float aPosY = mPosY + aDrawPos.mImageOffsetY + aDrawPos.mBodyY + 78.0f;
+	Reanimation* aBody = mApp->ReanimationTryToGet(mBodyReanimID);
+	if (aBody)
+	{
+		GetTrackPosition(aHandTrack, aPosX, aPosY);
+		if (anArm->mTrack)
+			aBody->SetImageOverride(anArm->mTrack, GetImageById(anArm->mUpper));
+		if (mZombieType == ZOMBIE_POGO)
+		{
+			aBody->SetImageOverride("Zombie_pogo_stickhands", GetImageById(IMAGE_REANIM_ZOMBIE_POGO_STICKHANDS2_ID));
+			aBody->SetImageOverride("Zombie_pogo_stick", GetImageById(IMAGE_REANIM_ZOMBIE_POGO_STICKDAMAGE2_ID));
+			aBody->SetImageOverride("Zombie_pogo_stick2", GetImageById(IMAGE_REANIM_ZOMBIE_POGO_STICK2DAMAGE2_ID));
+		}
+		else if (mZombieType == ZOMBIE_FLAG)
+		{
+			Reanimation* aHead = mApp->ReanimationTryToGet(mSpecialHeadReanimID);
+			if (aHead)
+				aHead->SetImageOverride("Zombie_flag", GetImageById(IMAGE_REANIM_ZOMBIE_FLAG3_ID));
+		}
+	}
+
+	if (mInPool || (theDamageFlags & (1u << DAMAGE_DOESNT_LEAVE_BODY)))
+		return;
+	const ParticleEffect anEffect = mZombiePhase == PHASE_ZOMBIE_MOWERED ? PARTICLE_MOWERED_ZOMBIE_ARM : PARTICLE_ZOMBIE_ARM;
+	TodParticleSystem* aParticle = mApp->AddTodParticle(aPosX, aPosY, mRenderOrder + 1, anEffect);
+	if (aParticle)
+	{
+		OverrideParticleColor(aParticle);
+		OverrideParticleScale(aParticle);
+		if (anArm->mHand != RESOURCE_ID_MAX)
+			aParticle->OverrideImage(nullptr, GetImageById(anArm->mHand));
+	}
+}
+
+void Zombie::DrawZombiePart(Sexy::Graphics* g, Sexy::Image* theImage, int theFrame, int theRow, const ZombieDrawPosition& theDrawPos)
+{
+	using namespace Sexy;
+	if (!theImage || theFrame < 0 || theFrame >= theImage->mNumCols || theRow < 0 || theRow >= theImage->mNumRows)
+		return;
+
+	const int aWidth = theImage->GetCelWidth();
+	const int aHeight = theImage->GetCelHeight();
+	int aDrawHeight = aHeight;
+	if (theDrawPos.mClipHeight > 0.0f)
+		aDrawHeight = (int)(aHeight - theDrawPos.mClipHeight);
+	if (aDrawHeight <= 0)
+		return;
+
+	float x = theDrawPos.mImageOffsetX;
+	float y = theDrawPos.mImageOffsetY + theDrawPos.mBodyY;
+	if (mZombiePhase == PHASE_POLEVAULTER_IN_VAULT)
+	{
+		x -= 120.0f;
+		y -= 120.0f;
+	}
+	if (mZombiePhase == PHASE_DIGGER_TUNNELING)
+		y += 50.0f;
+	if (mZombieType == ZOMBIE_ZAMBONI)
+		y -= 19.0f;
+
+	bool aMirror = false;
+	if (!mIsEating && (mZombiePhase == PHASE_DANCER_DANCING_IN || mZombiePhase == PHASE_DANCER_DANCING_LEFT))
+	{
+		const int aFrame = GetDancerFrame();
+		aMirror = (aFrame >= 12 && aFrame <= 14) || (aFrame >= 18 && aFrame <= 20);
+		if (aMirror)
+			x = 30.0f - x;
+	}
+
+	const Rect aSource(theFrame * aWidth, theRow * aHeight, aWidth, aDrawHeight);
+	const Rect aDest((int)x, (int)y, aWidth, aDrawHeight);
+	const int anAlpha = mZombieFade < 0 || mZombieFade >= 10 ? 255 : mZombieFade * 255 / 10;
+	const bool aBurned = mZombiePhase == PHASE_ZOMBIE_BURNED;
+	const bool aCold = mChilledCounter > 0 || mIceTrapCounter > 0;
+	aMirror = aMirror || mMindControlled;
+
+	GraphicsAutoState aState(g);
+	g->SetColorizeImages(true);
+	if (aBurned)
+		g->SetColor(Color(0, 0, 0, anAlpha));
+	else if (mMindControlled)
+		g->SetColor(Color(128, 0, 192, anAlpha));
+	else if (aCold)
+		g->SetColor(Color(75, 75, 255, anAlpha));
+	else
+		g->SetColor(Color(255, 255, 255, anAlpha));
+	g->DrawImageMirror(theImage, aDest, aSource, aMirror);
+
+	if (!aBurned && (mMindControlled || aCold))
+	{
+		g->SetDrawMode(Graphics::DRAWMODE_ADDITIVE);
+		g->DrawImageMirror(theImage, aDest, aSource, aMirror);
+	}
+	if (mJustGotShotCounter > 0)
+	{
+		const int aGray = mJustGotShotCounter * 10;
+		g->SetDrawMode(Graphics::DRAWMODE_ADDITIVE);
+		g->SetColor(Color(aGray, aGray, aGray, 255));
+		g->DrawImageMirror(theImage, aDest, aSource, aMirror);
 	}
 }

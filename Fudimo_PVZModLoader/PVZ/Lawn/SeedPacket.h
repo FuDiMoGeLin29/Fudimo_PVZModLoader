@@ -112,6 +112,8 @@ public:
 	int					mTimesUsed;									//+0x4C
 
 public:
+	SeedPacket();
+
 	void				Update();
 	void				Draw(Sexy::Graphics* g);
 	void				MouseDown();
@@ -120,6 +122,10 @@ public:
 	void				WasPlanted();
 	void				FlashIfReady();
 	bool				CanPickUp();
+	void Activate();
+	void Deactivate();
+	void SetActivate(bool theActive);
+	void SlotMachineStart();
 	void				SetPacketType(SeedType theSeedType, SeedType theImitaterType = SEED_NONE);
 };
 
@@ -140,6 +146,7 @@ public:
 	void				AddSeed(SeedType theSeedType);
 	void				RemoveSeed(int theIndex);
 	int					GetNumSeedsOnConveyorBelt();
+	int CountOfTypeOnConveyorBelt(SeedType theSeedType);
 	void				UpdateConveyorBelt();
 	void				UpdateWidth();
 	void				RefreshAllPackets();

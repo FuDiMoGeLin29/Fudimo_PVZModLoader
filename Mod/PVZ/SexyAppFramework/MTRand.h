@@ -19,6 +19,7 @@ public:
 	unsigned long mt[624];	// +0x0
 	int mti;	// +0x9C0
 
+	MTRand() : MTRand(4357UL) {}
 	MTRand(unsigned long seed);  // 0x5A9890
 	static void SetRandAllowed(bool allowed);  // 0x5A98B0
 	void SRand(unsigned long seed);  // 0x5A98D0

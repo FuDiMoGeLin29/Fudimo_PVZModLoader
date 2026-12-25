@@ -75,6 +75,7 @@ public:
 	void						Die();
 	void						UpdatePool();
 	void						MowZombie(Zombie* theZombie);
+	Sexy::Rect GetLawnMowerAttackRect();
 	void						SquishMower();
 	void						EnableSuperMower();
 };

@@ -261,8 +261,8 @@ public:
 	//void							DeleteAll();
 	//void							UpdateParticleField(TodParticle* theParticle, ParticleField* theParticleField, float theParticleTimeValue, int theFieldIndex);
 	//void							UpdateSystemField(ParticleField* theParticleField, float theParticleTimeValue, int theFieldIndex);
-	//float				            SystemTrackEvaluate(FloatParameterTrack& theTrack, ParticleSystemTracks theSystemTrack);
-	//static float		            ParticleTrackEvaluate(FloatParameterTrack& theTrack, TodParticle* theParticle, ParticleTracks theParticleTrack);
+	float SystemTrackEvaluate(FloatParameterTrack& theTrack, ParticleSystemTracks theSystemTrack);
+	static float ParticleTrackEvaluate(FloatParameterTrack& theTrack, TodParticle* theParticle, ParticleTracks theParticleTrack);
 	//void							DeleteParticle(TodParticle* theParticle);
 	//void							DeleteNonCrossFading();
 
@@ -303,9 +303,9 @@ public:
 
 	//void							InitializeHolder();
 	//void							DisposeHolder();
-	//TodParticleSystem* AllocParticleSystemFromDef(float theX, float theY, int theRenderOrder, TodParticleDefinition* theDefinition, ParticleEffect theParticleEffect);
+	TodParticleSystem* AllocParticleSystemFromDef(float theX, float theY, int theRenderOrder, TodParticleDefinition* theDefinition, ParticleEffect theParticleEffect);
 	TodParticleSystem* AllocParticleSystem(float theX, float theY, int theRenderOrder, ParticleEffect theParticleEffect);
-	//bool					        IsOverLoaded();
+	bool IsOverLoaded();
 
 public:
 	~TodParticleHolder();  // 0x518870

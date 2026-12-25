@@ -23,13 +23,15 @@ void ReanimatorCache::DrawReanimatorFrame(Sexy::Graphics* g, float thePosX, floa
 Sexy::MemoryImage* ReanimatorCache::MakeBlankMemoryImage(int theWidth, int theHeight)
 {
 	uintptr_t func = 0x46F280;
-
+	Sexy::MemoryImage* result;
 	_asm
 	{
 		mov ebx, theHeight;
 		mov ecx, theWidth;
 		call func;
+		mov result, eax;
 	}
+	return result;
 }
 
 Sexy::MemoryImage* ReanimatorCache::MakeCachedPlantFrame(SeedType theSeedType, DrawVariation theDrawVariation)
@@ -56,5 +58,28 @@ Sexy::MemoryImage* ReanimatorCache::MakeCachedMowerFrame(LawnMowerType theMowerT
 		call func;
 		mov result, eax;
 	}
-    return result;
+	return result;
+}
+
+void ReanimatorCache::GetPlantImageSize(SeedType theSeedType, int& theOffsetX, int& theOffsetY, int& theWidth, int& theHeight)
+{
+	theOffsetX = -20;
+	theOffsetY = -20;
+	theWidth = 120;
+	theHeight = 120;
+	switch (theSeedType)
+	{
+	case SEED_TALLNUT:
+		theOffsetY = -40;
+		theHeight = 160;
+		break;
+	case SEED_MELONPULT:
+	case SEED_WINTERMELON:
+		theOffsetX = -40;
+		theWidth = 160;
+		break;
+	case SEED_COBCANNON:
+		theWidth = 200;
+		break;
+	}
 }

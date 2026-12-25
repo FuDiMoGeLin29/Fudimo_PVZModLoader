@@ -8,6 +8,53 @@
 // table (see build/analysis/table_seedpacket.txt).
 // ---------------------------------------------------------------------------
 
+// 1051 constructs each packet inline in SeedBank::SeedBank (0x489000).
+SeedPacket::SeedPacket()
+{
+	mWidth = SEED_PACKET_WIDTH;
+	mHeight = SEED_PACKET_HEIGHT;
+	mRefreshCounter = 0;
+	mRefreshTime = 0;
+	mIndex = -1;
+	mOffsetX = 0;
+	mPacketType = SEED_NONE;
+	mImitaterType = SEED_NONE;
+	mSlotMachineCountDown = 0;
+	mSlotMachiningNextSeed = SEED_NONE;
+	mSlotMachiningPosition = 0.0f;
+	mActive = true;
+	mRefreshing = false;
+	mTimesUsed = 0;
+}
+
+void SeedPacket::Activate()
+{
+	mActive = true;
+}
+
+void SeedPacket::Deactivate()
+{
+	mActive = false;
+	mRefreshCounter = 0;
+	mRefreshTime = 0;
+	mRefreshing = false;
+}
+
+void SeedPacket::SetActivate(bool theActive)
+{
+	if (theActive)
+		Activate();
+	else
+		Deactivate();
+}
+
+void SeedPacket::SlotMachineStart()
+{
+	mSlotMachineCountDown = 400;
+	mSlotMachiningPosition = 0.0f;
+	PickNextSlotMachineSeed();
+}
+
 // 0x487070: this on the stack (callee pops 4)
 void SeedPacket::PickNextSlotMachineSeed()
 {
@@ -248,4 +295,15 @@ void SeedBank::RefreshAllPackets()
 		push this;
 		call func;
 	}
+}
+
+int SeedBank::CountOfTypeOnConveyorBelt(SeedType theSeedType)
+{
+	int aCount = 0;
+	for (int i = 0; i < mNumPackets; ++i)
+	{
+		if (mSeedPackets[i].mPacketType == theSeedType)
+			++aCount;
+	}
+	return aCount;
 }

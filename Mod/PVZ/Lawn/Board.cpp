@@ -1,5 +1,11 @@
 #include "LawnApp.h"
 #include "Board.h"
+#include "Challenge.h"
+#include "Cutscene.h"
+#include "MessageWidget.h"
+#include "Resources.h"
+#include "SaveGame.h"
+#include "../SexyAppFramework/SexyCommon.h"
 #include <stdint.h>
 
 Coin* Board::AddCoin(int theX, int theY, CoinType theCoinType, CoinMotion theCoinMotion)
@@ -148,7 +154,8 @@ void Board::KillAllZombiesInRadius(int theRow, int theX, int theY, int theRadius
 	_asm
 	{
 		push theDamageRangeFlags;
-		push theBurn;
+		movzx eax, theBurn;
+		push eax;
 		push theRowRange;
 		push theRadius;
 		push theY;
@@ -511,7 +518,8 @@ bool Board::CanTakeSunMoney(int theAmount)
 	return result;
 }
 
-Board::Board(LawnApp* theApp)
+Board::Board(LawnApp* theApp) :
+	Sexy::Widget(NativeConstructor{})
 {
 	uintptr_t func = 0x407B50;
 	_asm
@@ -2314,4 +2322,611 @@ bool Board::CanUseGameObject(GameObjectType theGameObject)
 		mov result, al
 	}
 	return result;
+}
+
+int Board::CountEnemyZombiesOnScreen()
+{
+	uintptr_t func = 0x408B60;
+	int result;
+	_asm
+	{
+		mov ebx, this;
+		call func;
+		mov result, eax;
+	}
+	return result;
+}
+
+bool Board::LoadGame(const std_string_PVZ& theFileName)
+{
+	uintptr_t func = 0x408DE0;
+	bool result;
+	_asm
+	{
+		mov eax, theFileName;
+		mov edi, this;
+		call func;
+		mov result, al;
+	}
+	return result;
+}
+
+void Board::PutZombieInWave(ZombieType theZombieType, int theWaveNumber, ZombiePicker* theZombiePicker)
+{
+	uintptr_t func = 0x409240;
+	_asm
+	{
+		mov ecx, theZombiePicker;
+		mov eax, theWaveNumber;
+		mov esi, theZombieType;
+		mov edi, this;
+		call func;
+	}
+}
+
+void Board::PutInMissingZombies(int theWaveNumber, ZombiePicker* theZombiePicker)
+{
+	uintptr_t func = 0x409290;
+	_asm
+	{
+		push theZombiePicker;
+		push theWaveNumber;
+		mov eax, this;
+		call func;
+	}
+}
+
+void Board::PickBackground()
+{
+	uintptr_t func = 0x40A550;
+	_asm
+	{
+		mov eax, this;
+		call func;
+	}
+}
+
+Sexy::Rect Board::GetShovelButtonRect()
+{
+	uintptr_t func = 0x40AE70;
+	Sexy::Rect result;
+	Sexy::Rect* pResult = &result;
+	_asm
+	{
+		mov eax, pResult;
+		mov edx, this;
+		call func;
+	}
+	return result;
+}
+
+Sexy::Rect& Board::GetZenButtonRect(GameObjectType theObjectType, Sexy::Rect& theRect)
+{
+	uintptr_t func = 0x40AF00;
+	_asm
+	{
+		push theObjectType;
+		push this;
+		mov edi, theRect;
+		call func;
+	}
+	return theRect;
+}
+
+void Board::DisplayAdviceAgain(const std_string_PVZ& theAdvice, MessageStyle theMessageStyle, AdviceType theHelpIndex)
+{
+	// 1051 indexes mHelpDisplayed directly. ADVICE_NONE is not an array index.
+	if ((unsigned int)theHelpIndex >= NUM_ADVICE_TYPES)
+	{
+		DisplayAdvice(theAdvice, theMessageStyle, theHelpIndex);
+		return;
+	}
+	uintptr_t func = 0x40CA10;
+	_asm
+	{
+		mov ebx, theHelpIndex;
+		mov ecx, theMessageStyle;
+		mov edx, theAdvice;
+		mov edi, this;
+		call func;
+	}
+}
+
+int Board::CountEmptyPotsOrLillies(SeedType theSeedType)
+{
+	uintptr_t func = 0x40D430;
+	int result;
+	_asm
+	{
+		push theSeedType;
+		mov edx, this;
+		call func;
+		mov result, eax;
+	}
+	return result;
+}
+
+bool Board::IsValidCabCannonSpotHelper(int theGridX, int theGridY)
+{
+	uintptr_t func = 0x40D4F0;
+	bool result;
+	_asm
+	{
+		mov esi, theGridY;
+		mov edi, theGridX;
+		mov edx, this;
+		call func;
+		mov result, al;
+	}
+	return result;
+}
+
+bool Board::CanZombieSpawnOnLevel(ZombieType theZombieType, int theLevel)
+{
+	uintptr_t func = 0x40D660;
+	bool result;
+	_asm
+	{
+		mov edx, theLevel;
+		mov eax, theZombieType;
+		call func;
+		mov result, al;
+	}
+	return result;
+}
+
+ZombieType Board::PickGraveRisingZombieType()
+{
+	uintptr_t func = 0x40D770;
+	ZombieType result;
+	_asm
+	{
+		mov edx, this;
+		call func;
+		mov result, eax;
+	}
+	return result;
+}
+
+ZombieType Board::PickZombieType(int theZombiePoints, int theWaveIndex, ZombiePicker* theZombiePicker)
+{
+	uintptr_t func = 0x40D8A0;
+	ZombieType result;
+	_asm
+	{
+		push theZombiePicker;
+		push theWaveIndex;
+		push theZombiePoints;
+		push this;
+		call func;
+		mov result, eax;
+	}
+	return result;
+}
+
+TodParticleSystem* Board::TutorialArrowShow(int x, int y)
+{
+	uintptr_t func = 0x410FA0;
+	TodParticleSystem* result;
+	_asm
+	{
+		push y;
+		push x;
+		mov edi, this;
+		call func;
+		mov result, eax;
+	}
+	return result;
+}
+
+bool Board::MouseHitTestPlant(int x, int y, HitResult* theHitResult)
+{
+	uintptr_t func = 0x411470;
+	bool result;
+	_asm
+	{
+		push theHitResult;
+		push y;
+		push x;
+		mov esi, this;
+		call func;
+		mov result, al;
+	}
+	return result;
+}
+
+bool Board::MouseHitTest(int x, int y, HitResult* theHitResult)
+{
+	uintptr_t func = 0x411730;
+	bool result;
+	_asm
+	{
+		push theHitResult;
+		push y;
+		push x;
+		push this;
+		call func;
+		mov result, al;
+	}
+	return result;
+}
+
+void Board::SetupBungeeDrop(BungeeDropGrid* theBungeeDropGrid)
+{
+	uintptr_t func = 0x412A90;
+	_asm
+	{
+		mov eax, theBungeeDropGrid;
+		call func;
+	}
+}
+
+int Board::TotalZombiesHealthInWave(int theWaveIndex)
+{
+	uintptr_t func = 0x412E30;
+	int result;
+	_asm
+	{
+		push theWaveIndex;
+		mov ebx, this;
+		call func;
+		mov result, eax;
+	}
+	return result;
+}
+
+int Board::GetSurvivalFlagsCompleted()
+{
+	uintptr_t func = 0x413260;
+	int result;
+	_asm
+	{
+		mov esi, this;
+		call func;
+		mov result, eax;
+	}
+	return result;
+}
+
+void Board::DrawIce(Sexy::Graphics* g, int theRow)
+{
+	uintptr_t func = 0x416140;
+	_asm
+	{
+		push g;
+		mov eax, theRow;
+		mov ecx, this;
+		call func;
+	}
+}
+
+bool Board::IterateGriditems(GridItem*& theGridItem)
+{
+	uintptr_t func = 0x41CAD0;
+	bool result;
+	_asm
+	{
+		mov esi, theGridItem;
+		mov edx, this;
+		call func;
+		mov result, al;
+	}
+	return result;
+}
+
+bool Board::IterateParticleSystems(TodParticleSystem*& theParticle)
+{
+	uintptr_t func = 0x41CB30;
+	bool result;
+	_asm
+	{
+		mov esi, theParticle;
+		mov eax, this;
+		call func;
+		mov result, al;
+	}
+	return result;
+}
+
+void Board::KillAllPlantsInRadius(int theX, int theY)
+{
+	uintptr_t func = 0x41CBF0;
+	_asm
+	{
+		push theX;
+		mov ebx, theY;
+		mov edi, this;
+		call func;
+	}
+}
+
+bool Board::IterateGridItems(GridItem*& theGridItem)
+{
+	return IterateGriditems(theGridItem);
+}
+
+LawnMower* Board::FindLawnMowerInRow(int theRow)
+{
+	LawnMower* aMower = nullptr;
+	while (IterateLawnMowers(aMower))
+	{
+		if (aMower->mRow == theRow)
+			return aMower;
+	}
+	return nullptr;
+}
+
+void Board::SaveGame(const std_string_PVZ& theFileName)
+{
+	LawnSaveGame(this, theFileName);
+}
+
+void Board::DisplayAdvice(const std_string_PVZ& theAdvice, MessageStyle theMessageStyle, AdviceType theHelpIndex)
+{
+	if (theHelpIndex != AdviceType::ADVICE_NONE)
+	{
+		if ((unsigned int)theHelpIndex >= NUM_ADVICE_TYPES || mHelpDisplayed[theHelpIndex])
+			return;
+		mHelpDisplayed[theHelpIndex] = true;
+	}
+	mAdvice->SetLabel(theAdvice, theMessageStyle);
+	mHelpIndex = theHelpIndex;
+}
+
+Zombie* Board::AddZombie(ZombieType theZombieType, int theFromWave)
+{
+	return AddZombieInRow(theZombieType, PickRowForNewZombie(theZombieType), theFromWave);
+}
+
+bool Board::StageHas6Rows()
+{
+	return StageHasPool();
+}
+
+Plant* Board::GetTopPlantAt(int theGridX, int theGridY, PlantPriority thePriority)
+{
+	if (theGridX < 0 || theGridY < 0)
+		return nullptr;
+	if (mApp->IsWallnutBowlingLevel() && !mCutScene->IsInShovelTutorial())
+		return nullptr;
+
+	// GetPlantsOnLawn enumerates the actual plants, including those on extended maps.
+	PlantsOnLawn aPlants{};
+	GetPlantsOnLawn(theGridX, theGridY, &aPlants);
+	switch (thePriority)
+	{
+	case TOPPLANT_ONLY_NORMAL_POSITION: return aPlants.mNormalPlant;
+	case TOPPLANT_ONLY_FLYING: return aPlants.mFlyingPlant;
+	case TOPPLANT_ONLY_PUMPKIN: return aPlants.mPumpkinPlant;
+	case TOPPLANT_ONLY_UNDER_PLANT: return aPlants.mUnderPlant;
+	case TOPPLANT_BUNGEE_ORDER:
+	case TOPPLANT_CATAPULT_ORDER:
+	case TOPPLANT_ANY:
+		if (aPlants.mFlyingPlant) return aPlants.mFlyingPlant;
+		if (aPlants.mNormalPlant) return aPlants.mNormalPlant;
+		return aPlants.mPumpkinPlant ? aPlants.mPumpkinPlant : aPlants.mUnderPlant;
+	case TOPPLANT_ZEN_TOOL_ORDER:
+	case TOPPLANT_EATING_ORDER:
+		if (thePriority == TOPPLANT_ZEN_TOOL_ORDER && aPlants.mFlyingPlant)
+			return aPlants.mFlyingPlant;
+		if (aPlants.mPumpkinPlant)
+			return aPlants.mPumpkinPlant;
+		return aPlants.mNormalPlant ? aPlants.mNormalPlant : aPlants.mUnderPlant;
+	case TOPPLANT_DIGGING_ORDER:
+		return aPlants.mNormalPlant ? aPlants.mNormalPlant : aPlants.mUnderPlant;
+	default:
+		return nullptr;
+	}
+}
+
+int Board::GetGraveStoneCount()
+{
+	return GetGraveStonesCount();
+}
+
+int Board::NumberZombiesInWave(int theWaveIndex)
+{
+	if (theWaveIndex < 0 || theWaveIndex >= mNumWaves || theWaveIndex >= MAX_ZOMBIE_WAVES)
+		return 0;
+	int aCount = 0;
+	while (aCount < MAX_ZOMBIES_IN_WAVE && mZombiesInWave[theWaveIndex][aCount] != ZombieType::ZOMBIE_INVALID)
+		++aCount;
+	return aCount;
+}
+
+void Board::ShowCoinBank(int theDuration)
+{
+	mCoinBankFadeCount = theDuration;
+}
+
+Zombie* Board::ZombieGet(ZombieID theZombieID)
+{
+	return mZombies.DataArrayGet((unsigned int)theZombieID);
+}
+
+int Board::GetIceZPos(int theRow)
+{
+	return MakeRenderOrder(RenderLayer::RENDER_LAYER_GROUND, theRow, GROUND_LAYER_ICE);
+}
+
+bool Board::IterateParticles(TodParticleSystem*& theParticle)
+{
+	return IterateParticleSystems(theParticle);
+}
+
+bool Board::IsZombieWaveDistributionOk()
+{
+	if (!mApp->IsAdventureMode())
+		return true;
+	if (mNumWaves < 0 || mNumWaves > MAX_ZOMBIE_WAVES)
+		return false;
+
+	bool aSpawned[NUM_ZOMBIE_TYPES]{};
+	for (int aWave = 0; aWave < mNumWaves; ++aWave)
+	{
+		for (ZombieType aType : mZombiesInWave[aWave])
+		{
+			if (aType == ZombieType::ZOMBIE_INVALID)
+				break;
+			if ((unsigned int)aType < NUM_ZOMBIE_TYPES)
+				aSpawned[aType] = true;
+		}
+	}
+	for (int i = 0; i < NUM_ZOMBIE_TYPES; ++i)
+	{
+		if (i != ZombieType::ZOMBIE_YETI && !aSpawned[i] && CanZombieSpawnOnLevel((ZombieType)i, mLevel))
+			return false;
+	}
+	return true;
+}
+
+bool Board::IsZombieTypePoolOnly(ZombieType theZombieType)
+{
+	return theZombieType == ZombieType::ZOMBIE_SNORKEL || theZombieType == ZombieType::ZOMBIE_DOLPHIN_RIDER;
+}
+
+bool Board::IsZombieTypeSpawnedOnly(ZombieType theZombieType)
+{
+	return theZombieType == ZombieType::ZOMBIE_BACKUP_DANCER ||
+		theZombieType == ZombieType::ZOMBIE_BOBSLED || theZombieType == ZombieType::ZOMBIE_IMP;
+}
+
+Plant* Board::ToolHitTest(int theX, int theY)
+{
+	HitResult aHit{};
+	if (!MouseHitTest(theX, theY, &aHit) || aHit.mObjectType != GameObjectType::OBJECT_TYPE_PLANT)
+		return nullptr;
+	return ToolHitTestHelper(&aHit);
+}
+
+GridItem* Board::AddAGraveStone(int theGridX, int theGridY)
+{
+	GridItem* aGrave = mGridItems.DataArrayAlloc();
+	if (!aGrave)
+		return nullptr;
+
+	aGrave->mGridItemType = GridItemType::GRIDITEM_GRAVESTONE;
+	aGrave->mGridX = theGridX;
+	aGrave->mGridY = theGridY;
+	aGrave->mGridItemCounter = -Sexy::Rand(50);
+	aGrave->mRenderOrder = MakeRenderOrder(RenderLayer::RENDER_LAYER_GRAVE_STONE, theGridY, GRAVESTONE_LAYER_STONES);
+	return aGrave;
+}
+
+bool Board::IsValidCobCannonSpotHelper(int theGridX, int theGridY)
+{
+	return IsValidCabCannonSpotHelper(theGridX, theGridY);
+}
+
+int Board::CountZombiesOnScreen()
+{
+	return CountEnemyZombiesOnScreen();
+}
+
+int Board::CountZombieByType(ZombieType theZombieType)
+{
+	int aCount = 0;
+	Zombie* aZombie = nullptr;
+	while (IterateZombies(aZombie))
+	{
+		if (aZombie->mZombieType == theZombieType)
+			++aCount;
+	}
+	return aCount;
+}
+
+Zombie* Board::GetWinningZombie()
+{
+	Zombie* aZombie = nullptr;
+	while (IterateZombies(aZombie))
+	{
+		if (aZombie->mFromWave == Zombie::ZOMBIE_WAVE_WINNER)
+			return aZombie;
+	}
+	return nullptr;
+}
+
+int Board::CountEmptyPotsOrLilies(SeedType theSeedType)
+{
+	return CountEmptyPotsOrLillies(theSeedType);
+}
+
+bool Board::IsLastStandFinalStage()
+{
+	return mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_LAST_STAND && mChallenge->mSurvivalStage == LAST_STAND_FLAGS - 1;
+}
+
+void Board::OffsetYForPlanting(int& theY, SeedType theSeedType)
+{
+	if (Plant::IsFlying(theSeedType) || theSeedType == SeedType::SEED_GRAVEBUSTER)
+		theY += 15;
+	if (theSeedType == SeedType::SEED_SPIKEWEED || theSeedType == SeedType::SEED_SPIKEROCK)
+		theY -= 15;
+	if (mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_ZEN_GARDEN && mBackground == BackgroundType::BACKGROUND_GREENHOUSE)
+		theY -= 25;
+}
+
+Reanimation* Board::CreateRakeReanim(float theRakeX, float theRakeY, int theRenderOrder)
+{
+	Reanimation* aRake = mApp->AddReanimation(theRakeX + 20.0f, theRakeY, theRenderOrder, ReanimationType::REANIM_RAKE);
+	if (aRake)
+	{
+		aRake->mAnimRate = 0.0f;
+		aRake->mLoopType = ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD;
+		aRake->mIsAttachment = true;
+	}
+	return aRake;
+}
+
+void Board::ResetFPSStats()
+{
+	mStartDrawTime = mIntervalDrawTime = GetTickCount();
+	mDrawCount = mIntervalDrawCountStart = 1;
+}
+
+GridItem* Board::GetGridItemAt(GridItemType theGridItemType, int theGridX, int theGridY)
+{
+	return GetGriditemAt(theGridItemType, theGridX, theGridY);
+}
+
+GridItem* Board::GetCraterAt(int theGridX, int theGridY)
+{
+	return GetGridItemAt(GridItemType::GRIDITEM_CRATER, theGridX, theGridY);
+}
+
+GridItem* Board::GetGraveStoneAt(int theGridX, int theGridY)
+{
+	return GetGridItemAt(GridItemType::GRIDITEM_GRAVESTONE, theGridX, theGridY);
+}
+
+GridItem* Board::GetLadderAt(int theGridX, int theGridY)
+{
+	return GetGridItemAt(GridItemType::GRIDITEM_LADDER, theGridX, theGridY);
+}
+
+GridItem* Board::GetScaryPotAt(int theGridX, int theGridY)
+{
+	return GetGridItemAt(GridItemType::GRIDITEM_SCARY_POT, theGridX, theGridY);
+}
+
+GridItem* Board::GetSquirrelAt(int theGridX, int theGridY)
+{
+	return GetGridItemAt(GridItemType::GRIDITEM_SQUIRREL, theGridX, theGridY);
+}
+
+GridItem* Board::GetZenToolAt(int theGridX, int theGridY)
+{
+	return GetGridItemAt(GridItemType::GRIDITEM_ZEN_TOOL, theGridX, theGridY);
+}
+
+void Board::SetDaisyMode(bool theEnableDaisy)
+{
+	mApp->PlaySample(Sexy::GetSoundById(Sexy::SOUND_LOADINGBAR_FLOWER_ID));
+	mDaisyMode = mApp->mDaisyMode = theEnableDaisy;
+}
+
+void Board::SetSukhbirMode(bool theEnableSukhbir)
+{
+	mApp->PlaySample(Sexy::GetSoundById(Sexy::SOUND_SUKHBIR_ID));
+	mSukhbirMode = mApp->mSukhbirMode = theEnableSukhbir;
 }

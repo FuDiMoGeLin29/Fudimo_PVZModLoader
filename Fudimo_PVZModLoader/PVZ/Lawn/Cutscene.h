@@ -33,62 +33,8 @@ public:
 	bool						mPreUpdatingBoard;				//+0x48 【场景布置阶段的关卡预更新】
 
 public:
-	//CutScene();
-	//~CutScene();
-
-	//void						StartLevelIntro();
-	//void						CancelIntro();
-	//void						Update();
-	//void						AnimateBoard();
-	//void						StartSeedChooser();
-	//void						EndSeedChooser();
-	//int							CalcPosition(int theTimeStart, int theTimeEnd, int thePositionStart, int thePositionEnd);
-	//void						PlaceStreetZombies();
-	//void						AddGraveStoneParticles();
-	//void						PlaceAZombie(ZombieType theZombieType, int theGridX, int theGridY);
-	//bool						CanZombieGoInGridSpot(ZombieType theZombieType, int theGridX, int theGridY, bool theZombieGrid[5][5]);
-	bool						IsSurvivalRepick();
-	//bool						IsAfterSeedChooser();
-	//void						AddFlowerPots();
-	//void						UpdateZombiesWon();
-	//void						StartZombiesWon();
-	//bool						ShowZombieWalking();
-	//bool						IsCutSceneOver();
-	//void						ZombieWonClick();
-	//void						MouseDown(int theX, int theY);
-	//void						KeyDown(Sexy::KeyCode theKey);
-	//void						AdvanceCrazyDaveDialog(bool theJustSkipping);
-	//void						ShowShovel();
-	//bool						CanGetPacketUpgrade();
-	//bool						CanGetPacketUpgrade(int theIndex);
-	//void						FindPlaceForStreetZombies(ZombieType theZombieType, bool theZombieGrid[5][5], int& thePosX, int& thePosY);
-	//void						FindAndPlaceZombie(ZombieType theZombieType, bool theZombieGrid[5][5]);
-	//static bool					Is2x2Zombie(ZombieType theZombieType);
-	//void						PreloadResources();
-	//bool						IsBeforePreloading();
-	//bool						IsShowingCrazyDave();
-	//bool						IsNonScrollingCutscene();
-	//bool						IsScrolledLeftAtStart();
-	//bool						IsInShovelTutorial();
-	//void						PlaceLawnItems();
-	//bool						CanGetSecondPacketUpgrade();
-	//int							ParseDelayTimeFromMessage();
-	//int							ParseTalkTimeFromMessage();
-	//void						ClearUpsellBoard();
-	//void						LoadIntroBoard();
-	//void						AddUpsellZombie(ZombieType theZombieType, int thePixelX, int theGridY);
-	//void						LoadUpsellBoardPool();
-	//void						LoadUpsellBoardFog();
-	//void						LoadUpsellChallengeScreen();
-	//void						LoadUpsellBoardRoof();
-	//void						UpdateUpsell();
-	//void						DrawUpsell(Sexy::Graphics* g);
-	//void						UpdateIntro();
-	//void						DrawIntro(Sexy::Graphics* g);
-	//bool						ShouldRunUpsellBoard();
-
-public:
 	CutScene();  // 0x4390E0
+	~CutScene();
 	void PlaceAZombie(ZombieType theZombieType, int theGridX, int theGridY);  // 0x439140
 	bool CanZombieGoInGridSpot(ZombieType theZombieType, int theGridX, int theGridY, bool (*theZombieGrid)[5]);  // 0x4393D0
 	void FindPlaceForStreetZombies(ZombieType theZombieType, bool (*theZombieGrid)[5], int& thePosX, int& thePosY);  // 0x4394A0
@@ -101,6 +47,13 @@ public:
 	bool CanGetPacketUpgrade();  // 0x43A820
 	bool CanGetSecondPacketUpgrade();  // 0x43A890
 	void StartLevelIntro();  // 0x43A900
+	void StartSeedChooser();
+	void EndSeedChooser();
+	int CalcPosition(int theTimeStart, int theTimeEnd, int thePositionStart, int thePositionEnd);
+	bool IsSurvivalRepick();
+	bool IsAfterSeedChooser();
+	bool IsShowingCrazyDave();
+	static bool Is2x2Zombie(ZombieType theZombieType);
 	bool IsBeforePreloading();  // 0x43B3A0
 	void CancelIntro();  // 0x43B3C0
 	void AddGraveStoneParticles();  // 0x43B6A0
@@ -108,16 +61,22 @@ public:
 	void AnimateBoard();  // 0x43B7D0
 	void ShowShovel();  // 0x43C140
 	bool IsInShovelToturial();  // 0x43C1E0
+	bool IsInShovelTutorial();
 	void Update();  // 0x43C200
 	void StartZombiesWon();  // 0x43C3C0
 	void UpdateZombiesWon();  // 0x43C410
+	bool ShowZombieWalking();
+	bool IsCutSceneOver();
 	void ZombieWonClick();  // 0x43C910
 	void AdvanceCrazyDaveDialog(bool theJustSkipping);  // 0x43C950
 	void MouseDown();  // 0x43CE00
+	void MouseDown(int theX, int theY);
 	void KeyDown(Sexy::KeyCode theKey);  // 0x43D280
 	int ParseDelayTimeFromMessage();  // 0x43D830
 	int ParseTalkTimeFromMessage();  // 0x43D940
 	void ClearUpsellBoard();  // 0x43DA50
+	bool ShouldRunUpsellBoard();
+	void AddUpsellZombie(ZombieType theZombieType, int thePixelX, int theGridY);
 	void LoadIntroBoard();  // 0x43DBA0
 	void LoadUpsellBoardPool();  // 0x43E890
 	void LoadUpsellBoardFog();  // 0x43F310

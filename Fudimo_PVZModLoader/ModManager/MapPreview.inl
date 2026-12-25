@@ -7,7 +7,7 @@ namespace
 constexpr int PreviewStreetWidth = 240;
 static_assert(offsetof(CutScene, mSeedChoosing) == 0x2C && offsetof(CutScene, mPlacedZombies) == 0x35);
 static_assert(offsetof(ToolTipWidget, mX) == 0x54 && offsetof(ToolTipWidget, mY) == 0x58);
-static_assert(offsetof(Sexy::GraphicsState, mScaleX) == 0x10 && offsetof(Sexy::GraphicsState, mClipRect) == 0x20);
+static_assert(offsetof(Sexy::Graphics, mScaleX) == 0x10 && offsetof(Sexy::Graphics, mClipRect) == 0x20);
 
 struct MapViewTransform
 {

@@ -1,6 +1,7 @@
 #include "DialogButton.h"
 
-Sexy::DialogButton::DialogButton(int theId, ButtonListener* theListener)
+Sexy::DialogButton::DialogButton(int theId, ButtonListener* theListener) :
+	ButtonWidget(NativeConstructor{})
 {
 	uintptr_t func = 0x541080;
 	_asm
@@ -12,7 +13,8 @@ Sexy::DialogButton::DialogButton(int theId, ButtonListener* theListener)
 	}
 }
 
-Sexy::DialogButton::DialogButton(Image* theComponentImage, int theId, ButtonListener* theListener)
+Sexy::DialogButton::DialogButton(Image* theComponentImage, int theId, ButtonListener* theListener) :
+	ButtonWidget(NativeConstructor{})
 {
 	uintptr_t func = 0x541080;
 	_asm

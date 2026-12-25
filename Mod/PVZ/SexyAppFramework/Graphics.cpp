@@ -3,6 +3,21 @@
 #include<stdint.h>
 using namespace Sexy;
 
+// GraphicsState starts after the vptr. Its offsets differ from those in Graphics.
+static_assert(sizeof(GraphicsState) == 0x4C && sizeof(Graphics) == 0x68);
+static_assert(offsetof(Graphics, mDestImage) == 0x04 && offsetof(Graphics, mStateStack) == 0x5C);
+
+Sexy::Graphics::Graphics(Image* theDestImage)
+{
+	uintptr_t func = 0x586A30;
+	_asm
+	{
+		push this;
+		mov ecx, theDestImage;
+		call func;
+	}
+}
+
 Sexy::Graphics::Graphics(const Graphics& theGraphics)
 {
 	uintptr_t func = 0x5869B0;
@@ -81,30 +96,35 @@ void Sexy::Graphics::SetColor(const Color& theColor)
 
 Color& Sexy::Graphics::GetColor()
 {
-	// TODO: 在此处插入 return 语句
 	uintptr_t func = 0x586CE0;
+	Color* result;
 	_asm
 	{
 		mov eax, this;
+		call func;
+		mov result, eax;
+	}
+	return *result;
+}
+
+// Keep EBX out of the frame that owns the aligned FXSAVE buffer.
+static __declspec(noinline) void DrawImageNative(Graphics* g, Image* theImage, int theX, int theY)
+{
+	uintptr_t func = 0x587150;
+	_asm
+	{
+		push theY;
+		push theX;
+		mov eax, g;
+		mov ebx, theImage;
 		call func;
 	}
 }
 
 void Sexy::Graphics::DrawImage(Image* theImage, int theX, int theY)
 {
-	uintptr_t func = 0x587150;
-
 	IFXSAVE_Area fxsave_area = IAsm_Fxsave();
-	_asm
-	{
-		push ebx;
-		push theY;
-		push theX;
-		mov eax, this;
-		mov ebx, theImage;
-		call func;
-		pop ebx;
-	}
+	DrawImageNative(this, theImage, theX, theY);
 	IAsm_Fxrstor(fxsave_area);
 }
 
@@ -159,7 +179,8 @@ void Sexy::Graphics::DrawImageMirror(Image* theImage, const Rect& theDestRect, c
 
 	_asm
 	{
-        push mirror;
+        movzx eax, mirror;
+		push eax;
 		push theSrcRect;
 		mov edi, theDestRect;
 		mov eax, this;
@@ -294,4 +315,14 @@ int Sexy::Graphics::GetDrawMode()
         mov result, eax;
 	}
     return result;
+}
+
+Sexy::GraphicsAutoState::GraphicsAutoState(Graphics* theG) : mG(theG)
+{
+	mG->PushState();
+}
+
+Sexy::GraphicsAutoState::~GraphicsAutoState()
+{
+	mG->PopState();
 }

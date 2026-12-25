@@ -1,4 +1,5 @@
 #include "Resources.h"
+#include <stdexcept>
 
 namespace Sexy
 {
@@ -33,11 +34,92 @@ namespace Sexy
 	bool ExtractDelayLoad_ChallengeScreenResources(ResourceManager* theManager)
 	{
 		uintptr_t func = 0x475BD0;
-
+		bool result;
 		_asm
 		{
 			mov ecx, theManager;
 			call func;
+			mov result, al;
 		}
+		return result;
+	}
+}
+
+namespace Sexy
+{
+	// GetIdByVariable (0x47FBC0) walks 626 addresses of live resource variables.
+	static_assert(RESOURCE_ID_MAX == 0x272);
+	static void* const* const gResources = (void* const*)0x69E6B0;
+
+	static bool IsImageId(ResourceId theId)
+	{
+		return (theId >= IMAGE_BLANK_ID && theId <= IMAGE_REANIM_SODROLLCAP_ID) ||
+			(theId >= IMAGE_EDITBOX_ID && theId <= IMAGE_REANIM_ZOMBIE_MUSTACHE3_ID) ||
+			(theId >= IMAGE_BACKGROUND1_ID && theId <= IMAGE_ZOMBIE_NOTE_HELP_ID) ||
+			(theId >= IMAGE_REANIM_SUNFLOWER_HEAD_SING1_ID && theId <= IMAGE_CREDITS_PLAYBUTTON_ID);
+	}
+
+	static bool IsFontId(ResourceId theId)
+	{
+		return theId == FONT_BRIANNETOD16_ID ||
+			(theId >= FONT_IMAGE_HOUSEOFTERROR28_ID && theId <= FONT_BRIANNETOD12_ID) ||
+			(theId >= FONT_BRIANNETOD32_ID && theId <= FONT_BRIANNETOD32BLACK_ID);
+	}
+
+	static bool IsSoundId(ResourceId theId)
+	{
+		return (theId >= SOUND_BUTTONCLICK_ID && theId <= SOUND_LOADINGBAR_ZOMBIE_ID) ||
+			(theId >= SOUND_AWOOGA_ID && theId <= SOUND_CRAZYDAVESCREAM2_ID);
+	}
+
+	Image*& GetImageRefById(ResourceId theId)
+	{
+		if (!IsImageId(theId))
+			throw std::out_of_range("GetImageRefById");
+		return *(Image**)gResources[theId];
+	}
+
+	Font*& GetFontRefById(ResourceId theId)
+	{
+		if (!IsFontId(theId))
+			throw std::out_of_range("GetFontRefById");
+		return *(Font**)gResources[theId];
+	}
+
+	int& GetSoundRefById(ResourceId theId)
+	{
+		if (!IsSoundId(theId))
+			throw std::out_of_range("GetSoundRefById");
+		return *(int*)gResources[theId];
+	}
+
+	Image* GetImageById(ResourceId theId)
+	{
+		return IsImageId(theId) ? *(Image**)gResources[theId] : nullptr;
+	}
+
+	Font* GetFontById(ResourceId theId)
+	{
+		return IsFontId(theId) ? *(Font**)gResources[theId] : nullptr;
+	}
+
+	int GetSoundById(ResourceId theId)
+	{
+		return IsSoundId(theId) ? *(int*)gResources[theId] : -1;
+	}
+
+	ResourceId GetIdByImage(Image* theImage)
+	{
+		return GetIdByVariable(theImage);
+	}
+
+	ResourceId GetIdByFont(Font* theFont)
+	{
+		return GetIdByVariable(theFont);
+	}
+
+	ResourceId GetIdBySound(int theSound)
+	{
+		return GetIdByVariable((void*)theSound);
 	}
 }

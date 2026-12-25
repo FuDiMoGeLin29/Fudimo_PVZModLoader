@@ -63,27 +63,27 @@ DestoryDialog dd 540380h
 ?MouseDrag@Dialog@Sexy@@UAEXHH@Z endp
 
 ?SetButtonFont@Dialog@Sexy@@UAEXPAVFont@2@@Z proc public
-		jmp dword ptr [006556D8h]
+		jmp dword ptr [0066FAECh]
 ?SetButtonFont@Dialog@Sexy@@UAEXPAVFont@2@@Z endp
 
 ?SetHeaderFont@Dialog@Sexy@@UAEXPAVFont@2@@Z proc public
-		jmp dword ptr [006556DCh]
+		jmp dword ptr [0066FAF0h]
 ?SetHeaderFont@Dialog@Sexy@@UAEXPAVFont@2@@Z endp
 
 ?SetLinesFont@Dialog@Sexy@@UAEXPAVFont@2@@Z proc public
-		jmp dword ptr [006556E0h]
+		jmp dword ptr [0066FAF4h]
 ?SetLinesFont@Dialog@Sexy@@UAEXPAVFont@2@@Z endp
 
 ?GetPreferredHeight@Dialog@Sexy@@UAEHH@Z proc public
-		jmp dword ptr [006556E4h]
+		jmp dword ptr [0066FAF8h]
 ?GetPreferredHeight@Dialog@Sexy@@UAEHH@Z endp
 
 ?IsModal@Dialog@Sexy@@UAE_NXZ proc public
-		jmp dword ptr [006556E8h]
+		jmp dword ptr [0066FAFCh]
 ?IsModal@Dialog@Sexy@@UAE_NXZ endp
 
 ?WaitForResult@Dialog@Sexy@@UAEH_N@Z proc public
-		jmp dword ptr [006556ECh]
+		jmp dword ptr [0066FB00h]
 ?WaitForResult@Dialog@Sexy@@UAEH_N@Z endp
 
 ?ButtonPress@Dialog@Sexy@@UAEXH@Z proc public

@@ -18,6 +18,37 @@ ChallengePageTabsTests 检查原版第 0～3 页独立成组、Mod 页每 7 页�
 
 SeedChooserTests 检查选卡的 48 格布局、模仿者独立按钮、双向循环、页码格式、跨页卡槽、隐藏卡片重排和整页边界。覆盖新增 0 到 1024 张卡的页数及位置计算。
 
+### PVZ 成员和模板导入库
+
+在同一个 Win32 开发人员命令提示符下运行以下命令。测试会用临时目录内的 Release 配置编译 Mod 模板。
+
+~~~bat
+MSBuild.exe Tests\PVZMemberTests.proj /nologo /v:minimal
+~~~
+
+- `PVZMemberTests` 直接链接模板中 PVZ 的 C++ 和 MASM 对象文件，检查植物贴图空值、种类判断、僵尸出怪条件、跨行绘制顺序、动画缺失帧继承和默认构造值。测试程序不链接 Mod 入口或游戏全局分配器。
+- `ModImportTests` 只使用模板的头文件和导入库，检查图鉴、出怪、小推车、场地物品七个接口能否链接。生成的测试 DLL 无需装入游戏。
+
+### 监听器虚表
+
+`ListenerTests` 直接链接项目的 `ListenerVFunc.asm`。通过多重继承的对象检查默认转发、C++ 重写和两个 `ButtonPress` 重载的槽位，另外调用带有 `bool` 和 `double` 参数的虚函数。
+
+~~~bat
+ml /nologo /c /coff /safeseh /Fo"%TEMP%\ListenerVFunc.obj" PVZ\SexyAppFramework\ListenerVFunc.asm
+cl /nologo /std:c++20 /EHsc /MT /I. Tests\ListenerTests.cpp "%TEMP%\ListenerVFunc.obj" /Fo"%TEMP%\ListenerTests.obj" /Fe"%TEMP%\ListenerTests.exe"
+"%TEMP%\ListenerTests.exe"
+~~~
+
+### TodList 和 TodAllocator
+
+`TodListTests` 预先填入两块与 1051 相同布局的内存，覆盖节点复用、正反向迭代、头尾和中间插入、删除、复制、移动、自插入、元素构造失败和整块释放。此测试无需调用游戏里的 `Grow`。
+
+~~~bat
+cl /nologo /std:c++20 /EHsc /MT /I. /c PVZ\TodLib\TodList.cpp /Fo"%TEMP%\TodList.obj"
+cl /nologo /std:c++20 /EHsc /MT /I. Tests\TodListTests.cpp "%TEMP%\TodList.obj" /Fo"%TEMP%\TodListTests.obj" /Fe"%TEMP%\TodListTests.exe"
+"%TEMP%\TodListTests.exe"
+~~~
+
 ### DataArray 和绘制队列
 
 同一条命令也运行 `DataArrayTests.inl`。它从 1 个槽位增长到 65,535 个，检查指针、对象 ID、空闲链、Mod 附加数据、读档扩容和超限拒绝。绘制测试创建 4,096 发子弹，连同阴影、模拟的僵王部件、冰道和界面共 8,207 项，检查排序和遍历入口拿到的地址。测试替代了原版函数和寄存器，不启动游戏。

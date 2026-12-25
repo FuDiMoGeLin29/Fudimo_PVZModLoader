@@ -11,7 +11,6 @@ std_string_PVZ::std_string_PVZ()
 	}
 }
 
-
 std_string_PVZ::std_string_PVZ(const char* _Ptr)
 {
 	uintptr_t func = 0x404450;
@@ -20,18 +19,34 @@ std_string_PVZ::std_string_PVZ(const char* _Ptr)
 	{
 		push _Ptr;
 		mov ecx, this;
-		xor eax, eax;
-		mov[ecx + 0x04], al;
-		mov[ecx + 0x14], eax;
-		mov[ecx + 0x18], 0x0F;
 		call func;
 	}
 }
 
-//std_string_PVZ::std_string_PVZ(const std::string& str)
-//{
-//	std_string_PVZ(str.c_str());
-//}
+std_string_PVZ::std_string_PVZ(const std_string_PVZ& theOther)
+{
+	uintptr_t func = 0x41F160;
+	_asm
+	{
+		push theOther;
+		mov ecx, this;
+		call func;
+	}
+}
+
+std_string_PVZ& std_string_PVZ::operator=(const std_string_PVZ& theOther)
+{
+	uintptr_t func = 0x403E20;
+	_asm
+	{
+		push -1;
+		push 0;
+		push theOther;
+		mov ecx, this;
+		call func;
+	}
+	return *this;
+}
 
 std_string_PVZ::~std_string_PVZ()
 {
@@ -78,5 +93,5 @@ const char* std_string_PVZ::c_str() const
 _NODISCARD bool operator<(
 	const std_string_PVZ& _Left, const std_string_PVZ& _Right) noexcept
 {
-	return std::string(_Left.c_str(), _Left._Mysize) < std::string(_Right.c_str(), _Left._Mysize);
+	return std::string(_Left.c_str(), _Left._Mysize) < std::string(_Right.c_str(), _Right._Mysize);
 }

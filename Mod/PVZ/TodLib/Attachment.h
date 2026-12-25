@@ -51,8 +51,8 @@ public:
 	bool						mDead;
 
 public:
-	//Attachment();
-	//~Attachment();
+	Attachment();
+	~Attachment();
 
 	//void						Update();
 	//void						SetPosition(const Sexy::SexyVector2& thePosition);
@@ -62,7 +62,7 @@ public:
 	//void						Draw(Sexy::Graphics* g, bool theParentHidden);
 	//void						AttachmentDie();
 	//void						Detach();
-	//void						CrossFade(const char* theCrossFadeName);
+	void CrossFade(const char* theCrossFadeName);
 	//void						PropogateColor(const Sexy::Color& theColor, bool theEnableAdditiveColor, const Sexy::Color& theAdditiveColor, bool theEnableOverlayColor, const Sexy::Color& theOverlayColor);
 
 public:
@@ -80,10 +80,10 @@ public:
 
   AttachEffect* AttachReanim(AttachmentID& theAttachmentID, Reanimation* theReanimation, float theOffsetX, float theOffsetY);
 //AttachEffect* AttachParticle(AttachmentID& theAttachmentID, TodParticleSystem* theParticleSystem, float theOffsetX, float theOffsetY);
-//AttachEffect* AttachTrail(AttachmentID& theAttachmentID, Trail* theTrail, float theOffsetX, float theOffsetY);
-//void							AttachmentPropogateColor(AttachmentID theAttachmentID, const Sexy::Color& theColor, bool theEnableAdditiveColor, const Sexy::Color& theAdditiveColor, bool theEnableOverlayColor, const Sexy::Color& theOverlayColor);
-//void							AttachmentOverrideColor(AttachmentID theAttachmentID, const Sexy::Color& theColor);
-//void							AttachmentOverrideScale(AttachmentID theAttachmentID, float theScale);
+AttachEffect* AttachTrail(AttachmentID& theAttachmentID, Trail* theTrail, float theOffsetX, float theOffsetY);
+void AttachmentPropogateColor(AttachmentID theAttachmentID, const Sexy::Color& theColor, bool theEnableAdditiveColor, const Sexy::Color& theAdditiveColor, bool theEnableOverlayColor, const Sexy::Color& theOverlayColor);
+void AttachmentOverrideColor(AttachmentID theAttachmentID, const Sexy::Color& theColor);
+void AttachmentOverrideScale(AttachmentID theAttachmentID, float theScale);
 //void							AttachmentUpdateAndMove(AttachmentID& theAttachmentID, float theX, float theY);
 //void							AttachmentUpdateAndSetMatrix(AttachmentID& theAttachmentID, Sexy::SexyTransform2D& theMatrix);
 //void							AttachmentDraw(AttachmentID theAttachmentID, Sexy::Graphics* g, bool theParentHidden);
@@ -91,11 +91,11 @@ public:
 //void							AttachmentDetachCrossFadeParticleType(AttachmentID& theAttachmentID, ParticleEffect theParticleEffect, const char* theCrossFadeName);
 //void							AttachmentReanimTypeDie(AttachmentID& theAttachmentID, ReanimationType theReanimType);
   void							AttachmentDie(AttachmentID& theAttachmentID);
-//void							AttachmentCrossFade(AttachmentID& theAttachmentID, const char* theCrossFadeName);
+void AttachmentCrossFade(AttachmentID& theAttachmentID, const char* theCrossFadeName);
 //AttachEffect* FindFirstAttachment(AttachmentID& theAttachmentID);
   Reanimation* FindReanimAttachment(AttachmentID& theAttachmentID);
 //AttachEffect* CreateEffectAttachment(AttachmentID& theAttachmentID, EffectType theEffectType, unsigned int theDataID, float theOffsetX, float theOffsetY);
-//bool							IsFullOfAttachments(AttachmentID& theAttachmentID);
+bool IsFullOfAttachments(AttachmentID& theAttachmentID);
 
 class AttachmentHolder
 {
@@ -103,18 +103,17 @@ public:
 	DataArray<Attachment>		mAttachments;
 
 public:
-	//AttachmentHolder();
+	AttachmentHolder() = default;
 	//~AttachmentHolder();
 
-	//void						InitializeHolder();
-	//void						DisposeHolder();
-	//Attachment* AllocAttachment();
+	void InitializeHolder();
+	void DisposeHolder();
+	Attachment* AllocAttachment();
 
 public:
 	~AttachmentHolder();  // 0x405120
 };
 
-#endif
 
 void AttachmentUpdateAndSetMatrix(AttachmentID& theAttachmentID, Sexy::SexyTransform2D& theMatrix);  // 0x4051B0
 
@@ -133,3 +132,5 @@ AttachEffect* FindFirstAttachment(AttachmentID& theAttachmentID);  // 0x405500
 AttachEffect* CreateEffectAttachment(AttachmentID& theAttachmentID, EffectType theEffectType, unsigned int theDataID, float theOffsetX, float theOffsetY);  // 0x405540
 
 AttachEffect* AttachParticle(AttachmentID& theAttachmentID, TodParticleSystem* theParticleSystem, float theOffsetX, float theOffsetY);  // 0x405600
+
+#endif

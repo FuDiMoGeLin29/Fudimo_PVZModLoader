@@ -40,7 +40,7 @@ namespace Sexy
 	class ButtonWidget;
 };
 enum AwardType;
-enum ChallengePage;
+enum ChallengePage : int;
 
 class TodFoley;
 class ButtonList
@@ -183,6 +183,11 @@ public:
 	virtual void ShowResourceError(bool doExit);
 
 public:
+	ParticleSystemID ParticleGetID(TodParticleSystem* theParticle);
+	TodParticleSystem* ParticleGet(ParticleSystemID theParticleID);
+	TodParticleSystem* ParticleTryToGet(ParticleSystemID theParticleID);
+	void RemoveParticle(ParticleSystemID theParticleID);
+	Reanimation* ReanimationGet(ReanimationID theReanimationID);
 	ReanimationID					ReanimationGetID(Reanimation* theReanimation);
 	Reanimation*					ReanimationTryToGet(ReanimationID theReanimationID);
 	Reanimation*					AddReanimation(float theX, float theY, int theRenderOrder, ReanimationType theReanimationType);
@@ -194,6 +199,9 @@ public:
 	void							DoBackToMain();
 	bool							IsWallnutBowlingLevel();
 	bool							HasFinishedAdventure();
+	bool IsAdventureMode();
+	int GetCurrentChallengeIndex();
+	ChallengeDefinition& GetCurrentChallengeDef();
 	bool							IsFirstTimeAdventureMode();
 	void 							KillGameSelector();
 	int								LawnMessageBox(int theDialogId, const SexyChar* theHeaderName, const SexyChar* theLinesName, const SexyChar* theButton1Name, const SexyChar* theButton2Name, int theButtonMode);
@@ -272,6 +280,13 @@ public:
 	void ButtonDepress(int theId);  // 0x4531E0
 	static std_string_PVZ GetStageString(int theLevel);  // 0x453670
 	bool IsSurvivalMode();  // 0x4536D0
+	static bool IsSurvivalNormal(GameMode theGameMode);
+	static bool IsSurvivalHard(GameMode theGameMode);
+	static bool IsSurvivalEndless(GameMode theGameMode);
+	static bool IsEndlessScaryPotter(GameMode theGameMode);
+	static bool IsEndlessIZombie(GameMode theGameMode);
+	bool IsArtChallenge();
+	bool IsNight();
 	bool IsPuzzleMode();  // 0x4536F0
 	bool IsChallengeMode();  // 0x453710
 	bool IsContinuousChallenge();  // 0x453740
@@ -290,6 +305,9 @@ public:
 	static SeedType GetAwardSeedForLevel(int theLevel);  // 0x453A90
 	int GetSeedsAvailable();  // 0x453AC0
 	bool HasSeedType(SeedType theSeedType);  // 0x453B20
+	bool SeedTypeAvailable(SeedType theSeedType);
+	bool CanSpawnYetis();
+	PottedPlant* GetPottedPlantByIndex(int thePottedPlantIndex);
 	void RemoveReanimation(ReanimationID theReanimationID);  // 0x453CF0
 	bool AdvanceCrazyDaveText();  // 0x453D20
 	std_string_PVZ GetCrazyDaveText(int theMessageIndex);  // 0x453DC0

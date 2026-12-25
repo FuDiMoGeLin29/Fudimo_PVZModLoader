@@ -1,6 +1,7 @@
 #define MODLOADOR_EXPORTS
 // Win32 offline test. Only the callbacks run. No game functions are called.
 #include "ModManager/ExtraClassManager.cpp"
+#include "PVZ/TodLib/TodList.cpp"
 #include "ModManager/FudimoIExtraClass.cpp"
 #include "ModManager/ExtraClassSyncFuncs.h"
 #include "ModManager/ModLoaderLogger.h"
@@ -198,6 +199,13 @@ int SeedBank::GetNumSeedsOnConveyorBelt()
 void SeedBank::UpdateConveyorBelt()
 {
 }
+// The real constructor gets the active LawnApp from the 1051 executable.
+GameObject::GameObject() :
+	mApp(nullptr), mBoard(nullptr), mX(0), mY(0), mWidth(0), mHeight(0),
+	mVisible(true), mRow(-1), mRenderOrder(RENDER_LAYER_TOP)
+{
+}
+
 void SeedPacket::SetPacketType(SeedType t, SeedType)
 {
 	mPacketType = t;
@@ -237,6 +245,7 @@ ReanimatorTrackInstance::ReanimatorTrackInstance() { memset(this, 0, sizeof(*thi
 Reanimation::~Reanimation() = default;
 Zombie::~Zombie() = default;
 CutScene::CutScene() { memset(this, 0, sizeof(*this)); }
+CutScene::~CutScene() = default;
 
 void SaveGameContext::SyncInt(int& value)
 {
@@ -1570,6 +1579,23 @@ int main()
 	mgr.getINewBackgrounds().push_back(&resumed);
 	mgr.getINewZombies().resize(100);
 	gZombieTypeCount = NUM_ZOMBIE_TYPES + 100;
+	{
+		auto aBoard = (Board*)calloc(1, sizeof(Board));
+		auto aChallenge = (Challenge*)calloc(1, sizeof(Challenge));
+		aChallenge->mBoard = aBoard;
+		aBoard->mZombieAllowed[ZOMBIE_FLAG] = true;
+		ZombieType aList[] = { ZOMBIE_INVALID, ZOMBIE_NORMAL, (ZombieType)99, (ZombieType)100,
+			(ZombieType)132, (ZombieType)133, (ZombieType)0x7FFFFFFF };
+		aChallenge->InitZombieWavesFromList(nullptr, 1);
+		aChallenge->InitZombieWavesFromList(aList, _countof(aList));
+		CHECK(aBoard->mZombieAllowed[ZOMBIE_NORMAL] && aBoard->mZombieAllowed[ZOMBIE_FLAG] && aBoard->mZombieAllowed[99]);
+		const auto& anExtra = NewZombieManager::GetExtraZombieAllowed(aBoard);
+		CHECK(anExtra.size() == 33 && anExtra[0] && !anExtra[1] && anExtra[32]);
+		CHECK(std::count(anExtra.begin(), anExtra.end(), 1) == 2);
+		NewZombieManager::FreeExtraZombieAllowed(aBoard);
+		free(aChallenge);
+		free(aBoard);
+	}
 	struct UnsupportedGame : DefinitionGame
 	{
 		int GetVTableVersion() override { return 8; }

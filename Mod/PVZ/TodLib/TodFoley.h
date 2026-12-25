@@ -34,14 +34,11 @@ namespace Sexy
 class FoleyInstance
 {
 public:
-	Sexy::SoundInstance* mInstance;
-	int							mRefCount;
-	bool						mPaused;
-	int							mStartTime;
-	int							mPauseOffset;
-
-public:
-	//FoleyInstance();
+	Sexy::SoundInstance* mInstance = nullptr;
+	int							mRefCount = 0;
+	bool						mPaused = false;
+	int							mStartTime = 0;
+	int							mPauseOffset = 0;
 };
 
 class FoleyTypeData

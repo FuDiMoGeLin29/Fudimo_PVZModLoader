@@ -217,7 +217,6 @@ PVZ_569840 dd 0569840h
 PVZ_569AB0 dd 0569AB0h
 PVZ_569BA0 dd 0569BA0h
 PVZ_569D10 dd 0569D10h
-PVZ_569DD0 dd 0569DD0h
 PVZ_56A770 dd 056A770h
 PVZ_56A790 dd 056A790h
 PVZ_56A820 dd 056A820h
@@ -231,7 +230,6 @@ PVZ_56B2E0 dd 056B2E0h
 PVZ_56B590 dd 056B590h
 PVZ_56B780 dd 056B780h
 PVZ_56B7C0 dd 056B7C0h
-PVZ_56B7D0 dd 056B7D0h
 PVZ_56B890 dd 056B890h
 PVZ_56B910 dd 056B910h
 PVZ_56B980 dd 056B980h
@@ -2633,7 +2631,7 @@ PVZ_5D7A60 dd 05D7A60h
 	push esi
 	push edi
 	push ecx
-	mov eax, dword ptr [ebp+8]
+	push dword ptr [ebp+8]
 	call dword ptr [PVZ_5B01B0]
 	lea esp, [ebp-12]
 	pop edi
@@ -5481,24 +5479,6 @@ PVZ_5D7A60 dd 05D7A60h
 	ret 4
 ?IsSupportedCard@D3DTester@Sexy@@QAE_NPBD@Z endp
 
-; bool Sexy::D3DTester::Init()
-?Init@D3DTester@Sexy@@QAE_NXZ proc public
-	push ebp
-	mov ebp, esp
-	push ebx
-	push esi
-	push edi
-	push ecx
-	mov ecx, dword ptr [ebp-16]
-	call dword ptr [PVZ_569DD0]
-	lea esp, [ebp-12]
-	pop edi
-	pop esi
-	pop ebx
-	pop ebp
-	ret
-?Init@D3DTester@Sexy@@QAE_NXZ endp
-
 ; int Sexy::D3DTester::PixelFormatsCallback(DDPIXELFORMAT* theFormat, void* lpContext)
 ?PixelFormatsCallback@D3DTester@Sexy@@SAHPAU_DDPIXELFORMAT@@PAX@Z proc public
 	push ebp
@@ -5738,24 +5718,6 @@ PVZ_5D7A60 dd 05D7A60h
 	pop ebp
 	ret 8
 ?SetVidMemoryConstraints@D3DTester@Sexy@@QAEXKK@Z endp
-
-; void Sexy::D3DTester::TestD3D()
-?TestD3D@D3DTester@Sexy@@QAEXXZ proc public
-	push ebp
-	mov ebp, esp
-	push ebx
-	push esi
-	push edi
-	push ecx
-	mov eax, dword ptr [ebp-16]
-	call dword ptr [PVZ_56B7D0]
-	lea esp, [ebp-12]
-	pop edi
-	pop esi
-	pop ebx
-	pop ebp
-	ret
-?TestD3D@D3DTester@Sexy@@QAEXXZ endp
 
 ; Sexy::DDImage::DDImage(Sexy::DDInterface* theDDInterface)
 ??0DDImage@Sexy@@QAE@PAVDDInterface@1@@Z proc public

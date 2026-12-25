@@ -1,4 +1,8 @@
 #include "SaveGame.h"
+#include "Board.h"
+#include "LawnApp.h"
+#include "../TodLib/EffectSystem.h"
+#include "../TodLib/Trail.h"
 
 void SaveGameContext::SyncBytes(void* theDest, int theReadSize)
 {
@@ -22,4 +26,22 @@ void SaveGameContext::SyncInt(int& theInt)
 		mov eax, this;
 		call func;
 	}
+}
+
+int SaveGameContext::ByteLeftToRead()
+{
+	const int aBits = mBuffer.mDataBitSize - mBuffer.mReadBitPos;
+	return aBits > 0 ? 1 + (aBits - 1) / 8 : 0;
+}
+
+void SaveGameContext::SyncUint(unsigned int& theInt)
+{
+	SyncInt(reinterpret_cast<int&>(theInt));
+}
+
+void SyncTrail(Board* theBoard, Trail* theTrail, SaveGameContext& theContext)
+{
+	theContext.SyncTrailDef(theTrail->mDefinition);
+	if (theContext.mReading)
+		theTrail->mTrailHolder = theBoard->mApp->mEffectSystem->mTrailHolder;
 }

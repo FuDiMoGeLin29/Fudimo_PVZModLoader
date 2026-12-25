@@ -2,13 +2,13 @@
 .model flat
 
 .data
-DestoryButtonWidget dd 53F340h
+DestroyButtonWidget dd 53F340h
 
 .code
 
 ??1ButtonWidget@Sexy@@UAE@XZ proc public
-		push ecx
-		call dword ptr [DestoryButtonWidget]
+		; 0x53F340 reads this from ECX and returns with a plain ret.
+		jmp dword ptr [DestroyButtonWidget]
 ??1ButtonWidget@Sexy@@UAE@XZ endp
 
 ?Update@ButtonWidget@Sexy@@UAEXXZ proc public
