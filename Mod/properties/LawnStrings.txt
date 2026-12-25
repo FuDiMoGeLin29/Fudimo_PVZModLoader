@@ -1,0 +1,5 @@
+[TEST]
+²âÊÔÖ²Îï
+
+[TEST_TOOLTIP]
+²âÊÔÖ²ÎïTooltip

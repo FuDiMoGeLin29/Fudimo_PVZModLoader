@@ -33,6 +33,10 @@ bld/
 [Ll]og/
 [Ll]ogs/
 
+# AsmJit architecture sources are part of the loader project.
+!/Fudimo_PVZModLoader/HookAsm/asmjit/arm/
+!/Fudimo_PVZModLoader/HookAsm/asmjit/x86/
+
 # Visual Studio 2015/2017 cache/options directory
 .vs/
 # Uncomment if you have tasks that create the project's static files in wwwroot
