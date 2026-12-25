@@ -1109,6 +1109,9 @@
     <ClInclude Include="ModManager\ModInformation.h">
       <Filter>ModManager</Filter>
     </ClInclude>
+    <ClInclude Include="ModManager\ModLoadChecks.h">
+      <Filter>ModManager</Filter>
+    </ClInclude>
     <ClInclude Include="ModManager\ModManager.h">
       <Filter>ModManager</Filter>
     </ClInclude>

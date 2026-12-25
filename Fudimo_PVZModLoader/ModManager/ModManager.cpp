@@ -4,6 +4,9 @@
 #include <vector>
 #include <set>
 #include <fstream>
+#include <memory>
+#include <type_traits>
+#include "ModLoadChecks.h"
 #include "../PVZ/PVZ.h"
 #include "../HookAsm/HookAsm.h"
 #include "ModManager.h"
@@ -92,18 +95,14 @@ void ModManager::ReadDisableMods(std::set<std::string>& OUT theDisableMods)
 		return; // 返回空
 	}
 
-	std::string line;
-	while (std::getline(file, line)) {
-		theDisableMods.insert(line);
-	}
-
-	file.close();
+	ReadDisabledFolders(file, theDisableMods);
 }
 
 void ModManager::LoadMods()
 {
 	char currentDir[MAX_PATH];
-	if (!GetCurrentDirectoryA(MAX_PATH, currentDir))
+	DWORD length = GetCurrentDirectoryA(MAX_PATH, currentDir);
+	if (!length || length >= MAX_PATH)
 	{
 		mLogger.Log(LogLevel::ERROR, "无法获取当前目录");
 		MessageBoxA(NULL, "无法获取当前目录", "错误", MB_OK | MB_ICONERROR);
@@ -122,9 +121,9 @@ void ModManager::LoadMods()
 		return;
 	}
 	for (const auto& directory : directories) {
-		ModInformation modInfo;
+		ModInformation modInfo{};
 		std::string aModFileName = GetModFileNameFromFolder(directory);
-		if (disableMods.find(aModFileName) != disableMods.end())
+		if (IsFolderDisabled(disableMods, aModFileName))
 		{
 			continue;
 		}
@@ -134,6 +133,8 @@ void ModManager::LoadMods()
 			mLogger.Log(LogLevel::ERROR, "无法加载 %s%s", aModFileName.c_str(), mModExtension);
 			continue;
 		}
+		// 只有校验通过的模块才由框架持有，跳过的 DLL 要释放本次加载引用。
+		std::unique_ptr<std::remove_pointer_t<HMODULE>, decltype(&FreeLibrary)> module(hModule, FreeLibrary);
 		modInfo.mDllName = aModFileName + mModExtension;
 		modInfo.mDllDirectory = directory;
 		modInfo.mGameDirectory = currentDir;
@@ -174,19 +175,28 @@ void ModManager::LoadMods()
 			mLogger.Log(LogLevel::ERROR, "无法获取 %s 的 DependModIds函数，已跳过该Mod的加载！", aModFileName.c_str());
 			continue;
 		}
-		modInfo.mModId = ModId();
-		modInfo.mModName = ModName();
-		modInfo.mModDescription = ModDescription();
-		modInfo.mModAuthor = ModAuthor();
-		modInfo.mModVersion = ModVersion();
-		const char** aModIds;
-		int aModIdsCount;
-		DependModIds(&aModIds, &aModIdsCount);
-		for (int i = 0; i < aModIdsCount; i++)
+		const char* id = ModId();
+		if (!id || !*id || getModInformation(id))
 		{
-			modInfo.mDependModIds.push_back(aModIds[i]);
+			mLogger.Log(LogLevel::ERROR, "%s 的 ModId 为空或重复，已跳过", aModFileName.c_str());
+			continue;
 		}
-		mMods.push_back(modInfo);
+		modInfo.mModId = id;
+		auto text = [](const char* value) { return value ? value : ""; };
+		modInfo.mModName = text(ModName());
+		modInfo.mModDescription = text(ModDescription());
+		modInfo.mModAuthor = text(ModAuthor());
+		modInfo.mModVersion = text(ModVersion());
+		const char** aModIds = nullptr;
+		int aModIdsCount = 0;
+		DependModIds(&aModIds, &aModIdsCount);
+		if (!CopyModDependencies(aModIds, aModIdsCount, modInfo.mDependModIds))
+		{
+			mLogger.Log(LogLevel::ERROR, "%s 的依赖列表无效，已跳过", aModFileName.c_str());
+			continue;
+		}
+		mMods.push_back(std::move(modInfo));
+		module.release();
 	}
 	mIsInitializing = true;
 	for (size_t i = 0; i < mMods.size(); i++)

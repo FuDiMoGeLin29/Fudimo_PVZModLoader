@@ -1,0 +1,5 @@
+bin/
+obj/
+Tests/bin/
+Tests/obj/
+!Properties/PublishProfiles/Win-x86.pubxml

@@ -41,12 +41,4 @@ DependModId=Other
 
 ## 离线检查
 
-在 VS 的 x86 开发者命令提示符下，进入含有已编译启动器的独立测试目录。将 TESTS 设置为启动器工程 Tests 的绝对路径，将 OLD 和 NEW 设置为旧版和新版示例 DLL 的绝对路径。新版 DLL 旁需带有生成的 FudimoMod.ini。
-
-```bat
-cl /nologo /LD /MT /O2 "%TESTS%\Probe.cpp" /link /OUT:Probe.dll
-csc /nologo /target:exe /platform:x86 /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:Fudimo_PVZModLoader_Runner.exe /out:MetadataTests.exe "%TESTS%\MetadataTests.cs"
-MetadataTests.exe "%CD%\Probe.dll" "%OLD%" "%NEW%"
-```
-
-测试调用窗体的扫描方法两次，检查启用和禁用的探针均没有执行，核对旧版信息、新版清单、损坏文件及版本依赖。不会启动游戏。
+按照 [Launcher 离线验证](README.md#离线验证) 编译探针并运行测试。测试在临时模组目录中检查清单、旧版静态导出、损坏的文件、依赖和刷新行为，同时验证扫描没有执行探针 DLL。

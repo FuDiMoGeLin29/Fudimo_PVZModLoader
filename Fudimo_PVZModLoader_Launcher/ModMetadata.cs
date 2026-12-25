@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 
-namespace Fudimo_PVZModLoader_Runner
+namespace Fudimo_PVZModLoader_Launcher
 {
     // 启动器只读取文件。即使元信息不完整，也不能调用 Mod 的导出函数。
     internal sealed class ModMetadata

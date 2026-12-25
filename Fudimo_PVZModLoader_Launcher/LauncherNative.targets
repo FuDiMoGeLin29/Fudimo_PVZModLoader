@@ -1,0 +1,55 @@
+<Project>
+  <!-- 使用 NuGet 实际解析的 x86 资源，避免写死包版本和本机路径。 -->
+  <PropertyGroup>
+    <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
+  </PropertyGroup>
+
+  <Target Name="ResolveLauncherLibraries" DependsOnTargets="ResolvePackageAssets">
+    <PropertyGroup>
+      <_LauncherNativeDir>$(IntermediateOutputPath)LauncherNative</_LauncherNativeDir>
+      <_LauncherNativeZip>$(IntermediateOutputPath)LauncherNative.zip</_LauncherNativeZip>
+    </PropertyGroup>
+    <ItemGroup>
+      <_LauncherLibrary Include="@(NativeCopyLocalItems)"
+                        Condition="'%(NativeCopyLocalItems.Extension)' == '.dll' and
+                          ('%(NativeCopyLocalItems.Filename)' == 'av_libglesv2' or
+                           '%(NativeCopyLocalItems.Filename)' == 'libHarfBuzzSharp' or
+                           '%(NativeCopyLocalItems.Filename)' == 'libSkiaSharp')" />
+    </ItemGroup>
+    <Error Condition="'@(_LauncherLibrary->Count())' != '3'"
+           Text="无法解析 Launcher 所需的三个 $(RuntimeIdentifier) 原生库，请检查 Avalonia 和 SkiaSharp 依赖。" />
+  </Target>
+
+  <Target Name="PackLauncherLibraries" DependsOnTargets="ResolveLauncherLibraries"
+          Inputs="@(_LauncherLibrary);$(ProjectAssetsFile);$(MSBuildThisFileFullPath)"
+          Outputs="$(_LauncherNativeZip)">
+    <MakeDir Directories="$(_LauncherNativeDir)" />
+    <Copy SourceFiles="@(_LauncherLibrary)" DestinationFolder="$(_LauncherNativeDir)" />
+    <GetFileHash Files="@(_LauncherLibrary)" Algorithm="SHA256">
+      <Output TaskParameter="Items" ItemName="_HashedLibrary" />
+    </GetFileHash>
+    <WriteLinesToFile File="$(_LauncherNativeDir)\%(_HashedLibrary.Filename).sha256"
+                      Lines="%(_HashedLibrary.FileHash)" Overwrite="true" />
+    <ZipDirectory SourceDirectory="$(_LauncherNativeDir)" DestinationFile="$(_LauncherNativeZip)" Overwrite="true" />
+  </Target>
+
+  <Target Name="EmbedLauncherLibraries" BeforeTargets="AssignTargetPaths"
+          DependsOnTargets="PackLauncherLibraries" Condition="'$(DesignTimeBuild)' != 'true'">
+    <ItemGroup>
+      <EmbeddedResource Include="$(_LauncherNativeZip)" LogicalName="Fudimo.LauncherNative.zip" WithCulture="false" />
+      <FileWrites Include="$(_LauncherNativeZip)" />
+      <FileWrites Include="@(_LauncherLibrary->'$(_LauncherNativeDir)\%(Filename).dll')" />
+      <FileWrites Include="@(_LauncherLibrary->'$(_LauncherNativeDir)\%(Filename).sha256')" />
+    </ItemGroup>
+  </Target>
+
+  <!-- 仅改变发布清单，普通生成、调试和 NuGet 缓存仍保留原文件。 -->
+  <Target Name="RemoveBundledLauncherFiles" AfterTargets="ComputeFilesToPublish"
+          DependsOnTargets="ResolveLauncherLibraries">
+    <ItemGroup>
+      <!-- 以不含扩展名的文件名匹配，连同对应的 PDB 一起排除。 -->
+      <ResolvedFileToPublish Remove="@(_LauncherLibrary)" MatchOnMetadata="Filename"
+                             MatchOnMetadataOptions="CaseInsensitive" />
+    </ItemGroup>
+  </Target>
+</Project>

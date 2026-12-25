@@ -3,6 +3,8 @@
 在 Win32 的 VS 开发人员命令提示符中进入加载器工程目录。测试代码独立编译，无须装入游戏。
 
 ~~~bat
+cl /nologo /EHsc /MT /std:c++20 /I. Tests\ModLoadChecks.cpp /Fo"%TEMP%\ModLoadChecks.obj" /Fe"%TEMP%\ModLoadChecks.exe"
+"%TEMP%\ModLoadChecks.exe"
 cl /nologo /EHsc /MT /Gy /std:c++20 /DWIN32 /D_WINDOWS /D_UNICODE /DUNICODE /DASMJIT_STATIC /DZYDIS_STATIC_BUILD /DASMTK_STATIC /I. /IHookAsm Tests\MiniGameTests.cpp /Fo"%TEMP%\MiniGameTests.obj" /Fe"%TEMP%\MiniGameTests.exe" /link /OPT:REF user32.lib
 "%TEMP%\MiniGameTests.exe"
 cl /nologo /EHsc /MT /std:c++20 /DWIN32 /D_WINDOWS /D_UNICODE /DUNICODE /I. Tests\SeedChooserTests.cpp /Fo"%TEMP%\SeedChooserTests.obj" /Fe"%TEMP%\SeedChooserTests.exe"

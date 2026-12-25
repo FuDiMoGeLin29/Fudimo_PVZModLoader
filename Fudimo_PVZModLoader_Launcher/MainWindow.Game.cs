@@ -1,0 +1,111 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using Avalonia.Controls;
+using Avalonia.Threading;
+using static Fudimo_PVZModLoader_Launcher.ModCatalog;
+
+namespace Fudimo_PVZModLoader_Launcher;
+
+public partial class MainWindow
+{
+    private readonly DispatcherTimer monitor = new() { Interval = TimeSpan.FromMilliseconds(500) };
+    private readonly Stopwatch clock = new();
+    private HashSet<int> existing = [];
+    private int? gamePid;
+    private bool minimized;
+    private WindowState previousState;
+
+    private static HashSet<int> GameProcesses()
+    {
+        var processes = Process.GetProcessesByName(GameProcessName);
+        try { return processes.Select(p => p.Id).ToHashSet(); }
+        finally { foreach (var process in processes) process.Dispose(); }
+    }
+
+    private void LaunchGame()
+    {
+        if (Busy || PendingPath) return;
+        if (!catalog.ValidateLaunchEnvironment(out var reason)) { Alert(reason); return; }
+        try
+        {
+            try { catalog.SaveDisabled(); }
+            catch (Exception e)
+            {
+                if (!Confirm("禁用清单", e.Message + "\n游戏可能使用不同的启用状态，仍然启动吗？")) return;
+            }
+            var problems = catalog.CollectLaunchProblems();
+            if (problems.Count > 0)
+            {
+                var text = string.Join("\n", problems.Take(MaxDependencyProblemsShown));
+                if (problems.Count > MaxDependencyProblemsShown) text += $"\n……共 {problems.Count} 项";
+                if (!Confirm("模组检查", text + "\n\n游戏将执行已启用的模组。请只启用可信来源的模组，仍然启动吗？")) return;
+            }
+            existing = GameProcesses();
+            if (existing.Count != 0 && !Confirm("游戏已在运行", $"检测到游戏进程 PID {existing.First()}，仍要启动新实例吗？")) return;
+            SavePreferences();
+            gamePid = null;
+            minimized = false;
+            clock.Restart();
+            UpdateButtons();
+            Status.Text = "正在启动游戏";
+            LaunchText.Text = "启动中…";
+            catalog.StartGame();
+            monitor.Start();
+            CheckGame();
+        }
+        catch (Exception e) { FinishGame("启动失败"); Alert(e.Message); }
+    }
+
+    private void CheckGame()
+    {
+        try
+        {
+            var now = GameProcesses();
+            var time = clock.Elapsed;
+            if (!gamePid.HasValue)
+            {
+                // 已有的游戏进程不能用来判断新实例的启动与退出。
+                gamePid = now.Except(existing).Select(pid => (int?)pid).FirstOrDefault();
+                if (!gamePid.HasValue)
+                {
+                    if (time.TotalSeconds > GameStartTimeoutSeconds)
+                    {
+                        FinishGame("未检测到新游戏进程");
+                        Alert("游戏可能启动失败或已退出，请查看加载器日志。");
+                    }
+                    return;
+                }
+                Notify($"游戏进程   PID {gamePid}");
+            }
+            if (!now.Contains(gamePid.Value)) { FinishGame("游戏已退出"); return; }
+            Status.Text = "游戏运行中";
+            LaunchText.Text = $"{(int)time.TotalHours:00}:{time.Minutes:00}:{time.Seconds:00}";
+            if (!minimized && Minimize.IsChecked == true && time.TotalSeconds >= 1.5 &&
+                WindowState != WindowState.Minimized)
+            {
+                previousState = WindowState;
+                minimized = true;
+                WindowState = WindowState.Minimized;
+            }
+        }
+        catch (Exception e) { FinishGame("进程监视已停止"); Alert(e.Message); }
+    }
+
+    private void FinishGame(string status)
+    {
+        monitor.Stop();
+        clock.Stop();
+        LaunchText.Text = "启动游戏";
+        if (minimized && WindowState == WindowState.Minimized)
+        {
+            WindowState = previousState;
+            Activate();
+        }
+        minimized = false;
+        UpdateButtons();
+        Notify(gamePid.HasValue ? $"{status}    运行时长 {clock.Elapsed:hh\\:mm\\:ss}" : status);
+        ReadLog();
+    }
+}

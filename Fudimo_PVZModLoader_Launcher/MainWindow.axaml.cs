@@ -1,0 +1,382 @@
+#nullable enable
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Input.Platform;
+using Avalonia.Interactivity;
+using Avalonia.Media;
+using Avalonia.Platform.Storage;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using static Fudimo_PVZModLoader_Launcher.ModCatalog;
+
+namespace Fudimo_PVZModLoader_Launcher;
+
+public partial class MainWindow : Window
+{
+    private readonly ModCatalog catalog = new();
+    private ModInfo? Selected => Mods.SelectedItem as ModInfo;
+    private bool scanning, updatingSort;
+    private int normalWidth, normalHeight;
+    private bool Busy => scanning || clock.IsRunning;
+
+    public MainWindow()
+    {
+        InitializeComponent();
+        int ReadSize(string key, int fallback) =>
+            int.TryParse(catalog.Setting(key), out int n) && n > 0 ? n : fallback;
+        Width = normalWidth = Math.Max((int)MinWidth, ReadSize("WindowWidth", (int)Width));
+        Height = normalHeight = Math.Max((int)MinHeight, ReadSize("WindowHeight", (int)Height));
+        Minimize.IsChecked = catalog.Setting("MinimizeAfterLaunch") == "" || IsTrue(catalog.Setting("MinimizeAfterLaunch"));
+        Sort.ItemsSource = ColumnTitles;
+        Sort.SelectedIndex = catalog.SortColumn;
+        Sort.SelectionChanged += (_, _) => { if (!updatingSort && Sort.SelectedIndex >= 0) SortList(Sort.SelectedIndex); };
+        Direction.Click += (_, _) => SortList(catalog.SortColumn);
+        ByOn.Click += (_, _) => SortList(0);
+        ByName.Click += (_, _) => SortList(1);
+        ByVersion.Click += (_, _) => SortList(2);
+        ByStatus.Click += (_, _) => SortList(6);
+
+        Opened += async (_, _) =>
+        {
+            var screen = Screens.ScreenFromWindow(this);
+            if (screen != null)
+            {
+                Width = Math.Min(Width, screen.WorkingArea.Width / screen.Scaling);
+                Height = Math.Min(Height, screen.WorkingArea.Height / screen.Scaling - 40);
+            }
+            var columns = CatalogView.ColumnDefinitions;
+            int available = (int)Width - 256;
+            double list = Math.Clamp(ReadSize("SplitterDistance", available - 306), 432, available - 260);
+            columns[0].Width = new GridLength(list, GridUnitType.Star);
+            columns[2].Width = new GridLength(available - list, GridUnitType.Star);
+            await Scan(catalog.DetectGameDirectory());
+        };
+        SizeChanged += (_, e) =>
+        {
+            if (WindowState != WindowState.Normal || e.NewSize.Width < MinWidth) return;
+            normalWidth = (int)e.NewSize.Width;
+            normalHeight = (int)e.NewSize.Height;
+        };
+        Closing += (_, _) => { monitor.Stop(); if (!scanning) SavePreferences(); };
+        Browse.Click += async (_, _) =>
+        {
+            try
+            {
+                var paths = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+                {
+                    Title = "选择 PlantsVsZombies.exe 所在目录",
+                    SuggestedStartLocation = catalog.GameDirectory.Length == 0 ? null :
+                        await StorageProvider.TryGetFolderFromPathAsync(catalog.GameDirectory)
+                });
+                if (paths.FirstOrDefault()?.TryGetLocalPath() is string dir) await Scan(dir);
+            }
+            catch (Exception e) { Alert(e.Message); }
+        };
+        Detect.Click += async (_, _) =>
+        {
+            var dir = catalog.DetectGameDirectory();
+            if (dir.Length == 0) Alert("没有找到 PlantsVsZombies.exe，请浏览选择游戏目录。");
+            else await Scan(dir);
+        };
+        DirectoryBox.KeyDown += async (_, e) =>
+        {
+            if (e.Key == Key.Enter) { e.Handled = true; await Scan(DirectoryBox.Text ?? ""); }
+            if (e.Key == Key.Escape) DirectoryBox.Text = catalog.GameDirectory;
+        };
+        DirectoryBox.TextChanged += (_, _) => UpdateButtons();
+        ModsNav.Click += (_, _) => ShowLog(false);
+        LogNav.Click += (_, _) => ShowLog(true);
+        Refresh.Click += async (_, _) => await RefreshPage();
+        AddHandler(KeyDownEvent, Shortcuts, RoutingStrategies.Tunnel);
+        Search.TextChanged += (_, _) => Rebuild();
+        Issues.IsCheckedChanged += (_, _) => Rebuild();
+        Mods.SelectionChanged += (_, _) => ShowDetails();
+        Mods.DoubleTapped += (_, e) =>
+        {
+            if (e.Source is Visual source && source.FindAncestorOfType<CheckBox>(true) == null &&
+                source.FindAncestorOfType<ListBoxItem>(true)?.DataContext is ModInfo mod)
+                Change(!mod.Enabled, mod);
+        };
+        Mods.AddHandler(PointerPressedEvent, (_, e) =>
+        {
+            if (e.GetCurrentPoint(Mods).Properties.IsRightButtonPressed && e.Source is Visual v)
+                Mods.SelectedItem = v.FindAncestorOfType<ListBoxItem>(true)?.DataContext;
+        }, RoutingStrategies.Tunnel);
+        EnableAll.Click += (_, _) => Change(true);
+        DisableAll.Click += (_, _) => Change(false);
+        Toggle.Click += (_, _) => ToggleSelected();
+        GameFolder.Click += (_, _) => OpenPath(catalog.GameDirectory);
+        ModFolder.Click += (_, _) => OpenPath(catalog.ModsDirectoryPath);
+        OpenSelected.Click += (_, _) => OpenSelectedFolder();
+        CopyId.Click += (_, _) => Copy(Selected?.ModId);
+        CopyPath.Click += (_, _) => Copy(Selected?.DllPath);
+        DisableFile.Click += (_, _) =>
+        {
+            try
+            {
+                using (File.Open(catalog.DisableModsFilePath, FileMode.OpenOrCreate, FileAccess.Write, FileShare.Read)) { }
+                OpenPath(catalog.DisableModsFilePath);
+                Notify("每行一个模组文件夹名，编辑后按 F5 刷新");
+            }
+            catch (Exception e) { Alert(e.Message); }
+        };
+        OpenLog.Click += (_, _) => OpenPath(catalog.LogFilePath);
+        InstallMenu();
+        Launch.Click += (_, _) => LaunchGame();
+        monitor.Tick += (_, _) => CheckGame();
+        Rebuild();
+    }
+
+    private void InstallMenu()
+    {
+        var menu = new ContextMenu();
+        MenuItem Add(string title, Action action)
+        {
+            var item = new MenuItem { Header = title };
+            item.Click += (_, _) => action();
+            menu.Items.Add(item);
+            return item;
+        }
+        var toggle = Add("启用 / 禁用", ToggleSelected);
+        var folder = Add("打开文件夹", OpenSelectedFolder);
+        var id = Add("复制 ID", () => Copy(Selected?.ModId));
+        var path = Add("复制路径", () => Copy(Selected?.DllPath));
+        menu.Items.Add(new Separator());
+        var reload = Add("刷新    F5", async () => await RefreshPage());
+        menu.Opening += (_, _) =>
+        {
+            toggle.Header = Selected?.Enabled == true ? "禁用模组" : "启用模组";
+            toggle.IsEnabled = Toggle.IsEnabled;
+            folder.IsEnabled = path.IsEnabled = Selected != null;
+            id.IsEnabled = CopyId.IsEnabled;
+            reload.IsEnabled = !Busy;
+        };
+        Mods.ContextMenu = menu;
+    }
+
+    private async void Shortcuts(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.F5) { e.Handled = true; await RefreshPage(); }
+        if (e.Key == Key.F && e.KeyModifiers.HasFlag(KeyModifiers.Control))
+        {
+            e.Handled = true;
+            ShowLog(false);
+            Search.Focus();
+            Search.SelectAll();
+        }
+    }
+
+    private Task RefreshPage()
+    {
+        if (LogView.IsVisible) { ReadLog(); return Task.CompletedTask; }
+        return Scan(DirectoryBox.Text ?? "");
+    }
+
+    private void SavePreferences()
+    {
+        try
+        {
+            int split = (int)CatalogView.ColumnDefinitions[0].ActualWidth;
+            if (split <= 0) split = normalWidth - 550;
+            catalog.SaveSettings(Minimize.IsChecked == true, normalWidth, normalHeight, split);
+        }
+        catch (Exception e) { Notify("偏好设置保存失败 " + e.Message); }
+    }
+
+    private async Task Scan(string directory)
+    {
+        if (Busy) return;
+        if (string.IsNullOrWhiteSpace(directory))
+        {
+            DirectoryBox.Text = catalog.GameDirectory;
+            Notify("请选择 PlantsVsZombies.exe 所在目录");
+            return;
+        }
+        string? selected = Selected?.FolderName;
+        scanning = true;
+        UpdateButtons();
+        Notify("正在读取模组信息…");
+        try
+        {
+            await catalog.ScanAsync(directory);
+            DirectoryBox.Text = catalog.GameDirectory;
+            Rebuild(selected);
+            if (catalog.GameDirectory != catalog.Setting("GameDirectory")) SavePreferences();
+            Notify($"上次刷新   {DateTime.Now:HH:mm:ss}");
+            if (LogView.IsVisible) ReadLog();
+        }
+        catch (Exception e)
+        {
+            DirectoryBox.Text = catalog.GameDirectory;
+            Notify("未能刷新，请检查目录和禁用清单");
+            Alert(e.Message);
+        }
+        finally { scanning = false; UpdateButtons(); }
+    }
+
+    private bool PendingPath => (DirectoryBox.Text ?? "") != catalog.GameDirectory;
+
+    private void UpdateButtons()
+    {
+        LocationBar.IsEnabled = !Busy;
+        Refresh.IsEnabled = !Busy || LogView.IsVisible;
+        DisableFile.IsEnabled = !Busy && catalog.GameDirectory.Length > 0;
+        GameFolder.IsEnabled = catalog.GameDirectory.Length > 0;
+        ModFolder.IsEnabled = Directory.Exists(catalog.ModsDirectoryPath);
+        bool editable = !Busy && !PendingPath;
+        EnableAll.IsEnabled = editable && catalog.EnabledCount < catalog.Count;
+        DisableAll.IsEnabled = editable && catalog.EnabledCount > 0;
+        Toggle.IsEnabled = editable && Selected != null;
+        Mods.IsEnabled = !scanning;
+        bool valid = catalog.ValidateLaunchEnvironment(out var reason);
+        Launch.IsEnabled = valid && editable;
+        if (!clock.IsRunning)
+            Status.Text = scanning ? "正在刷新" : PendingPath ? "按回车应用新目录" :
+                valid ? catalog.ProblemCount > 0 ? "请检查异常模组" : "准备就绪" : "游戏目录未就绪";
+        ToolTip.SetTip(Launch, valid ? "启动 PlantsVsZombies.exe" : reason);
+        ToolTip.SetTip(Status, valid ? Status.Text : reason);
+    }
+
+    private void SortList(int column)
+    {
+        catalog.SortBy(column);
+        updatingSort = true;
+        Sort.SelectedIndex = column;
+        Direction.Content = catalog.Ascending ? "↑" : "↓";
+        updatingSort = false;
+        Rebuild();
+    }
+
+    private void Rebuild(string? folder = null)
+    {
+        folder ??= Selected?.FolderName;
+        var list = catalog.Visible(Search.Text ?? "", Issues.IsChecked == true);
+        Mods.ItemsSource = list;
+        Mods.SelectedItem = list.FirstOrDefault(m => m.FolderName == folder) ?? list.FirstOrDefault();
+        Empty.IsVisible = list.Count == 0;
+        EmptyLabel.Text = catalog.Count == 0 ? "模组目录中暂无内容" : "没有符合条件的模组";
+        CountText.Text = $"已启用 {catalog.EnabledCount}   /   共 {catalog.Count} 个模组";
+        ResultCount.Text = $"显示 {list.Count} 项    ·    {catalog.ProblemCount} 项异常";
+        ShowDetails();
+    }
+
+    private void CheckClicked(object? sender, RoutedEventArgs e)
+    {
+        if (sender is CheckBox { DataContext: ModInfo mod } check)
+        {
+            check.SetCurrentValue(CheckBox.IsCheckedProperty, (bool?)mod.Enabled);
+            Change(!mod.Enabled, mod);
+        }
+    }
+
+    private void ToggleSelected()
+    {
+        if (Selected is { } mod) Change(!mod.Enabled, mod);
+    }
+
+    private void Change(bool enabled, ModInfo? mod = null)
+    {
+        if (Busy || PendingPath) return;
+        try
+        {
+            catalog.SaveDisabled(enabled, mod);
+            Notify("已保存禁用清单   " + DateTime.Now.ToString("HH:mm:ss"));
+        }
+        catch (Exception e) { Alert(e.Message); }
+        Rebuild(mod?.FolderName);
+    }
+
+    private void ShowDetails()
+    {
+        var mod = Selected;
+        Inspector.IsVisible = DetailTools.IsVisible = mod != null;
+        NoDetail.IsVisible = mod == null;
+        DetailState.IsVisible = mod != null;
+        Toggle.Content = mod == null ? "启用 / 禁用" : mod.Enabled ? "禁用选中项" : "启用选中项";
+        CopyId.IsEnabled = !string.IsNullOrEmpty(mod?.ModId);
+        UpdateButtons();
+        if (mod == null) return;
+        Inspector.Offset = default;
+        ModTitle.Text = mod.DisplayName;
+        SubTitle.Text = $"{mod.Author}   ·   {mod.Version}";
+        DetailState.Text = mod.Enabled ? "已启用" : "已禁用";
+        Identity.Text = mod.Id;
+        FolderLabel.Text = @"mods\" + mod.FolderName;
+        DllPath.Text = mod.DllPath;
+        ToolTip.SetTip(DllPath, mod.DllPath);
+        Description.Text = BuildDescriptionText(mod);
+        Dependencies.Text = BuildDependencyText(mod);
+        Dependencies.IsVisible = mod.Dependencies.Count > 0;
+        CheckResult.Text = BuildIssueText(mod);
+        Report.Background = Brush.Parse(mod.HasProblem ? "#FFF1DB" : "#E8F6EC");
+        CheckResult.Foreground = Brush.Parse(mod.HasProblem ? "#875315" : "#176440");
+    }
+
+    private void ShowLog(bool visible)
+    {
+        CatalogView.IsVisible = !visible;
+        LogView.IsVisible = visible;
+        ModsNav.Classes.Set("active", !visible);
+        LogNav.Classes.Set("active", visible);
+        Heading.Text = visible ? "加载器日志" : "模组管理";
+        CountText.IsVisible = !visible;
+        if (visible) ReadLog();
+        UpdateButtons();
+    }
+
+    private void ReadLog()
+    {
+        try
+        {
+            Log.Text = catalog.ReadLog(out string caption);
+            LogTitle.Text = caption;
+            ToolTip.SetTip(LogTitle, catalog.LogFilePath);
+            Log.CaretIndex = Log.Text.Length;
+            Dispatcher.UIThread.Post(() => Log.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault()?.ScrollToEnd(),
+                DispatcherPriority.Loaded);
+        }
+        catch (Exception e) { Log.Text = e.Message; }
+        OpenLog.IsEnabled = File.Exists(catalog.LogFilePath);
+    }
+
+    private void OpenSelectedFolder() => OpenPath(Path.GetDirectoryName(Selected?.DllPath));
+    private void OpenPath(string? path)
+    {
+        try
+        {
+            if (Directory.Exists(path))
+            {
+                var explorer = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
+                Process.Start(new ProcessStartInfo(explorer) { ArgumentList = { path } })?.Dispose();
+            }
+            else if (File.Exists(path))
+                Process.Start(new ProcessStartInfo(path) { UseShellExecute = true })?.Dispose();
+            else Alert("路径不存在 " + path);
+        }
+        catch (Exception e) { Alert(e.Message); }
+    }
+
+    private async void Copy(string? value)
+    {
+        if (string.IsNullOrEmpty(value) || Clipboard == null) return;
+        try { await Clipboard.SetTextAsync(value); Notify("已复制到剪贴板"); }
+        catch (Exception e) { Alert(e.Message); }
+    }
+
+    private void Notify(string text)
+    {
+        Message.Text = text;
+        ToolTip.SetTip(Message, text);
+    }
+
+    private void Alert(string message) =>
+        LauncherNative.MessageBox(TryGetPlatformHandle()?.Handle ?? 0, message, "Fudimo", 0x30);
+    private bool Confirm(string title, string message) =>
+        LauncherNative.MessageBox(TryGetPlatformHandle()?.Handle ?? 0, message, title, 0x134) == 6;
+}

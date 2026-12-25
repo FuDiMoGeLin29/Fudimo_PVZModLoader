@@ -150,15 +150,15 @@ namespace ExampleHooks
 		int getLawnMowerType() override { return LAWNMOWER_LAWN; }
 		void Initialize(LawnMower* mower, IExtraClass*) override
 		{
-			//if (!mower->mBoard || mower->mBoard->mBackground != mBackground) return;
-			//AlignMower(mower);
+			if (!mower->mBoard || mower->mBoard->mBackground != mBackground) return;
+			AlignMower(mower);
 		}
 
 		static void AlignMower(LawnMower* mower)
 		{
-			//// 原版白天草坪每行 100 像素。按行高差抬升，保持轮底相对行底的位置。
-			//constexpr float dayRowHeight = 100.0f;
-			//mower->mAltitude = dayRowHeight - HighGroundRowHeight;
+			// 原版白天草坪每行 100 像素。按行高差抬升，保持轮底相对行底的位置。
+			constexpr float dayRowHeight = 100.0f;
+			mower->mAltitude = dayRowHeight - HighGroundRowHeight;
 		}
 	};
 
@@ -189,17 +189,17 @@ namespace ExampleHooks
 
 		void OnMapReady(Board* b, IMiniGameMap* map, bool loading) override
 		{
-			//// 续关直接恢复对象，不经过 Initialize。只校正本关仍在车道上的普通推车。
-			//if (!loading || b->mBackground != mBackground) return;
-			//LawnMower* mower = nullptr;
-			//while (b->mLawnMowers.IterateNext(mower))
-			//{
-			//	if (mower->mDead || mower->mMowerType != LAWNMOWER_LAWN ||
-			//		(mower->mMowerState != MOWER_READY && mower->mMowerState != MOWER_ROLLING_IN) ||
-			//		mower->mRow < 0 || mower->mRow >= map->GetRows()) continue;
-			//	mower->mPosY = HighGroundTop + map->GetRowY(0, mower->mRow) + 23.0f;
-			//	HighGroundMowerEvent::AlignMower(mower);
-			//}
+			// 续关直接恢复对象，不经过 Initialize。只校正本关仍在车道上的普通推车。
+			if (!loading || b->mBackground != mBackground) return;
+			LawnMower* mower = nullptr;
+			while (b->mLawnMowers.IterateNext(mower))
+			{
+				if (mower->mDead || mower->mMowerType != LAWNMOWER_LAWN ||
+					(mower->mMowerState != MOWER_READY && mower->mMowerState != MOWER_ROLLING_IN) ||
+					mower->mRow < 0 || mower->mRow >= map->GetRows()) continue;
+				mower->mPosY = HighGroundTop + map->GetRowY(0, mower->mRow) + 23.0f;
+				HighGroundMowerEvent::AlignMower(mower);
+			}
 		}
 
 		void StartLevel(Board* b) override

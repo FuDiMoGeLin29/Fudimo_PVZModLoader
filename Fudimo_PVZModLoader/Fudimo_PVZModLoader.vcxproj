@@ -298,6 +298,7 @@
     <ClInclude Include="ModInterface\Internal\ColorOverrider.h" />
     <ClInclude Include="ModInterface\Internal\ModInterface.h" />
     <ClInclude Include="ModManager\ModInformation.h" />
+    <ClInclude Include="ModManager\ModLoadChecks.h" />
     <ClInclude Include="ModManager\ModManager.h" />
     <ClInclude Include="ModInterface\IObjectRegistry.h" />
     <ClInclude Include="ModManager\NewImageSaveHook.h" />

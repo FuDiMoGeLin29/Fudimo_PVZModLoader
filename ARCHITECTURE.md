@@ -64,7 +64,7 @@
    - 需要中文 **界面字面量** 时，文件存 GBK/cp936 无 BOM；编辑时整体按 cp936 读改写并做往返校验。
    - UTF-8 文件（无 BOM）里的中文注释仍可能被 MSVC 按 GBK 误读（注释中的 `0x5C/0x22` 字节可能吞行），所以能用 ASCII 注释就用 ASCII。
    - 文档类文件（`.md`）不参与编译，仍用 UTF-8。
-   - **例外**：`Fudimo_PVZModLoader_Runner` 的 C# 源码（`Form1.cs` 等）用 **UTF-8 带 BOM**；csc 会按 BOM 识别编码，中文界面文案正常。
+   - Launcher 的 C# 和 AXAML 使用 UTF-8。读取旧版 Mod 的导出字符串时仍使用代码页 936。
 4. 判断 BOM/编码的方法（PowerShell）：
 
    ```powershell
@@ -137,7 +137,7 @@ msbuild Fudimo_PVZModLoader\Fudimo_PVZModLoader.vcxproj /t:Build /p:Configuratio
 | 非 cdecl 游戏函数包装 | `ModManager/GameCalls.h` | — |
 | GridItem / LawnMower / Coin 注册、创建、额外类、事件与存档 | `ExtraClassManager`、`GridItemHook`、`LawnMowerHook`、`CoinHook` | `IExtraClass`、各类型的事件接口和 `IObjectSave<T>` |
 | 新僵尸（定义表、击败表、关卡表与原版栈数组扩容） | `ModManager/NewZombieManager.*` + `INewZombie.h`；注册入口 `IObjectRegistry::RegisterZombie`，起始类型 `IModInformation::getNewZombieStartType` | `IObjectRegistry`/`IModInformation` 末尾追加（IObjectRegistry 第 2 版） |
-| Mod 管理界面 | `Fudimo_PVZModLoader_Runner/`（C#/x86） | — |
+| Mod 管理界面 | [Fudimo_PVZModLoader_Launcher](Fudimo_PVZModLoader_Launcher/README.md)（Avalonia、x86 NativeAOT 单文件） | — |
 
 Mod 在 ModInit 中通过 IObjectRegistry 注册对象、事件、额外数据、存档回调、图片、背景和小游戏。通过 getIModInformation() 获取 Mod 信息，再调用 getIExtraClass() 或 getIModResource()。本次移除了独立导出，使用旧接口的 Mod 需要更新源码并重新编译。
 

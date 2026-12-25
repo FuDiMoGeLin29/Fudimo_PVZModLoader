@@ -31,13 +31,13 @@
 
 - Release 与 Debug 均构建通过（Debug DLL 5,524,992 字节，Release 1,072,640 字节）。
 - `IModResource` VTableVersion 2（新增 `RegisterMiniGame`，GameMode 从 73 起分配）已在两种配置下编译验证。
-- Runner 构建通过（x86）。
+- 旧版启动器构建通过（x86）。
 
 ## 验证状态（第 6 轮）
 
 - `IModResource.h` 已加入两边的 `ModInterfaceIncludes.h` 汇总头（两边都是纯 ASCII，编辑安全）。
 - Release 加载器与 ModTemplete(Win32, v145) 均重新构建通过，ModTemplete.dll 97,280 B。
-- 上一轮验证的 Release/Debug 加载器、Runner 产物保持有效。
+- 当时复用了上一轮验证过的 Release/Debug 加载器和旧版启动器。
 
 ## 验证状态（第 8 轮，2026-11-15）
 
@@ -58,13 +58,13 @@
   - 挑战屏页签列表显示 `第0页..第6页`（4 原版 + Mod 页），当前页高亮；点右箭头只把页签滚到 `第7页..第13页`，卡片不变；点左箭头滚回；点 `第4页` 才切到 Mod 卡片页（标题变“迷你游戏（Mod）”、218/218、18 张 Mod 卡 + 测试卡）；点 `第0页` 切回原版生存模式页。
   - 植物图鉴：第 1 页原版 48 卡正常；点右箭头到第 2 页，Mod 植物卡正常绘制、右侧详情正常、无崩溃。
   - 选卡界面：点 Mod 卡片能进入“选择你的植物”，翻页按钮切换页 0/1，不再崩溃。
-- **Runner Mod 管理界面已重做（子代理完成并验证）**：`Form1.cs` / `Form1.Designer.cs` 重写为完整管理器：
+- **旧版启动器的 Mod 管理界面（历史记录）**
   - 7 列复选框 ListView（启用/名称/版本/作者/ID/依赖/状态），FullRowSelect、表头排序、搜索过滤、“只看有问题的 Mod”、全部启用/禁用、刷新；双击/空格/右键切换启用。
   - 右侧详情/日志 Tab：名称、版本、作者、ID、文件夹、DLL 路径、依赖解析、红色依赖检查、描述；依赖缺失/版本不符/依赖被禁用/同 ID 多版本冲突都有提示。
   - 勾选立即写回 `Fudimo_PVZModLoader_DisableMods.txt`（每行一个 Mod 文件夹名、GBK/CRLF/无 BOM，兼容加载器的 `std::getline` 读取）。
   - 启动按钮保留 `RunGameAndInjectDll.dll` 调用；启动前检查依赖并确认，启动后显示“运行中”，轮询游戏进程退出后恢复；日志尾部可查看。
-  - 构建：`msbuild ... /p:Configuration=Release /p:Platform=AnyCPU`（csproj 内 `PlatformTarget=x86`），产物 `build/out/Runner/Fudimo_PVZModLoader_Runner.exe` 76,800 B（PE machine 0x14C，32 位）。
-- Release 1,091,072 B / Debug 5,598,208 B / Runner 76,800 B 均构建通过。
+  - 当时生成的旧版启动器为 x86 可执行文件，现已移除。
+- Release 1,091,072 B / Debug 5,598,208 B / 旧版启动器 76,800 B 均构建通过。
 
 ## 验证状态（第 9 轮，2026-11-15）
 
@@ -82,7 +82,7 @@
   - `PVZ/Coin.h/.cpp` 按函数表补全 25 个成员函数；`PVZ/SeedPacket.h/.cpp` 补全 SeedPacket 8 个 + SeedBank 10 个成员函数；新增 `PVZ/CursorObject.cpp` 补全 3 个成员函数。
   - Coin 的额外类/事件/存档已接入（`ICoinEvent` 的 Update/Die 分发；`Coin::Draw` 入口带 SEH 暂不分发 Draw），Board 构造 0x407D59 分配、SyncBoard 0x481A2D 存档。
   - 逐条注释寄存器/栈/清栈约定；`SeedBank::AddSeed`、`UpdateWidth`、`RefreshAllPackets` 等后续可用于固定选卡/传送带小游戏。
-- **编码清理**：扫描并修掉新增 C++ 文件里的 UTF-8 中文（`ChallengeHook.cpp`、`ModUiStrings.h`、`GridItem.cpp`、`LawnMower.cpp`），现在这些文件全部是纯 ASCII；中文 UI 文案继续走 `ModUiStrings.h` 的 GBK 字节转义。Runner 的 C# 源码保持 UTF-8 BOM。
+- **编码清理**：扫描并修掉新增 C++ 文件里的 UTF-8 中文（`ChallengeHook.cpp`、`ModUiStrings.h`、`GridItem.cpp`、`LawnMower.cpp`），现在这些文件全部是纯 ASCII；中文 UI 文案继续走 `ModUiStrings.h` 的 GBK 字节转义。旧版启动器的 C# 源码保持 UTF-8 BOM。
 - **解决方案筛选器（第 11 项）**：加载器 `.vcxproj.filters` 补齐 `ModObjectExtraClassManager.*`、`NewZombieManager.*`、`IModObjectExtraClass.h`、`INewZombie.h`、`CursorObject.cpp`；Mod 项目也补上 `IModObjectExtraClass.h`/`INewZombie.h`。核对结果：加载器 **453/453**、Mod **187/187** 全覆盖。
 - **贴图接口移入 IModResource**：`RegisterNewImage` / `RegisterNewImageFromFilename` 已加到 `IModResource`（`FudimoGetModResource()`），实现转发到 `gModManager->AddNewImage`；`IObjectRegistry` 保留旧入口兼容现有 Mod。
 - **编码规则修正**：只有传给 PVZ / Windows `...A` API 的中文字符串所在文件必须 GBK；纯注释型 GBK 文件可用 UTF-8/ASCII。`IObjectRegistry.h`、`IModInformation.h`、`FudimoObjectRegistry.h` 已按此重写为 ASCII（保留 virtual 顺序）；`FudimoObjectRegistry.cpp` 因有中文 `MessageBoxA` 保持 GBK。
@@ -94,7 +94,7 @@
 - **MiniGameDefinition 对齐 ChallengeDefinition**：新增 `mUseCustomPlacement`/`mPage`/`mRow`/`mCol`，支持按原版挑战定义的页/行/列放置卡片；默认（0）仍按注册顺序自动排，旧 Mod 的 `{}` 初始化不受影响。`ChallengeHook` 增加 placement 表：先放显式行列，再放“只指定页”的条目，最后按原顺序自动填充空格。
 - **新增按钮手型光标**：图鉴上一页/下一页、选卡下一页这类 `GameButton` 不是 `Widget`，没有 `mDoFinger`；已在 `AlmanacUpdateHook` / 选卡 `Update` Hook 里用 `GameButton::IsMouseOver()` + `LawnApp::SetCursor(CURSOR_HAND/CURSOR_POINTER)` 手动切换。
 - **图鉴翻页保留选中**：`TurnAlmanacPage` 不再调用 `SelectFirstPlantOnPage`，翻页只改 `gAlmanacPlantPage`/`gAlmanacZombiePage`，右侧预览继续显示翻页前选中的植物/僵尸，直到用户点击新卡片。实测：第 1 页选中三线射手，翻到第 2 页后预览仍是三线射手。
-- 构建：Release 1,122,816 B / Debug 5,751,296 B / Runner 76,800 B。
+- 构建：Release 1,122,816 B / Debug 5,751,296 B / 旧版启动器 76,800 B。
 - 说明：测试机无音频设备，启动关卡会在 `Music::PlayFromOffset` 崩溃，因此“真正进关卡”无法在本机验证；选卡/图鉴/页签/管理器均已验证。
 
 ## 已完成（第 8 轮补充）
@@ -123,7 +123,7 @@
    - 统一兑现在加载线程末尾 `ExtractLoadingSoundsResources` 的 0x47FB81（此时图片/音效/Bass 全部就绪，`reg.esi` = ResourceManager*）。
    - 需要扩 `IObjectRegistry`（末尾追加 `RegisterNewMusic/RegisterNewSound/RegisterNewBackground`，VTableVersion+1）与 `ModManager` 存储。
 4. **其他游戏对象**：GridItem/LawnMower/Coin 的额外类 + 事件 + 存档均已完成（Coin Draw 事件因 SEH 入口暂未分发）。
-5. **~~Runner 优化~~（已完成，见第 9 轮；新版 exe 在 build/out/Runner/）**
+5. **启动器迁移已完成。** 仅保留 [Avalonia Launcher](Fudimo_PVZModLoader_Launcher/README.md)，支持 x86 NativeAOT 单文件发布。
 6. `.vcxproj.filters` 仍是旧 asmtk/capstone 条目（仅 VS 树显示问题）。
 
 ## 关键地址速查
