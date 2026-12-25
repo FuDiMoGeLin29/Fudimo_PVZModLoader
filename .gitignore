@@ -365,3 +365,4 @@ FodyWeavers.xsd
 
 # DSH build outputs / analysis
 /build/
+/还原的源码路径.txt
