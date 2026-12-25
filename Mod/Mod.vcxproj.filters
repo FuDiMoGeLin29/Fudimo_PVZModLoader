@@ -275,6 +275,9 @@
     <ClInclude Include="HighGround.inl">
       <Filter>头文件</Filter>
     </ClInclude>
+    <ClInclude Include="UIAudio.inl">
+      <Filter>头文件</Filter>
+    </ClInclude>
     <ClInclude Include="ModInterface\IExtraClass.h">
       <Filter>ModInterface</Filter>
     </ClInclude>
@@ -324,6 +327,9 @@
       <Filter>ModInterface</Filter>
     </ClInclude>
     <ClInclude Include="ModInterface\IModResource.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\IUIExtension.h">
       <Filter>ModInterface</Filter>
     </ClInclude>
     <ClInclude Include="ModInterface\IGridItemEvent.h">
@@ -714,6 +720,9 @@
       <Filter>ModInterface\Internal</Filter>
     </ClInclude>
     <ClInclude Include="ModInterface\Internal\BackgroundSettings.h">
+      <Filter>ModInterface\Internal</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\Internal\UIScreenContext.h">
       <Filter>ModInterface\Internal</Filter>
     </ClInclude>
     <ClInclude Include="ModInterface\Internal\LawnMapDefinition.h">

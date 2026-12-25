@@ -1,4 +1,6 @@
 #include "ModResourceManager.h"
+#include "FudimoIModResource.h"
+#include "ModLoaderLogger.h"
 #include "MiniGameManager.h"
 #include "../ModInterface/INewMiniGame.h"
 #include "../ModInterface/INewBackground.h"
@@ -45,7 +47,7 @@ namespace
 			s.mSuperMowerMode >= -1 && s.mSuperMowerMode <= 1 &&
 			s.mStartingSun >= -1 && s.mStartingSun <= 9990 && s.mSunCountDown >= -1 &&
 			s.mFogBlownCountDown >= -1 && s.mRiseFromGraveCounter >= -1 &&
-			(s.mMusicTune == -1 || (s.mMusicTune >= 1 && s.mMusicTune <= 13)) &&
+			FudimoIModResource::ValidTune(s.mMusicTune) &&
 			!(s.mFlags & ~(MINIGAME_NO_SUN | MINIGAME_NO_MOWERS));
 	}
 	std::vector<ModMiniGameInfo> gMiniGames;
@@ -303,7 +305,7 @@ int ModResourceManager::RegisterNewMiniGame(INewMiniGame* theMiniGame, ModInform
 		aSettings.mSeedSlots < -1 || aSettings.mSeedSlots > SEEDBANK_MAX ||
 		(aSettings.mChooseSeeds == 1 && (aSettings.mSeedSlots == 0 || d.mSeedCount || d.mConveyorBelt == 1)) ||
 		aSettings.mWavesPerFlag < -1 || aSettings.mWavesPerFlag == 0 || aSettings.mWavesPerFlag > MAX_ZOMBIE_WAVES ||
-		aSettings.mMusicTune < -1 || aSettings.mMusicTune == 0 || aSettings.mMusicTune > 13 ||
+		!FudimoIModResource::ValidTune(aSettings.mMusicTune) ||
 		aSettings.mFirstWaveDelay == 0 || aSettings.mWaveInterval == 0 || aSettings.mConveyorDelay == 0)
 	{
 		return -1;
@@ -445,6 +447,24 @@ void ModResourceManager::Init()
 		if (MiniGameManager::DrawHouseDoor((Board*)reg.ecx, (Sexy::Graphics*)reg.eax, true))
 			reg.eip = 0x4172DE;
 		});
+	// StartGameMusic 既用于 Mod 小游戏，也用于使用新增背景的原版关卡。
+	// 在同一处选曲，避免先播默认音乐再切歌。文件不可用时保留原版流程。
+	bool aNeedMusic = false;
+	for (const auto& aBackground : gBackgroundSettings)
+		aNeedMusic |= aBackground.mMusicTune > 0;
+	for (const auto& aGame : gMiniGames)
+		aNeedMusic |= aGame.mSettings.mMusicTune > 0;
+	if (aNeedMusic && HookBegin((LPVOID)0x45B770, [](Register& reg) {
+		auto aMusic = (Music*)reg.eax;
+		auto aApp = aMusic->mApp;
+		if (!aApp || aApp->mMusic != aMusic || !aApp->mBoard) return;
+		auto aGame = GetMiniGame(aApp->mGameMode);
+		int aTune = aGame ? aGame->mSettings.mMusicTune : GetBackgroundSettings(aApp->mBoard->mBackground).mMusicTune;
+		if (FudimoIModResource::StartGameMusic(aMusic, aTune))
+			reg.eip = Asm_Ret();
+		}) != ErrorOk)
+		ModLoaderLogger::GetInstance().Log(LogLevel::WARNING, "关卡选曲初始化失败，将沿用原版选曲");
+
 	bool aNeedRules = !gBackgroundSettings.empty();
 	for (const auto& game : gMiniGames)
 		aNeedRules |= game.mSettings.mFog >= 0 || game.mSettings.mGraveStones >= 0;

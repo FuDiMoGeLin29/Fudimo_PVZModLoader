@@ -1085,6 +1085,9 @@
     <ClInclude Include="ModInterface\IModResource.h">
       <Filter>ModInterface</Filter>
     </ClInclude>
+    <ClInclude Include="ModInterface\IUIExtension.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
     <ClInclude Include="ModManager\FudimoIExtraClass.h">
       <Filter>ModManager</Filter>
     </ClInclude>
@@ -1502,6 +1505,12 @@
     <ClCompile Include="ModManager\FudimoIModResource.cpp">
       <Filter>ModManager</Filter>
     </ClCompile>
+    <ClCompile Include="ModManager\ModUIManager.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
+    <ClCompile Include="ModManager\ModSoundManager.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
     <ClCompile Include="ModManager\GridItemHook.cpp">
       <Filter>ModManager</Filter>
     </ClCompile>
@@ -1524,6 +1533,15 @@
       <Filter>PVZ\Lawn</Filter>
     </ClCompile>
     <ClInclude Include="ModManager\FudimoIModResource.h">
+      <Filter>ModManager</Filter>
+    </ClInclude>
+    <ClInclude Include="ModManager\ModAudio.h">
+      <Filter>ModManager</Filter>
+    </ClInclude>
+    <ClInclude Include="ModManager\ModUIManager.h">
+      <Filter>ModManager</Filter>
+    </ClInclude>
+    <ClInclude Include="ModManager\ModSoundManager.h">
       <Filter>ModManager</Filter>
     </ClInclude>
     <ClInclude Include="ModManager\GridItemHook.h">
@@ -1601,6 +1619,9 @@
       <Filter>ModInterface\Internal</Filter>
     </ClInclude>
     <ClInclude Include="ModInterface\Internal\BackgroundSettings.h">
+      <Filter>ModInterface\Internal</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\Internal\UIScreenContext.h">
       <Filter>ModInterface\Internal</Filter>
     </ClInclude>
     <ClInclude Include="ModInterface\Internal\LawnMapDefinition.h">

@@ -404,13 +404,13 @@ enum MowerHeight;
 class Music;
 enum MusicBurstState;
 enum MusicDrumsState;
-enum MusicFile;
+enum MusicFile : int;
 class MusicFileData;
 namespace Sexy
 {
 class MusicInterface;
 }
-enum MusicTune;
+enum MusicTune : int;
 namespace Sexy
 {
 class NativeDisplay;

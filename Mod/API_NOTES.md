@@ -30,49 +30,108 @@ public:
 
 > 新增背景需要 IObjectRegistry 第 6 版和 IModInformation 第 2 版。更新加载器后，请使用同一版头文件重新编译 Mod。旧版资源和额外类的独立导出已移除，原 RegisterNewZombie 改为 RegisterZombie。
 
-## 2. 额外资源接口（BGM / 音效 / 场景背景 / 小游戏）
+## 2. 界面、音效、音乐和关卡资源
 
-通过注册器添加图片、背景和小游戏。音效和背景音乐通过 Mod 信息接口获取。
+新接口需要 `IObjectRegistry` 版本 7。建议同时包含 `ModInterface/ModInterfaceIncludes.h` 和 `PVZ/PVZ.h`。在 `ModInit` 中注册界面工厂、音效和曲目，再注册引用它们的背景和关卡。完整示例见 [UIAudio.inl](UIAudio.inl)。
+
+### 给原版界面添加控件
 
 ```cpp
-#include "ModInterface/ModInterfaceIncludes.h"
-
-static IModResource* gRes = nullptr;
-
-MOD_API bool ModInit(IObjectRegistry* registry)
+class MenuButton : public IUIExtension, public Sexy::ButtonListener
 {
-    gRes = registry->getIModInformation()->getIModResource();
-    return true;
+public:
+    Sexy::Widget* CreateWidget(const UIScreenContext& screen) override
+    {
+        auto button = MakeButton(1, this, "测试");
+        if (button) button->Resize(220, 552, 100, 42);
+        return button;
+    }
+
+    void ButtonDepress(int id) override
+    {
+        // 处理点击。
+    }
+};
+
+bool RegisterMenu(IObjectRegistry* registry)
+{
+    static MenuButton factory;
+    return registry->GetVTableVersion() >= 7 &&
+        registry->RegisterUI(UIScreen::GameSelector, &factory);
 }
 ```
 
-### 2.1 音效
+`RegisterUI` 可为同一界面注册多个工厂。工厂由 Mod 持有，到游戏退出前一直有效。每个工厂每次收到 `CreateWidget` 时都应新建一个未挂接的控件，也可以返回 `nullptr` 跳过。可返回原版按钮或派生自 `Sexy::Widget` 的自定义面板，面板内部控件由面板管理。建议给每个按钮实现独立的监听器，或用不同的 ID 分发事件。
+
+框架把返回的控件加入当前界面，使用原版的更新、绘制和鼠标处理。坐标相对 `screen.mHost`，单位是游戏逻辑像素。控件离开界面时会收到一次 `OnRemoved`，可在此清除保存的指针。框架通过 `SafeDeleteWidget` 延迟释放控件，Mod 不要再次添加、移除或释放。回调参数本身只在回调内有效，多个对话框可同时存在，需要按 `mHost` 区分。
+
+| 目标 | `UIScreen` 枚举成员 |
+| --- | --- |
+| 启动、主菜单、战场、选卡 | `TitleScreen`、`GameSelector`、`Board`、`SeedChooserScreen` |
+| 小游戏、解谜、生存、奖励、制作人员 | `ChallengeScreen`、`AwardScreen`、`CreditScreen` |
+| 图鉴、商店、模仿者 | `AlmanacDialog`、`StoreScreen`、`ImitaterDialog` |
+| 设置、用户、创建用户、继续游戏、失败 | `NewOptionsDialog`、`UserDialog`、`NewUserDialog`、`ContinueDialog`、`GameOverDialog` |
+| 通用对话框 | `Dialog`、`LawnDialog` |
+| 独立覆盖层 | `GameSelectorOverlay`、`CreditsOverlay`、`StoreScreenOverlay` |
+
+`Any` 匹配上表除独立覆盖层外的界面。`AllDialogs` 匹配所有已识别的对话框，可按 `mDialogId` 再筛选。普通界面的 `mDialog` 为 `nullptr`，`mDialogId` 为 -1。小游戏、解谜和生存共用 `ChallengeScreen`，切换同一控件的分页不会重新创建扩展。
+
+### 2.1 普通音效与 Foley
 
 ```cpp
-int sfx = gRes->LoadNewSound("sounds\\laser.ogg");  // 失败返回 -1
-if (sfx >= 0) gRes->PlayNewSound(sfx);
+static int bark1 = -1, bark2 = -1;
+static FoleyType bark = FOLEY_NONE;
+
+bool RegisterSounds(IObjectRegistry* registry)
+{
+    if (!registry->RegisterNewSound("sounds\\bark1.ogg", bark1) ||
+        !registry->RegisterNewSound("sounds\\bark2.ogg", bark2))
+        return false;
+
+    FoleyParams params = {};
+    params.mSfxID[0] = &bark1;
+    params.mSfxID[1] = &bark2;
+    params.mPitchRange = 1.5f;
+    params.mFoleyFlags = 1u << FOLEYFLAGS_DONT_REPEAT;
+    bark = registry->RegisterNewFoley(params);
+    return bark != FOLEY_NONE;
+}
 ```
 
-- 路径相对**当前 Mod 目录**解析；建议 44.1kHz、16bit、ogg/wav。
-- 必须在游戏加载完成后调用（即关卡进行中、`Update`/事件回调里），加载器尚未就绪时返回 -1。
-- 原版音效槽共 256 个，已占 167 个左右。
+- 普通音效可直接用 `if (bark1 >= 0) app->PlaySample(bark1);` 播放。音效编号在加载完成后回填，文件缺失、设备不可用或分配失败时保持 -1。注册时传入的编号变量必须长期有效。相同 Mod 的同名音效共享一个槽，扩展名可省略，建议使用 WAV 或 OGG。
+- 原版管理器保留 0～255 号音效。从 256 起按需分配，每页存放 256 个音效源。注册、运行时加载和直接调用原版 `LoadSound` 都可以取得扩展编号。实际容量受 32 位进程内存、音效文件大小和设备资源限制。原版同时播放的通道数仍为 32。
+- 编号请用 `int` 保存。用 `GetFreeSoundId()` 申请空位，用 `GetNumSounds()` 查询已占用数量。释放后会留下空位，数量不能用作下一个编号。使用 `PlaySample`、`GetSoundInstance`、`SetBaseVolume`、`SetBasePan` 访问音效。原版对象里的 `mSourceSounds` 等数组只有 256 项，切勿用扩展编号直接下标访问。
+- 原版 `ReleaseSound`、`ReleaseSounds` 或按编号覆盖会使原先注册的编号变量回到 -1。用同一个 Mod 的 `LoadNewSound` 重新加载后，框架会更新编号及关联的 Foley。使用 `LoadNewSound` 返回值自行保存的副本需要手动更新。
+- Foley 定义按值复制，`mFoleyType` 自动分配。`mSfxID` 连续填写最多 10 个长期有效的编号地址。不可用的变体会被过滤，只剩一个变体时允许连续选中它。原版每个类型保留 8 个实例位，类型表与实例区根据注册数量扩展。
+- 使用 `app->PlayFoley(bark)` 随机播放，`app->PlayFoleyPitch(bark, 1.0f)` 指定变调，`app->mSoundSystem->IsFoleyPlaying(bark)` 查询，`app->mSoundSystem->StopFoley(bark)` 停止。标志枚举表示位序号，用 `1u << FOLEYFLAGS_LOOP`、`1u << FOLEYFLAGS_ONE_AT_A_TIME`、`1u << FOLEYFLAGS_MUTE_ON_PAUSE`、`1u << FOLEYFLAGS_USES_MUSIC_VOLUME` 或 `1u << FOLEYFLAGS_DONT_REPEAT` 按位组合。
 
-### 2.2 BGM
+### 2.2 关卡音乐
 
 ```cpp
-int bgm = gRes->LoadNewMusic("sounds\\boss.ogg");   // 同一文件重复加载返回同一个 id
-gRes->PlayNewMusic(bgm, true);                       // true = 循环
-gRes->StopNewMusic(bgm);
+static MusicTune tune = MUSIC_TUNE_NONE;
+
+// 在 ModInit 里登记，保存到 Mod 的成员或静态变量。
+tune = registry->RegisterNewMusic("music\\garden.ogg", true, 0);
+
+// 在 GetLevelSettings 或 GetBackgroundSettings 中使用本次注册的编号。
+settings.mMusicTune = tune;
+
+// 加载完成后，事件中也可以主动切歌。
+if (tune != MUSIC_TUNE_NONE)
+    app->mMusic->MakeSureMusicIsPlaying(tune);
 ```
 
-- 走独立 channel，不会覆盖游戏自己的 `mCurMusicTune`，也不会被原版切歌逻辑误伤。
-- 不要用 `Music::PlayMusic` 传自定义 tune（它会走 `default` 分支且重置原版曲目状态）。
+每首新增曲目对应一个 `MusicTune` 与一个 `MusicFile`。前者传给关卡或 `Music::PlayMusic`、`Music::MakeSureMusicIsPlaying`，后者是底层音频文件编号。两者都按本次启动分配，不能跨启动写死。注册失败返回 `MUSIC_TUNE_NONE`。注册成功只代表分配了编号，实际加载发生在原版完成加载时。关卡指定的音乐优先，-1 时继承背景，资源缺失时交回游戏按关卡选曲。
+
+参数依次为文件名、是否循环、起始偏移。OGG、WAV、MP3 走原版流式播放，偏移以解码后的字节计，默认从头播放。MO3 模块用低 16 位表示段序号，高 16 位表示段内行号。切歌、暂停、恢复、音乐音量与停止都通过原版 `Music` 对象处理。新增曲目使用一条主音轨，鼓点与镲片分轨留空。
+
+旧版运行时接口仍可使用。通过 `registry->getIModInformation()->getIModResource()` 取得 `IModResource*`，在游戏加载完成后由主线程调用 `LoadNewSound` 或 `LoadNewMusic`，失败返回 -1。`PlayNewSound` 播放普通音效。`PlayNewMusic` 使用同一个原版音乐对象，`StopNewMusic` 仅停止当前匹配的曲目。版本 2 的 `GetMusicFile(tune)` 可查询已加载的新增曲目，未加载或不可用时返回 `MUSIC_FILE_NONE`。
 
 ### 2.2.1 文件夹资源和高地防线
 
 1051 按实际请求的文件名先查已挂载的 PAK。查包未命中时，仅从发起请求的 Mod 目录和游戏根目录依次查找，保留完整的相对路径。以 `aaa\\bbb\\c.png` 为例，依次尝试 `mods/当前Mod/aaa/bbb/c.png` 和 `aaa/bbb/c.png`，不搜索其他 Mod 的文件夹。延迟加载的清单资源在解析时记录所属目录，以免不同 Mod 的同名图片共享缓存。清单中的路径是相对于 Mod 根目录的路径，建议用独立的文件名和资源 ID。
 
-将构建产物中的 images 和 properties 子目录与 ModTemplete.dll 放在一起，保留原有 main.pak。LoadingImages 包含包内的 IMAGE_XIAOHUI 和文件夹中的 IMAGE_FUDIMO_TERRACES，后者对应 images/fudimo_terraces.png。
+将构建产物中的 images、music 和 properties 子目录与 ModTemplete.dll 放在一起，保留原有 main.pak。LoadingImages 包含包内的 IMAGE_XIAOHUI 和文件夹中的 IMAGE_FUDIMO_TERRACES，后者对应 images/fudimo_terraces.png。
 
 「高地防线」使用 IMAGE_FUDIMO_HIGH_GROUND（images/fudimo_high_ground.png，1400×600），9 列 6 行，每格 80×85。完整底图在 `DrawMapBackdrop` 中绘制，成功时返回 true 跳过默认底图。图片尚未加载或尺寸不符时，用原版 background1.jpg 分段绘制同一布局。两张图均不可用时返回 false，沿用默认选图流程。需要保留底图的局部装饰仍在 `DrawMap` 中绘制。
 
@@ -336,7 +395,7 @@ public:
 
 - 用 `mSeedSlots/mChooseSeeds` 设置选卡，用 `mConveyorBeltCounter/mConveyorDelay/mLastConveyorSeedType` 设置初始发卡倒计时、间隔和前一张卡。
 - 用 `mFirstWaveDelay/mWaveInterval/mWavesPerFlag` 设置首波、后续波次和旗帜间隔。间隔须为正数。旗帜提示等原版流程仍可能增加等待时间。
-- 用 `mSunCountDown/mNumSunsFallen/mMaxSunPlants` 设置阳光进度。用 `mShowShovel/mShowBowlingLine/mGraveStones/mFog` 设置场地。`mMusicTune` 支持原版曲目 1 到 13。
+- 用 `mSunCountDown/mNumSunsFallen/mMaxSunPlants` 设置阳光进度。用 `mShowShovel/mShowBowlingLine/mGraveStones/mFog` 设置场地。`mMusicTune` 支持原版曲目 1 到 13 和 `RegisterNewMusic` 返回的曲目。
 - 用 `mChallengeState/mChallengeStateCounter/mChallengeScore/mSurvivalStage` 设置挑战状态。老虎机、砸罐子、雨天等专属字段仅适用于对应玩法。计时、随机种子、彩蛋模式等见 `INewMiniGame.h`。专属对象需要由玩法自行初始化。
 
 #### 运行顺序
@@ -495,12 +554,12 @@ const char* GetTypeId() override { return "IcePea"; }
 
 - 僵尸图鉴暂时使用模板僵尸的肖像。
 - 自定义关卡可在游戏中途保存。模板自身的特殊玩法和资源依赖仍有效。
-- 自定义背景、自定义 BGM 不会自动跟随原版的暂停/静音逻辑，需要在 Mod 逻辑里自行处理。
+- 新增音乐使用原版播放器，每首曲目对应一个文件。原版草地音乐的多层分轨混音仅适用于原版曲目。
 - 选卡翻页依赖扩展 `SeedChooserScreen` 的 `mChosenSeeds`（对象尾部追加，`this+0xD40`）；mod 新植物数量不要超过 ~50（`cmp imm8` 上限 127）。
 
-## 5. ModTemplete 里的验证示例（直接写在 `Mod.cpp` 内）
+## 5. ModTemplete 里的验证示例
 
-示例由 Mod.cpp 中的 ModInit 注册。小游戏、动画和资源示例在 ExampleHooks 中。
+示例由 `Mod.cpp` 中的 `ModInit` 注册。界面与音频示例在 `UIAudio.inl` 中。
 
 示例内容与验证方法：
 
@@ -509,12 +568,13 @@ const char* GetTypeId() override { return "IcePea"; }
 | 1 | 小游戏注册 | 通过 RegisterNewMiniGame 注册 8 个关卡 | 单独加载测试 Mod 时检查 8 张关卡卡片。进入守住左三列验证禁种和第 5、10 波，进入夜间传送带验证发卡，进入坚守六十秒验证重开和 6000 次更新后的胜利。 |
 | 2 | 动画显示回调 | `ExampleReanimationEvent` 对 `REANIM_PEASHOOTER` 设置 `FILTER_EFFECT_WASHED_OUT` | 场上豌豆射手动画变淡色（验证 `IReanimationEvent::OverrideColor` 与版本 guard） |
 | 3 | 自定义场景背景 | 在 ModInit 中注册六种地形背景 | 检查六种背景的类型编号连续。「月下溪谷」继承 9×5 背景地图，「月下山坡」使用同一背景但由关卡覆盖为 12×8 的旱地。 |
-| 4 | 音效接口（可选） | 种下豌豆射手时尝试加载 `sounds\example.ogg` 并播放一次 | 把任意 ogg 放到 `game\mods\ModTemplete\sounds\example.ogg` 即可听到；没有文件时静默返回 -1 |
+| 4 | 界面、普通音效与 Foley | 在主菜单按住「试听」再松开 | 按下时播放普通音效，松开时播放两种 tap 之一。离开主菜单再返回，只出现一个按钮。 |
 | 5 | 僵尸图鉴 | 默认注册 100 种，隐藏 002 | 仅启用本模板时，共 5 页。第 2 至 5 页首项依次是 001、027、052、077。第 5 页最后一格为空，前一格选中 Test Zombie 100。检查左右回绕、返回目录再进入、空格不改变选中项 |
 | 6 | 自然出怪 | 最后一种权重为 1000，其他测试种类权重为 0 | 普通冒险关按原版规则选怪，出现时有青色血条，初始本体生命值为 500。每波不保证出现 |
 | 7 | 新小推车 | 在选卡界面带上免费的小推车卡，放到草地空格 | 小推车从该格启动，上方有青色标记 |
 | 8 | 新掉落物 | 小推车启动时掉落蓝底黄色加号 | 飞到阳光槽后增加 50 阳光，上限 9990 |
 | 9 | 新场地物品 | 放卡的位置显示绿色倒计时条 | 经过 600 次更新后消失。可中途存档再读档，检查剩余时间是否延续 |
+| 10 | 原版音乐管理 | 进入「守住左三列」 | 播放 `music/fudimo_marimba.ogg`。暂停再恢复时从暂停位置继续，退出后切回原版菜单音乐。 |
 
 在 Config.h 里修改 TEST_ZOMBIE_COUNT 后重新编译 Release Win32。设为 1 可只测试自然出怪，设为 26 可检查 25 个可见条目刚好占满一页的情况，设为 27 可检查下一页只有一个条目。更换注册数量后请新开一局测试。
 

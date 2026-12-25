@@ -25,6 +25,8 @@
 #include "Internal/GridItemDefinition.h"
 #include "Internal/NewSpecialSeedCardDefinition.h"
 #include "IModResource.h"
+#include "Internal/UIScreenContext.h"
+#include "IUIExtension.h"
 #include "IGridItemEvent.h"
 #include "IGridItemSave.h"
 #include "ILawnMowerEvent.h"

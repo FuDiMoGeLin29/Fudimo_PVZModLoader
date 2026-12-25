@@ -9,7 +9,7 @@ struct MiniGameSettings
 	int mShowBowlingLine = -1;
 	int mGraveStones = -1;
 	int mFog = -1;
-	int mMusicTune = -1;
+	int mMusicTune = -1;        // -1 沿用默认设置，也可传入原版 MusicTune 或 RegisterNewMusic 的返回值
 	int mFirstWaveDelay = -1;
 	int mWaveInterval = -1;
 	int mWavesPerFlag = -1;

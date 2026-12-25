@@ -340,6 +340,7 @@ public:
 
 enum FoleyType : int
 {
+	FOLEY_NONE = -1,
 	FOLEY_SUN,
 	FOLEY_SPLAT,
 	FOLEY_LAWNMOWER,

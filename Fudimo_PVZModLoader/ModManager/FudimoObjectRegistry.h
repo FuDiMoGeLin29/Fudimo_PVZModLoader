@@ -168,4 +168,9 @@ public:
 	int RegisterNewMiniGame(INewMiniGame* theMiniGame) override;
 	int GetCurrentMiniGame(Board* theBoard) override;
 	int RegisterBackground(INewBackground* theNewBackground) override;
+
+	bool RegisterUI(UIScreen theScreen, IUIExtension* theExtension) override;
+	MusicTune RegisterNewMusic(const char* theFilename, bool theLoop, int theOffset) override;
+	bool RegisterNewSound(const char* theFilename, int& theSoundId) override;
+	FoleyType RegisterNewFoley(const FoleyParams& theParams) override;
 };

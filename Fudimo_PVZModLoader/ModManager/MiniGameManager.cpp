@@ -329,17 +329,6 @@ namespace
 		}
 	}
 
-	void PlayMusic(Music* theMusic, int theTune)
-	{
-		uintptr_t aFunc = 0x45B750;
-		_asm
-		{
-			mov eax, theMusic
-			mov edi, theTune
-			call aFunc
-		}
-	}
-
 	bool SyncLevelId(SaveGameContext* theSave, const std::string& theId)
 	{
 		int aLength = (int)theId.size();
@@ -887,13 +876,6 @@ bool MiniGameManager::InitHooks()
 		if (aInfo && aInfo->mSettings.mFog >= 0)
 		{
 			reg.eax = aInfo->mSettings.mFog;
-			reg.eip = Asm_Ret();
-		}
-		});
-	Install((LPVOID)0x45B770, [](Register& reg) {
-		if (gGame.mInfo && gGame.mInfo->mSettings.mMusicTune > 0 && gGame.mBoard->mApp->mMusic == (Music*)reg.eax)
-		{
-			PlayMusic((Music*)reg.eax, gGame.mInfo->mSettings.mMusicTune);
 			reg.eip = Asm_Ret();
 		}
 		});

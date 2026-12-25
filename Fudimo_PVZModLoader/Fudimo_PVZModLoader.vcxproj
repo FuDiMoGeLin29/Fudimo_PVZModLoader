@@ -260,6 +260,9 @@
     <ClInclude Include="ModManager\BoardTypeSave.h" />
     <ClInclude Include="ModManager\ModResourceManager.h" />
     <ClInclude Include="ModManager\FudimoIModResource.h" />
+    <ClInclude Include="ModManager\ModAudio.h" />
+    <ClInclude Include="ModManager\ModUIManager.h" />
+    <ClInclude Include="ModManager\ModSoundManager.h" />
     <ClInclude Include="ModManager\GridItemHook.h" />
     <ClInclude Include="ModManager\ZombieHook.h" />
     <ClInclude Include="ModManager\LawnMowerHook.h" />
@@ -268,6 +271,7 @@
     <ClInclude Include="ModManager\NewObjectManager.h" />
     <ClInclude Include="ModManager\NewZombieManager.h" />
     <ClInclude Include="ModInterface\IModResource.h" />
+    <ClInclude Include="ModInterface\IUIExtension.h" />
     <ClInclude Include="ModInterface\IGridItemEvent.h" />
     <ClInclude Include="ModInterface\IZombieEvent.h" />
     <ClInclude Include="ModInterface\IGridItemSave.h" />
@@ -366,6 +370,7 @@
     <ClInclude Include="PVZ\Lawn\Projectile.h" />
     <ClInclude Include="ModInterface\Internal\MiniGameDefinition.h" />
     <ClInclude Include="ModInterface\Internal\BackgroundSettings.h" />
+    <ClInclude Include="ModInterface\Internal\UIScreenContext.h" />
     <ClInclude Include="ModInterface\Internal\LawnMapDefinition.h" />
     <ClInclude Include="ModInterface\Internal\MiniGameSettings.h" />
     <ClInclude Include="ModInterface\Internal\MiniGameWave.h" />
@@ -503,6 +508,8 @@
     <ClCompile Include="ModManager\BoardTypeSave.cpp" />
     <ClCompile Include="ModManager\ModResourceManager.cpp" />
     <ClCompile Include="ModManager\FudimoIModResource.cpp" />
+    <ClCompile Include="ModManager\ModUIManager.cpp" />
+    <ClCompile Include="ModManager\ModSoundManager.cpp" />
     <ClCompile Include="ModManager\GridItemHook.cpp" />
     <ClCompile Include="ModManager\ZombieHook.cpp" />
     <ClCompile Include="ModManager\LawnMowerHook.cpp" />

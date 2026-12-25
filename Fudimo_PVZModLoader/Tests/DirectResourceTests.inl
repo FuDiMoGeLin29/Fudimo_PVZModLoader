@@ -146,6 +146,9 @@ static void TestDirectResources(std::vector<ModInformation>& mods)
 		registered.at(0x5C6710)(reg);
 		auto numbered = (decltype(&SoundForMod<0x5C6710, bool, int>))reg.eip;
 		CHECK(numbered(nullptr, &owner, 17, &image) && cacheKey == keys[i]);
+		std_string_PVZ withExt("images/111.png.OGG");
+		CHECK(sound(nullptr, &owner, &withExt) == '0' + i && cacheKey == keys[i]);
+		CHECK(numbered(nullptr, &owner, 17, &withExt) && cacheKey == keys[i]);
 		registered.at(0x5C8A10)(reg);
 		auto music = (decltype(&LoadForMod<0x5C8A10, bool, int, TestPath>))reg.eip;
 		CHECK(music(nullptr, &owner, 17, &nested));

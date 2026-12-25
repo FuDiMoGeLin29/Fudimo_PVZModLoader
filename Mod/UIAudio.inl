@@ -1,0 +1,66 @@
+﻿#pragma once
+
+// 主菜单按住“试听”播放 Sample，松开后播放随机变调的 Foley。
+// 「守住左三列」使用本 Mod 的音乐。注册编号每次启动都要重新取得。
+namespace UIAudio
+{
+	int gClick = -1;
+	int gTap = -1;
+	int gTap2 = -1;
+	FoleyType gTapFoley = FOLEY_NONE;
+	MusicTune gTune = MUSIC_TUNE_NONE;
+
+	class AudioButton : public IUIExtension, public Sexy::ButtonListener
+	{
+		LawnApp* mApp = nullptr;
+
+	public:
+		Sexy::Widget* CreateWidget(const UIScreenContext& theScreen) override
+		{
+			mApp = theScreen.mApp;
+			auto aButton = MakeButton(0, this, "试听");
+			if (aButton)
+				aButton->Resize(220, 552, 100, 42);
+			return aButton; // 框架负责添加到当前 GameSelector 和关闭时的销毁。
+		}
+
+		void OnRemoved(const UIScreenContext& theScreen, Sexy::Widget* theWidget) override
+		{
+			mApp = nullptr;
+		}
+
+		void ButtonPress(int theId) override
+		{
+			if (mApp && gClick >= 0)
+				mApp->PlaySample(gClick);
+		}
+
+		void ButtonDepress(int theId) override
+		{
+			if (mApp && gTapFoley != FOLEY_NONE)
+				mApp->PlayFoley(gTapFoley);
+		}
+	};
+
+	bool Register(IObjectRegistry* registry)
+	{
+		// 用游戏资源演示，换成 sounds\my_click.wav 等独立文件名即可加载 Mod 自带音效。
+		// 原版先查 pak，编号由加载器在音效管理器初始化后写入，不能用局部变量接收。
+		if (!registry->RegisterNewSound("sounds\\buttonclick", gClick) ||
+			!registry->RegisterNewSound("sounds\\tap", gTap) ||
+			!registry->RegisterNewSound("sounds\\tap2", gTap2))
+			return false;
+
+		FoleyParams aFoley = {};
+		aFoley.mPitchRange = 2.0f;
+		aFoley.mSfxID[0] = &gTap;
+		aFoley.mSfxID[1] = &gTap2;
+		aFoley.mFoleyFlags = 1u << FOLEYFLAGS_DONT_REPEAT;
+		gTapFoley = registry->RegisterNewFoley(aFoley);
+		gTune = registry->RegisterNewMusic("music\\fudimo_marimba.ogg");
+
+		static AudioButton aButton;
+		return gTapFoley != FOLEY_NONE && gTune != MUSIC_TUNE_NONE &&
+			registry->RegisterUI(UIScreen::GameSelector, &aButton);
+	}
+}

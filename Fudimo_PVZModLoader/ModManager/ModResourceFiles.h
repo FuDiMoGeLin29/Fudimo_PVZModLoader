@@ -62,6 +62,18 @@ namespace ModResourceFiles
 		return std::string("mods\\") + Folder(mod) + "\\" + path;
 	}
 
+	// DSoundManager 会按自己的顺序补扩展名。传入 tap.wav 会被拼成 tap.wav.wav。
+	// 注册、运行时加载和 Mod 直接调用两个原版重载时使用相同的缓存键。
+	inline void StripSoundExtension(std::string& thePath)
+	{
+		auto aDot = thePath.rfind('.');
+		if (aDot == std::string::npos) return;
+		auto anExt = thePath.c_str() + aDot;
+		if (!_stricmp(anExt, ".wav") || !_stricmp(anExt, ".ogg") ||
+			!_stricmp(anExt, ".mp3") || !_stricmp(anExt, ".au"))
+			thePath.resize(aDot);
+	}
+
 	// 原版将动画定义的路径再包成 compiled\<路径>.compiled。
 	// 只剥离本加载器登记的目录名，不拿当前资源去其他 Mod 的目录试读。
 	inline const ModInformation* SplitOwner(std::string& path, const std::vector<ModInformation>& mods)

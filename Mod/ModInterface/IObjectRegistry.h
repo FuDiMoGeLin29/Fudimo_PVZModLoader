@@ -11,6 +11,11 @@
 #include <Windows.h>
 
 class IModInformation;
+class IUIExtension;
+enum class UIScreen : int;
+class FoleyParams;
+enum FoleyType : int;
+enum MusicTune : int;
 class INewProjectile;
 class IProjectileEvent;
 class IExtraClass;
@@ -41,7 +46,7 @@ class IObjectRegistry : public ModInterface
 {
 private:
 	//请不要随便修改此值！！！
-	constexpr static int VTableVersion = 6;
+	constexpr static int VTableVersion = 7;
 public:
 	virtual int GetVTableVersion() override { return VTableVersion; }
 public:
@@ -235,4 +240,20 @@ public:
 	// 在 ModInit 中先注册背景再注册关卡。返回本次加载分配的 BackgroundType，失败返回 -1。
 	// 对象须在游戏运行期间有效。可用 getNewBackgroundStartType 查询本 Mod 的起始类型。
 	virtual int RegisterBackground(INewBackground* theNewBackground) = 0;
+
+	// 以下接口在 ModInit 中使用，保留原有虚表槽位。
+	// 可对同一界面注册多个工厂。工厂由 Mod 保管，生命周期覆盖整个游戏。
+	virtual bool RegisterUI(UIScreen theScreen, IUIExtension* theExtension) = 0;
+
+	// 返回可传给 Music::MakeSureMusicIsPlaying 或 mMusicTune 的运行时曲目，失败返回 MUSIC_TUNE_NONE。
+	// 文件在游戏音频系统就绪后加载。theOffset 沿用 1051 的播放偏移，0 表示从头开始。
+	virtual MusicTune RegisterNewMusic(const char* theFilename, bool theLoop = true, int theOffset = 0) = 0;
+
+	// 注册普通音效。theSoundId 必须一直有效，加载完成后回填 PlaySample 编号，失败或释放后为 -1。
+	// 音效源按需扩容，编号可超过 255。请用 int 保存，通过 SoundManager 的方法访问。
+	virtual bool RegisterNewSound(const char* theFilename, int& theSoundId) = 0;
+
+	// 复制原版 FoleyParams，自动分配 mFoleyType。mSfxID 使用长期有效的音效编号地址。
+	// 失败返回 FOLEY_NONE。播放、变调、停止和查询直接使用 LawnApp 和 TodFoley 的成员函数。
+	virtual FoleyType RegisterNewFoley(const FoleyParams& theParams) = 0;
 };

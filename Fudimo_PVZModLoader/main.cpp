@@ -22,6 +22,8 @@
 #include "ModManager/SeedChooserScreenHook.h"
 #include "ModManager/AlmanacHook.h"
 #include "ModManager/FudimoIModResource.h"
+#include "ModManager/ModUIManager.h"
+#include "ModManager/ModLoaderLogger.h"
 #include "ModManager/ModResourceManager.h"
 #include "ModManager/GridItemHook.h"
 #include "ModManager/LawnMowerHook.h"
@@ -144,7 +146,10 @@ __declspec(dllexport) void _stdcall ModLoaderInit(HMODULE hModule)
 	//-----------------------------------选卡界面相关Hook-----------------------------------
 	SeedChooserScreenHook::InitHooks();
 	AlmanacHook::InitHooks();
-	FudimoIModResource::Init();
+	if (!gModManager->getIModResource()->Init())
+		gModManager->getLogger().Log(LogLevel::WARNING, "新增音频初始化失败，请检查游戏版本或 Hook 冲突");
+	if (!ModUIManager::Init())
+		gModManager->getLogger().Log(LogLevel::WARNING, "Mod 界面扩展初始化失败，请检查游戏版本或 Hook 冲突");
 	ModResourceManager::Init();
 	NewObjectManager::InitDefinitions();
 	GridItemHook::InitHooks();

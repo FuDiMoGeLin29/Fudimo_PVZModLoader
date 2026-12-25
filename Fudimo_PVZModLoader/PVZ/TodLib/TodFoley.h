@@ -20,10 +20,10 @@ enum FoleyFlags
 class FoleyParams
 {
 public:
-	FoleyType			mFoleyType;			//+0x00
-	float				mPitchRange;		//+0x04
-	int*				mSfxID[10];			//+0x08
-	unsigned int		mFoleyFlags;		//+0x30
+	FoleyType			mFoleyType = (FoleyType)-1;			//+0x00
+	float				mPitchRange = 0.0f;		//+0x04
+	int*				mSfxID[10] = {};			//+0x08
+	unsigned int		mFoleyFlags = 0;		//+0x30
 };
 
 namespace Sexy

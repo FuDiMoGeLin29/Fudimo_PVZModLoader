@@ -1,5 +1,6 @@
 // Offline tests for the 1051 helpers. No call here requires a running LawnApp.
 #include "PVZ/PVZ.h"
+#include "ModInterface/IUIExtension.h"
 #include <cassert>
 #include <cstdio>
 
@@ -57,8 +58,30 @@ static void TestRatioOperators()
 	assert(aHalf * 10 == 5 && aHalf / 10 == 20);
 }
 
+// Linking a real subclass checks the template's Widget/WidgetContainer MASM entries.
+// The offline case only exercises the factory's opt-out branch.
+struct PanelFactory : IUIExtension
+{
+	struct Panel : Sexy::Widget
+	{
+		void Draw(Sexy::Graphics* g) override {}
+		void MouseDown(int x, int y, int clicks) override {}
+	};
+
+	Sexy::Widget* CreateWidget(const UIScreenContext& screen) override
+	{
+		return screen.mType == UIScreen::Board ? new Panel : nullptr;
+	}
+};
+
 int main()
 {
+	PanelFactory panel;
+	UIScreenContext menu = { UIScreen::GameSelector };
+	assert(panel.GetVTableVersion() == 1 && !panel.CreateWidget(menu));
+	FoleyParams sound;
+	assert(sound.mFoleyType == FOLEY_NONE && !sound.mPitchRange && !sound.mFoleyFlags);
+	for (auto sample : sound.mSfxID) assert(!sample);
 	TestPlantAndZombieTypes();
 	TestAnimationDefaults();
 	TestRatioOperators();

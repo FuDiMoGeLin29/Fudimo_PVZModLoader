@@ -11,6 +11,7 @@
 #include "PVZ/PVZ.h"
 #include "HighGround.inl"
 #include "TerraceTerrain.inl"
+#include "UIAudio.inl"
 #include "PtrAPI.h"
 #include <Windows.h>
 #pragma comment(lib, "user32.lib")
@@ -423,7 +424,7 @@ public:
 		theSettings.mFirstWaveDelay = 800;
 		theSettings.mWavesPerFlag = 5;
 		theSettings.mShowShovel = 1;
-		theSettings.mMusicTune = 10;
+		theSettings.mMusicTune = UIAudio::gTune;
 	}
 	bool CanPlantAt(Board* theBoard, int theGridX, int theGridY, SeedType theType) override
 	{
@@ -916,7 +917,7 @@ namespace ExampleHooks
 		}
 		void UpdateAbilities(Plant* thePlant, IExtraClass* theIExtraClass) override
 		{
-			// Plays "sounds\example.ogg" once when the mod ships that file.
+			// 旧接口仍支持运行时加载。可放入 sounds\example.ogg 测试首次种植时的音效。
 			static bool sSoundTried = false;
 			if (sSoundTried || gModResource == nullptr)
 			{
@@ -979,10 +980,11 @@ namespace ExampleHooks
 MOD_API bool ModInit(IObjectRegistry* registry)
 {
 	//MessageBoxA(nullptr, "ModInit", "ModInit", MB_OK);
-	if (!registry || registry->GetVTableVersion() < 6 || registry->getIModInformation()->GetVTableVersion() < 2)
+	if (!registry || registry->GetVTableVersion() < 7 || registry->getIModInformation()->GetVTableVersion() < 2)
 	{
 		return false;
 	}
+	if (!UIAudio::Register(registry)) return false;
 	gObjectRegistry = registry;
 	gIModInformation = registry->getIModInformation();
 	// 每次加载都重新获取本 Mod 的起始类型。只注册一种时，起始类型就是该对象的类型。

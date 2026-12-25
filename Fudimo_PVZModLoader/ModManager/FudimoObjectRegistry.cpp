@@ -3,6 +3,8 @@
 #include "ModInformation.h"
 #include "../HookAsm/HookAsm.h"
 #include "FudimoIModInformation.h"
+#include "FudimoIModResource.h"
+#include "ModUIManager.h"
 #include "FudimoIExtraClass.h"
 #include "ModLoaderLogger.h"
 #include "ModResourceManager.h"
@@ -442,4 +444,30 @@ int FudimoObjectRegistry::RegisterNewMiniGame(INewMiniGame* theMiniGame)
 int FudimoObjectRegistry::GetCurrentMiniGame(Board* theBoard)
 {
 	return MiniGameManager::GetCurrentMiniGame(theBoard);
+}
+
+bool FudimoObjectRegistry::RegisterUI(UIScreen theScreen, IUIExtension* theExtension)
+{
+	return ModUIManager::Register(theScreen, theExtension, gModManager->getCurrentMod(nullptr));
+}
+
+MusicTune FudimoObjectRegistry::RegisterNewMusic(const char* theFilename, bool theLoop, int theOffset)
+{
+	auto aMod = gModManager->getCurrentMod(nullptr);
+	auto& aCatalog = gModManager->getIModResource()->GetCatalog();
+	auto aSong = aCatalog.AddMusic(aMod, theFilename, theLoop, theOffset, false);
+	return aSong ? aSong->mTune : MUSIC_TUNE_NONE;
+}
+
+bool FudimoObjectRegistry::RegisterNewSound(const char* theFilename, int& theSoundId)
+{
+	auto aMod = gModManager->getCurrentMod(nullptr);
+	auto& aCatalog = gModManager->getIModResource()->GetCatalog();
+	return aCatalog.AddSound(aMod, theFilename, &theSoundId) != nullptr;
+}
+
+FoleyType FudimoObjectRegistry::RegisterNewFoley(const FoleyParams& theParams)
+{
+	if (!gModManager->getCurrentMod(nullptr)) return FOLEY_NONE;
+	return gModManager->getIModResource()->GetCatalog().AddFoley(theParams);
 }

@@ -44,6 +44,7 @@ namespace
 		ModResourceFiles::Scope scope(*mod);
 		auto original = ResourceFunction<Result(__thiscall*)(void*, Args..., const std_string_PVZ*)>(Address);
 		auto name = ModResourceFiles::Qualify(*mod, file->c_str());
+		ModResourceFiles::StripSoundExtension(name);
 		std_string_PVZ path(name.c_str());
 		return original(self, args..., &path);
 	}

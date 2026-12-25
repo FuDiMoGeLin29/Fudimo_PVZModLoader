@@ -29,6 +29,7 @@ static int TestSavePrompt(HWND, const char*, const char*, UINT flags)
 ModLoaderLogger::ModLoaderLogger()
 {
 }
+void ModLoaderLogger::Log(LogLevel, const char*, ...) {}
 ModLoaderLogger::~ModLoaderLogger()
 {
 }
@@ -143,6 +144,16 @@ std::vector<INewCoin*>& ModManager::getINewCoins() { return mNewCoins; }
 std::vector<INewLawnMower*>& ModManager::getINewLawnMowers() { return mNewLawnMowers; }
 #include "ModManager/BoardTypeSave.cpp"
 #include "ModManager/ModResourceManager.cpp"
+// Music playback is tested separately with the 1051 audio vtables.
+static ModAudio::Catalog testAudio;
+static int requestedMusic;
+bool FudimoIModResource::ValidTune(int tune) { return testAudio.ValidTune(tune); }
+bool FudimoIModResource::StartGameMusic(Music* music, int tune)
+{
+	requestedMusic = tune;
+	auto song = testAudio.FindTune(tune);
+	return music && tune > 0 && (tune < NUM_MUSIC_TUNES || (song && song->mLoaded));
+}
 #include "ModManager/ChallengeDefinitions.h"
 #include "ModManager/GameCalls.h"
 namespace TestGameCalls
@@ -1219,6 +1230,7 @@ static void TestBackgroundRules(ModManager& mgr)
 {
 	struct RulesGame : DefinitionGame
 	{
+		int music = MUSIC_TUNE_NONE;
 		bool GetMapDefinition(LawnMapDefinition& d) override
 		{
 			d.mRows = 8;
@@ -1227,6 +1239,7 @@ static void TestBackgroundRules(ModManager& mgr)
 		}
 		void GetLevelSettings(MiniGameSettings& s) override
 		{
+			s.mMusicTune = music;
 			s.mGraveStones = 0;
 			s.mFog = 0;
 			s.mSuperMowerMode = 0;
@@ -1245,12 +1258,18 @@ static void TestBackgroundRules(ModManager& mgr)
 	invalid.settings = {};
 	invalid.settings.mMusicTune = 0;
 	CHECK(ModResourceManager::RegisterBackground(&invalid, &mod) == -1);
+	invalid.settings.mMusicTune = NUM_MUSIC_TUNES;
+	CHECK(ModResourceManager::RegisterBackground(&invalid, &mod) == -1);
+	auto song = testAudio.AddMusic(&mod, "music/run.ogg", true, 0, false);
+	CHECK(song && song->mTune == NUM_MUSIC_TUNES);
 	TestBackground types[6];
 	for (int i = 0; i < 6; ++i)
 	{
 		auto& type = types[i];
 		type.id = "terrain" + std::to_string(i);
 		type.settings.mTerrain = (BackgroundType)i;
+		if (i == 0 || i == 1) type.settings.mMusicTune = song->mTune;
+		game.music = i == 1 ? MUSIC_TUNE_CONVEYER : MUSIC_TUNE_NONE;
 		if (i == BACKGROUND_4_FOG)
 		{
 			type.settings.mStartingSun = 150;
@@ -1271,6 +1290,8 @@ static void TestBackgroundRules(ModManager& mgr)
 		d.mStartingSun = 0;
 		CHECK(ModResourceManager::RegisterNewMiniGame(&game, &mod) == NUM_GAME_MODES + i);
 		const auto& info = gMiniGames.back();
+		if (i == 0) CHECK(info.mSettings.mMusicTune == song->mTune);
+		if (i == 1) CHECK(info.mSettings.mMusicTune == MUSIC_TUNE_CONVEYER);
 		bool pool = i == BACKGROUND_3_POOL || i == BACKGROUND_4_FOG;
 		bool roof = i == BACKGROUND_5_ROOF || i == BACKGROUND_6_BOSS;
 		CHECK(info.mMap.Row(2) == (pool ? PLANTROW_POOL : PLANTROW_NORMAL));
@@ -1302,6 +1323,8 @@ static void TestBackgroundRules(ModManager& mgr)
 	auto app = (LawnApp*)calloc(1, sizeof(LawnApp));
 	app->mBoard = b;
 	b->mApp = app;
+	app->mMusic = (Music*)calloc(1, sizeof(Music));
+	app->mMusic->mApp = app;
 	int frame[] = { 0, (int)b };
 	int fallback[] = { 0x4162DB, 0x4162E3, 0x4162EB, 0x4162F3, 0x4162FB, 0x416303 };
 	for (int i = 0; i < 6; ++i)
@@ -1310,6 +1333,27 @@ static void TestBackgroundRules(ModManager& mgr)
 		reg.esp = (int)frame;
 		app->mGameMode = (GameMode)(NUM_GAME_MODES + i);
 		registered.at(0x40AF90)(reg);
+		if (i < 2)
+		{
+			Register music = {};
+			music.eax = (int)app->mMusic;
+			registered.at(0x45B770)(music);
+			CHECK(requestedMusic == (i == 0 ? song->mTune : MUSIC_TUNE_CONVEYER));
+			CHECK(music.eip == (i == 0 ? 0 : 100)); // Missing file leaves the native fallback intact.
+			song->mLoaded = true;
+			registered.at(0x45B770)(music);
+			CHECK(music.eip == 100);
+			app->mGameMode = GAMEMODE_ADVENTURE;
+			b->mBackground = (BackgroundType)NUM_BACKGROUND_TYPES;
+			music.eip = 0;
+			registered.at(0x45B770)(music);
+			CHECK(music.eip == 100 && requestedMusic == song->mTune);
+			b->mBackground = BACKGROUND_1_DAY;
+			music.eip = 0;
+			registered.at(0x45B770)(music);
+			CHECK(music.eip == 0 && requestedMusic == MUSIC_TUNE_NONE);
+			app->mGameMode = (GameMode)(NUM_GAME_MODES + i);
+		}
 		reg.esi = (int)b;
 		registered.at(0x40A635)(reg);
 		CHECK(b->mBackground == i && gGame.mNativeBackground == i);
@@ -1347,6 +1391,8 @@ static void TestBackgroundRules(ModManager& mgr)
 	ApplySettings(b, info);
 	CHECK(b->mSunMoney == 150 && b->mSunCountDown == 80 && b->mSuperMowerMode && b->mFogBlownCountDown == 250);
 	free(b);
+	free(app->mMusic);
+	testAudio = {};
 	free(app);
 	gMiniGames.clear();
 	gBackgroundSettings.clear();

@@ -18,7 +18,7 @@ enum MusicDrumsState
 	MUSIC_DRUMS_FADING,
 };
 
-enum MusicFile
+enum MusicFile : int
 {
 	MUSIC_FILE_NONE = -1,
 	MUSIC_FILE_MAIN_MUSIC = 1,
@@ -28,7 +28,7 @@ enum MusicFile
 	NUM_MUSIC_FILES,
 };
 
-enum MusicTune
+enum MusicTune : int
 {
 	MUSIC_TUNE_NONE = -1,
 	MUSIC_TUNE_DAY_GRASSWALK = 1,
@@ -80,7 +80,7 @@ public:
 	void StopAllMusic();  // 0x45ABB0
 	int GetBassMusicHandle(MusicFile theMusicFile);  // 0x45AC20
 	void PlayFromOffset(MusicFile theMusicFile, int theOffset, double theVolume);  // 0x45AC70
-	void PlayMusic(MusicTune theMusicTune, int theOffset, int theDrumsOffset);  // 0x45ADB0
+	void PlayMusic(MusicTune theMusicTune, int theOffset = -1, int theDrumsOffset = -1);  // 0x45ADB0
 	void MusicResyncChannel(MusicFile theMusicFileToMatch, MusicFile theMusicFileToSync);  // 0x45B1B0
 	void StartBurst();  // 0x45B240
 	void UpdateMusicBurst();  // 0x45B260

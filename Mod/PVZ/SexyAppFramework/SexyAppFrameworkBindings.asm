@@ -6498,9 +6498,10 @@ PVZ_5D7A60 dd 05D7A60h
 	push esi
 	push edi
 	push ecx
-	push dword ptr [ebp+12]
+	; 1051: ECX = source buffer, stack = this, sound manager (5C7756)
+	push dword ptr [ebp+8]
 	push dword ptr [ebp-16]
-	mov ecx, dword ptr [ebp+8]
+	mov ecx, dword ptr [ebp+12]
 	call dword ptr [PVZ_5C7B20]
 	mov eax, dword ptr [ebp-16]
 	lea esp, [ebp-12]
@@ -6800,7 +6801,7 @@ PVZ_5D7A60 dd 05D7A60h
 	push ecx
 	push dword ptr [ebp+8]
 	mov eax, dword ptr [ebp+12]
-	mov ebx, dword ptr [ebp-16]
+	mov ecx, dword ptr [ebp-16]
 	call dword ptr [PVZ_5C6110]
 	lea esp, [ebp-12]
 	pop edi

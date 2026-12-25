@@ -1,0 +1,482 @@
+// 1051 Win32 offline checks. Only test doubles can access the game or audio device.
+#define MODLOADOR_EXPORTS
+#include "ModManager/ModManager.h"
+#include "ModManager/ModLoaderLogger.h"
+#include "ModManager/FudimoIModResource.h"
+#include "PVZ/PVZ.h"
+#include <cstdio>
+#include <cstdlib>
+#include <limits>
+#include <thread>
+#include <deque>
+#include "ModManager/ModSoundManager.cpp"
+
+#define CHECK(expr) do { if (!(expr)) { printf("FAIL line %d: %s\n", __LINE__, #expr); exit(1); } } while (0)
+
+namespace TestNativeAudio
+{
+	FoleyParams stock[NUM_FOLEY];
+	FoleyParams* table = stock;
+	int count = NUM_FOLEY, capacity = 0;
+	bool device = true;
+	bool HasBass(const Music&) { return device; }
+	FoleyParams*& FoleyTable() { return table; }
+	int& FoleyCount() { return count; }
+	bool ReserveFoley(int n) { capacity = n; return true; }
+}
+#define NativeAudio TestNativeAudio
+#include "ModManager/FudimoIModResource.cpp"
+#undef NativeAudio
+#include "ModManager/ModUIManager.cpp"
+
+using namespace HookAsm;
+static std::map<uintptr_t, HookCallBack> callbacks;
+static std::map<uintptr_t, OriginalCodeLocation> locations;
+HookError HookAsm::HookBegin(LPVOID p, HookCallBack h, OriginalCodeLocation location, size_t, LPCVOID)
+{
+	CHECK(callbacks.emplace((uintptr_t)p, h).second);
+	locations[(uintptr_t)p] = location;
+	return ErrorOk;
+}
+int32_t HookAsm::Asm_Ret() { return 100; }
+int32_t HookAsm::Asm_Ret(int16_t n) { return 100 + n; }
+ModManager* gModManager;
+static ModInformation first, second;
+static ModInformation* caller = &first;
+static FudimoIModResource resources;
+static bool haveMissingSound = false;
+static int warnings;
+ModLoaderLogger::ModLoaderLogger() {}
+ModLoaderLogger::~ModLoaderLogger() {}
+ModLoaderLogger& ModLoaderLogger::GetInstance() { static ModLoaderLogger log; return log; }
+void ModLoaderLogger::Log(LogLevel, const char*, ...) { ++warnings; }
+ModManager::ModManager() : mLogger(ModLoaderLogger::GetInstance()) {}
+ModManager::~ModManager() {}
+FudimoIModResource* ModManager::getIModResource() { return &resources; }
+ModInformation* ModManager::getCurrentMod(LPVOID) { return caller; }
+
+// The production string wrappers call functions in the game. Borrow the string for this call only.
+std_string_PVZ::std_string_PVZ() = default;
+std_string_PVZ::std_string_PVZ(const char* p) { memcpy(data, &p, sizeof(p)); }
+std_string_PVZ::~std_string_PVZ() {}
+const char* std_string_PVZ::c_str() const { const char* p; memcpy(&p, data, sizeof(p)); return p; }
+
+extern "C" uintptr_t TestAppVTable[], TestHostVTable[], TestMusicVTable[], TestSoundVTable[];
+template<class T> struct Fixture
+{
+	alignas(T) unsigned char bytes[sizeof(T)] = {};
+	T* get(uintptr_t* table = nullptr)
+	{
+		if (table) memcpy(bytes, &table, sizeof(table));
+		return reinterpret_cast<T*>(bytes);
+	}
+};
+static Fixture<LawnApp> appData;
+static auto app = appData.get(TestAppVTable);
+static int sampleId = -1, loaded = 0, stopped = 0, unloaded = 0, nextSong = -1;
+static int filePlayed = -1, offsetPlayed = -1;
+static bool playing = false, once = false;
+static std::vector<std::string> paths;
+
+extern "C" void __fastcall TestPlaySample(LawnApp* self, void*, int id)
+{
+	CHECK(self == app);
+	sampleId = id;
+}
+extern "C" bool __fastcall TestInitialized(Sexy::SoundManager*, void*) { return true; }
+#include "SoundSlotTests.inl"
+extern "C" void __fastcall TestPlayMusic(Sexy::MusicInterface*, void*, int file, int offset, bool noLoop)
+{
+	filePlayed = file;
+	offsetPlayed = offset;
+	once = noLoop;
+	playing = true;
+}
+extern "C" void __fastcall TestUnloadMusic(Sexy::MusicInterface*, void*, int file)
+{
+	CHECK(file >= NUM_MUSIC_FILES);
+	++unloaded;
+}
+extern "C" bool __fastcall TestIsPlaying(Sexy::MusicInterface*, void*, int file)
+{
+	CHECK(filePlayed == file);
+	return playing;
+}
+void Music::StopAllMusic()
+{
+	mCurMusicTune = MUSIC_TUNE_NONE;
+	mCurMusicFileMain = mCurMusicFileDrums = mCurMusicFileHihats = MUSIC_FILE_NONE;
+	mPaused = false;
+	playing = false;
+	++stopped;
+}
+void Music::PlayFromOffset(MusicFile file, int offset, double volume)
+{
+	CHECK(volume == 1.0);
+	auto song = resources.GetCatalog().FindFile(file);
+	bool noLoop = false;
+	if (!song->mStreamData)
+	{
+		Register r = {};
+		r.ecx = r.ebp = file;
+		callbacks.at(0x45A6C0)(r);
+		CHECK(r.eip == 104);
+		unsigned flags = 0x8204;
+		r.esp = (int)&flags;
+		CHECK(locations.at(0x45AD63) == OriginalCodeLocation_Front);
+		callbacks.at(0x45AD63)(r);
+		CHECK(flags == (song->mPlayingLoop ? 0x8204 : 0x8200));
+		noLoop = !(flags & 4);
+	}
+	mMusicInterface->PlayMusic(file, offset, noLoop);
+}
+void Music::MakeSureMusicIsPlaying(MusicTune tune) { nextSong = tune; }
+bool Music::TodLoadMusic(MusicFile file, const std_string_PVZ& path)
+{
+	CHECK(ModResourceFiles::gOwner && file >= NUM_MUSIC_FILES);
+	paths.push_back(path.c_str());
+	if (strstr(path.c_str(), "missing")) return false;
+	if (strstr(path.c_str(), ".ogg"))
+	{
+		Register r = {};
+		r.ecx = file;
+		r.edi = (int)new unsigned char[32];
+		callbacks.at(0x45A62B)(r);
+		CHECK(r.eip == 0x45A632 && resources.GetCatalog().FindFile(file)->mStreamData == (void*)r.edi);
+	}
+	++loaded;
+	return true;
+}
+
+static void TestCatalog()
+{
+	ModAudio::Catalog c;
+	int click = 87, other = 5, missing = -1, invalid = 256;
+	CHECK(!c.AddMusic(nullptr, "a.ogg", true, 0, false));
+	for (auto path : { "", "./", "C:\\a", "\\foo", "../x.wav", "sub\\..\\foo", "sub/..", "sub/" })
+	{
+		CHECK(!c.AddMusic(&first, path, true, 0, false));
+		CHECK(!c.AddSound(&first, path, &click));
+	}
+	CHECK(!c.AddMusic(&first, "a.ogg", true, -1, false));
+	CHECK(c.AddSound(&first, "./sounds/click.WAV", &click) && click == -1);
+	CHECK(c.AddSound(&first, "SOUNDS\\CLICK", &click) && c.mSounds[0].mOutputs.size() == 1);
+	CHECK(!c.AddSound(&first, "other", &click));
+	CHECK(c.AddSound(&first, "mods\\First\\sounds\\click.ogg", &other));
+	CHECK(c.mSounds.size() == 1 && c.mSounds[0].mOutputs.size() == 2);
+	CHECK(c.AddMusic(&first, "a.ogg", true, 0, false)->mTune == NUM_MUSIC_TUNES);
+	CHECK(c.AddMusic(&first, "A.OGG", true, 0, false)->mFile == NUM_MUSIC_FILES);
+	CHECK(c.AddMusic(&second, "a.ogg", true, 0, false)->mTune == NUM_MUSIC_TUNES + 1);
+	CHECK(c.AddMusic(&first, "a.ogg", false, 8, false)->mTune == NUM_MUSIC_TUNES + 2);
+	CHECK(c.ValidTune(-1) && c.ValidTune(1) && !c.ValidTune(0) && !c.ValidTune(-2));
+	CHECK(c.ValidTune(NUM_MUSIC_TUNES + 2) && !c.ValidTune(NUM_MUSIC_TUNES + 3));
+	CHECK(!c.FindFile(-1) && !c.FindTune(INT_MAX));
+	FoleyParams f;
+	CHECK(c.AddFoley(f) == FOLEY_NONE);
+	f.mSfxID[0] = &missing;
+	f.mSfxID[1] = &invalid;
+	f.mSfxID[2] = &click;
+	f.mPitchRange = std::numeric_limits<float>::infinity();
+	CHECK(c.AddFoley(f) == FOLEY_NONE);
+	f.mPitchRange = 1;
+	f.mFoleyFlags = 0x20;
+	CHECK(c.AddFoley(f) == FOLEY_NONE);
+	click = 0;
+	f.mFoleyFlags = 1u << FOLEYFLAGS_DONT_REPEAT;
+	auto compact = c.ResolveFoley(f, [](int id) { return id >= 0 && id < 256; });
+	CHECK(!compact.mFoleyFlags && compact.mSfxID[0] == &click && !compact.mSfxID[1]);
+	for (int i = 0; i < 1024; ++i)
+	{
+		CHECK(c.AddFoley(f) == NUM_FOLEY + i);
+		CHECK(c.FoleyCapacity() == (std::max)(MAX_FOLEY_TYPES, NUM_FOLEY + i + 1));
+	}
+	puts("PASS: registration, resource ownership, stable outputs, invalid inputs and 1024 Foley types");
+}
+
+static void TestAudio()
+{
+	using namespace TestNativeAudio;
+	auto& c = resources.GetCatalog();
+	int a, b, missing, alias;
+	CHECK(c.AddSound(&first, "sounds/a.wav", &a) && c.AddSound(&first, "sounds/b", &b));
+	CHECK(c.AddSound(&first, "sounds/missing", &missing) && c.AddSound(&first, "sounds/a", &alias));
+	FoleyParams f = {};
+	f.mSfxID[0] = &missing;
+	CHECK(c.AddFoley(f) == NUM_FOLEY);
+	f.mSfxID[1] = &a;
+	f.mSfxID[2] = &b;
+	f.mFoleyFlags = 1u << FOLEYFLAGS_DONT_REPEAT;
+	for (int i = 1; i <= 32; ++i)
+		CHECK(c.AddFoley(f) == NUM_FOLEY + i);
+	auto song = c.AddMusic(&first, "music/loop.ogg", true, 10, false)->mTune;
+	auto bad = c.AddMusic(&first, "missing.mp3", false, 0, false)->mTune;
+	auto single = c.AddMusic(&second, "once.ogg", false, 0, false)->mTune;
+	CHECK(resources.GetMusicFile(song) == MUSIC_FILE_NONE && resources.LoadNewSound("x") == -1);
+	CHECK(resources.Init() && !resources.Init() && capacity == NUM_FOLEY + 33);
+	CHECK(!c.AddSound(&first, "sounds/c", &b) && !c.AddMusic(&first, "x", true, 0, false));
+	CHECK(c.AddFoley(f) == FOLEY_NONE);
+	Register r = {};
+	r.esi = NUM_FOLEY + 1;
+	callbacks.at(0x515240)(r);
+	CHECK(r.eip == 104); // no access before publication
+	r.eip = 0;
+	r.ecx = MUSIC_FILE_CREDITS_ZOMBIES_ON_YOUR_LAWN;
+	callbacks.at(0x45A62B)(r);
+	CHECK(!r.eip);
+
+	Fixture<Sexy::MusicInterface> bass;
+	Fixture<Sexy::DSoundManager> samples;
+	Fixture<Music> musicData;
+	auto music = app->mMusic = musicData.get();
+	app->mMusicInterface = music->mMusicInterface = bass.get(TestMusicVTable);
+	music->mApp = app;
+	auto manager = samples.get(TestSoundVTable);
+	app->mSoundManager = manager;
+	manager->mDirectSound = (void*)123;
+	FillUntil(manager, 255);
+	app->mSoundSystem = (TodFoley*)1;
+	stock[0].mPitchRange = 4.0f;
+	r.ecx = (int)app;
+	callbacks.at(0x452CB0)(r);
+	callbacks.at(0x452CB0)(r);
+	CHECK(a == 255 && alias == a && b == 256 && missing == -1);
+	CHECK(paths.size() == 6 && paths[0] == "mods\\First\\sounds\\a" && paths[5] == "mods\\Second\\once.ogg");
+	CHECK(!ModResourceFiles::gOwner && loaded == 2 && warnings == 2);
+	CHECK(table != stock && table[0].mPitchRange == 4 && count == capacity);
+	CHECK(table[count - 1].mFoleyType == count - 1 && table[count - 1].mSfxID[0] == &a);
+	CHECK(table[count - 1].mSfxID[1] == &b && table[count - 1].mFoleyFlags == f.mFoleyFlags);
+	for (int id : { -1, 0, NUM_FOLEY - 1, (int)NUM_FOLEY, count - 1, count, INT_MAX })
+	{
+		bool valid = id >= 0 && id < count && id != NUM_FOLEY;
+		for (int addr : { 0x515240, 0x515020, 0x515290, 0x515560 })
+		{
+			r.eip = 0;
+			r.esi = r.eax = id;
+			callbacks.at(addr)(r);
+			CHECK(r.eip == (valid ? 0 : addr == 0x515240 || addr == 0x515020 ? 104 : 100));
+			if (!valid && addr == 0x515560) CHECK(!r.eax);
+		}
+	}
+	resources.PlayNewSound(-1);
+	resources.PlayNewSound(257);
+	CHECK(sampleId == -1);
+	resources.PlayNewSound(alias);
+	CHECK(sampleId == a && resources.LoadNewSound("sounds/a.OGG") == a);
+	noIds = true;
+	CHECK(resources.LoadNewSound("extra.wav") == -1 && c.mSounds.size() == 3);
+	noIds = false;
+	resources.PlayNewSound(b);
+	CHECK(sampleId == 256);
+	manager->ReleaseSound(b);
+	CHECK(b == -1 && !table[count - 1].mSfxID[1] && !table[count - 1].mFoleyFlags);
+	resources.PlayNewSound(a);
+	haveMissingSound = true;
+	CHECK(resources.LoadNewSound("sounds/missing.ogg") == 256 && missing == 256);
+	CHECK(resources.LoadNewSound("sounds/b.WAV") == 257 && b == 257);
+	CHECK(table[NUM_FOLEY].mSfxID[0] == &missing && table[count - 1].mSfxID[2] == &b);
+
+	CHECK(resources.GetMusicFile(song) == NUM_MUSIC_FILES && resources.GetMusicFile(bad) == MUSIC_FILE_NONE);
+	CHECK(!resources.StartGameMusic(music, bad) && !resources.StartGameMusic(music, -1) && nextSong == -1);
+	CHECK(resources.StartGameMusic(music, 4) && nextSong == 4);
+	CHECK(resources.StartGameMusic(music, song) && nextSong == song);
+	music->mCurMusicTune = MUSIC_TUNE_TITLE_CRAZY_DAVE_MAIN_THEME;
+	r.eip = 0;
+	r.esi = r.eax = (int)music;
+	r.ecx = r.edi = bad;
+	callbacks.at(0x45B750)(r);
+	CHECK(r.eip == 100 && !stopped);
+	r.eip = 0;
+	callbacks.at(0x45ADB0)(r);
+	CHECK(r.eip == 100 && music->mCurMusicTune == MUSIC_TUNE_TITLE_CRAZY_DAVE_MAIN_THEME && !stopped);
+	r.ecx = song;
+	r.edx = -1;
+	callbacks.at(0x45ADB0)(r);
+	CHECK(stopped == 1 && playing && !once && filePlayed == NUM_MUSIC_FILES && offsetPlayed == 10);
+	CHECK(music->mCurMusicTune == song && music->mCurMusicFileMain == filePlayed);
+	CHECK(music->mCurMusicFileDrums == MUSIC_FILE_NONE && music->mCurMusicFileHihats == MUSIC_FILE_NONE);
+	music->mPaused = true;
+	r.edx = 789;
+	callbacks.at(0x45ADB0)(r);
+	CHECK(stopped == 1 && !music->mPaused && !once && offsetPlayed == 789);
+	resources.StopNewMusic(single);
+	CHECK(playing);
+	resources.PlayNewMusic(song, false);
+	CHECK(playing && once);
+	music->mPaused = true;
+	callbacks.at(0x45ADB0)(r);
+	CHECK(playing && once && offsetPlayed == 789 && !music->mPaused);
+	r.eax = (int)music;
+	r.edi = song;
+	r.eip = 0;
+	callbacks.at(0x45B750)(r);
+	CHECK(!r.eip && music->mCurMusicTune == song);
+	playing = false;
+	music->mPaused = true;
+	callbacks.at(0x45B750)(r);
+	CHECK(music->mCurMusicTune == song);
+	music->mPaused = false;
+	callbacks.at(0x45B750)(r);
+	CHECK(music->mCurMusicTune == MUSIC_TUNE_NONE);
+	r.ecx = single;
+	r.edx = -1;
+	callbacks.at(0x45ADB0)(r);
+	CHECK(once && filePlayed == NUM_MUSIC_FILES + 2);
+	r.ecx = MUSIC_TUNE_DAY_GRASSWALK;
+	r.eip = 0;
+	callbacks.at(0x45ADB0)(r);
+	CHECK(!r.eip && !playing && music->mCurMusicTune == MUSIC_TUNE_NONE);
+	device = false;
+	CHECK(resources.LoadNewMusic("no_device.ogg") == -1);
+	device = true;
+	CHECK(resources.LoadNewMusic("missing.ogg") == -1 && c.mSongs.size() == 3);
+	std::thread worker([&] {
+		CHECK(resources.LoadNewSound("sounds/a") == -1 && resources.LoadNewMusic("once.ogg") == -1);
+		CHECK(resources.GetMusicFile(song) == MUSIC_FILE_NONE);
+		resources.PlayNewMusic(song, true);
+		resources.PlayNewSound(b);
+	});
+	worker.join();
+	CHECK(!playing && sampleId == a);
+	TestSoundPages(manager, missing, a, alias);
+	caller = &second;
+	CHECK(resources.LoadNewMusic("ONCE.OGG") == single && loaded == 2);
+	CHECK(resources.LoadNewMusic("new.ogg") == NUM_MUSIC_TUNES + 3 && loaded == 3);
+	auto module = resources.LoadNewMusic("tracker.mo3");
+	CHECK(module == NUM_MUSIC_TUNES + 4 && loaded == 4);
+	resources.PlayNewMusic(module, false);
+	CHECK(once);
+	music->mPaused = true;
+	r.ecx = module;
+	r.edx = 0x59000B;
+	callbacks.at(0x45ADB0)(r);
+	CHECK(once && offsetPlayed == 0x59000B && !music->mPaused);
+	resources.PlayNewMusic(module, true);
+	CHECK(!once);
+	unsigned flags = 0x8204;
+	r.ebp = MUSIC_FILE_MAIN_MUSIC;
+	r.esp = (int)&flags;
+	callbacks.at(0x45AD63)(r);
+	CHECK(flags == 0x8204);
+	r.eip = 0;
+	r.ecx = MUSIC_FILE_MAIN_MUSIC;
+	callbacks.at(0x45A6C0)(r);
+	CHECK(r.eip == 0);
+	resources.PlayNewMusic(single, true);
+	r.ecx = (int)app;
+	callbacks.at(0x44F200)(r);
+	callbacks.at(0x44F200)(r);
+	CHECK(!playing && unloaded == loaded && resources.GetMusicFile(song) == MUSIC_FILE_NONE);
+	CHECK(table == stock && count == NUM_FOLEY);
+	for (auto& entry : c.mSongs) CHECK(!entry.mStreamData && !entry.mLoaded);
+	puts("PASS: native sample slots, extended Foley table, music fallback, offsets, replay and shutdown");
+}
+
+using Sexy::Widget;
+static std::vector<Widget*> freed;
+extern "C" void __fastcall TestAddWidget(Widget* host, void*, Widget* child)
+{
+	CHECK(!child->mWidgetManager && !child->mParent);
+	child->mParent = host;
+	child->mWidgetManager = host->mWidgetManager;
+	ModUIManager::Attach(host, UIScreen::Board); // Reentry must not add the controls twice.
+}
+extern "C" void __fastcall TestRemoveWidget(Widget* host, void*, Widget* child)
+{
+	CHECK(child->mParent == host && child->mWidgetManager);
+	ModUIManager::Removing(child);
+	child->mParent = nullptr;
+	child->mWidgetManager = nullptr;
+}
+extern "C" void __fastcall TestSafeDeleteWidget(LawnApp* self, void*, Widget* child)
+{
+	CHECK(self == app && !child->mParent);
+	freed.push_back(child);
+}
+
+struct TestExtension : IUIExtension
+{
+	Fixture<Widget> child;
+	ModInformation* owner = &first;
+	int created = 0, removed = 0, dialog = -1;
+	bool skip = false, close = false, external = false;
+	Widget* CreateWidget(const UIScreenContext& c) override
+	{
+		CHECK(c.mHost && c.mApp == app && c.mWidgetManager == c.mHost->mWidgetManager);
+		CHECK(ModResourceFiles::gOwner == owner);
+		++created;
+		dialog = c.mDialogId;
+		if (close) ModUIManager::Removing(c.mHost);
+		return skip ? nullptr : child.get();
+	}
+	void OnRemoved(const UIScreenContext& c, Widget* w) override
+	{
+		CHECK(w == child.get() && (external || !w->mParent));
+		CHECK(ModResourceFiles::gOwner == owner && c.mDialogId == dialog);
+		++removed;
+	}
+};
+
+static void TestUI()
+{
+	using namespace ModUIManager;
+	Fixture<Sexy::WidgetManager> manager;
+	Fixture<Sexy::Dialog> screen;
+	auto host = screen.get(TestHostVTable);
+	host->mWidgetManager = manager.get();
+	host->mWidgetManager->mApp = app;
+	host->mId = 77;
+	TestExtension all, board, dialogs, overlay, skip, close;
+	board.owner = &second;
+	skip.skip = true;
+	close.close = true;
+	CHECK(!ModUIManager::Register(UIScreen::Board, nullptr, &first));
+	CHECK(!ModUIManager::Register((UIScreen)400, &all, &first));
+	CHECK(ModUIManager::Register(UIScreen::Any, &all, &first));
+	CHECK(ModUIManager::Register(UIScreen::Board, &board, &second));
+	CHECK(!ModUIManager::Register(UIScreen::Board, &board, &second));
+	CHECK(ModUIManager::Register(UIScreen::AllDialogs, &dialogs, &first));
+	CHECK(ModUIManager::Register(UIScreen::GameSelectorOverlay, &overlay, &first));
+	CHECK(ModUIManager::Register(UIScreen::Any, &skip, &first));
+	CHECK(ModUIManager::Register(UIScreen::CreditScreen, &close, &first));
+	CHECK(Init() && !Init() && !ModUIManager::Register(UIScreen::GameSelector, &all, &first));
+	CHECK(locations.at(0x537B2B) == OriginalCodeLocation_Front);
+	CHECK(GetType(0x665540) == UIScreen::GameSelector && GetType(0x66D698) == UIScreen::ImitaterDialog);
+	CHECK(GetType(0x66DAF0) == UIScreen::StoreScreen && GetType(0x66F794) == UIScreen::Any);
+	HookAsm::Register r = {};
+	r.ecx = (int)host;
+	for (int n = 1; n <= 100; ++n)
+	{
+		Attach(host, UIScreen::Board);
+		Attach(host, UIScreen::Board);
+		CHECK(gScreens.size() == 1 && all.created == n && board.created == n && dialogs.created == 0);
+		CHECK(all.dialog == -1 && board.child.get()->mParent == host && !ModResourceFiles::gOwner);
+		callbacks.at(0x5397E0)(r);
+		callbacks.at(0x5397E0)(r);
+		CHECK(gScreens.empty() && board.removed == n && all.removed == n);
+		CHECK(freed.size() == n * 2 && freed.back() == all.child.get() && !skip.removed);
+	}
+	Attach(host, UIScreen::StoreScreen);
+	CHECK(dialogs.dialog == 77 && dialogs.created == 1 && all.dialog == 77 && all.created == 101);
+	Removing(host);
+	Attach(host, UIScreen::GameSelectorOverlay);
+	CHECK(overlay.created == 1 && all.created == 101);
+	overlay.external = true;
+	TestRemoveWidget(host, nullptr, overlay.child.get());
+	Removing(host);
+	CHECK(overlay.removed == 1 && freed.size() == 202);
+	Attach(host, UIScreen::CreditScreen);
+	CHECK(gScreens.empty() && !ModResourceFiles::gOwner && freed.size() == 204);
+	CHECK(close.created == 1 && close.removed == 1 && freed.back() == close.child.get());
+	puts("PASS: UI routing, 100 opens, multiple mods, reverse cleanup, early child removal and reentry");
+}
+
+int main()
+{
+	ModManager manager;
+	gModManager = &manager;
+	first.mDllDirectory = "C:\\game\\mods\\First";
+	second.mDllDirectory = "C:\\game\\mods\\Second";
+	TestCatalog();
+	TestAudio();
+	TestUI();
+}

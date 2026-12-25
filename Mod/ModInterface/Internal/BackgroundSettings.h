@@ -10,7 +10,7 @@ struct BackgroundSettings
 	int mFog = -1;             // 0 禁用，1 启用
 	int mFogBlownCountDown = -1;
 	int mRiseFromGraveCounter = -1;
-	int mMusicTune = -1;       // 1 到 13
+	int mMusicTune = -1;        // -1 沿用默认设置，也可传入原版 MusicTune 或 RegisterNewMusic 的返回值
 	int mStartingSun = -1;
 	int mSunCountDown = -1;
 	int mSuperMowerMode = -1;  // 0 关闭，1 开启

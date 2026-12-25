@@ -14,6 +14,7 @@
 - **扩展游戏对象**　新增植物、僵尸、子弹、动画、特殊卡牌、小推车、掉落物和场地物品，也可以监听原版对象的事件。
 - **制作小游戏**　设置卡组、出怪波次、旗帜和胜负条件，保存并恢复自定义玩法进度。
 - **设计地图**　注册背景，自定义行列数、格子尺寸、高地和斜坡，在大地图上移动和缩放镜头。
+- **扩展界面与音频**　在原版界面添加控件，为关卡注册音乐，使用按需扩容的普通音效和支持随机变调的 Foley。示例见 [UIAudio.inl](Mod/UIAudio.inl)。
 
 ## 安装和启动
 
@@ -37,6 +38,7 @@
         ├── FudimoMod.ini
         ├── main.pak
         ├── images/
+        ├── music/
         └── properties/
 ```
 
@@ -44,10 +46,11 @@ Launcher 扫描时优先读取 `FudimoMod.ini`，没有清单时会尝试静态�
 
 ### 试试示例关卡
 
-启用完整的 `ModTemplete` 测试包后，在小游戏界面切换到 Mod 页。
+启用完整的 `ModTemplete` 测试包后，主菜单会多一个「试听」按钮。按下和松开可分别测试普通音效与 Foley。进入小游戏界面并切换到 Mod 页可体验以下关卡。
 
 | 关卡 | 可以验证的效果 |
 | --- | --- |
+| 守住左三列 | 播放自定义循环音乐，暂停后恢复可检查播放位置。 |
 | 高地防线 | 第 2 行的豌豆会被台阶挡住，僵尸走下高地后才能被击中。 |
 | 层峦草坪 | 按住方向键移动镜头，用鼠标滚轮缩放，观察多层高地和斜坡。 |
 | 坚守六十秒 | 中途保存后再续关，观察底部的计时条是否延续上次进度。 |
@@ -69,7 +72,7 @@ dotnet publish .\Fudimo_PVZModLoader_Launcher\Fudimo_PVZModLoader_Launcher.cspro
 | --- | --- |
 | `Release\Fudimo_PVZModLoader.dll`、`Release\RunGameAndInjectDll.dll` | 复制到游戏根目录 |
 | `Fudimo_PVZModLoader_Launcher\bin\Release\net10.0\win-x86\publish\` | 取出 NativeAOT 单文件启动器，运行时无需另装 .NET |
-| `Release\ModTemplete.dll`、`Release\FudimoMod.ini`、`Release\images\`、`Release\properties\` | 复制到 `mods\ModTemplete\`，保留子目录结构 |
+| `Release\ModTemplete.dll`、`Release\FudimoMod.ini`、`Release\images\`、`Release\music\`、`Release\properties\` | 复制到 `mods\ModTemplete\`，保留子目录结构 |
 
 **模板资源提示**　构建会复制地图图片和资源清单，不会生成测试包的 `main.pak`。模板还引用了 `images\xiaohui` 和 `reanim\test.reanim`。更新已有测试包时请保留配套资源。仅使用源码制作新 Mod 时，请提供相应资源，或移除对应的示例注册和清单项。
 

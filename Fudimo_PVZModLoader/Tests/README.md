@@ -18,6 +18,22 @@ ChallengePageTabsTests 检查原版第 0～3 页独立成组、Mod 页每 7 页�
 
 SeedChooserTests 检查选卡的 48 格布局、模仿者独立按钮、双向循环、页码格式、跨页卡槽、隐藏卡片重排和整页边界。覆盖新增 0 到 1024 张卡的页数及位置计算。
 
+### 原版界面和音频
+
+在加载器工程目录运行以下命令。测试通过 MASM 提供 1051 的控件、应用、音乐和音效虚表替身，不访问游戏进程或音频设备。
+
+~~~bat
+ml /nologo /c /coff /Fo"%TEMP%\UIAudioTestVFunc.obj" Tests\UIAudioTestVFunc.asm
+cl /nologo /EHsc /MT /Gy /std:c++20 /DWIN32 /D_WINDOWS /D_UNICODE /DUNICODE /DASMJIT_STATIC /DZYDIS_STATIC_BUILD /DASMTK_STATIC /I. /IHookAsm Tests\UIAudioTests.cpp /Fo"%TEMP%\UIAudioTests.obj" /Fe"%TEMP%\UIAudioTests.exe" "%TEMP%\UIAudioTestVFunc.obj" /link /OPT:REF user32.lib
+"%TEMP%\UIAudioTests.exe"
+~~~
+
+- `UIAudioTests` 验证 100 次界面开关、多 Mod 同时挂接、通用和专用界面筛选、控件被提前移除以及回调期间关界面。音频部分覆盖同名资源、加载失败、无可用编号、补载缺失音效后恢复 Foley 变体、Foley 实例容量与定义表、一次性音乐重播、暂停位置和退出清理。
+- `UIAudioTests` 包含 `SoundSlotTests.inl`。测试让两个注册音效跨过 255/256，模拟 1,280 个连续音效源及单独的编号 1,000,000。检查原版 32 通道、基础音量和声道平衡、七个解码与缓存入口、重复加载、占位失败回收、编号复用、两个管理器隔离和整体释放。DirectSound 设备和解码结果使用替身。
+- `MiniGameTests` 另测背景和关卡的音乐优先级，以及新增音乐不可用时允许原版继续选曲。
+
+使用 Win32 Release 在测试目录验收时，保留 `ModTemplete/music/fudimo_marimba.ogg`。主菜单按下「试听」应播放普通音效，松开后播放随机变调的 Foley。多次进入其他界面再返回，检查按钮没有重复。进入「守住左三列」，在播放中暂停再恢复，然后退出并检查主菜单音乐。另用未放置该 OGG 文件的测试副本确认关卡仍可开始。
+
 ### PVZ 成员和模板导入库
 
 在同一个 Win32 开发人员命令提示符下运行以下命令。测试会用临时目录内的 Release 配置编译 Mod 模板。
@@ -26,7 +42,7 @@ SeedChooserTests 检查选卡的 48 格布局、模仿者独立按钮、双向�
 MSBuild.exe Tests\PVZMemberTests.proj /nologo /v:minimal
 ~~~
 
-- `PVZMemberTests` 直接链接模板中 PVZ 的 C++ 和 MASM 对象文件，检查植物贴图空值、种类判断、僵尸出怪条件、跨行绘制顺序、动画缺失帧继承和默认构造值。测试程序不链接 Mod 入口或游戏全局分配器。
+- `PVZMemberTests` 直接链接模板中 PVZ 的 C++ 和 MASM 对象文件，检查植物贴图空值、种类判断、僵尸出怪条件、跨行绘制顺序、动画缺失帧继承和默认构造值。测试还会链接派生自 `Sexy::Widget` 的控件与 MASM 虚函数，检查界面工厂及 `FoleyParams` 的初始状态。测试程序不链接 Mod 入口或游戏全局分配器。
 - `ModImportTests` 只使用模板的头文件和导入库，检查图鉴、出怪、小推车、场地物品七个接口能否链接。生成的测试 DLL 无需装入游戏。
 
 ### 监听器虚表
@@ -103,7 +119,7 @@ VirtualLayout 仅供编译和链接检查。其 construct、construct1051 和 mk
 
 ## Mod 直接调用原版资源函数
 
-`DirectResourceTests.inl` 用两个已加载模块的地址模拟两个 Mod 的调用者，使用临时目录中的不同文件验证读取结果。测试覆盖 9 个入口、6 个 `p_fopen` 返回点、共享图片与音效缓存键、嵌套调用后的目录恢复和非 Mod 调用。测试替换了原版函数和字符串构造，不启动游戏。实机复核时可让两个 Mod 在各自目录放入不同的同名图片，先确认各自的图像，再在 PAK 中放入同路径文件确认两者都优先读取包内资源。
+`DirectResourceTests.inl` 用两个已加载模块的地址模拟两个 Mod 的调用者，使用临时目录中的不同文件验证读取结果。测试覆盖 9 个入口、6 个 `p_fopen` 返回点、共享图片与音效缓存键、音效扩展名处理、嵌套调用后的目录恢复和非 Mod 调用。测试替换了原版函数和字符串构造，不启动游戏。实机复核时可让两个 Mod 在各自目录放入不同的同名图片，先确认各自的图像，再在 PAK 中放入同路径文件确认两者都优先读取包内资源。
 
 ## 自定义地图
 
