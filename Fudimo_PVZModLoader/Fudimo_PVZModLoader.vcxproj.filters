@@ -1064,6 +1064,12 @@
     <ClInclude Include="ModManager\RenderQueue.inl">
       <Filter>ModManager</Filter>
     </ClInclude>
+    <ClInclude Include="ModManager\UserProfiles.h">
+      <Filter>ModManager</Filter>
+    </ClInclude>
+    <ClInclude Include="ModManager\UserProfiles.inl">
+      <Filter>ModManager</Filter>
+    </ClInclude>
     <ClInclude Include="ModManager\MiniGameMapHooks.inl">
       <Filter>ModManager</Filter>
     </ClInclude>

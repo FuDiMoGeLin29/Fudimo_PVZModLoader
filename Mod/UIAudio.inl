@@ -20,8 +20,8 @@ namespace UIAudio
 			mApp = theScreen.mApp;
 			auto aButton = MakeButton(0, this, "试听");
 			if (aButton)
-				aButton->Resize(220, 552, 100, 42);
-			return aButton; // 框架负责添加到当前 GameSelector 和关闭时的销毁。
+				aButton->Resize(220, 550, 117, 46); // 原版石头按钮，左 36 + 中 46 + 右 35
+			return aButton; // 挂在菜单前景层，按钮在草叶动画之后绘制。
 		}
 
 		void OnRemoved(const UIScreenContext& theScreen, Sexy::Widget* theWidget) override
@@ -62,6 +62,6 @@ namespace UIAudio
 
 		static AudioButton aButton;
 		return gTapFoley != FOLEY_NONE && gTune != MUSIC_TUNE_NONE &&
-			registry->RegisterUI(UIScreen::GameSelector, &aButton);
+			registry->RegisterUI(UIScreen::GameSelectorOverlay, &aButton);
 	}
 }

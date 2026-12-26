@@ -45,6 +45,7 @@
 #include "ModManager/MiniGameMap.h"
 #include "ModManager/DataArrayHooks.inl"
 #include "ModManager/RenderQueue.inl"
+#include "ModManager/UserProfiles.inl"
 
 bool FileExists(const char* path) {
 	DWORD attr = GetFileAttributesA(path);
@@ -89,39 +90,31 @@ const char* ReadFileContent(const char* filePath) {
 	return buffer;
 }
 
-ModListDialogWidget* gModListDialog = nullptr;
-
-class ModListButtonListener : public Sexy::ButtonListener
+class ModListButton : public IUIExtension, public Sexy::ButtonListener
 {
 public:
+	Sexy::Widget* CreateWidget(const UIScreenContext&) override
+	{
+		auto button = MakeButton(0, this, "模组");
+		if (button) button->Resize(90, 550, 117, 46);
+		return button;
+	}
+
 	void ButtonPress(int theId) override
 	{
 		if (theId == 0)
-		{
-			LawnApp* theApp = ReadPtr(LawnApp*, 0x6A9EC0);
-			theApp->PlaySample(Sexy::SOUND_GRAVEBUTTON);
-		}
+			(ReadPtr(LawnApp*, 0x6A9EC0))->PlaySample(Sexy::SOUND_GRAVEBUTTON);
 	}
+
 	void ButtonDepress(int theId) override
 	{
-		if (theId == 0)
-		{
-			LawnApp* theApp = ReadPtr(LawnApp*, 0x6A9EC0);
-			//if (gModListDialog)
-			//{
-			//	delete gModListDialog;
-			//}
-			gModListDialog = new ModListDialogWidget(theApp, 114514, true, "ModList", "", "", Sexy::Dialog::BUTTONS_NONE);
-			//theApp->KillGameSelector();
-			theApp->AddDialog(gModListDialog);
-			theApp->mWidgetManager->SetFocus(gModListDialog);
-			//gModListDialog->WaitForResult(false);
-		}
+		if (theId != 0) return;
+		auto app = ReadPtr(LawnApp*, 0x6A9EC0);
+		auto dialog = new ModListDialogWidget(app, 114514, true, "ModList", "", "", Sexy::Dialog::BUTTONS_NONE);
+		app->AddDialog(dialog);
+		app->mWidgetManager->SetFocus(dialog);
 	}
 };
-
-LawnStoneButton* gModListButton = nullptr;
-ModListButtonListener* gModListButtonListener = new ModListButtonListener();
 
 __declspec(dllexport) void _stdcall ModLoaderInit(HMODULE hModule)
 {
@@ -156,8 +149,15 @@ __declspec(dllexport) void _stdcall ModLoaderInit(HMODULE hModule)
 		gModManager->getLogger().Log(LogLevel::WARNING, "新增音频或资源加载钩子初始化失败，请检查游戏版本或 Hook 冲突");
 	if (!NewCursorManager::Init())
 		gModManager->getLogger().Log(LogLevel::WARNING, "新增工具光标初始化失败，请检查游戏版本或 Hook 冲突");
+	// 内置控件和 Mod 控件共用挂接、移除和延迟释放流程。
+	static ModInformation aFramework;
+	static ModListButton aModButton;
+	ModUIManager::Register(UIScreen::GameSelectorOverlay, &aModButton, &aFramework);
+	bool aUserListRegistered = ModUIManager::Register(UIScreen::UserDialog, &UserProfiles::gUserList, &aFramework);
 	if (!ModUIManager::Init())
 		gModManager->getLogger().Log(LogLevel::WARNING, "Mod 界面扩展初始化失败，请检查游戏版本或 Hook 冲突");
+	else if (!aUserListRegistered || !UserProfiles::Init())
+		gModManager->getLogger().Log(LogLevel::WARNING, "用户列表扩展初始化失败，请检查游戏版本或 Hook 冲突");
 	ModResourceManager::Init();
 	NewObjectManager::InitDefinitions();
 	GridItemHook::InitHooks();
@@ -228,28 +228,6 @@ __declspec(dllexport) void _stdcall ModLoaderInit(HMODULE hModule)
 				delete[] text;
 			}
 		}
-		});
-	//Hook GameSelector::GameSelector
-	HookBegin((LPVOID)0x0044979A, [](Register& reg) {
-		gModListButton = MakeButton(0, gModListButtonListener, "模组");
-		gModListButton->Resize(90, 560, 120, 50);
-		});
-	//Hook GameSelector::~GameSelector
-	HookBegin((LPVOID)0x00449E2E, [](Register& reg) {
-		if (gModListButton)
-		{
-			delete gModListButton;
-		}
-		});
-	//Hook GameSelector::AddedToManager
-	HookBegin((LPVOID)0x0044BC8E, [](Register& reg) {
-		Sexy::WidgetManager* manager = (Sexy::WidgetManager*)reg.esi;
-		manager->AddWidget(gModListButton);
-		});
-	//Hook GameSelector::RemovedFromManager
-	HookBegin((LPVOID)0x0044BD6E, [](Register& reg) {
-		Sexy::WidgetManager* manager = (Sexy::WidgetManager*)reg.esi;
-		manager->RemoveWidget(gModListButton);
 		});
 }
 

@@ -38,20 +38,24 @@ public:
 
 ### 给原版界面添加控件
 
+主菜单可使用两个独立的挂载点。底层 `GameSelector` 在原版菜单按钮和草叶动画下方。前景层 `GameSelectorOverlay` 在草叶上方，适合菜单底部的「试听」按钮。两层都支持点击，重叠时上层控件先接收鼠标。只需要一个按钮时，保留对应的那次注册即可。
+
 ```cpp
 class MenuButton : public IUIExtension, public Sexy::ButtonListener
 {
 public:
     Sexy::Widget* CreateWidget(const UIScreenContext& screen) override
     {
-        auto button = MakeButton(1, this, "测试");
-        if (button) button->Resize(220, 552, 100, 42);
+        bool front = screen.mType == UIScreen::GameSelectorOverlay;
+        auto button = MakeButton(front ? 2 : 1, this, front ? "前景" : "底层");
+        if (button)
+            button->Resize(front ? 220 : 120, front ? 550 : 210, 117, 46);
         return button;
     }
 
     void ButtonDepress(int id) override
     {
-        // 处理点击。
+        // 1 对应底层，2 对应前景层。
     }
 };
 
@@ -59,9 +63,12 @@ bool RegisterMenu(IObjectRegistry* registry)
 {
     static MenuButton factory;
     return registry->GetVTableVersion() >= 7 &&
-        registry->RegisterUI(UIScreen::GameSelector, &factory);
+        registry->RegisterUI(UIScreen::GameSelector, &factory) &&
+        registry->RegisterUI(UIScreen::GameSelectorOverlay, &factory);
 }
 ```
+
+原版石头按钮的宽度按左右两端和完整的中段贴图拼接。1051 默认贴图宽度为 `36 + 46 × n + 35`，高度为 46。例如一块中段使用 117 × 46，两块中段使用 163 × 46。上面的前景坐标和模板「试听」共用位置，一起使用时请错开。
 
 `RegisterUI` 可为同一界面注册多个工厂。工厂由 Mod 持有，到游戏退出前一直有效。每个工厂每次收到 `CreateWidget` 时都应新建一个未挂接的控件，也可以返回 `nullptr` 跳过。可返回原版按钮或派生自 `Sexy::Widget` 的自定义面板，面板内部控件由面板管理。建议给每个按钮实现独立的监听器，或用不同的 ID 分发事件。
 

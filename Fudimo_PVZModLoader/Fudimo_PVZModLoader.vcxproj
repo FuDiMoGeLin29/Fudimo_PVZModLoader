@@ -252,6 +252,8 @@
     <ClInclude Include="ModManager\MiniGameManager.h" />
     <ClInclude Include="ModManager\DataArrayHooks.inl" />
     <ClInclude Include="ModManager\RenderQueue.inl" />
+    <ClInclude Include="ModManager\UserProfiles.h" />
+    <ClInclude Include="ModManager\UserProfiles.inl" />
     <ClInclude Include="ModManager\MiniGameMapHooks.inl" />
     <ClInclude Include="ModManager\MapPreview.inl" />
     <ClInclude Include="ModManager\MapFog.inl" />

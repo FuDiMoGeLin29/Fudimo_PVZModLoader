@@ -28,6 +28,7 @@ namespace TestNativeAudio
 #include "ModManager/FudimoIModResource.cpp"
 #undef NativeAudio
 #include "ModManager/ModUIManager.cpp"
+#include "ModManager/UserProfiles.h"
 
 using namespace HookAsm;
 static std::map<uintptr_t, HookCallBack> callbacks;
@@ -426,6 +427,41 @@ struct TestExtension : IUIExtension
 	}
 };
 
+static void TestProfiles()
+{
+	using namespace UserProfiles;
+	CHECK(ScrollRange(8, 8, 196).mLast == 0);
+	for (int count : { 9, 10, 201, 65536, 1000000 })
+	{
+		ScrollRange range(count, 8, 196);
+		CHECK(range.mLast == count - 8 && range.mThumbHeight >= 16);
+		CHECK(range.Top(0) == range.Arrow && range.First(-100) == 0);
+		CHECK(range.Top(range.mLast) + range.mThumbHeight == 196 - range.Arrow);
+		CHECK(range.First(range.Top(range.mLast)) == range.mLast && range.First(500) == range.mLast);
+		int previous = 0;
+		for (int y = 0; y <= 196; ++y)
+		{
+			int row = range.First(y);
+			CHECK(previous <= row && row <= range.mLast);
+			previous = row;
+		}
+	}
+
+	// Summary lengths are measured in bytes. The reader starts just after the 16-bit count.
+	std::vector<char> records;
+	for (unsigned int i = 0; i < 65537; ++i)
+	{
+		uint16_t len = (i % 12) + 1;
+		size_t start = records.size();
+		records.resize(start + 10 + len);
+		memcpy(records.data() + start, &len, 2);
+		if (i >= 65534) CHECK(ReadCount(MaxShortCount, records.data(), records.size()) == i + 1);
+	}
+	CHECK(ReadCount(8, records.data(), records.size()) == 8);
+	CHECK(ReadCount(MaxShortCount, records.data(), records.size() - 1) == MaxShortCount);
+	puts("PASS: profile count, scroll bounds, thumb size and drag endpoints");
+}
+
 static void TestUI()
 {
 	using namespace ModUIManager;
@@ -435,7 +471,7 @@ static void TestUI()
 	host->mWidgetManager = manager.get();
 	host->mWidgetManager->mApp = app;
 	host->mId = 77;
-	TestExtension all, board, dialogs, overlay, skip, close;
+	TestExtension all, board, dialogs, overlay, skip, close, menu;
 	board.owner = &second;
 	skip.skip = true;
 	close.close = true;
@@ -445,6 +481,7 @@ static void TestUI()
 	CHECK(ModUIManager::Register(UIScreen::Board, &board, &second));
 	CHECK(!ModUIManager::Register(UIScreen::Board, &board, &second));
 	CHECK(ModUIManager::Register(UIScreen::AllDialogs, &dialogs, &first));
+	CHECK(ModUIManager::Register(UIScreen::GameSelector, &menu, &first));
 	CHECK(ModUIManager::Register(UIScreen::GameSelectorOverlay, &overlay, &first));
 	CHECK(ModUIManager::Register(UIScreen::Any, &skip, &first));
 	CHECK(ModUIManager::Register(UIScreen::CreditScreen, &close, &first));
@@ -477,6 +514,19 @@ static void TestUI()
 	Attach(host, UIScreen::CreditScreen);
 	CHECK(gScreens.empty() && !ModResourceFiles::gOwner && freed.size() == 204);
 	CHECK(close.created == 1 && close.removed == 1 && freed.back() == close.child.get());
+	// Both layers are live simultaneously and own separate widgets.
+	Fixture<Sexy::Widget> layer;
+	auto front = layer.get(TestHostVTable);
+	front->mWidgetManager = manager.get();
+	CHECK(GetType(0x665678) == UIScreen::GameSelectorOverlay);
+	Attach(host, UIScreen::GameSelector);
+	Attach(front, UIScreen::GameSelectorOverlay);
+	CHECK(menu.child.get()->mParent == host && overlay.child.get()->mParent == front);
+	CHECK(all.created == 103 && menu.created == 1 && overlay.created == 2);
+	Removing(front);
+	CHECK(overlay.removed == 2 && !menu.removed && menu.child.get()->mParent == host);
+	Removing(host);
+	CHECK(menu.removed == 1 && gScreens.empty() && !ModResourceFiles::gOwner);
 	puts("PASS: UI routing, 100 opens, multiple mods, reverse cleanup, early child removal and reentry");
 }
 
@@ -489,5 +539,6 @@ int main()
 	TestCatalog();
 	RegisterFonts();
 	TestAudio();
+	TestProfiles();
 	TestUI();
 }
