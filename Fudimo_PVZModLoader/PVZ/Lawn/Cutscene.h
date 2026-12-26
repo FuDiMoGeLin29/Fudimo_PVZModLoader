@@ -60,8 +60,7 @@ public:
 	void AddFlowerPots();  // 0x43B6F0
 	void AnimateBoard();  // 0x43B7D0
 	void ShowShovel();  // 0x43C140
-	bool IsInShovelToturial();  // 0x43C1E0
-	bool IsInShovelTutorial();
+	bool IsInShovelTutorial();  // 0x43C1E0
 	void Update();  // 0x43C200
 	void StartZombiesWon();  // 0x43C3C0
 	void UpdateZombiesWon();  // 0x43C410

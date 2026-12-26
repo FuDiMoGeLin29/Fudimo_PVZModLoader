@@ -31,6 +31,14 @@ int Board::GridToPixelX(int x, int) { return 80 * x; }
 int Board::GridToPixelY(int, int y) { return 100 * y; }
 void LawnMower::LawnMowerInitialize(int row) { mRow = row; mMowerType = LAWNMOWER_LAWN; }
 void GridItem::GridItemDie() { mDead = true; }
+GridItem* Board::GetZenToolAt(int x, int y)
+{
+	GridItem* item = nullptr;
+	while (mGridItems.IterateNext(item))
+		if (!item->mDead && item->mGridItemType == GRIDITEM_ZEN_TOOL && item->mGridX == x && item->mGridY == y)
+			return item;
+	return nullptr;
+}
 void Coin::Die() { CHECK(!mDead); mDead = true; }
 void Coin::ScoreCoin()
 {

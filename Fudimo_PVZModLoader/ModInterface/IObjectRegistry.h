@@ -25,6 +25,75 @@ class IKeyBinding;
 class IModInformation;
 class IUIExtension;
 class INewCursor;
+enum RenderObjectType;
+class INewRenderItem;
+enum GameScenes;
+class INewGameScene;
+enum PoolEffectType;
+class INewPoolEffect;
+enum CutSceneType;
+class INewCutScene;
+enum PlantingReason;
+class INewPlantingReason;
+class INewTypingCheck;
+enum GridItemState;
+class INewZenTool;
+class TodStringListFormat;
+enum EmitterType;
+class INewEmitter;
+enum ParticleFieldType;
+class INewParticleField;
+enum TodCurves;
+class INewCurve;
+enum ChallengePage : int;
+class INewChallengePage;
+enum AlmanacPage;
+class INewAlmanacPage;
+enum AwardType;
+class INewAwardScreen;
+enum Dialogs;
+class INewDialog;
+enum PottedPlantNeed;
+class INewPottedPlantNeed;
+enum ScaryPotType;
+class INewScaryPot;
+enum FilterEffect;
+class INewFilterEffect;
+enum DrawVariation;
+class INewDrawVariation;
+enum EffectType;
+class INewAttachEffect;
+enum ProjectileMotion;
+class INewProjectileMotion;
+enum CoinMotion;
+class INewCoinMotion;
+enum HelmType;
+class INewHelm;
+enum ShieldType;
+class INewShield;
+enum MagnetItemType;
+class INewMagnetItem;
+enum MessageStyle;
+class INewMessageStyle;
+enum AdviceType;
+class INewAdvice;
+class INewZenGarden;
+enum GardenType;
+class INewGameObject;
+class ModGameObject;
+enum GameObjectType;
+class INewStorePage;
+class INewStoreItem;
+enum StorePages;
+enum StoreItem;
+class INewGridSquare;
+class INewPlantRow;
+enum GridSquareType;
+enum PlantRowType;
+class INewParticle;
+class INewTrail;
+enum ParticleEffect;
+enum TrailType;
 class INewFont;
 enum CursorType : int;
 enum class UIScreen : int;
@@ -326,4 +395,86 @@ public:
 	virtual bool ReloadModData() = 0;
 	// 卡片事件同时支持原版、新增植物和特殊卡。
 	virtual bool RegisterSeedPacketEvent(ISeedPacketEvent* theEvent, EventPriority thePriority = EventPriority::Normal) = 0;
+
+	// pvz:ModAPI >= 2。在 ModInit 注册，失败返回对应的 NONE。
+	virtual ParticleEffect RegisterParticle(INewParticle* theParticle) = 0;
+	virtual TrailType RegisterTrail(INewTrail* theTrail) = 0;
+
+	// 返回实际编号，可直接写入 MiniGameTile::mGround、mPlantRows 或 Board 对应的 [] 成员，失败返回 -1。
+	virtual GridSquareType RegisterGridSquare(INewGridSquare* theSquare) = 0;
+	virtual PlantRowType RegisterPlantRow(INewPlantRow* theRow) = 0;
+
+	// 商店页和商品。可传新增页编号及 0~7 的位置。默认自动分页，注册失败返回 -1。
+	virtual StorePages RegisterStorePage(INewStorePage* thePage) = 0;
+	virtual StoreItem RegisterStoreItem(INewStoreItem* theItem, StorePages thePage = (StorePages)-1, int theSpot = -1) = 0;
+
+	// 独立的场上对象。框架保存基本字段，附加数据使用 IObjectSave。失败返回 OBJECT_TYPE_NONE。
+	virtual GameObjectType RegisterGameObject(INewGameObject* theObject, IObjectSave<ModGameObject>* theSave = nullptr, int theSaveVersion = 1) = 0;
+
+	// 新增禅境花园。使用原版切换按钮。盆栽的 mWhichZenGarden 可直接使用注册编号。
+	virtual GardenType RegisterZenGarden(INewZenGarden* theGarden) = 0;
+
+	// 消息样式与关卡提示。失败分别返回 MESSAGE_STYLE_OFF、ADVICE_NONE。
+	virtual MessageStyle RegisterMessageStyle(INewMessageStyle* theStyle) = 0;
+	virtual AdviceType RegisterAdvice(INewAdvice* theAdvice) = 0;
+
+	// 头盔、护盾与磁力菇吸附物。注册失败返回对应的 NONE。
+	virtual HelmType RegisterHelm(INewHelm* theHelm) = 0;
+	virtual ShieldType RegisterShield(INewShield* theShield) = 0;
+	virtual MagnetItemType RegisterMagnetItem(INewMagnetItem* theItem) = 0;
+
+	// 子弹弹道和掉落物运动。注册失败返回 -1。
+	virtual ProjectileMotion RegisterProjectileMotion(INewProjectileMotion* theMotion) = 0;
+	virtual CoinMotion RegisterCoinMotion(INewCoinMotion* theMotion) = 0;
+
+	// 注册可放入原版附件槽的效果。失败返回 -1。
+	virtual EffectType RegisterAttachEffect(INewAttachEffect* theEffect) = 0;
+
+	// 图像滤镜和植物外观。失败分别返回 FILTER_EFFECT_NONE、-1。
+	virtual FilterEffect RegisterFilterEffect(INewFilterEffect* theFilter) = 0;
+	virtual DrawVariation RegisterDrawVariation(INewDrawVariation* theVariation) = 0;
+
+	// 砸罐子的内容。注册失败返回 SCARYPOT_NONE。
+	virtual ScaryPotType RegisterScaryPot(INewScaryPot* thePot) = 0;
+
+	// 禅境花园的盆栽需求。注册失败返回 PLANTNEED_NONE。
+	virtual PottedPlantNeed RegisterPottedPlantNeed(INewPottedPlantNeed* theNeed) = 0;
+
+	// 图鉴页、奖励界面和对话框，均通过原版界面函数打开。失败返回 -1。
+	virtual AlmanacPage RegisterAlmanacPage(INewAlmanacPage* thePage) = 0;
+	virtual AwardType RegisterAwardScreen(INewAwardScreen* theScreen) = 0;
+	virtual Dialogs RegisterDialog(INewDialog* theDialog) = 0;
+
+	// 独立选关页。失败返回 -1。
+	virtual ChallengePage RegisterChallengePage(INewChallengePage* thePage) = 0;
+
+	// 粒子发射器、粒子场和插值曲线。注册失败返回对应枚举的 -1。
+	virtual EmitterType RegisterEmitter(INewEmitter* theEmitter) = 0;
+	virtual ParticleFieldType RegisterParticleField(INewParticleField* theField) = 0;
+	virtual TodCurves RegisterCurve(INewCurve* theCurve) = 0;
+
+	// 注册原版文本和富文本格式。返回可直接拼接的 [MODID:NAME] 或 {MODID:NAME}，注册失败返回 nullptr。
+	// 名称只传本地部分，文本和格式名均复制。mNewFont 如非空，应指向长期有效的字体指针变量。
+	// 同名 LawnStrings.txt 译文优先，格式只在支持原版格式标记的绘制函数中生效。
+	virtual const char* RegisterLawnString(const char* theName, const char* theText) = 0;
+	virtual const char* RegisterStringFormat(const TodStringListFormat& theFormat) = 0;
+
+	// 新增花园工具。注册失败返回 -1，成功后可用 ZenGarden::UseZenTool 创建。
+	virtual GridItemState RegisterZenTool(INewZenTool* theTool) = 0;
+
+	// 在主菜单和关卡中检查连续按键。重复的口令会注册失败。
+	virtual bool RegisterTypingCheck(INewTypingCheck* theCheck) = 0;
+
+	// 自定义种植限制及拒绝时的提示。注册失败返回 -1。
+	virtual PlantingReason RegisterPlantingReason(INewPlantingReason* theReason) = 0;
+
+	// 水面效果和过场。注册失败返回 -1，调用 Board 的 SetPoolEffectType 或 SetCutSceneType 启用。
+	virtual PoolEffectType RegisterPoolEffect(INewPoolEffect* thePool) = 0;
+	virtual CutSceneType RegisterCutScene(INewCutScene* theScene) = 0;
+
+	// 注册独立全屏界面，失败返回 -1。调用 LawnApp::ShowGameScene 打开。
+	virtual GameScenes RegisterGameScene(INewGameScene* theScene) = 0;
+
+	// 绘制队列中的额外图层。注册失败返回 -1。
+	virtual RenderObjectType RegisterRenderItem(INewRenderItem* theItem) = 0;
 };

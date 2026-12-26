@@ -1,5 +1,6 @@
-#pragma once
+﻿#pragma once
 #include "../PVZForward.h"
+#include "../../ModInterface/Internal/ModLoaderAPI.h"
 
 enum GardenType
 {
@@ -55,6 +56,8 @@ public:
 	void MouseDownWithFeedingTool(int x, int y, CursorType theCursorType);  // 0x51EB70
 	void FeedChocolateToPlant(Plant* thePlant);  // 0x51F220
 	void DoFeedingTool(int x, int y, GridItemState theToolType);  // 0x51F2A0
+	// 对当前花园内的盆栽使用新增工具。目标无效、已有工具或不满足使用条件时返回 nullptr。
+	MODLOADOR_API GridItem* UseZenTool(Plant* thePlant, GridItemState theToolType);
 	void MouseDownWithTool(int x, int y, CursorType theCursorType);  // 0x51F580
 	void MovePlant(Plant* thePlant, int theGridX, int theGridY);  // 0x51F700
 	static float PlantPottedDrawHeightOffset(SeedType theSeedType, float theScale);  // 0x51F950

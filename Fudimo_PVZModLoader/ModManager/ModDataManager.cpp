@@ -68,7 +68,24 @@ namespace ModDataManager
 		{ "Plant", ModType::Plant }, { "Projectile", ModType::Projectile }, { "Zombie", ModType::Zombie },
 		{ "SpecialSeedCard", ModType::SpecialSeedCard }, { "Reanimation", ModType::Reanimation },
 		{ "LawnMower", ModType::LawnMower }, { "Coin", ModType::Coin }, { "GridItem", ModType::GridItem },
-		{ "Background", ModType::Background }, { "Cursor", ModType::Cursor }, { "GameMode", ModType::GameMode }
+		{ "Background", ModType::Background }, { "Cursor", ModType::Cursor }, { "GameMode", ModType::GameMode },
+		{ "RenderItem", ModType::RenderItem },
+		{ "GameScene", ModType::GameScene },
+		{ "PoolEffect", ModType::PoolEffect }, { "CutScene", ModType::CutScene },
+		{ "PlantingReason", ModType::PlantingReason },
+		{ "ZenTool", ModType::ZenTool },
+		{ "Emitter", ModType::Emitter }, { "ParticleField", ModType::ParticleField }, { "Curve", ModType::Curve },
+		{ "ChallengePage", ModType::ChallengePage },
+		{ "AlmanacPage", ModType::AlmanacPage }, { "Award", ModType::Award }, { "Dialog", ModType::Dialog },
+		{ "ScaryPot", ModType::ScaryPot }, { "PottedPlantNeed", ModType::PottedPlantNeed },
+		{ "AttachEffect", ModType::AttachEffect }, { "FilterEffect", ModType::FilterEffect }, { "DrawVariation", ModType::DrawVariation },
+		{ "Helm", ModType::Helm }, { "Shield", ModType::Shield }, { "MagnetItem", ModType::MagnetItem }, { "ProjectileMotion", ModType::ProjectileMotion }, { "CoinMotion", ModType::CoinMotion },
+		{ "MessageStyle", ModType::MessageStyle }, { "Advice", ModType::Advice },
+		{ "Garden", ModType::Garden },
+		{ "GameObject", ModType::GameObject },
+		{ "StorePage", ModType::StorePage }, { "StoreItem", ModType::StoreItem },
+		{ "GridSquare", ModType::GridSquare }, { "PlantRow", ModType::PlantRow },
+		{ "Particle", ModType::Particle }, { "Trail", ModType::Trail }
 	};
 
 	static void Invalid(const ModInformation& theMod, const Entry& e)
@@ -423,7 +440,13 @@ namespace ModDataManager
 			}
 			if (k == "Page" || k == "Row" || k == "Col")
 			{
-				d.mUseCustomPlacement = 1;
+				if (k == "Page" && v.find(':') != std::string::npos)
+				{
+					d.mPage = ModTypeManager::Find(ModType::ChallengePage, v.c_str());
+					d.mUseCustomPlacement = 2;
+					return d.mPage >= MAX_CHALLANGE_PAGES;
+				}
+				if (!d.mUseCustomPlacement) d.mUseCustomPlacement = 1;
 				if (k == "Page") return ModIni::ParseInt(v, d.mPage) && d.mPage >= 0 && d.mPage < 4096;
 				if (k == "Row") return ModIni::ParseInt(v, d.mRow) && d.mRow >= 0 && d.mRow < 4;
 				return ModIni::ParseInt(v, d.mCol) && d.mCol >= 0 && d.mCol < 5;

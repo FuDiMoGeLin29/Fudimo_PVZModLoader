@@ -4,6 +4,7 @@
 namespace Sexy { class Graphics; }
 class Board;
 class MiniGameMap;
+enum PlantingReason;
 class LawnApp;
 class PlayerInfo;
 class SaveGameContext;
@@ -12,7 +13,7 @@ class MiniGameManager
 {
 public:
 	static bool NeedsBoardHooks();
-	static bool CanPlantAt(Board* theBoard, int theGridX, int theGridY, SeedType theType);
+	static PlantingReason GetPlantingReason(Board* theBoard, int theGridX, int theGridY, SeedType theType);
 	static bool InitHooks();
 	static void SyncGame(SaveGameContext* theSave, Board* theBoard);
 	static void StartGame(LawnApp* theApp, int theIndex);

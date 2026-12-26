@@ -43,7 +43,7 @@ DependModId=Other
 
 - 先尝试匹配完整 ID。常规依赖写 `Core` 或 `Core>=1.2`，支持 `>`、`>=`、`<`、`<=`、`=`、`==` 和 `@`，后三个都表示相等。XML 中的小于号写为 `&lt;`。只写一个版本条件。
 - 版本按分隔符拆为字母数字段，双方都是数字的段按数值比较，否则忽略大小写比较，短版本补零。避免依赖预发布后缀的特殊排序。
-- 使用扩展接口时，在 `ModMetadata.xml` 写 `<DependModId>pvz:ModAPI&gt;=1</DependModId>`，INI 中写 `DependModId=pvz:ModAPI>=1`。它是加载器内置能力。Launcher 只读取加载器 DLL 中的版本资源，旧版缺少该资源时会提示升级。
+- 使用对象扩展时，在 `ModMetadata.xml` 写 `<DependModId>pvz:ModAPI&gt;=2</DependModId>`，INI 中写 `DependModId=pvz:ModAPI>=2`。只使用第一版扩展的 Mod 可继续要求 `pvz:ModAPI>=1`。它是加载器内置能力。Launcher 只读取加载器 DLL 中的版本资源，旧版缺少该资源时会提示升级。
 - 可选依赖如 `?SkinPack>=2` 在缺失或版本不符时跳过。满足时尽量先加载对方。必需依赖缺失、冲突或成环会阻止注册。
 - [纯数据包](../Examples/README.md) 在 Mod 根目录使用 `FudimoPack.ini`，字段与上面的 INI 一致。检测到这个文件就不会加载该目录的同名 DLL，清单无效时也一样。DLL 模组请保留 `FudimoMod.ini`，额外规则可直接写在 `data\Fudimo.ini`。
 

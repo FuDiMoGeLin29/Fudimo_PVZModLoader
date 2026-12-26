@@ -8,7 +8,7 @@ static const char* ModId() { return "ExampleMod"; }
 #include <cstdlib>
 #include <cstring>
 
-extern "C" __declspec(dllimport) void RunPlantBindingTest(void (*client)(IModInformation*));
+extern "C" __declspec(dllimport) void RunPlantBindingTest(void (*client)(IModInformation*, ReanimatorCache*));
 static PlantDefinition definitions[NUM_SEED_TYPES];
 PlantDefinition* gPlantDefs = definitions;
 static Reanimation* body;
@@ -70,11 +70,11 @@ Sexy::MemoryImage* ReanimatorCache::MakeCachedPlantFrame(SeedType type, DrawVari
 	return (Sexy::MemoryImage*)0x2468;
 }
 
-static void TestBinding(IModInformation* info)
+static void TestBinding(IModInformation* info, ReanimatorCache* cache)
 {
 	auto app = (LawnApp*)calloc(1, sizeof(LawnApp));
 	auto plant = (Plant*)calloc(1, sizeof(Plant));
-	app->mReanimatorCache = (ReanimatorCache*)calloc(1, sizeof(ReanimatorCache));
+	app->mReanimatorCache = cache;
 	body = (Reanimation*)calloc(1, sizeof(Reanimation));
 	head = (Reanimation*)calloc(1, sizeof(Reanimation));
 	body->mReanimationType = REANIM_PEASHOOTER;
@@ -109,7 +109,6 @@ static void TestBinding(IModInformation* info)
 	assert(!cached);
 	card.AfterRegistration(info);
 	card.LoadingCompleted(nullptr);
-	auto cache = app->mReanimatorCache;
 	app->mReanimatorCache = nullptr;
 	card.LoadingCompleted(app);
 	assert(!cached);
@@ -121,7 +120,6 @@ static void TestBinding(IModInformation* info)
 	free(body);
 	free(head);
 	free(plant);
-	free(app->mReanimatorCache);
 	free(app);
 }
 

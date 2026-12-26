@@ -2,6 +2,7 @@
 #include "../HookAsm/HookAsm.h"
 #include "../PVZ/PVZ.h"
 #include "ModManager.h"
+#include "FudimoIModResource.h"
 #include "../PtrAPI.h"
 #include <tchar.h>
 #include "ExtraClassSyncFuncs.h"
@@ -11,10 +12,61 @@
 
 namespace
 {
-	constexpr int IMAGE_NONE_ID = 626;
+	constexpr int IMAGE_NONE_ID = Sexy::RESOURCE_ID_MAX;
 	constexpr int FIRST_MOD_IMAGE = IMAGE_NONE_ID + 1;
 
 	// 原有格式每张覆盖贴图都带一份映射表，空贴图同样有表。只在当前记录内查找。
+	// 图片编号沿用原存档顺序。图片和字体注册关闭后，运行时加载的音效只会追加在末尾。
+	struct ResourceVariables
+	{
+		const std::vector<NewImage>& mImages;
+		const std::vector<ModFont::Registration>& mFonts;
+		std::deque<ModAudio::Sample>& mSounds;
+
+		void* Resolve(Sexy::ResourceId theId, Sexy::ResType theType) const
+		{
+			if (theId < FIRST_MOD_IMAGE) return nullptr;
+			size_t i = theId - FIRST_MOD_IMAGE;
+			if (i < mImages.size())
+				return theType == Sexy::ResType_Image ? mImages[i].mReturnNewImage : nullptr;
+			i -= mImages.size();
+			if (i < mFonts.size())
+				return theType == Sexy::ResType_Font ? mFonts[i].mOutput : nullptr;
+			i -= mFonts.size();
+			if (i < mSounds.size() && theType == Sexy::ResType_Sound)
+				return &mSounds[i].Variable();
+			return nullptr;
+		}
+
+		int Find(void* theValue) const
+		{
+			int anId = FIRST_MOD_IMAGE;
+			for (auto& anImage : mImages)
+			{
+				auto aVariable = anImage.mReturnNewImage;
+				if (aVariable && *aVariable && *aVariable == theValue) return anId;
+				++anId;
+			}
+			for (auto& aFont : mFonts)
+			{
+				if (aFont.mOutput && *aFont.mOutput && *aFont.mOutput == theValue) return anId;
+				++anId;
+			}
+			for (auto& aSound : mSounds)
+			{
+				if (aSound.Variable() >= 0 && aSound.Variable() == (int)theValue) return anId;
+				++anId;
+			}
+			return IMAGE_NONE_ID;
+		}
+	};
+
+	ResourceVariables GetVariables()
+	{
+		auto aResource = gModManager->getIModResource();
+		return { gModManager->getNewImages(), aResource->GetFonts().GetRegistrations(), aResource->GetCatalog().mSounds };
+	}
+
 	bool SyncImageString(SaveGameContext* theSave, std::string& theText, int theLimit)
 	{
 		int aSize = (int)theText.size();
@@ -93,21 +145,19 @@ void NewImageSaveHook::SkipImage(SaveGameContext* theSave)
 	}
 }
 
+void* Sexy::ResolveModResource(ResourceId theId, ResType theType)
+{
+	if (!gModManager || !gModManager->getIModResource()) return nullptr;
+	return GetVariables().Resolve(theId, theType);
+}
+
 void NewImageSaveHook::Init()
 {
-	HookBegin((LPVOID)0x0047FC91, [](Register& reg) {
-		if (reg.esi != IMAGE_NONE_ID) return;
-		const auto& aImages = gModManager->getNewImages();
-		for (size_t i = 0; i < aImages.size(); i++)
-		{
-			auto aImage = aImages[i].mReturnNewImage;
-			if (aImage && *aImage)
-			{
-				int aKey = (int)*aImage;
-				*res_map_int_int::op_find(aKey) = FIRST_MOD_IMAGE + (int)i;
-			}
-		}
-		});
+	// 1051 GetIdByVariable 查表未命中才会执行 mov eax, RESOURCE_ID_MAX。
+	// 直接读取当前回填值，避免把已经释放或重新加载的资源缓存进原版静态表。
+	HookBegin((LPVOID)0x47FCD0, [](Register& reg) {
+		reg.eax = GetVariables().Find(*(void**)(reg.ebp + 8));
+		}, OriginalCodeLocation_Front);
 	HookBegin((LPVOID)0x481690, [](Register& reg) {
 		if (SyncModImage((SaveGameContext*)reg.ebx, *(Sexy::Image**)reg.edi, gModManager->getNewImages()))
 		{

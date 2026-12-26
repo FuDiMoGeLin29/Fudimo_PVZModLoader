@@ -1,6 +1,14 @@
 // The loader keeps raw arrays. Use the SDK views directly over the same 1051 storage.
 #include "ModManager/PVZArray.cpp"
-std::vector<Sexy::MemoryImage*> NewPlantManager::gNewPlantImages;
+#include "ModManager/ChallengePageTabs.h"
+static ChallengePageTabs testPageTabs(10);
+static Sexy::ButtonWidget* testExtraTabs[ChallengePageTabs::MOD_TABS_PER_GROUP - MAX_CHALLANGE_PAGES];
+Sexy::ButtonWidget** ChallengeHook::GetPageButton(ChallengeScreen* screen, int page)
+{
+	int i = testPageTabs.GetButtonIndex(page);
+	if (i < 0) return nullptr;
+	return i < MAX_CHALLANGE_PAGES ? &screen->mPageButton[i] : &testExtraTabs[i - MAX_CHALLANGE_PAGES];
+}
 int SeedChooserScreenHook::GetSeedCount() { return SEED_ZOMBIE_IMP + 4; }
 int ChallengeHook::GetModButtonIndex(ChallengeScreen*, int i) { return i == 40 ? 15 : -1; }
 FudimoIModResource* ModManager::getIModResource() { return nullptr; }
@@ -279,15 +287,38 @@ namespace ArrayTest
 		free(screen);
 		free(app);
 		auto cache = (ReanimatorCache*)calloc(1, sizeof(ReanimatorCache));
-		NewPlantManager::gNewPlantImages.assign(2, nullptr);
+		auto& frames = ReanimatorCacheHook::mFrames[cache];
+		frames.mPlants.resize(2);
+		frames.mMowers.resize(2);
+		frames.mZombies.resize(50);
 		auto& images = List<Member::PlantImages>(cache->mPlantImages);
 		images[SEED_ZOMBIE_IMP + 2] = (Sexy::MemoryImage*)123;
-		CHECK(NewPlantManager::gNewPlantImages[1] == (Sexy::MemoryImage*)123 && !images[NUM_SEED_TYPES]);
+		CHECK(frames.mPlants[1] == (Sexy::MemoryImage*)123 && !images[NUM_SEED_TYPES]);
 		CHECK(!images.Contains(SEED_ZOMBIE_IMP + 3));
-		NewPlantManager::gNewPlantImages.clear();
+		auto& mowers = List<Member::LawnMowerImages>(cache->mLawnMowers);
+		auto& zombies = List<Member::ZombieImages>(cache->mZombieImages);
+		mowers[NUM_MOWER_TYPES + 1] = (Sexy::MemoryImage*)234;
+		CHECK(frames.mMowers[1] == (Sexy::MemoryImage*)234 && !mowers.Contains(NUM_MOWER_TYPES + 2));
+		cache->mZombieImages[ZOMBIE_CACHED_POLEVAULTER_WITH_POLE] = (Sexy::MemoryImage*)345;
+		zombies[NUM_ZOMBIE_TYPES + 1] = (Sexy::MemoryImage*)456;
+		CHECK(frames.mZombies[1] == (Sexy::MemoryImage*)456 && !zombies.Contains(NUM_ZOMBIE_TYPES + 50));
+		CHECK(cache->mZombieImages[ZOMBIE_CACHED_POLEVAULTER_WITH_POLE] == (Sexy::MemoryImage*)345);
+		CHECK(zombies.Contains(NUM_ZOMBIE_TYPES + 49) && !zombies.Contains(-1));
+		ReanimatorCacheHook::mFrames.erase(cache);
+		CHECK(!images.Contains(SEED_ZOMBIE_IMP + 1) && !mowers.Contains(NUM_MOWER_TYPES));
+		CHECK(zombies[ZOMBIE_CACHED_POLEVAULTER_WITH_POLE] == (Sexy::MemoryImage*)345);
 		free(cache);
 		auto challenges = (ChallengeScreen*)calloc(1, sizeof(ChallengeScreen));
 		auto& buttons = List<Member::ChallengeButtons>(challenges->mChallengeButtons);
+		auto& tabs = List<Member::ChallengePages>(challenges->mPageButton);
+		challenges->mPageButton[0] = (Sexy::ButtonWidget*)123;
+		testExtraTabs[2] = (Sexy::ButtonWidget*)456;
+		CHECK(tabs[0] == challenges->mPageButton[0] && !tabs[4]);
+		testPageTabs.Reveal(10);
+		CHECK(!tabs[0] && tabs[4] == challenges->mPageButton[0] && tabs[10] == testExtraTabs[2]);
+		testPageTabs.Scroll(1);
+		CHECK(!tabs[10] && tabs[11] == challenges->mPageButton[0] && !tabs[14] && !tabs[-1]);
+		testPageTabs.Reset();
 		challenges->mChallengeButtons[15] = (Sexy::ButtonWidget*)345;
 		CHECK(!buttons[NUM_CHALLENGE_MODES] && buttons[NUM_CHALLENGE_MODES + 40] == challenges->mChallengeButtons[15]);
 		free(challenges);
@@ -302,7 +333,7 @@ namespace ArrayTest
 		CHECK(((Sexy::DSoundManager*)testSourcePage)->mBaseVolumes[255] == 0.375);
 		free(testSourcePage);
 		free(manager);
-		puts("PASS: chosen seeds, extra plant cache, visible challenge buttons, sound page boundary");
+		puts("PASS: chosen seeds, plant, mower and zombie caches, visible challenge buttons, sound page boundary");
 	}
 }
 

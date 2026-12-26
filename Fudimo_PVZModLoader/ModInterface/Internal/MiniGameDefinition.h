@@ -5,6 +5,8 @@ namespace Sexy
 	class Image;
 }
 
+enum ChallengePage : int;
+
 enum MiniGameFlags
 {
 	MINIGAME_NO_SUN = 1,			//不掉落自然阳光
@@ -30,9 +32,18 @@ struct MiniGameDefinition
 	int mWaveCount = 0; //0 沿用标准小游戏规则，1 到 100 指定波数
 	int mFlags = 0;
 	int mTemplateMode = 0;	//仅保留旧版 MG01 存档校验，新增关卡使用注册返回的 GameMode
-	int mUseCustomPlacement = 0;	//1 指定位置，0 按注册顺序排列
+	int mUseCustomPlacement = 0;	//0 自动排版，1 旧版数字页，2 独立选关页
 	int mPage = -1;	//Mod 页从 0 开始
 	int mRow = -1;	//0 到 3
 	int mCol = -1;	//0 到 4
 	int mReserved[3] = {};
+
+	// 只接受 RegisterChallengePage 的返回值。不指定行列时取该页第一个空位。
+	void SetChallengePage(ChallengePage thePage, int theRow = -1, int theCol = -1)
+	{
+		mUseCustomPlacement = 2;
+		mPage = (int)thePage;
+		mRow = theRow;
+		mCol = theCol;
+	}
 };

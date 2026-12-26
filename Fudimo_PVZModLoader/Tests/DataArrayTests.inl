@@ -2,6 +2,12 @@
 #include "ModManager/DataArrayHooks.inl"
 #include "ModManager/RenderQueue.inl"
 
+void Trail::Draw(Sexy::Graphics*) {}
+static int testParticleCount;
+static TodParticleDefinition* testParticleDefs;
+int& gParticleDefCount = testParticleCount;
+TodParticleDefinition*& gParticleDefArray = testParticleDefs;
+
 bool HookAsm::HookStop(LPVOID p) { return registered.erase((uintptr_t)p) != 0; }
 
 static void TestDynamicDataArray()

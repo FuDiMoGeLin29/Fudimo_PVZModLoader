@@ -4,6 +4,7 @@
 #include "../ModInterface/INewZombie.h"
 #include "../ModInterface/IZombieEvent.h"
 #include "ModManager.h"
+#include "NewEquipmentManager.h"
 #include "FudimoIExtraClass.h"
 #include "ExtraClassSyncFuncs.h"
 #include "NewZombieManager.h"
@@ -158,6 +159,7 @@ void ZombieHook::InitHooks()
 		{
 			return;
 		}
+		NewEquipmentManager::Update(aZombie);
 		INewZombie* aNewZombie = GetNewZombie(aZombie);
 		if (aNewZombie != nullptr)
 		{

@@ -117,12 +117,25 @@ static void Template(const fs::path& here, const fs::path& examples, bool expect
 	CHECK(info->getType(ModType::SpecialSeedCard, "ExampleMod:TestSpecialCard") == mod->mNewSpecialSeedCardStartType);
 	CHECK(info->getType(ModType::Coin, "ExampleMod:TestCoin") == mod->mNewCoinStartType);
 	CHECK(info->getType(ModType::GameMode, "ExampleMod:TerraceHeights") >= NUM_GAME_MODES);
-	CHECK(ModResourceManager::GetMiniGames().size() == 15);
+	CHECK(ModResourceManager::GetMiniGames().size() == 16);
 	auto level = [&](const char* id) -> const ModMiniGameInfo& {
 		auto game = ModResourceManager::GetMiniGame(info->getType(ModType::GameMode, id));
 		CHECK(game);
 		return *game;
 	};
+	CHECK(info->hasObjectExtensions() && info->isModLoaded("pvz:ModAPI>=2"));
+	const auto& fireflies = level("ExampleMod:FireflyLawn");
+	CHECK(fireflies.mRegisteredPage && fireflies.mPage == info->getType(ModType::ChallengePage, "ExampleMod:Objects"));
+	CHECK(fireflies.mSettings.mSeedSlots == 6 && fireflies.mSeedTypes.size() == 6);
+	CHECK(fireflies.mBackground == BACKGROUND_3_POOL && fireflies.mStartingSun == 300);
+	CHECK(info->getType(ModType::GameScene, "ExampleMod:FireflyGuide") > SCENE_CHALLENGE);
+	CHECK(info->getType(ModType::GridSquare, "ExampleMod:FireflyMeadow") > GRIDSQUARE_HIGH_GROUND);
+	CHECK(info->getType(ModType::GameObject, "ExampleMod:Firefly") > OBJECT_TYPE_TREE_OF_WISDOM);
+	CHECK(info->getType(ModType::Particle, "ExampleMod:FireflySpark") >= NUM_PARTICLES);
+	CHECK(info->getType(ModType::PoolEffect, "ExampleMod:FireflyPool") > POOL_EFFECT_NONE);
+	CHECK(info->getType(ModType::Advice, "ExampleMod:FireflyHint") >= NUM_ADVICE_TYPES);
+	CHECK(info->getType(ModType::PlantingReason, "ExampleMod:FireflyBlock") > PLANTING_NEEDS_SLEEPING);
+	CHECK(info->getType(ModType::RenderItem, "ExampleMod:FireflyCounter") > RENDER_ITEM_MOD_OBJECT);
 	const auto& music = level("ExampleMod:MusicTest");
 	const auto& left = level("ExampleMod:LeftThree");
 	CHECK(music.mMiniGame && music.mGameMode != left.mGameMode && music.mSettings.mMusicTune == left.mSettings.mMusicTune);
@@ -191,7 +204,7 @@ static void Template(const fs::path& here, const fs::path& examples, bool expect
 	ModEventManager::Shutdown(nullptr);
 	gModManager = nullptr;
 	CHECK(FreeLibrary(mod->mModuleHandle));
-	puts("PASS: ModTemplete registration, three data packs, 15 levels, shared music registration and packaged Ogg, paged decks, named card, tag, card costs, cooldown, capabilities and real F7/F8/F9 bindings");
+	puts("PASS: ModTemplete registration, three data packs, 16 levels including FireflyLawn, shared music registration and packaged Ogg, paged decks, named card, tag, card costs, cooldown, capabilities and real F7/F8/F9 bindings");
 }
 
 int main(int argc, char** argv)

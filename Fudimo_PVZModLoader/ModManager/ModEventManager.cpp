@@ -149,7 +149,7 @@ namespace ModEventManager
 	bool RegisterCapability(ModInformation* theMod, CapabilityTarget theTarget, const char* theName, ICapabilityProvider* theProvider)
 	{
 		if (!theMod || !ModTypeManager::LocalName(theMod->mModId.c_str()) || !ModTypeManager::LocalName(theName) ||
-			theTarget < CapabilityTarget::Board || theTarget > CapabilityTarget::SeedPacket ||
+			theTarget < CapabilityTarget::Board || theTarget >= CapabilityTarget::TargetCount ||
 			!theProvider || theProvider->GetVTableVersion() < 1) return false;
 		auto aKey = std::make_pair(theTarget, theMod->mModId + ":" + theName);
 		return gProviders.emplace(aKey, Listener<ICapabilityProvider>{ theMod, theProvider, EventPriority::Normal }).second;

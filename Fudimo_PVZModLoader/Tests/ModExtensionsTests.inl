@@ -99,14 +99,14 @@ namespace ExtensionTest
 		mods[2].mModId = "C";
 		mods[3].mModId = "D";
 		mods[2].mModVersion = "1.10";
-		mods[0].mDependModIds = { "C>=1.2", "?Missing", "B", "pvz:ModAPI>=1", "?pvz:ModAPI>=2" };
+		mods[0].mDependModIds = { "C>=1.2", "?Missing", "B", "pvz:ModAPI>=1", "?pvz:ModAPI>=3" };
 		std::vector<ModInformation*> order;
 		std::string error;
 		CHECK(ModDependencies::Resolve(mods, order, error));
 		CHECK((order == std::vector<ModInformation*>{ &mods[2], &mods[1], &mods[0], &mods[3] }));
 		CHECK(ModDependencies::Find(mods, "C@1.10.0") == &mods[2]);
-		CHECK(ModDependencies::Find(mods, "pvz:ModAPI=1") && !ModDependencies::Find(mods, "pvz:ModAPI>=2"));
-		mods[0].mDependModIds.push_back("pvz:ModAPI>=2");
+		CHECK(ModDependencies::Find(mods, "pvz:ModAPI=2") && !ModDependencies::Find(mods, "pvz:ModAPI>=3"));
+		mods[0].mDependModIds.push_back("pvz:ModAPI>=3");
 		CHECK(!ModDependencies::Resolve(mods, order, error) && order.empty());
 		mods[0].mDependModIds.pop_back();
 		CHECK(!ModDependencies::Find(mods, "c") && !ModDependencies::Find(mods, "C>1.10"));
@@ -842,7 +842,7 @@ namespace ExtensionTest
 		FudimoIModInformation info;
 		CHECK(info.isDataPack("B") && !info.isDataPack("A") && info.isModLoaded("A>=2"));
 		CHECK(!info.isModLoaded("A>=3") && !info.getModName(2) && !info.getModId(-1));
-		CHECK(info.hasModExtensions() && info.isModLoaded("pvz:ModAPI>=1") && !info.isModLoaded("pvz:ModAPI>1"));
+		CHECK(info.hasModExtensions() && info.isModLoaded("pvz:ModAPI>=1") && info.hasObjectExtensions() && !info.isModLoaded("pvz:ModAPI>2"));
 		CHECK(info.getModCount() == 2 && !info.isDataPack("pvz:ModAPI"));
 		CHECK(!info.getPlantDefinition(0) && !info.getZombieDefinition(0) && !info.getProjectileDefinition(0));
 		bool feature = true;
@@ -1137,7 +1137,7 @@ namespace ExtensionTest
 }
 
 #ifdef PVZ_TEST_ARRAY_DLL
-extern "C" __declspec(dllexport) void RunPlantBindingTest(void (*client)(IModInformation*))
+extern "C" __declspec(dllexport) void RunPlantBindingTest(void (*client)(IModInformation*, ReanimatorCache*))
 {
 	ModManager mgr;
 	gModManager = &mgr;
@@ -1147,12 +1147,15 @@ extern "C" __declspec(dllexport) void RunPlantBindingTest(void (*client)(IModInf
 	mod.mNewPlantCount = 2;
 	NamedType<INewPlant> first("Other"), second("BoundPea");
 	mgr.getINewPlants() = { &first, &second };
-	NewPlantManager::gNewPlantImages.assign(2, nullptr);
+	auto cache = (ReanimatorCache*)calloc(1, sizeof(ReanimatorCache));
+	auto& images = ReanimatorCacheHook::mFrames[cache].mPlants;
+	images.resize(2);
 	ModTypeManager::Init();
 	FudimoIModInformation info;
-	client(&info);
-	CHECK(!NewPlantManager::gNewPlantImages[0] && NewPlantManager::gNewPlantImages[1] == (Sexy::MemoryImage*)0x2468);
-	NewPlantManager::gNewPlantImages.clear();
+	client(&info, cache);
+	CHECK(!images[0] && images[1] == (Sexy::MemoryImage*)0x2468);
+	ReanimatorCacheHook::mFrames.erase(cache);
+	free(cache);
 	gModManager = nullptr;
 }
 #endif

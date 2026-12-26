@@ -60,11 +60,6 @@ bool CutScene::IsSurvivalRepick()
     return result;
 }
 
-bool CutScene::IsInShovelTutorial()
-{
-	return IsInShovelToturial();
-}
-
 bool CutScene::IsAfterSeedChooser()
 {
 	return mCutsceneTime > mCrazyDaveTime + TimeSeedChoserSlideOffStart;

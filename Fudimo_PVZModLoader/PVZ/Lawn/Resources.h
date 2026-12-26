@@ -1,5 +1,6 @@
-#pragma once
+﻿#pragma once
 #include "../PVZForward.h"
+#include "../../ModInterface/Internal/ModLoaderAPI.h"
 #include "../SexyAppFramework/Font.h"
 #include "../SexyAppFramework/Image.h"
 #include "../SexyAppFramework/ResourceManager.h"
@@ -671,6 +672,10 @@ enum ResourceId
 	IMAGE_CREDITS_PLAYBUTTON_ID,
 	RESOURCE_ID_MAX,
 };
+
+	// 原版编号与 RESOURCE_ID_MAX 不变。新增资源的编号仅在本次启动有效。
+	// 已登记的资源引用指向 Mod 的回填变量，音效有多个变量时使用第一个。
+	MODLOADOR_API void* ResolveModResource(ResourceId theId, ResType theType);
 
 	Image*& GetImageRefById(ResourceId theId);
 	Font*& GetFontRefById(ResourceId theId);

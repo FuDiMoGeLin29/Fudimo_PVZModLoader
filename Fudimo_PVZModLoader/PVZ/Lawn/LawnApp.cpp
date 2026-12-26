@@ -303,3 +303,25 @@ bool LawnApp::CanSpawnYetis()
 	return mPlayerInfo && HasFinishedAdventure() && (mPlayerInfo->mFinishedAdventure >= 2 ||
 		mPlayerInfo->GetLevel() >= GetZombieDefinition(ZOMBIE_YETI).mStartingLevel);
 }
+Trail* LawnApp::AddTrail(int theRenderOrder, TrailType theTrailType)
+{
+	auto holder = mEffectSystem ? mEffectSystem->mTrailHolder : nullptr;
+	return holder ? holder->AllocTrail(theRenderOrder, theTrailType) : nullptr;
+}
+
+TrailID LawnApp::TrailGetID(Trail* theTrail)
+{
+	return theTrail && mEffectSystem && theTrail->mTrailHolder && theTrail->mTrailHolder == mEffectSystem->mTrailHolder ?
+		(TrailID)theTrail->mTrailHolder->mTrails.DataArrayGetID(theTrail) : TRAILID_NULL;
+}
+
+Trail* LawnApp::TrailTryToGet(TrailID theTrailID)
+{
+	auto holder = mEffectSystem ? mEffectSystem->mTrailHolder : nullptr;
+	return holder ? holder->mTrails.DataArrayTryToGet(theTrailID) : nullptr;
+}
+
+void LawnApp::RemoveTrail(TrailID theTrailID)
+{
+	if (auto trail = TrailTryToGet(theTrailID)) trail->mDead = true;
+}

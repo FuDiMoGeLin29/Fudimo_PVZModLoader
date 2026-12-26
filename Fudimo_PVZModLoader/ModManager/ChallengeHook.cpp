@@ -1,5 +1,6 @@
 #include "ChallengeHook.h"
 #include "ChallengeDefinitions.h"
+#include "NewChallengePageManager.h"
 #include "ChallengePageTabs.h"
 #include "GameCalls.h"
 #include "MiniGameManager.h"
@@ -129,7 +130,7 @@ namespace
 				return false;
 		}
 
-		gDefinitions.Build(gChallengeDefs, ModResourceManager::GetMiniGames());
+		gDefinitions.Build(gChallengeDefs, ModResourceManager::GetMiniGames(), NewChallengePageManager::Count());
 		gPageTabs = ChallengePageTabs(gDefinitions.GetModPageCount());
 		DWORD aBase = (DWORD)gDefinitions.GetDefinitions();
 		for (const auto& aRef : aReferences)
@@ -228,7 +229,8 @@ namespace
 			ModUiStrings::FormatPageTab(aLabel, sizeof(aLabel), aTab);
 			// std_string_PVZ 没有深拷贝赋值运算符，按游戏的字符串生命周期更新。
 			aButton->mLabel.~std_string_PVZ();
-			new (&aButton->mLabel) std_string_PVZ(aLabel);
+			auto label = NewChallengePageManager::Label(aTab);
+			new (&aButton->mLabel) std_string_PVZ(label ? label : aLabel);
 			aButton->SetColor(Sexy::ButtonWidget::COLOR_LABEL,
 				aTab == aCurrent ? Sexy::Color(64, 64, 64) : Sexy::Color(255, 240, 0));
 			aButton->SetDisabled(aTab == aCurrent);
@@ -315,6 +317,8 @@ namespace
 	{
 		if (theScreen != gScreen)
 			return;
+		if (gBank) NewChallengePageManager::Notify(theScreen, GetCurrentTab(theScreen), false);
+		if (theScreen != gScreen) return;
 		gScreen = nullptr;
 		auto RemoveButton = [theScreen](Sexy::ButtonWidget*& theButton) {
 			if (!theButton)
@@ -342,9 +346,12 @@ namespace
 
 	void SelectTab(ChallengeScreen* theScreen, int theTab)
 	{
-		if (theTab < 0 || theTab >= gPageTabs.GetTabCount())
+		if (theTab < 0 || theTab >= gPageTabs.GetTabCount() || NewChallengePageManager::Notifying(theScreen))
 			return;
 
+		int previous = GetCurrentTab(theScreen);
+		if (previous != theTab) NewChallengePageManager::Notify(theScreen, previous, false);
+		if (theScreen != gScreen) return;
 		ClearCovers();
 		if (theTab < VANILLA_PAGES)
 		{
@@ -376,6 +383,7 @@ namespace
 			}
 		}
 		UpdatePageButtons(theScreen);
+		if (theTab != previous) NewChallengePageManager::Notify(theScreen, theTab, true);
 	}
 
 	void StartModMiniGameNow(int theEntry)
@@ -410,9 +418,32 @@ int ChallengeHook::GetModButtonIndex(ChallengeScreen* theScreen, int theEntry)
 	return -1;
 }
 
+Sexy::ButtonWidget** ChallengeHook::GetPageButton(ChallengeScreen* screen, int page)
+{
+	if (!screen) return nullptr;
+	if (screen != gScreen)
+		return (unsigned)page < VANILLA_PAGES ? &screen->mPageButton[page] : nullptr;
+	int i = gPageTabs.GetButtonIndex(page);
+	if (i < 0) return nullptr;
+	return i < VANILLA_PAGES ? &screen->mPageButton[i] : &gExtraTabs[i - VANILLA_PAGES];
+}
+
+ChallengePage ChallengeScreen::GetCurrentPage() const
+{
+	return this == gScreen && gBank ? (ChallengePage)(VANILLA_PAGES + gModPage) : mPageIndex;
+}
+
+bool ChallengeScreen::SetPage(ChallengePage page)
+{
+	if (this != gScreen || page < 0 || page >= gPageTabs.GetTabCount() || NewChallengePageManager::Notifying(this)) return false;
+	gPageTabs.Reveal(page);
+	SelectTab(this, page);
+	return this == gScreen && GetCurrentPage() == page;
+}
+
 void ChallengeHook::InitHooks()
 {
-	if (ModResourceManager::GetMiniGames().empty())
+	if (ModResourceManager::GetMiniGames().empty() && !NewChallengePageManager::Count())
 	{
 		// 冒险、生存等模式可以单独使用全局事件，不创建小游戏页和按钮。
 		if (MiniGameManager::NeedsBoardHooks() && !MiniGameManager::InitHooks())
@@ -427,6 +458,16 @@ void ChallengeHook::InitHooks()
 		MessageBoxA(nullptr, "小游戏初始化失败，已停用 Mod 关卡。请检查游戏版本和其他 Mod。", "Fudimo", MB_ICONERROR);
 		return;
 	}
+
+	// ShowChallengeScreen 的参数保留实际页号。只改传给原版构造函数的副本，
+	// 等 Widget 全部加入后再切到指定页，避免原版按页号访问固定数组。
+	HookBegin((LPVOID)0x44FC6C, [](Register& reg) {
+		if (*(int*)reg.esp >= VANILLA_PAGES) *(int*)reg.esp = CHALLENGE_PAGE_CHALLENGE;
+		}, OriginalCodeLocation_Front);
+	HookBegin((LPVOID)0x44FCE4, [](Register& reg) {
+		auto page = *(ChallengePage*)(reg.esp + 0x14);
+		if (gScreen && page >= VANILLA_PAGES) gScreen->SetPage(page);
+		});
 
 	// AddedToManager 已经加入关卡卡片，接下来原版会加入自己的四个页码。
 	HookBegin((LPVOID)CHALLENGE_SCREEN_ADD_PAGES, [](Register& reg) {
@@ -509,20 +550,26 @@ void ChallengeHook::InitHooks()
 	HookBegin((LPVOID)0x42F299, [](Register& reg) {
 		if (!gBank || (ChallengeScreen*)reg.edi != gScreen)
 			return;
-		*(const char**)reg.esp = ModUiStrings::MOD_MINI_GAME_TITLE;
-		*(size_t*)(reg.esp + 4) = sizeof(ModUiStrings::MOD_MINI_GAME_TITLE) - 1;
+		const char* title = NewChallengePageManager::Title(GetCurrentTab(gScreen));
+		if (!title) title = ModUiStrings::MOD_MINI_GAME_TITLE;
+		*(const char**)reg.esp = title;
+		*(size_t*)(reg.esp + 4) = strlen(title);
 		}, OriginalCodeLocation_Front);
 
-	// Mod 页统计所有已注册小游戏。跳过原版 GetNumTrophies 和固定总数分支，
+	// 独立页只统计本页，普通 Mod 页仍合并统计。跳过原版 GetNumTrophies 和固定总数分支，
 	// 在原版 "%d/%d" 格式化入口交回已获得数、总数和清零后的 EBX。
 	HookBegin((LPVOID)0x42F376, [](Register& reg) {
 		if (!gBank || (ChallengeScreen*)reg.eax != gScreen)
 			return;
-		int aTotal = GetModCount();
-		int aBeaten = 0;
-		for (int i = 0; i < aTotal; i++)
-			if (MiniGameManager::HasBeaten(gScreen->mApp, i))
-				aBeaten++;
+		bool separate = NewChallengePageManager::Registered(GetCurrentTab(gScreen));
+		int aTotal = 0, aBeaten = 0;
+		for (int i = 0; i < (separate ? ENTRIES_PER_PAGE : GetModCount()); ++i)
+		{
+			int entry = separate ? GetEntryIndex(i) : i;
+			if (entry < 0 || (!separate && ModResourceManager::GetMiniGames()[entry].mRegisteredPage)) continue;
+			++aTotal;
+			if (MiniGameManager::HasBeaten(gScreen->mApp, entry)) ++aBeaten;
+		}
 		reg.eax = aBeaten;
 		reg.ecx = aTotal;
 		reg.ebx = 0;

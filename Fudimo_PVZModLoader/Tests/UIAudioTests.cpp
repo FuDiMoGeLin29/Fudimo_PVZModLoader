@@ -28,6 +28,11 @@ namespace TestNativeAudio
 #include "ModManager/FudimoIModResource.cpp"
 #undef NativeAudio
 #include "ModManager/ModUIManager.cpp"
+void NewScreenManager::Added(const UIScreenContext&) {}
+bool NewScreenManager::NeedsUIHooks() { return false; }
+bool NewScreenManager::IsGameScene(const Sexy::Widget*) { return false; }
+bool LawnApp::KillGameScene(bool) { return false; }
+void NewScreenManager::Removing(const UIScreenContext&) {}
 #include "ModManager/UserProfiles.h"
 
 using namespace HookAsm;

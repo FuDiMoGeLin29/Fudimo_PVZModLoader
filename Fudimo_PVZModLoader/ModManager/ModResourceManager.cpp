@@ -1,8 +1,10 @@
 #include "ModResourceManager.h"
+#include "NewChallengePageManager.h"
 #include "SeedBankPages.h"
 #include "FudimoIModResource.h"
 #include "ModLoaderLogger.h"
 #include "MiniGameManager.h"
+#include "NewGardenManager.h"
 #include "../ModInterface/INewMiniGame.h"
 #include "../ModInterface/INewBackground.h"
 #include "ModManager.h"
@@ -108,7 +110,7 @@ int ModResourceManager::RegisterBackground(INewBackground* theBackground, ModInf
 {
 	if (gRegistrationClosed || !theMod || !theBackground) return -1;
 	int aVersion = theBackground->GetVTableVersion();
-	if (aVersion < 1 || aVersion > 6) return -1;
+	if (aVersion < 1 || aVersion > 7) return -1;
 	RegisteredBackground aSettings;
 	if (aVersion >= 2) theBackground->GetBackgroundSettings(aSettings);
 	if (!ValidBackgroundSettings(aSettings)) return -1;
@@ -229,6 +231,14 @@ int ModResourceManager::RegisterNewMiniGame(INewMiniGame* theMiniGame, ModInform
 	{
 		return -1;
 	}
+	if (d.mUseCustomPlacement == 2)
+	{
+		if (!NewChallengePageManager::Registered(d.mPage) || d.mRow < -1 || d.mRow >= 4 ||
+			d.mCol < -1 || d.mCol >= 5 || (d.mRow == -1) != (d.mCol == -1)) return -1;
+		int count = 0;
+		for (auto& existing : GetMiniGames())
+			if (existing.mRegisteredPage && existing.mPage == d.mPage && ++count >= 20) return -1;
+	}
 	int aZombieCount = NUM_ZOMBIE_TYPES + (int)gModManager->getINewZombies().size();
 	if (d.mZombieTypeCount > aZombieCount)
 	{
@@ -346,7 +356,8 @@ int ModResourceManager::RegisterNewMiniGame(INewMiniGame* theMiniGame, ModInform
 	anInfo.mConveyorBelt = d.mConveyorBelt;
 	anInfo.mWaveCount = d.mWaveCount;
 	anInfo.mFlags = d.mFlags | aBackground.mFlags;
-	anInfo.mUseCustomPlacement = (d.mUseCustomPlacement == 1);
+	anInfo.mRegisteredPage = d.mUseCustomPlacement == 2;
+	anInfo.mUseCustomPlacement = d.mUseCustomPlacement == 1 || anInfo.mRegisteredPage;
 	anInfo.mPage = anInfo.mUseCustomPlacement && d.mPage >= 0 ? d.mPage : -1;
 	anInfo.mRow = anInfo.mUseCustomPlacement && d.mRow >= 0 && d.mRow < 4 ? d.mRow : -1;
 	anInfo.mCol = anInfo.mUseCustomPlacement && d.mCol >= 0 && d.mCol < 5 ? d.mCol : -1;
@@ -419,7 +430,8 @@ void ModResourceManager::Init()
 	// 替换底图分支，画完从原版后续图层继续。图片未就绪时走对应地形的原版分支。
 	auto aDraw = HookBegin((LPVOID)0x4162D2, [](Register& reg) {
 		// 地图也可以使用原版 BackgroundType，须在原版类型判断之前处理。
-		if (MiniGameManager::DrawMapBackdrop((Board*)reg.esi, (Sexy::Graphics*)reg.ebp))
+		if (NewGardenManager::DrawBackdrop((Board*)reg.esi, (Sexy::Graphics*)reg.ebp) ||
+			MiniGameManager::DrawMapBackdrop((Board*)reg.esi, (Sexy::Graphics*)reg.ebp))
 		{
 			reg.eip = 0x416527;
 			return;

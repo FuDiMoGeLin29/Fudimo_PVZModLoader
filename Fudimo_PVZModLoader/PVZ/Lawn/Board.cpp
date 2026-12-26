@@ -283,7 +283,7 @@ int Board::GridToPixelY(int theGridX, int theGridY)
 	return result;
 }
 
-GridItem* Board::GetGriditemAt(GridItemType theGridItemType, int theGridX, int theGridY)
+GridItem* Board::GetGridItemAt(GridItemType theGridItemType, int theGridX, int theGridY)
 {
 	uintptr_t func = 0x408E40;
 	GridItem* result = nullptr;
@@ -2325,7 +2325,7 @@ bool Board::CanUseGameObject(GameObjectType theGameObject)
 	return result;
 }
 
-int Board::CountEnemyZombiesOnScreen()
+int Board::CountZombiesOnScreen()
 {
 	uintptr_t func = 0x408B60;
 	int result;
@@ -2449,6 +2449,12 @@ void Board::DisplayAdviceAgain(const std_string_PVZ& theAdvice, MessageStyle the
 	// 1051 indexes mHelpDisplayed directly. ADVICE_NONE is not an array index.
 	if ((unsigned int)theHelpIndex >= NUM_ADVICE_TYPES)
 	{
+		if (theHelpIndex >= NUM_ADVICE_TYPES)
+		{
+			auto shown = (bool*)PVZArray::ResolvePVZArray(&mHelpDisplayed, PVZArray::Member::HelpDisplayed, theHelpIndex, 0, nullptr);
+			if (!shown) return;
+			*shown = false;
+		}
 		DisplayAdvice(theAdvice, theMessageStyle, theHelpIndex);
 		return;
 	}
@@ -2463,7 +2469,7 @@ void Board::DisplayAdviceAgain(const std_string_PVZ& theAdvice, MessageStyle the
 	}
 }
 
-int Board::CountEmptyPotsOrLillies(SeedType theSeedType)
+int Board::CountEmptyPotsOrLilies(SeedType theSeedType)
 {
 	uintptr_t func = 0x40D430;
 	int result;
@@ -2477,7 +2483,7 @@ int Board::CountEmptyPotsOrLillies(SeedType theSeedType)
 	return result;
 }
 
-bool Board::IsValidCabCannonSpotHelper(int theGridX, int theGridY)
+bool Board::IsValidCobCannonSpotHelper(int theGridX, int theGridY)
 {
 	uintptr_t func = 0x40D4F0;
 	bool result;
@@ -2634,7 +2640,7 @@ void Board::DrawIce(Sexy::Graphics* g, int theRow)
 	}
 }
 
-bool Board::IterateGriditems(GridItem*& theGridItem)
+bool Board::IterateGridItems(GridItem*& theGridItem)
 {
 	uintptr_t func = 0x41CAD0;
 	bool result;
@@ -2674,11 +2680,6 @@ void Board::KillAllPlantsInRadius(int theX, int theY)
 	}
 }
 
-bool Board::IterateGridItems(GridItem*& theGridItem)
-{
-	return IterateGriditems(theGridItem);
-}
-
 LawnMower* Board::FindLawnMowerInRow(int theRow)
 {
 	LawnMower* aMower = nullptr;
@@ -2699,9 +2700,10 @@ void Board::DisplayAdvice(const std_string_PVZ& theAdvice, MessageStyle theMessa
 {
 	if (theHelpIndex != AdviceType::ADVICE_NONE)
 	{
-		if ((unsigned int)theHelpIndex >= NUM_ADVICE_TYPES || mHelpDisplayed[theHelpIndex])
-			return;
-		mHelpDisplayed[theHelpIndex] = true;
+		auto shown = (unsigned)theHelpIndex < NUM_ADVICE_TYPES ? &mHelpDisplayed[theHelpIndex] :
+			(bool*)PVZArray::ResolvePVZArray(&mHelpDisplayed, PVZArray::Member::HelpDisplayed, theHelpIndex, 0, nullptr);
+		if (!shown || *shown) return;
+		*shown = true;
 	}
 	mAdvice->SetLabel(theAdvice, theMessageStyle);
 	mHelpIndex = theHelpIndex;
@@ -2753,11 +2755,6 @@ Plant* Board::GetTopPlantAt(int theGridX, int theGridY, PlantPriority thePriorit
 	}
 }
 
-int Board::GetGraveStoneCount()
-{
-	return GetGraveStonesCount();
-}
-
 int Board::NumberZombiesInWave(int theWaveIndex)
 {
 	if (theWaveIndex < 0 || theWaveIndex >= mNumWaves || theWaveIndex >= MAX_ZOMBIE_WAVES)
@@ -2781,11 +2778,6 @@ Zombie* Board::ZombieGet(ZombieID theZombieID)
 int Board::GetIceZPos(int theRow)
 {
 	return MakeRenderOrder(RenderLayer::RENDER_LAYER_GROUND, theRow, GROUND_LAYER_ICE);
-}
-
-bool Board::IterateParticles(TodParticleSystem*& theParticle)
-{
-	return IterateParticleSystems(theParticle);
 }
 
 bool Board::IsZombieWaveDistributionOk()
@@ -2848,16 +2840,6 @@ GridItem* Board::AddAGraveStone(int theGridX, int theGridY)
 	return aGrave;
 }
 
-bool Board::IsValidCobCannonSpotHelper(int theGridX, int theGridY)
-{
-	return IsValidCabCannonSpotHelper(theGridX, theGridY);
-}
-
-int Board::CountZombiesOnScreen()
-{
-	return CountEnemyZombiesOnScreen();
-}
-
 int Board::CountZombieByType(ZombieType theZombieType)
 {
 	int aCount = 0;
@@ -2879,11 +2861,6 @@ Zombie* Board::GetWinningZombie()
 			return aZombie;
 	}
 	return nullptr;
-}
-
-int Board::CountEmptyPotsOrLilies(SeedType theSeedType)
-{
-	return CountEmptyPotsOrLillies(theSeedType);
 }
 
 bool Board::IsLastStandFinalStage()
@@ -2917,11 +2894,6 @@ void Board::ResetFPSStats()
 {
 	mStartDrawTime = mIntervalDrawTime = GetTickCount();
 	mDrawCount = mIntervalDrawCountStart = 1;
-}
-
-GridItem* Board::GetGridItemAt(GridItemType theGridItemType, int theGridX, int theGridY)
-{
-	return GetGriditemAt(theGridItemType, theGridX, theGridY);
 }
 
 GridItem* Board::GetCraterAt(int theGridX, int theGridY)

@@ -35,6 +35,21 @@
 #include "ModManager/CoinHook.h"
 #include "ModManager/NewZombieManager.h"
 #include "ModManager/NewObjectManager.h"
+#include "ModManager/NewEffectManager.h"
+#include "ModManager/NewStoreManager.h"
+#include "ModManager/NewSceneManager.h"
+#include "ModManager/NewTypingCheckManager.h"
+#include "ModManager/NewStringManager.h"
+#include "ModManager/NewEmitterManager.h"
+#include "ModManager/NewScreenManager.h"
+#include "ModManager/NewPlantNeedManager.h"
+#include "ModManager/NewPotManager.h"
+#include "ModManager/NewVariationManager.h"
+#include "ModManager/NewAttachmentManager.h"
+#include "ModManager/NewMotionManager.h"
+#include "ModManager/NewEquipmentManager.h"
+#include "ModManager/NewMessageManager.h"
+#include "ModManager/NewGardenManager.h"
 #include "ModManager/ZombieHook.h"
 #include "ModManager/ChallengeHook.h"
 #include <direct.h>
@@ -133,6 +148,11 @@ __declspec(dllexport) void _stdcall ModLoaderInit(HMODULE hModule)
 	ProjectileHook::InitHooks();
 	//-----------------------------------新增贴图存档-----------------------------------
 	NewImageSaveHook::Init();
+	if (!NewEffectManager::Init())
+	{
+		MessageBoxA(nullptr, "粒子和拖尾接口初始化失败，请检查游戏版本和其他 Mod。", "Fudimo", MB_ICONERROR);
+		exit(1);
+	}
 	//-----------------------------------新增动画-----------------------------------
 	NewReanimationManager::InitNewReanimation();
 	ReanimationHook::InitHooks();
@@ -166,6 +186,34 @@ __declspec(dllexport) void _stdcall ModLoaderInit(HMODULE hModule)
 	NewZombieManager::InitNewZombie();
 	ZombieHook::InitHooks();
 	ModDataManager::ApplyDefinitions();
+	if (!NewGardenManager::Init())
+		gModManager->getLogger().Log(LogLevel::WARNING, "花园扩展初始化失败，请检查游戏版本或 Hook 冲突");
+	if (!NewMessageManager::Init())
+		gModManager->getLogger().Log(LogLevel::WARNING, "消息样式与关卡提示初始化失败，请检查游戏版本或 Hook 冲突");
+	if (!NewEquipmentManager::Init())
+		gModManager->getLogger().Log(LogLevel::WARNING, "头盔、护盾与磁力菇吸附物初始化失败，请检查游戏版本或 Hook 冲突");
+	if (!NewMotionManager::Init())
+		gModManager->getLogger().Log(LogLevel::WARNING, "子弹弹道和掉落物运动初始化失败，请检查游戏版本或 Hook 冲突");
+	if (!NewAttachmentManager::Init())
+		gModManager->getLogger().Log(LogLevel::WARNING, "注册可放入原版附件槽的效果初始化失败，请检查游戏版本或 Hook 冲突");
+	if (!NewVariationManager::Init())
+		gModManager->getLogger().Log(LogLevel::WARNING, "图像滤镜和植物外观初始化失败，请检查游戏版本或 Hook 冲突");
+	if (!NewPotManager::Init())
+		gModManager->getLogger().Log(LogLevel::WARNING, "砸罐子的内容初始化失败，请检查游戏版本或 Hook 冲突");
+	if (!NewPlantNeedManager::Init())
+		gModManager->getLogger().Log(LogLevel::WARNING, "禅境花园的盆栽需求初始化失败，请检查游戏版本或 Hook 冲突");
+	if (!NewScreenManager::Init())
+		gModManager->getLogger().Log(LogLevel::WARNING, "图鉴页、奖励界面和对话框初始化失败，请检查游戏版本或 Hook 冲突");
+	if (!NewEmitterManager::Init())
+		gModManager->getLogger().Log(LogLevel::WARNING, "粒子发射器、粒子场和插值曲线初始化失败，请检查游戏版本或 Hook 冲突");
+	if (!NewStringManager::Init())
+		gModManager->getLogger().Log(LogLevel::WARNING, "富文本格式初始化失败，请检查游戏版本或 Hook 冲突");
+	if (!NewTypingCheckManager::Init())
+		gModManager->getLogger().Log(LogLevel::WARNING, "口令初始化失败，请检查游戏版本或 Hook 冲突");
+	if (!NewSceneManager::Init())
+		gModManager->getLogger().Log(LogLevel::WARNING, "水面效果和过场初始化失败，请检查游戏版本或 Hook 冲突");
+	if (!NewStoreManager::Init())
+		gModManager->getLogger().Log(LogLevel::WARNING, "商店扩展初始化失败，请检查游戏版本或 Hook 冲突");
 	if (!PlayerSave::Init())
 		gModManager->getLogger().Log(LogLevel::WARNING, "玩家扩展存档初始化失败，本次不读写扩展存档");
 	ModEventManager::AfterDefinitions(gModManager->getIModInformation());
@@ -185,7 +233,8 @@ __declspec(dllexport) void _stdcall ModLoaderInit(HMODULE hModule)
 	}
 	ChallengeHook::InitHooks();
 	//-----------------------------------ReantmatorCache相关Hook-----------------------------------
-	ReanimatorCacheHook::InitHooks();
+	if (!ReanimatorCacheHook::InitHooks())
+		gModManager->getLogger().Log(LogLevel::WARNING, "植物、小推车和僵尸预览缓存初始化失败，请检查游戏版本或 Hook 冲突");
 	//初始化常规Hook
 	//多Pak Hook
 	HookBegin((LPVOID)0x00553D9F, [](Register& reg) {
@@ -228,6 +277,7 @@ __declspec(dllexport) void _stdcall ModLoaderInit(HMODULE hModule)
 				delete[] text;
 			}
 		}
+		NewStringManager::Load();
 		});
 }
 

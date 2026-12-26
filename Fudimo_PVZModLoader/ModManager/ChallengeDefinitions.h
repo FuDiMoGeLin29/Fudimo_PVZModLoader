@@ -11,17 +11,25 @@ class ChallengeDefinitions
 private:
 	std::vector<ChallengeDefinition> mDefs;
 	std::map<int, int> mEntries;
+	int mRegisteredPages = 0;
 
 public:
 	static constexpr int COLUMNS = 5;
 	static constexpr int SLOTS = COLUMNS * 4;
 
-	void Build(const ChallengeDefinition* theOriginal, const std::vector<ModMiniGameInfo>& theGames)
+	void Build(const ChallengeDefinition* theOriginal, const std::vector<ModMiniGameInfo>& theGames, int theRegisteredPages = 0)
 	{
 		static_assert(NUM_CHALLENGE_MODES == NUM_GAME_MODES - 1);
 		mDefs.resize(NUM_CHALLENGE_MODES + theGames.size());
 		std::copy_n(theOriginal, NUM_CHALLENGE_MODES, mDefs.begin());
 		mEntries.clear();
+		mRegisteredPages = theRegisteredPages;
+		// 注册页固定占用各自的 20 个位置。旧版数字页和自动排版都从它们之后开始。
+		auto Page = [&](const ModMiniGameInfo& game) {
+			if (game.mRegisteredPage) return game.mPage - MAX_CHALLANGE_PAGES;
+			if (game.mPage < 0 || game.mPage >= INT_MAX / SLOTS - mRegisteredPages) return -1;
+			return mRegisteredPages + game.mPage;
+		};
 		std::vector<bool> aPlaced(theGames.size());
 		auto Place = [&](int theIndex, int theCell) {
 			if (!mEntries.emplace(theCell, theIndex).second)
@@ -42,18 +50,18 @@ public:
 		for (int i = 0; i < (int)theGames.size(); i++)
 		{
 			const auto& aGame = theGames[i];
-			if (aGame.mPage >= 0 && aGame.mRow >= 0 && aGame.mCol >= 0)
-				Place(i, aGame.mPage * SLOTS + aGame.mRow * COLUMNS + aGame.mCol);
+			if (Page(aGame) >= 0 && aGame.mRow >= 0 && aGame.mCol >= 0)
+				Place(i, Page(aGame) * SLOTS + aGame.mRow * COLUMNS + aGame.mCol);
 		}
 		for (int i = 0; i < (int)theGames.size(); i++)
 		{
-			if (aPlaced[i] || theGames[i].mPage < 0)
+			if (aPlaced[i] || Page(theGames[i]) < 0)
 				continue;
 			for (int j = 0; j < SLOTS; j++)
-				if (Place(i, theGames[i].mPage * SLOTS + j))
+				if (Place(i, Page(theGames[i]) * SLOTS + j))
 					break;
 		}
-		int aCell = 0;
+		int aCell = mRegisteredPages * SLOTS;
 		for (int i = 0; i < (int)theGames.size(); i++)
 		{
 			if (aPlaced[i])
@@ -68,7 +76,7 @@ public:
 
 	int GetModPageCount() const
 	{
-		return mEntries.empty() ? 0 : 1 + mEntries.rbegin()->first / SLOTS;
+		return (std::max)(mRegisteredPages, mEntries.empty() ? 0 : 1 + mEntries.rbegin()->first / SLOTS);
 	}
 
 	int GetEntryIndex(int thePage, int theSlot) const

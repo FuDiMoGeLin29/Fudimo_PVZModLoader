@@ -6,7 +6,7 @@
 
 ## 先跑一个例子
 
-1. 用同一套源码编译 Win32 加载器和模板，安装到测试游戏副本。本测试版保留原有的 `IObjectRegistry` 第 8 版与 `IModInformation` 第 3 版，扩展方法追加在末尾。模板在元信息里声明 `pvz:ModAPI>=1`，并用 `hasModExtensions()` 确认当前加载器支持这些方法。
+1. 用同一套源码编译 Win32 加载器和模板，安装到测试游戏副本。本测试版保留原有的 `IObjectRegistry` 第 8 版与 `IModInformation` 第 3 版，扩展方法追加在末尾。模板在元信息里声明 `pvz:ModAPI>=2`，并用 `hasObjectExtensions()` 确认当前加载器支持[对象扩展](API_NOTES.md#object-types)。只用第一版扩展时仍可声明 `pvz:ModAPI>=1`，用 `hasModExtensions()` 查询。
 2. 任选一关，种一株豌豆射手，按 F7，观察射击次数和累计阳光。按 F7 启用过面板后中途退出再读档，可检查本局统计。可一同启用 [PeaWorkshop](../Examples/PeaWorkshop)，它的晶豆仙人掌也加入了 `shared:peas`。
 3. 在 Launcher 的「模组配置与键位」将 `BonusEvery` 改为 3，保存后在局内按 F8。之后每三次符合条件的普通掉落追加一个加号。点击后飞到阳光槽，到达才结算。设为 0 关闭。开启 `TrackPlayerShots` 会按玩家累计，不影响其他玩家。
 4. 在已启用的 [LawnPatrol](../Examples/LawnPatrol/data/Fudimo.ini) 中解除末尾数值示例的注释，按 F9。再注释掉并按 F9，检查恢复原值。关卡、类型、标签和地图结构需要重启。按键全都来自模板，其他 Mod 可以另行注册。
@@ -51,7 +51,7 @@ bool RegisterFeatures(IObjectRegistry* registry)
 }
 ~~~
 
-- 加载器内置的 `pvz:ModAPI` 表示扩展能力等级，不是可安装的 Mod。它不占用 Mod 下标。调用新增虚函数前先用非虚的 `hasModExtensions()` 查询。这个方法只访问旧槽位，兼容没有扩展的加载器。
+- 加载器内置的 `pvz:ModAPI` 表示扩展能力等级，不是可安装的 Mod。它不占用 Mod 下标。第一版扩展与第二版对象扩展分别使用 `hasModExtensions()` 和 `hasObjectExtensions()` 查询。两个方法都只访问已有槽位。
 - 在 `ModInit` 里调用 `RegisterFeatures`。查询失败返回 -1 或空指针，使用前要检查。`getTypeName` 反查名称，`getTypeCount` 和 `getTypeAt` 按索引取本次分配的真实编号，枚举结果不含别名。[原版名称表](../Fudimo_PVZModLoader/ModManager/NativeTypeNames.inl) 采用 `pvz:枚举名称`。
 - [ModType](ModInterface/Internal/ModType.h) 区分植物、特殊卡牌、子弹、僵尸、动画、小推车、掉落物、场地物品、背景、光标和关卡。新内容用 `ModId:稳定标识`，在 `GetTypeId`、`GetReanimationId` 或 `GetLevelId` 中提供。旧对象的 `@序号` 只适用于注册顺序不变的情况。
 - 同类型同名标签合并，顺序去重。传入 `#MyMod:other` 可引用其他标签，用 `?` 标注可选成员或 `?#` 标注可选子标签。缺少必需成员、循环引用或嵌套超过 64 层的标签会被拒绝。用 `isInTag` 判断成员，或以 `getTagCount`、`getTagType` 遍历。

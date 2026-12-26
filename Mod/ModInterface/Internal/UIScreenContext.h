@@ -33,6 +33,7 @@ enum class UIScreen : int
 	GameSelectorOverlay,
 	CreditsOverlay,
 	StoreScreenOverlay,
+	GameScene,          // Mod 注册的独立全屏界面，具体类型见 mApp->mGameScene
 };
 
 // 仅在回调期间有效。mHost 是当前界面的原版对象，子控件坐标相对 mHost。

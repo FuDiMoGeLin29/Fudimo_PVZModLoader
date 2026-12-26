@@ -1102,7 +1102,7 @@ void Plant::DoRowAreaDamage(unsigned int theDamageFlags)
 	}
 }
 
-bool Plant::MakeSun()
+bool Plant::MakesSun()
 {
 	uintptr_t func = 0x45F980;
 	bool result;
@@ -1253,11 +1253,6 @@ Sexy::Image* Plant::GetImage(SeedType theSeedType)
 		return nullptr;
 	Sexy::Image** aPlantImage = GetPlantDefinition(theSeedType).mPlantImage;
 	return aPlantImage ? *aPlantImage : nullptr;
-}
-
-bool Plant::MakesSun()
-{
-	return MakeSun();
 }
 
 bool Plant::IsSpiky()

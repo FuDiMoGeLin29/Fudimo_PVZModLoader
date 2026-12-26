@@ -21,6 +21,12 @@ public:
 		mGroup = 0;
 	}
 
+	void Reveal(int theTab)
+	{
+		if (theTab >= 0 && theTab < GetTabCount())
+			mGroup = theTab < VANILLA_PAGES ? 0 : 1 + (theTab - VANILLA_PAGES) / MOD_TABS_PER_GROUP;
+	}
+
 	void Scroll(int theDirection)
 	{
 		int aGroups = 1 + (mModPages + MOD_TABS_PER_GROUP - 1) / MOD_TABS_PER_GROUP;
@@ -56,6 +62,13 @@ public:
 	}
 
 	// 只复用可见的七个页码控件，隐藏的控件不能选中其他组的关卡。
+	int GetButtonIndex(int theTab) const
+	{
+		if (theTab < 0 || theTab >= GetTabCount()) return -1;
+		int index = theTab - GetTab(0);
+		return (unsigned)index < (unsigned)GetVisibleCount() ? index : -1;
+	}
+
 	int GetButtonTab(int theIndex) const
 	{
 		return theIndex >= 0 && theIndex < GetVisibleCount() ? GetTab(theIndex) : -1;

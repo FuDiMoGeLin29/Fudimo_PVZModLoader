@@ -1,4 +1,5 @@
 #include "AlmanacHook.h"
+#include "NewScreenManager.h"
 #include "GameCalls.h"
 #include "ModUiStrings.h"
 #include "../HookAsm/HookAsm.h"
@@ -344,6 +345,7 @@ namespace
 			gAlmanacPrevPageButton->Update();
 		}
 		UpdatePageCursor(theDialog);
+		NewScreenManager::Update(theDialog);
 	}
 
 	void TurnAlmanacPage(AlmanacDialog* theDialog, int theStep)
@@ -391,11 +393,15 @@ namespace
 			TurnAlmanacPage(theDialog, -1);
 			return;
 		}
+		if (theDialog->mOpenPage > ALMANAC_PAGE_ZOMBIES &&
+			!theDialog->mCloseButton->IsMouseOver() && !theDialog->mIndexButton->IsMouseOver() &&
+			NewScreenManager::MouseUp(theDialog, theX, theY, theClickCount)) return;
 		AlmanacMouseUpOriginal(theDialog, nullptr, theX, theY, theClickCount);
 	}
 
 	void __fastcall AlmanacRemovedHook(AlmanacDialog* theDialog, void*, Sexy::WidgetManager* theManager)
 	{
+		NewScreenManager::Leave(theDialog);
 		AlmanacRemovedOriginal(theDialog, nullptr, theManager);
 		DestroyPageButton();
 		gAlmanacPlantPage = 0;

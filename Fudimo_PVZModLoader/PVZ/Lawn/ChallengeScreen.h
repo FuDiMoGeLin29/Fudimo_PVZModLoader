@@ -40,7 +40,7 @@ private:
 
 public:
 	NewLawnButton*				mBackButton;								//+0x8C
-	Sexy::ButtonWidget*			mPageButton[MAX_CHALLANGE_PAGES];			//+0x90
+	PVZArray::List<PVZArray::Member::ChallengePages, Sexy::ButtonWidget*, MAX_CHALLANGE_PAGES> mPageButton;	//+0x90
 	PVZArray::List<PVZArray::Member::ChallengeButtons, Sexy::ButtonWidget*, NUM_CHALLENGE_MODES> mChallengeButtons;		//+0xA0
 	LawnApp*					mApp;										//+0x1C0
 	ToolTipWidget*				mToolTip;									//+0x1C4
@@ -64,6 +64,9 @@ public:
 	void ButtonPress(int theId) override;
 	void ButtonDepress(int theId) override;
 
+	// 原版 mPageIndex 在 Mod 页暂存原版按钮模板。这里返回实际关卡页号。
+	MODLOADOR_API ChallengePage GetCurrentPage() const;
+	MODLOADOR_API bool SetPage(ChallengePage thePage);
 	void						SetUnlockChallengeIndex(ChallengePage thePage, bool theIsIZombie = false);
 	int							MoreTrophiesNeeded(int theChallengeIndex);
 	bool						ShowPageButtons();

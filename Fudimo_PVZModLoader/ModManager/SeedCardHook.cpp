@@ -4,6 +4,7 @@
 #include "ModManager.h"
 #include "ModEventManager.h"
 #include "MiniGameManager.h"
+#include "NewTerrainManager.h"
 #include "../ModInterface/INewSpecialSeedCard.h"
 #include "../PVZ/PVZ.h"
 #include "../PVZ/CursorObject.h"
@@ -109,7 +110,12 @@ namespace SeedCards
 			return aDone;
 		}
 		auto& aPacket = *aSlot;
-		if (!MiniGameManager::CanPlantAt(theBoard, theGridX, theGridY, theType)) return aCancel;
+		auto aReason = MiniGameManager::GetPlantingReason(theBoard, theGridX, theGridY, theType);
+		if (aReason != PLANTING_OK)
+		{
+			NewTerrainManager::Reject(aReason, theBoard, theGridX, theGridY, theType);
+			return aCancel;
+		}
 
 		int aCost = 0;
 		if (!theBoard->HasConveyorBeltSeedBank())

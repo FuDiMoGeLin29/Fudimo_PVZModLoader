@@ -1,5 +1,6 @@
 #pragma once
 #include "../PVZForward.h"
+#include "../../ModInterface/Internal/ModLoaderAPI.h"
 #ifndef __ZOMBIE_H__
 #define __ZOMBIE_H__
 
@@ -493,8 +494,7 @@ public:
 	void UpdateBurn();
 	bool ZombieNotWalking();
 	Zombie* FindZombieTarget();
-	void							PlayZombieReanim(const char* theTrackName, ReanimLoopType theLoopType, int theBlendTime, float theAnimRate);
-	void PlayZombieReanimation(const char* theTrackName, ReanimLoopType theLoopType, int theBlendTime, float theAnimRate);  // 0x528B00
+	void							PlayZombieReanim(const char* theTrackName, ReanimLoopType theLoopType, int theBlendTime, float theAnimRate);  // 0x528B00
 	void UpdateZombieBackupDancer();
 	ZombiePhase GetDancerPhase();  // 0x52DFE0
 	bool IsMovingAtChilledSpeed();
@@ -505,7 +505,6 @@ public:
 	static void SetupReanimLayers(Reanimation* aReanim, ZombieType theZombieType);  // 0x5240B0
 	bool							IsOnBoard();
 	void DrawButter(Sexy::Graphics* g, const ZombieDrawPosition& theDrawPos);
-	bool IsImmobilizied();
 	void							ApplyButter();
 	float							ZombieTargetLeadX(float theTime);
 	void UpdateZombieImp();
@@ -539,6 +538,9 @@ public:
 	void UpdateLadder();
 	void DropArm(unsigned int theDamageFlags);
 	bool CanLoseBodyParts();
+	// 只在空槽安装已注册的 Mod 装备。更换前可用 DropHelm / DropShield 移除原装备。
+	MODLOADOR_API bool EquipHelm(HelmType theType);
+	MODLOADOR_API bool EquipShield(ShieldType theType);
 	void DropHelm(unsigned int theDamageFlags);
 	void DropShield(unsigned int theDamageFlags);
 	void							ReanimReenableClipping();
@@ -609,7 +611,7 @@ public:
 	void SetupReanimForLostHead();
 	void SetupReanimForLostArm(unsigned int theDamageFlags);
 	bool IsSquashTarget(Plant* theExcept);
-	bool							IsImmobilized();
+	bool							IsImmobilized();  // 0x52EEF0
 	static bool						IsZombotany(ZombieType theZombieType);
 
 	bool                            IsOntheGridX(int theGridX, int theGridXExWidth = 0);

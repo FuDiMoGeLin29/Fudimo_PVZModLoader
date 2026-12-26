@@ -18,6 +18,10 @@
 	} while (0)
 ModManager* gModManager;
 void AttachmentDie(AttachmentID& id) { id = ATTACHMENTID_NULL; }
+bool IsFullOfAttachments(AttachmentID&) { return false; }
+void ZenGarden::PlantFulfillNeed(Plant*) {}
+void ZenGarden::DoFeedingTool(int, int, GridItemState) {}
+Sexy::Image* FilterEffectCreateImage(Sexy::Image* image, FilterEffect) { return image; }
 static int cleanupPrompts = 0;
 static bool acceptCleanup = false;
 static int TestSavePrompt(HWND, const char*, const char*, UINT flags)
@@ -147,6 +151,49 @@ std::vector<INewLawnMower*>& ModManager::getINewLawnMowers() { return mNewLawnMo
 #include "ModManager/BoardTypeSave.cpp"
 #include "ModManager/ModTypeManager.cpp"
 #include "ModManager/BoardSave.cpp"
+#include "ModManager/NewGameObjectManager.cpp"
+#include "ModManager/NewStoreManager.cpp"
+#include "ModManager/NewRenderManager.cpp"
+void LawnApp::RemoveParticle(ParticleSystemID) {}
+bool CutScene::IsSurvivalRepick() { return false; }
+#include "ModManager/NewSceneManager.cpp"
+#include "ModManager/NewTypingCheckManager.cpp"
+#include "ModManager/NewStringManager.cpp"
+static std::vector<std::string> testLawnStrings;
+bool LawnApp::HasSeedType(SeedType) { return true; }
+bool TodStringListReadItems(const char* text) { testLawnStrings.emplace_back(text); return true; }
+bool TodStringListExists(const std_string_PVZ& name) { return !strcmp(name.c_str(), "[OBJECTS:TRANSLATION]"); }
+#include "ModManager/NewEmitterManager.cpp"
+// Single-node fixture. Integration tests exercise 1051's multi-node evaluation.
+float FloatTrackEvaluate(FloatParameterTrack& track, float, float t)
+{
+	CHECK(track.mCountNodes == 1);
+	return track.mNodes->mLowValue + (track.mNodes->mHighValue - track.mNodes->mLowValue) * t;
+}
+#include "ModManager/NewChallengePageManager.cpp"
+void LawnApp::KillGameSelector() { mGameSelector = nullptr; }
+void LawnApp::ShowGameSelector() { mGameScene = SCENE_MENU; }
+#include "ModManager/NewScreenManager.cpp"
+#include "ModManager/NewPlantNeedManager.cpp"
+#include "ModManager/NewPotManager.cpp"
+#include "ModManager/NewVariationManager.cpp"
+#include "ModManager/NewAttachmentManager.cpp"
+#include "ModManager/NewMotionManager.cpp"
+#include "ModManager/NewEquipmentManager.cpp"
+#include "ModManager/NewMessageManager.cpp"
+#include "ModManager/FieldTypeSave.cpp"
+void MessageWidget::SetLabel(const std_string_PVZ&, MessageStyle style) { mMessageStyle = style; }
+#include "ModManager/NewGardenManager.cpp"
+bool Plant::IsAquatic(SeedType seed) { return seed == SEED_LILYPAD; }
+MagnetItem* Plant::GetFreeMagnetItem()
+{
+	if (mSeedType != SEED_GOLD_MAGNET) return mMagnetItems;
+	for (auto& item : mMagnetItems) if (item.mItemType == MAGNET_ITEM_NONE) return &item;
+	return nullptr;
+}
+Plant* ZenGarden::PlacePottedPlant(int) { return nullptr; }
+void LawnApp::CrazyDaveTalkMessage(const std_string_PVZ&) {}
+bool StoreScreen::IsPageShown(StorePages page) { return (unsigned)page < NUM_STORE_PAGES; }
 #include "ModManager/ModResourceManager.cpp"
 // Music playback is tested separately with the 1051 audio vtables.
 static ModAudio::Catalog testAudio;
@@ -656,7 +703,6 @@ static void TestBoardTypes(ModManager& mgr)
 
 #include "ModManager/NewImageSaveHook.cpp"
 Sexy::Color::Color() : mRed(0), mGreen(0), mBlue(0), mAlpha(0) {}
-int* res_map_int_int::op_find(int&) { CHECK(false); return nullptr; }
 static ChallengeDefinition testChallengeTable[NUM_CHALLENGE_MODES] = {};
 static ChallengeDefinition* testDefs = testChallengeTable;
 ChallengeDefinition* const& gChallengeDefs = testDefs;
@@ -1643,6 +1689,7 @@ static void TestLoadFailureChoices()
 #include "ModExtensionsTests.inl"
 #include "SeedPacketTests.inl"
 #include "SeedBankTests.inl"
+#include "ExtensionObjectTests.inl"
 
 int main()
 {
@@ -1654,6 +1701,7 @@ int main()
 	TestLoadFailureChoices();
 	ModManager mgr;
 	gModManager = &mgr;
+	ExtensionObjectTests::Run();
 	TestCursors();
 	TestProjectileExtraClass(mgr);
 	TestAnimations(mgr);

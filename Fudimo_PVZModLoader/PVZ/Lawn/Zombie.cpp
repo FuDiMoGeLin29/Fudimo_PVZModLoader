@@ -2141,11 +2141,6 @@ void Zombie::ReanimIgnoreClipRect(const char* theTrackName, bool theIgnoreClipRe
 	}
 }
 
-void Zombie::PlayZombieReanimation(const char* theTrackName, ReanimLoopType theLoopType, int theBlendTime, float theAnimRate)
-{
-	PlayZombieReanim(theTrackName, theLoopType, theBlendTime, theAnimRate);
-}
-
 void Zombie::ShowYuckyFace(bool isShow)
 {
 	uintptr_t func = 0x52B5B0;
@@ -2431,11 +2426,6 @@ void Zombie::SetRow(int theRow)
 {
 	mRow = theRow;
 	mRenderOrder = Board::MakeRenderOrder(RenderLayer::RENDER_LAYER_ZOMBIE, mRow, ZombieRenderLayerOffset::ZOMBIE_LAYER_OFFSET_NORMAL);
-}
-
-bool Zombie::IsImmobilizied()
-{
-	return IsImmobilized();
 }
 
 Plant* Zombie::IsStandingOnSpikeweed()

@@ -8,13 +8,10 @@
 
 PlantDefinition* gNewPlantDefinition = nullptr;
 
-std::vector<Sexy::MemoryImage*> NewPlantManager::gNewPlantImages;
-
 void NewPlantManager::InitNewPlant()
 {
 	std::vector<INewPlant*>& aINewPlants = gModManager->getINewPlants();
 	gNewPlantDefinition = new PlantDefinition[aINewPlants.size() + SEED_ZOMBIE_IMP + 1]();
-	gNewPlantImages.resize(aINewPlants.size());
 	memcpy(gNewPlantDefinition, gPlantDefs, sizeof(PlantDefinition) * NUM_SEED_TYPES);
 	WriteMemoryType(0x4024C0, (uintptr_t)gNewPlantDefinition);
 	WriteMemoryType(0x45DCBF, (uintptr_t)gNewPlantDefinition);

@@ -1,6 +1,10 @@
 // Link this file against the Mod SDK only. These functions execute inside 1051.
 #include "PVZ/PVZ.h"
 #include "PVZ/AlmanacDialog.h"
+#include <type_traits>
+
+static_assert(std::is_same<decltype(&Board::IterateGridItems), bool (Board::*)(GridItem*&)>::value);
+static_assert(std::is_same<decltype(&Board::IterateParticleSystems), bool (Board::*)(TodParticleSystem*&)>::value);
 
 extern "C" __declspec(dllexport) void CheckImports(AlmanacDialog* dialog, Challenge* challenge, GridItem* item, LawnMower* mower)
 {
@@ -12,6 +16,21 @@ extern "C" __declspec(dllexport) void CheckImports(AlmanacDialog* dialog, Challe
 	challenge->InitZombieWavesFromList(&z, 1);
 	item->GridItemInitialize(x, y, GRIDITEM_GRAVESTONE);
 	mower->LawnMowerInitialize(y, LAWNMOWER_LAWN);
+}
+
+// The template must ship the complete import library, even when a sample does not use every export.
+extern "C" __declspec(dllexport) void CheckObjectImports(Board* b, LawnApp* app, GameObjectType type)
+{
+	ModGameObject* object = b->AddGameObject(type, 0, 0);
+	b->GameObjectTryToGet(b->GameObjectGetID(object));
+	b->IterateGameObjects(object);
+	b->SetPoolEffectType(b->GetPoolEffectType());
+	b->SetCutSceneType(b->GetCutSceneType());
+	b->DisplayAdvice(ADVICE_NONE);
+	app->ShowGameScene(SCENE_MENU);
+	app->GetGameSceneWidget();
+	app->KillGameScene();
+	Sexy::ResolveModResource(Sexy::RESOURCE_ID_MAX, Sexy::ResType_Image);
 }
 
 // Compile these expressions with the actual Mod headers, not the loader's raw arrays.

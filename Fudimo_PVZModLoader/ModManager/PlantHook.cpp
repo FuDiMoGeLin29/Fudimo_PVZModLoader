@@ -2,6 +2,7 @@
 #include "../HookAsm/HookAsm.h"
 #include "../PVZ/PVZ.h"
 #include "ModManager.h"
+#include "NewEquipmentManager.h"
 #include "../ModInterface/INewPlant.h"
 #include "../ModInterface/IPlantEvent.h"
 #include "../ModInterface/IExtraClass.h"
@@ -38,6 +39,7 @@ void PlantHook::InitHooks()
 {
 	HookBegin((LPVOID)0x463E40, [](Register& reg) {
 		Plant* aPlant = (Plant*)reg.eax;
+		NewEquipmentManager::Update(aPlant);
 		ForEachPlantEvent(aPlant, [&](auto* theEvent) {
 			theEvent->Update(aPlant, gModManager->getIExtraClass());
 			});

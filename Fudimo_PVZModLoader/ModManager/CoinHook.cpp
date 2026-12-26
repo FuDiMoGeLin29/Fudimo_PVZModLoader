@@ -1,4 +1,5 @@
 #include "CoinHook.h"
+#include "NewMotionManager.h"
 #include "../HookAsm/HookAsm.h"
 #include "../PVZ/PVZ.h"
 #include "../ModInterface/INewCoin.h"
@@ -41,6 +42,7 @@ void CoinHook::InitHooks()
 		{
 			gModManager->getCoinExtraClass().Clear(aCoin->mBoard->mCoins, aCoin);
 		}
+		NewMotionManager::Initialize(aCoin);
 		INewCoin* aNewCoin = GetNewCoin(aCoin);
 		if (aNewCoin != nullptr)
 		{

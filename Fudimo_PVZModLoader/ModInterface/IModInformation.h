@@ -184,6 +184,12 @@ public:
 		return getModVersion("pvz:ModAPI") != nullptr && !getModuleHandle("pvz:ModAPI");
 	}
 
+	// 只调用原有槽位，可在访问下方新增类型接口前检查加载器能力。
+	bool hasObjectExtensions()
+	{
+		return hasModExtensions() && isModLoaded("pvz:ModAPI>=2");
+	}
+
 	// 注册结束后使用。原版例如 pvz:SEED_PEASHOOTER，新增内容使用 ModId:TypeId。
 	virtual int getType(ModType theKind, const char* theName) = 0;
 	virtual const char* getTypeName(ModType theKind, int theType) = 0;

@@ -28,7 +28,7 @@ namespace ModTypeManager
 
 	static bool ValidKind(ModType theKind)
 	{
-		return theKind >= ModType::Plant && theKind <= ModType::GameMode;
+		return theKind >= ModType::Plant && theKind < ModType::Count;
 	}
 
 	bool LocalName(const char* theName)
@@ -111,6 +111,7 @@ namespace ModTypeManager
 		gTypes.clear();
 		gNames.clear();
 		gAliases.clear();
+		for (const auto& [key, type] : gRegisteredTypes) Add(key.first, key.second, type);
 		AddNative(ModType::Plant, gPlantNames);
 		AddNative(ModType::Projectile, gProjectileNames);
 		AddNative(ModType::Zombie, gZombieNames);
@@ -121,6 +122,39 @@ namespace ModTypeManager
 		AddNative(ModType::Background, gBackgroundNames);
 		AddNative(ModType::Cursor, gCursorNames);
 		AddNative(ModType::GameMode, gGameModeNames);
+		AddNative(ModType::RenderItem, gRenderItemNames);
+		AddNative(ModType::GameScene, gGameSceneNames);
+		AddNative(ModType::CutScene, gCutSceneNames);
+		AddNative(ModType::PoolEffect, gPoolEffectNames);
+		AddNative(ModType::PlantingReason, gPlantingReasonNames);
+		AddNative(ModType::ZenTool, gZenToolNames);
+		AddNative(ModType::Curve, gCurveNames);
+		AddNative(ModType::ParticleField, gParticleFieldNames);
+		AddNative(ModType::Emitter, gEmitterNames);
+		AddNative(ModType::ChallengePage, gChallengePageNames);
+		AddNative(ModType::Dialog, gDialogNames);
+		AddNative(ModType::Award, gAwardNames);
+		AddNative(ModType::AlmanacPage, gAlmanacPageNames);
+		AddNative(ModType::PottedPlantNeed, gPottedPlantNeedNames);
+		AddNative(ModType::ScaryPot, gScaryPotNames);
+		AddNative(ModType::DrawVariation, gDrawVariationNames);
+		AddNative(ModType::FilterEffect, gFilterEffectNames);
+		AddNative(ModType::AttachEffect, gAttachEffectNames);
+		AddNative(ModType::CoinMotion, gCoinMotionNames);
+		AddNative(ModType::ProjectileMotion, gProjectileMotionNames);
+		AddNative(ModType::MagnetItem, gMagnetItemNames);
+		AddNative(ModType::Shield, gShieldNames);
+		AddNative(ModType::Helm, gHelmNames);
+		AddNative(ModType::Advice, gAdviceNames);
+		AddNative(ModType::MessageStyle, gMessageStyleNames);
+		AddNative(ModType::Garden, gGardenNames);
+		AddNative(ModType::GameObject, gGameObjectNames);
+		AddNative(ModType::StoreItem, gStoreItemNames);
+		AddNative(ModType::StorePage, gStorePageNames);
+		AddNative(ModType::PlantRow, gPlantRowNames);
+		AddNative(ModType::GridSquare, gGridSquareNames);
+		AddNative(ModType::Trail, gTrailNames);
+		AddNative(ModType::Particle, gParticleNames);
 
 		auto& aPlants = gModManager->getINewPlants();
 		for (const auto& m : gModManager->getMods())

@@ -1,4 +1,7 @@
 #include "BoardTypeSave.h"
+#include "NewGardenManager.h"
+#include "NewVariationManager.h"
+#include "NewPlantNeedManager.h"
 #include "SeedBankPages.h"
 #include "ModTypeManager.h"
 #include "NewCursorManager.h"
@@ -92,14 +95,22 @@ namespace BoardTypeSave
 
 	const PottedPlant* PreparePottedPlant(const PottedPlant* thePlant)
 	{
-		//只替换写入缓冲区的副本。保留其他 Mod 已经占用的预留字段。
-		if (thePlant->mSeedType < FIRST_TYPE[Seeds] || thePlant->mFutureAttribute[0]) return thePlant;
-		TypeTable aPlants;
-		if (!GetGardenTypes(aPlants)) return thePlant;
-		auto aFound = aPlants.mKeys.find(thePlant->mSeedType);
-		if (aFound == aPlants.mKeys.end()) return thePlant;
+		// 只转换写入缓冲区的副本。盆栽品种与所属花园独立转换，互不占用对方的字段。
+		auto garden = NewGardenManager::SavedType(thePlant->mWhichZenGarden);
+		auto variation = NewVariationManager::SavedType(thePlant->mDrawVariation);
+		auto need = NewPlantNeedManager::SavedType(thePlant->mPlantNeed);
+		bool seed = thePlant->mSeedType >= FIRST_TYPE[Seeds] && !thePlant->mFutureAttribute[0];
+		if (garden == thePlant->mWhichZenGarden && variation == thePlant->mDrawVariation && need == thePlant->mPlantNeed && !seed) return thePlant;
 		static thread_local PottedPlant aCopy;
 		memcpy(&aCopy, thePlant, sizeof(aCopy));
+		aCopy.mWhichZenGarden = garden;
+		aCopy.mDrawVariation = variation;
+		aCopy.mPlantNeed = need;
+		if (!seed) return &aCopy;
+		TypeTable aPlants;
+		if (!GetGardenTypes(aPlants)) return &aCopy;
+		auto aFound = aPlants.mKeys.find(thePlant->mSeedType);
+		if (aFound == aPlants.mKeys.end()) return &aCopy;
 		aCopy.mSeedType = SEED_MARIGOLD;
 		aCopy.mFutureAttribute[0] = GardenKey(aFound->second);
 		return &aCopy;
@@ -107,6 +118,9 @@ namespace BoardTypeSave
 
 	void RestorePottedPlant(PottedPlant* thePlant)
 	{
+		thePlant->mWhichZenGarden = NewGardenManager::RestoreType(thePlant->mWhichZenGarden);
+		thePlant->mDrawVariation = NewVariationManager::RestoreType(thePlant->mDrawVariation);
+		thePlant->mPlantNeed = NewPlantNeedManager::RestoreType(thePlant->mPlantNeed);
 		uint64_t aKey = thePlant->mFutureAttribute[0];
 		if (thePlant->mSeedType != SEED_MARIGOLD || (aKey & ~GARDEN_MASK) != GARDEN_MARK) return;
 		TypeTable aPlants;

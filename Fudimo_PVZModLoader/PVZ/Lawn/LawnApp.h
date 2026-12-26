@@ -1,5 +1,6 @@
 #pragma once
 #include "../PVZForward.h"
+#include "../../ModInterface/Internal/ModLoaderAPI.h"
 #include <stdint.h>
 #include "../TodLib/TodCommon.h"
 #include "../TodLib/TodFoley.h"
@@ -8,6 +9,7 @@
 #include "../std_string_PVZ.h"
 #include <Windows.h>
 #include "../TodLib/TodParticle.h"
+#include "../TodLib/Trail.h"
 //#include "../ConsoleInterface.h"
 #include "../SexyAppFramework/Common.h"
 #include "../SexyAppFramework/SexyApp.h"
@@ -187,6 +189,10 @@ public:
 	TodParticleSystem* ParticleGet(ParticleSystemID theParticleID);
 	TodParticleSystem* ParticleTryToGet(ParticleSystemID theParticleID);
 	void RemoveParticle(ParticleSystemID theParticleID);
+	Trail* AddTrail(int theRenderOrder, TrailType theTrailType);
+	TrailID TrailGetID(Trail* theTrail);
+	Trail* TrailTryToGet(TrailID theTrailID);
+	void RemoveTrail(TrailID theTrailID);
 	Reanimation* ReanimationGet(ReanimationID theReanimationID);
 	ReanimationID					ReanimationGetID(Reanimation* theReanimation);
 	Reanimation*					ReanimationTryToGet(ReanimationID theReanimationID);
@@ -240,10 +246,14 @@ public:
 	void PreNewGame(GameMode theGameMode, bool theLookForSavedGame);  // 0x44F560
 	void MakeNewBoard();  // 0x44F5F0
 	void StartPlaying();  // 0x44F6B0
-	bool SaveFileExists();  // 0x44F700
+	bool SaveFileExists();  // 0x44F700，只检查当前玩家的冒险模式存档（GameMode 0）
 	bool TryLoadGame();  // 0x44F7A0
 	void NewGame();  // 0x44F890
 	void ShowGameSelector();  // 0x44F8E0
+	// 从主菜单或独立 Mod 界面切换。失败时保留原界面，返回 nullptr。
+	MODLOADOR_API Sexy::Widget* ShowGameScene(GameScenes theScene);
+	MODLOADOR_API Sexy::Widget* GetGameSceneWidget() const;
+	MODLOADOR_API bool KillGameScene(bool theReturnToMenu = true);
 	void ShowAwardScreen(AwardType theAwardType);  // 0x44FA20
 	void KillAwardScreen();  // 0x44FAF0
 	void ShowCreditScreen();  // 0x44FB30

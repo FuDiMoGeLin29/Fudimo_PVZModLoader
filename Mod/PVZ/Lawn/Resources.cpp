@@ -75,54 +75,75 @@ namespace Sexy
 			(theId >= SOUND_AWOOGA_ID && theId <= SOUND_CRAZYDAVESCREAM2_ID);
 	}
 
+	static Image** FindImageVariable(ResourceId theId)
+	{
+		if (IsImageId(theId)) return (Image**)gResources[theId];
+		return theId > RESOURCE_ID_MAX ? (Image**)ResolveModResource(theId, ResType_Image) : nullptr;
+	}
+
 	Image*& GetImageRefById(ResourceId theId)
 	{
-		if (!IsImageId(theId))
-			throw std::out_of_range("GetImageRefById");
-		return *(Image**)gResources[theId];
+		auto aVariable = FindImageVariable(theId);
+		if (!aVariable) throw std::out_of_range("GetImageRefById");
+		return *aVariable;
+	}
+
+	static Font** FindFontVariable(ResourceId theId)
+	{
+		if (IsFontId(theId)) return (Font**)gResources[theId];
+		return theId > RESOURCE_ID_MAX ? (Font**)ResolveModResource(theId, ResType_Font) : nullptr;
 	}
 
 	Font*& GetFontRefById(ResourceId theId)
 	{
-		if (!IsFontId(theId))
-			throw std::out_of_range("GetFontRefById");
-		return *(Font**)gResources[theId];
+		auto aVariable = FindFontVariable(theId);
+		if (!aVariable) throw std::out_of_range("GetFontRefById");
+		return *aVariable;
+	}
+
+	static int* FindSoundVariable(ResourceId theId)
+	{
+		if (IsSoundId(theId)) return (int*)gResources[theId];
+		return theId > RESOURCE_ID_MAX ? (int*)ResolveModResource(theId, ResType_Sound) : nullptr;
 	}
 
 	int& GetSoundRefById(ResourceId theId)
 	{
-		if (!IsSoundId(theId))
-			throw std::out_of_range("GetSoundRefById");
-		return *(int*)gResources[theId];
+		auto aVariable = FindSoundVariable(theId);
+		if (!aVariable) throw std::out_of_range("GetSoundRefById");
+		return *aVariable;
 	}
 
 	Image* GetImageById(ResourceId theId)
 	{
-		return IsImageId(theId) ? *(Image**)gResources[theId] : nullptr;
+		auto aVariable = FindImageVariable(theId);
+		return aVariable ? *aVariable : nullptr;
 	}
 
 	Font* GetFontById(ResourceId theId)
 	{
-		return IsFontId(theId) ? *(Font**)gResources[theId] : nullptr;
+		auto aVariable = FindFontVariable(theId);
+		return aVariable ? *aVariable : nullptr;
 	}
 
 	int GetSoundById(ResourceId theId)
 	{
-		return IsSoundId(theId) ? *(int*)gResources[theId] : -1;
+		auto aVariable = FindSoundVariable(theId);
+		return aVariable ? *aVariable : -1;
 	}
 
 	ResourceId GetIdByImage(Image* theImage)
 	{
-		return GetIdByVariable(theImage);
+		return theImage != nullptr ? GetIdByVariable(theImage) : RESOURCE_ID_MAX;
 	}
 
 	ResourceId GetIdByFont(Font* theFont)
 	{
-		return GetIdByVariable(theFont);
+		return theFont != nullptr ? GetIdByVariable(theFont) : RESOURCE_ID_MAX;
 	}
 
 	ResourceId GetIdBySound(int theSound)
 	{
-		return GetIdByVariable((void*)theSound);
+		return theSound >= 0 ? GetIdByVariable((void*)theSound) : RESOURCE_ID_MAX;
 	}
 }

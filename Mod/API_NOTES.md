@@ -655,6 +655,97 @@ void ChangeCell(Board* board, int col, int row)
 
 `mGridSquareType`、`mPlantRow`、`mZombieAllowed`、`mChallengeRecords` 的写入需要同步其他状态，非 const 下标返回代理。要保留读出的值或传给 `printf` 一类的可变参数函数，请先写成 `GridSquareType ground = board->mGridSquareType[x][y];` 这样的显式类型，避免用 `auto` 保留代理。
 
+<a id="object-types"></a>
+
+### 对象扩展与迁移
+
+使用本版 [IObjectRegistry](ModInterface/IObjectRegistry.h) 末尾新增的接口时，在 `ModMetadata.xml` 声明 `<DependModId>pvz:ModAPI&gt;=2</DependModId>`，编译后把新生成的 `FudimoMod.ini` 与 DLL 一同更新。注册对象的实例要在 Mod 的整个使用期内存活。若需要自行判断加载器能力，在调用新接口前检查 `registry->getIModInformation()->hasObjectExtensions()`。各入口的失败返回值见头文件，部分枚举的空值为 0。
+
+#### 可交互的独立场上对象
+
+下面的对象能在战场绘制。完整的点击、种植限制、粒子和关卡接入见 [ObjectExamples.inl](ObjectExamples.inl)。
+
+```cpp
+class Marker : public INewGameObject
+{
+public:
+    const char* GetTypeId() override { return "Marker"; }
+
+    void Initialize(ModGameObject* obj) override
+    {
+        obj->mWidth = obj->mHeight = 24;
+        obj->mVisible = true;
+        obj->mRenderOrder = RENDER_LAYER_PARTICLE + obj->mRow * RENDER_LAYER_ROW_OFFSET;
+    }
+
+    void Draw(ModGameObject* obj, Sexy::Graphics* g) override
+    {
+        g->SetColor(Sexy::Color(255, 238, 112));
+        g->FillRect(obj->mX, obj->mY, obj->mWidth, obj->mHeight);
+    }
+
+    bool MouseDown(ModGameObject* obj, int, int, int clicks) override
+    {
+        if (clicks <= 0) return false;
+        obj->Die();
+        return true;
+    }
+};
+
+static Marker gMarker;
+static GameObjectType gMarkerType = OBJECT_TYPE_NONE;
+
+// 在 ModInit 中调用一次。
+bool RegisterMarker(IObjectRegistry* registry)
+{
+    gMarkerType = registry->RegisterGameObject(&gMarker);
+    return gMarkerType != OBJECT_TYPE_NONE;
+}
+
+// 只在新开局生成。读档由框架恢复。
+void PlaceMarker(Board* b)
+{
+    b->AddGameObject(gMarkerType, b->GridToPixelX(2, 1), b->GridToPixelY(2, 1), 1);
+}
+```
+
+- `Board::IterateGameObjects` 的指针初值为 `nullptr`。需跨帧引用对象时，记录 `GameObjectGetID` 的返回值，用 `GameObjectTryToGet` 检查是否仍然存活。`Die()` 立即停止绘制和交互，`Dispose` 负责释放实例资源。
+- 框架保存 ID、类型、位置、大小、可见性、行、绘制顺序、`mState` 和 `mCounter`。`mUserData` 指针不写入存档。附加数据使用 `RegisterGameObject(&gMarker, &save, 1)` 和 `IObjectSave<ModGameObject>`。单个实例最多 4 MiB，一局独立对象的附加数据合计最多 16 MiB。先恢复全部实例，再调用 `ReadingData` 和 `OnLoaded`。
+- 使用 `ModId:TypeId` 查询运行时编号。例如 `info->getType(ModType::GameObject, "ExampleMod:Firefly")`。不要把本次分配的类型编号直接放进自己的存档。框架管理的对象类型随存档重映射，Mod 自己保存在整数或字节数组里的编号仍需自行处理。
+
+#### 接入原版流程
+
+| 对象 | 在哪里使用注册结果 |
+| --- | --- |
+| 格子、行、种植限制 | 将编号填入 `mTiles` 的 `mGround`、`mPlantRows` 或 `Board::mGridSquareType[x][y]`、`mPlantRow[y]`。`GetBaseType` 决定原版规则。`IsBlocked` 也用于预览，实际拒种的提示放在 `OnRejected`。 |
+| 水面、过场、额外绘制 | 用 `Board::SetPoolEffectType` 和 `SetCutSceneType` 选择。新局先执行背景的 `Initialize`，再执行关卡的 `Initialize`。`INewRenderItem::Collect` 可提交多个不同绘制顺序的项。界面层用 `IsScreenSpace`，绘制时只访问有效对象，不能保留队列指针。 |
+| 装备、运动、罐子 | 使用 `Zombie::EquipHelm` 和 `EquipShield`。子弹设置 `mMotionType`，掉落物将运动编号传给 `Board::AddCoin`。罐子用 `mScaryPotType`，预览与砸开分别处理。 |
+| 粒子、拖尾、附件 | 可指定文件或复制原版模板，使用 `LawnApp::AddTodParticle`、`AddTrail`、`CreateEffectAttachment`。发射器、粒子场和曲线写入独立定义。原版每条拖尾最多 20 个点，每个附件最多 16 个效果，每组粒子场不超过 `MAX_PARTICLE_FIELDS`。 |
+| 商店、花园 | 每个商店页 8 格。`PlayerInfo::mPurchases[type]` 按玩家保存，价格 1 对应界面上的 $10。将花园编号填入 `PottedPlant::mWhichZenGarden`，交给 `ZenGarden::AddPottedPlant`。坐标均为 -1 时自动找空位。每个自定义花园使用 9×6 以内的布局，玩家仍共用原版 200 盆上限。工具使用 `ZenGarden::UseZenTool`。 |
+| 选关页、全屏界面 | `MiniGameDefinition::SetChallengePage(page, row, col)` 指定原版 5 列 4 行页面的位置，省略行列时自动排列。`LawnApp::ShowGameScene` 从主菜单或另一个独立界面进入，返回一个新的根控件交给游戏管理。`KillGameScene()` 默认返回主菜单。 |
+| 提示、文字和输入 | `Board::DisplayAdvice` 可传注册的提示编号。`RegisterLawnString` 和 `RegisterStringFormat` 返回带括号的标记。连续口令支持英文字母、数字、空格，字母不分大小写。`OnMatch` 在主菜单收到空的 Board 指针。 |
+
+新增图片、字体和音效可用 `Sexy::GetIdByImage`、`GetIdByFont`、`GetIdBySound` 取得本次运行的资源编号。请按资源种类使用对应的读取函数。`mPlantImages`、`mZombieImages`、`mLawnMowers` 使用当前 `ReanimatorCache` 实例的缓存，继续按原成员下标访问。
+
+#### 已合并的函数名
+
+两份 PVZ 接口都只保留每个入口的一种写法。`Board::IterateGridItems` 对应 1051 的 `0x41CAD0`，`Board::IterateParticleSystems` 对应 `0x41CB30`。两者都传指针引用，第一次调用前把指针置空。
+
+| 类 | 旧写法 | 当前写法 |
+| --- | --- | --- |
+| Board | `IterateGriditems` | `IterateGridItems` |
+| Board | `IterateParticles` | `IterateParticleSystems` |
+| Board | `GetGriditemAt` | `GetGridItemAt` |
+| Board | `GetGraveStoneCount` | `GetGraveStonesCount` |
+| Board | `CountEnemyZombiesOnScreen` | `CountZombiesOnScreen` |
+| Board | `CountEmptyPotsOrLillies` | `CountEmptyPotsOrLilies` |
+| Board | `IsValidCabCannonSpotHelper` | `IsValidCobCannonSpotHelper` |
+| Plant | `MakeSun` | `MakesSun` |
+| CutScene | `IsInShovelToturial` | `IsInShovelTutorial` |
+| Zombie | `IsImmobilizied` | `IsImmobilized` |
+| Zombie | `PlayZombieReanimation` | `PlayZombieReanim` |
+| ToolTipWidget | `CaculateSize` | `CalculateSize` |
+
 ## 5. ModTemplete 里的验证示例
 
 示例由 `Mod.cpp` 中的 `ModInit` 注册。界面与音频注册见 [UIAudio.inl](UIAudio.inl)，独立试听关卡见 [MusicTest.inl](MusicTest.inl)。

@@ -1,4 +1,5 @@
 ﻿#include "ModUIManager.h"
+#include "NewScreenManager.h"
 #include "ModResourceFiles.h"
 #include "ModLoaderLogger.h"
 #include "../PVZ/PVZ.h"
@@ -72,7 +73,7 @@ namespace ModUIManager
 	static bool Matches(UIScreen theFilter, const UIScreenContext& theContext)
 	{
 		if (theFilter == UIScreen::Any)
-			return theContext.mType < UIScreen::GameSelectorOverlay;
+			return theContext.mType < UIScreen::GameSelectorOverlay || theContext.mType == UIScreen::GameScene;
 		if (theFilter == UIScreen::AllDialogs)
 			return theContext.mDialog != nullptr;
 		return theFilter == theContext.mType;
@@ -81,7 +82,7 @@ namespace ModUIManager
 	bool Register(UIScreen theType, IUIExtension* theExtension, ModInformation* theMod)
 	{
 		if (gClosed || !theMod || !theExtension || theExtension->GetVTableVersion() != 1 ||
-			theType < UIScreen::Any || theType > UIScreen::StoreScreenOverlay)
+			theType < UIScreen::Any || theType > UIScreen::GameScene)
 			return false;
 
 		for (const auto& aRegistration : gRegistrations)
@@ -107,6 +108,9 @@ namespace ModUIManager
 		// 必须在回调前登记。CreateWidget 和 AddWidget 都可能再次触发界面事件。
 		auto anInstance = ++gNextInstance;
 		gScreens.emplace(theHost, Screen{ aContext, anInstance });
+		NewScreenManager::Added(aContext);
+		auto current = gScreens.find(theHost);
+		if (current == gScreens.end() || current->second.mInstance != anInstance) return;
 		for (const auto& aRegistration : gRegistrations)
 		{
 			if (!Matches(aRegistration.mType, aContext))
@@ -143,7 +147,8 @@ namespace ModUIManager
 	static void Added(Widget* theHost)
 	{
 		if (theHost)
-			Attach(theHost, GetType(*reinterpret_cast<uintptr_t*>(theHost)));
+			Attach(theHost, NewScreenManager::IsGameScene(theHost) ? UIScreen::GameScene :
+				GetType(*reinterpret_cast<uintptr_t*>(theHost)));
 	}
 
 	static void Removing(Widget* theHost)
@@ -170,6 +175,7 @@ namespace ModUIManager
 			return;
 		auto& aState = aScreen->second;
 		aState.mRemoving = true;
+		NewScreenManager::Removing(aState.mContext);
 
 		// 在原版遍历 mWidgets 之前解除父子关系。按钮回调也能关闭界面，不能在调用栈中直接 delete。
 		while (!aState.mChildren.empty())
@@ -188,7 +194,7 @@ namespace ModUIManager
 	{
 		if (gClosed) return false;
 		gClosed = true;
-		if (gRegistrations.empty()) return true;
+		if (gRegistrations.empty() && !NewScreenManager::NeedsUIHooks()) return true;
 
 		// WidgetRemovedHelper 也会递归处理已存在的子界面。先保证移除路径可用。
 		if (HookBegin((LPVOID)0x5397E0, [](HookAsm::Register& r) { Removing((Widget*)r.ecx); }) != ErrorOk)

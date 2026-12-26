@@ -8,7 +8,7 @@ namespace Sexy { class Image; }
 class INewBackground : public ModInterface
 {
 private:
-	constexpr static int VTableVersion = 6;
+	constexpr static int VTableVersion = 7;
 public:
 	virtual int GetVTableVersion() override { return VTableVersion; }
 
@@ -40,4 +40,8 @@ public:
 	// 新增背景默认两层都不画。需要原版效果时可在对应回调中调用 Board 的同名函数。
 	virtual void DrawHouseDoorBottom(Board* theBoard, IMiniGameMap* theMap, Sexy::Graphics* g) {}
 	virtual void DrawHouseDoorTop(Board* theBoard, IMiniGameMap* theMap, Sexy::Graphics* g) {}
+
+	// 第 7 版。新开关卡时背景先配置场景，随后小游戏的 Initialize 可以覆盖。
+	// 可调用 Board::SetPoolEffectType 和 SetCutSceneType。读档时直接恢复已保存的选择。
+	virtual void Initialize(Board* theBoard) {}
 };

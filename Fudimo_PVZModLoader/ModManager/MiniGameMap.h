@@ -1,4 +1,5 @@
 #pragma once
+#include "NewTerrainManager.h"
 #include "../ModInterface/IMiniGameMap.h"
 #include "../PVZ/LawnApp.h"
 #include "../PVZ/EffectSystem.h"
@@ -76,7 +77,8 @@ class MiniGameMap : public IMiniGameMap
 	IceBlock& ExtraIce(int y) { return mExtraIce[y / MAX_GRID_SIZE_Y - 1]; }
 
 public:
-	std::vector<PlantRowType> mRows;
+	std::vector<PlantRowType> mRows; // 1051 按连续数组扫描小推车和可用行。
+	std::vector<PlantRowType> mRowTypes;
 	std::vector<int> mMowered;
 	std::vector<ReanimationID> mFwoosh;
 	int mViewX = LAWN_XMIN, mViewY = LAWN_YMIN, mViewWidth = 720, mViewHeight = 500;
@@ -126,13 +128,17 @@ public:
 
 	bool SetRow(int y, PlantRowType row, bool restoring = false)
 	{
-		if ((unsigned)y >= mRows.size() || row < PLANTROW_DIRT || row > PLANTROW_HIGH_GROUND) return false;
+		if ((unsigned)y >= mRows.size() || (unsigned)row >= (unsigned)NewTerrainManager::gRows.Size()) return false;
+		auto type = row;
+		row = NewTerrainManager::Base(row);
 		// 和 Build 一样，至少留一条可出怪的行。读档时整批恢复后再检查。
 		int lanes = mLanes + (row != PLANTROW_DIRT) - (mRows[y] != PLANTROW_DIRT);
 		if (!restoring && !lanes) return false;
 		mLanes = lanes;
 		mWaterRows += (row == PLANTROW_POOL) - (mRows[y] == PLANTROW_POOL);
 		mRows[y] = row;
+		mRowTypes[y] = type;
+		if (type >= NewTerrainManager::FIRST_ROW) mHasRowFields = true;
 		if (mBoard && y < MAX_GRID_SIZE_Y) mBoard->mPlantRow[y] = row;
 		return true;
 	}
@@ -144,7 +150,7 @@ public:
 	int GroundIndex(Board* b, int x, int y) const
 	{
 		static const GridSquareType aNone = GRIDSQUARE_NONE;
-		auto p = Contains(x, y) ? &Tile(x, y).mGround : &aNone;
+		auto p = Contains(x, y) ? &NewTerrainManager::Base(Tile(x, y).mGround) : &aNone;
 		return ((uintptr_t)p - (uintptr_t)b) / sizeof(GridSquareType);
 	}
 	int BoardRow(int x, int y) const
@@ -206,10 +212,10 @@ public:
 	}
 	PlantRowType Row(int y) const { return (unsigned)y < mRows.size() ? mRows[y] : PLANTROW_DIRT; }
 	const MiniGameTile& Tile(int x, int y) const { return mTiles[y * GetColumns() + x]; }
-	GridSquareType Ground(int x, int y) const { return Contains(x, y) ? Tile(x, y).mGround : GRIDSQUARE_NONE; }
+	GridSquareType Ground(int x, int y) const { return Contains(x, y) ? NewTerrainManager::Base(Tile(x, y).mGround) : GRIDSQUARE_NONE; }
 	static bool Valid(const MiniGameTile& t)
 	{
-		return t.mGround >= GRIDSQUARE_NONE && t.mGround <= GRIDSQUARE_HIGH_GROUND && t.mType >= 0 &&
+		return (unsigned)t.mGround < (unsigned)NewTerrainManager::gSquares.Size() && t.mType >= 0 &&
 			t.mGroundHeight >= -65536 && t.mGroundHeight <= 65536 &&
 			t.mSlopeHeight >= -65536 && t.mSlopeHeight <= 65536;
 	}
@@ -250,6 +256,7 @@ public:
 		mRange = aPeak - *std::min_element(mSlope.begin(), mSlope.end());
 		for (int& h : mSlope) h = aPeak - h;
 		mRows.resize(d.mRows);
+		mRowTypes.resize(d.mRows);
 		mPicks.assign(d.mRows, {});
 		mHasRowFields = false;
 		mVisuals.clear();
@@ -265,7 +272,10 @@ public:
 		for (int y = 0; y < d.mRows; y++)
 		{
 			auto aRow = RowForMap(d, theBackground, y);
-			if (aRow < PLANTROW_DIRT || aRow > PLANTROW_HIGH_GROUND) return false;
+			if ((unsigned)aRow >= (unsigned)NewTerrainManager::gRows.Size()) return false;
+			mRowTypes[y] = aRow;
+			if (aRow >= NewTerrainManager::FIRST_ROW) mHasRowFields = true;
+			aRow = NewTerrainManager::Base(aRow);
 			mRows[y] = aRow;
 			mPicks[y].mItem = y;
 			if (aRow == PLANTROW_POOL) ++mWaterRows;
@@ -278,7 +288,7 @@ public:
 				else t.mGround = GroundForRow(aRow);
 				if (!Valid(t)) return false;
 				if (t.mGroundHeight || t.mSlopeHeight) mRelief = true;
-				if (t.mGround == GRIDSQUARE_POOL) ++mWaterTiles;
+				if (NewTerrainManager::Base(t.mGround) == GRIDSQUARE_POOL) ++mWaterTiles;
 			}
 		}
 		if (!HasLane()) return false;
@@ -336,7 +346,7 @@ public:
 	void RestoreTile(int x, int y, const MiniGameTile& t)
 	{
 		auto& old = mTiles[y * GetColumns() + x];
-		mWaterTiles += (t.mGround == GRIDSQUARE_POOL) - (old.mGround == GRIDSQUARE_POOL);
+		mWaterTiles += (NewTerrainManager::Base(t.mGround) == GRIDSQUARE_POOL) - (NewTerrainManager::Base(old.mGround) == GRIDSQUARE_POOL);
 		old = t;
 	}
 
@@ -357,7 +367,7 @@ public:
 			SetCamera(mCameraX, mCameraY + offset);
 			MoveObjects(x, y, offset, delta, slopeDelta, enable);
 		}
-		if (mBoard && x < MAX_GRID_SIZE_X && y < MAX_GRID_SIZE_Y) mBoard->mGridSquareType[x][y] = t.mGround;
+		if (mBoard && x < MAX_GRID_SIZE_X && y < MAX_GRID_SIZE_Y) mBoard->mGridSquareType[x][y] = NewTerrainManager::Base(t.mGround);
 		return true;
 	}
 
@@ -397,7 +407,7 @@ public:
 
 	static int Lift(const MiniGameTile& t)
 	{
-		return !t.mGroundHeight && t.mGround == GRIDSQUARE_HIGH_GROUND ? HIGH_GROUND_HEIGHT : t.mGroundHeight;
+		return !t.mGroundHeight && NewTerrainManager::Base(t.mGround) == GRIDSQUARE_HIGH_GROUND ? HIGH_GROUND_HEIGHT : t.mGroundHeight;
 	}
 
 	// 相邻两格各自保留边界高度。不能用下一格左端代替这一格右端。

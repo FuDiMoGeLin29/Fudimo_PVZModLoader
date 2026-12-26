@@ -5,7 +5,9 @@
 #include "ModManager.h"
 #include "ModLoaderLogger.h"
 #include "BoardEvents.h"
+#include "TypeSave.h"
 #include "NewZombieManager.h"
+#include "NewRenderManager.h"
 #include "GameCalls.h"
 #include "ExtraClassSyncFuncs.h"
 #include "../PVZ/CursorObject.h"
@@ -19,6 +21,7 @@
 #include <cstring>
 #include <map>
 #include <string>
+#include "TerrainEvents.inl"
 
 namespace
 {
@@ -534,10 +537,13 @@ namespace
 			if (extended)
 			{
 				map.mHasRowFields = true;
-				int type = map.Row(row);
-				save->SyncInt(type);
-				if (type < PLANTROW_DIRT || type > PLANTROW_HIGH_GROUND) save->mFailed = true;
-				else if (save->mReading) map.SetRow(row, (PlantRowType)type, true);
+				int type = map.mRowTypes[row];
+				if (!TypeSave::Sync(save, ModType::PlantRow, NewTerrainManager::FIRST_ROW, type)) save->mFailed = true;
+				else if (save->mReading)
+				{
+					if (type < 0 && HasWarning::Cleaning()) type = info.mMap.mRowTypes[row];
+					if (!map.SetRow(row, (PlantRowType)type, true)) save->mFailed = true;
+				}
 				if (row >= MAX_GRID_SIZE_Y)
 				{
 					int id = map.IceParticle(row);
@@ -566,7 +572,9 @@ namespace
 				int ground = tile.mGround;
 				int plant = tile.mCanPlant;
 				save->SyncInt(tile.mType);
-				save->SyncInt(ground);
+				if (!TypeSave::Sync(save, ModType::GridSquare, NewTerrainManager::FIRST_SQUARE, ground))
+					save->mFailed = true;
+				if (ground < 0 && HasWarning::Cleaning()) ground = info.mMap.Tile(col, row).mGround;
 				save->SyncInt(plant);
 				if (relief)
 				{
@@ -608,6 +616,12 @@ namespace
 void MiniGameManager::SyncGame(SaveGameContext* theSave, Board* theBoard)
 {
 	const bool aReading = theSave->mReading;
+	if (!NewGameObjectManager::Sync(theSave, theBoard) || !NewTerrainManager::SyncNative(theSave, theBoard) ||
+		!NewSceneManager::Sync(theSave, theBoard))
+	{
+		theSave->mFailed = true;
+		return;
+	}
 	const auto* aInfo = aReading ? gLoad.mInfo : GetGame(theBoard);
 	if (!aInfo || theSave->mFailed) return;
 	if (aReading && gLoad.mBoard != theBoard)
@@ -620,7 +634,7 @@ void MiniGameManager::SyncGame(SaveGameContext* theSave, Board* theBoard)
 	const auto& aMap = aReading ? aInfo->mMap : gGame.mMap;
 	const int aFormat = !aMap.Enabled() ? MG01 : aMap.HasRelief() ? MG03 : MG02;
 	int aMagic = aMap.Enabled() && aMap.GetZoom() != 1 ? MG04 : aFormat;
-	if (aMap.Enabled() && (aMap.mHasRowFields || aMap.HasIceParticles() || !aMap.mVisuals.empty() || aMap.mRows != aInfo->mMap.mRows))
+	if (aMap.Enabled() && (aMap.mHasRowFields || aMap.HasIceParticles() || !aMap.mVisuals.empty() || aMap.mRowTypes != aInfo->mMap.mRowTypes))
 		aMagic = MG05;
 	// 保持旧 MG01 字段布局。关卡身份只依赖稳定标识，不写入本次注册的 GameMode。
 	int aTemplate = aInfo->mLegacyTemplate;
@@ -772,15 +786,17 @@ const MiniGameMap* MiniGameManager::GetCurrentMap(int theBackground)
 }
 
 // 普通植物和特殊卡共用场景、小游戏和关卡事件的种植限制。
-bool MiniGameManager::CanPlantAt(Board* theBoard, int theGridX, int theGridY, SeedType theType)
+PlantingReason MiniGameManager::GetPlantingReason(Board* theBoard, int theGridX, int theGridY, SeedType theType)
 {
 	auto map = ActiveMap(theBoard);
-	if (map && (!map->Contains(theGridX, theGridY) || !map->Tile(theGridX, theGridY).mCanPlant)) return false;
+	if (map && (!map->Contains(theGridX, theGridY) || !map->Tile(theGridX, theGridY).mCanPlant)) return PLANTING_NOT_HERE;
+	if (!NewTerrainManager::CanPlant(theBoard, map, theGridX, theGridY, theType)) return PLANTING_NOT_HERE;
 	const auto* aInfo = GetGame(theBoard);
-	if (aInfo && aInfo->mMiniGame && !aInfo->mMiniGame->CanPlantAt(theBoard, theGridX, theGridY, theType)) return false;
-	return theBoard != BoardEvents::gBoard || !ModEventManager::Consumed([=](IBoardEvent* e) {
+	if (aInfo && aInfo->mMiniGame && !aInfo->mMiniGame->CanPlantAt(theBoard, theGridX, theGridY, theType)) return PLANTING_NOT_HERE;
+	if (theBoard == BoardEvents::gBoard && ModEventManager::Consumed([=](IBoardEvent* e) {
 		return !e->CanPlantAt(theBoard, theGridX, theGridY, theType);
-		});
+		})) return PLANTING_NOT_HERE;
+	return NewTerrainManager::CheckPlanting(theBoard, theGridX, theGridY, theType);
 }
 
 int MiniGameManager::GetCurrentMiniGame(Board* theBoard)
@@ -816,7 +832,11 @@ void MiniGameManager::StartGame(LawnApp* theApp, int theIndex)
 
 bool MiniGameManager::NeedsBoardHooks()
 {
-	return !ModEventManager::gBoardEvents.empty() || !ModConfigManager::gBindings.empty() || BoardSave::HasSaves();
+	return !ModEventManager::gBoardEvents.empty() || !ModConfigManager::gBindings.empty() || BoardSave::HasSaves() ||
+		NewTerrainManager::Enabled() || !NewTerrainManager::gReasons.Empty() ||
+		NewGameObjectManager::Enabled() || NewTypingCheckManager::Enabled() ||
+		NewSceneManager::Enabled() || !gModManager->getINewBackgrounds().empty() ||
+		!NewMessageManager::gAdvice.Empty() || !NewMessageManager::gStyles.Empty();
 }
 
 bool MiniGameManager::InitHooks()
@@ -836,12 +856,18 @@ bool MiniGameManager::InitHooks()
 		if (!SeedChooserScreenHook::InitBankHooks() || !SeedBankPages::InitHooks()) return false;
 		break;
 	}
+	bool hasMap = false;
 	for (const auto& aGame : ModResourceManager::GetMiniGames())
 	{
 		if (!aGame.mMap.Enabled()) continue;
+		hasMap = true;
 		InstallMapHooks(Install);
 		break;
 	}
+	if (!hasMap && NewTerrainManager::Enabled())
+		Install((LPVOID)0x4172CC, [](Register& r) {
+			NewTerrainManager::Dispatch(*(Board**)(r.ebp + 8), nullptr, *(Sexy::Graphics**)(r.ebp + 12));
+		}, OriginalCodeLocation_Front);
 
 	// 原版按 GameMode - 1 访问 PlayerInfo::mChallengeRecords[100]。
 	// 新关卡读取独立记录，通关写入由 CheckForGameEnd 统一处理。
@@ -860,12 +886,26 @@ bool MiniGameManager::InitHooks()
 		}
 		});
 
+	// 原版水面和反光的条件在 Board::Update / DrawBackdrop 内联。
+	// 放在背景映射取值之后，让自定义效果也能用在没有原版水池的场地。
+	Install((LPVOID)0x415F88, [](Register& reg) {
+		if (NewSceneManager::UpdatePool((Board*)reg.ebp)) reg.eip = 0x41600E;
+		});
+	Install((LPVOID)0x416545, [](Register& reg) {
+		auto b = (Board*)reg.esi;
+		if (b->GetPoolEffectType() == POOL_EFFECT_DEFAULT) return;
+		auto g = (Sexy::Graphics*)reg.ebp;
+		if (DrawSceneLayer(b, ActiveMap(b), g, [=]() { return NewSceneManager::DrawPool(b, g); }))
+			reg.eip = 0x41658A;
+		});
+
 	// 新开局和重开都由当前 GameMode 绑定场地，不依赖选关界面或重开的调用地址。
 	Install((LPVOID)0x40AF90, [](Register& reg) {
 		Board* aBoard = *(Board**)(reg.esp + 4);
 		if (aBoard->mApp->mBoard != aBoard) return;
 		SeedBankPages::Clear();
 		BoardEvents::Begin(aBoard);
+		NewTerrainManager::gNative = { aBoard };
 		gGame = {};
 		const auto* aInfo = ModResourceManager::GetMiniGame(aBoard->mApp->mGameMode);
 		if (!aInfo) return;
@@ -895,8 +935,10 @@ bool MiniGameManager::InitHooks()
 		{
 			gGame.mMap = aInfo->mMap;
 			BindMap(aBoard, false);
-			if (aInfo->mMiniGame) aInfo->mMiniGame->Initialize(aBoard);
 		}
+		auto background = ModResourceManager::GetBackground(aBoard->mBackground);
+		if (background && background->GetVTableVersion() >= 7) background->Initialize(aBoard);
+		if (aInfo && aInfo->mMiniGame) aInfo->mMiniGame->Initialize(aBoard);
 		BoardEvents::Dispatch(aBoard, [=](IBoardEvent* e) { e->Initialize(aBoard); });
 		});
 	//原版已确定默认波数，尚未进入选怪循环。
@@ -1046,7 +1088,11 @@ bool MiniGameManager::InitHooks()
 	Install((LPVOID)0x415B2F, [](Register& reg) {
 		Board* aBoard = (Board*)reg.esi;
 		if (BoardEvents::Playing(aBoard))
+		{
+			NewTerrainManager::Dispatch(aBoard, ActiveMap(aBoard));
+			NewGameObjectManager::Update(aBoard);
 			BoardEvents::Dispatch(aBoard, [=](IBoardEvent* e) { e->Update(aBoard); });
+		}
 		const auto* aInfo = GetGame(aBoard);
 		if (!aInfo)
 		{
@@ -1094,11 +1140,18 @@ bool MiniGameManager::InitHooks()
 		});
 	Install((LPVOID)0x425550, [](Register& reg) {
 		Board* aBoard = ((Challenge*)reg.ecx)->mBoard;
-		if (!CanPlantAt(aBoard, reg.ebx, reg.edi, *(SeedType*)(reg.esp + 4)))
+		auto reason = GetPlantingReason(aBoard, reg.ebx, reg.edi, *(SeedType*)(reg.esp + 4));
+		if (reason != PLANTING_OK)
 		{
-			reg.eax = PLANTING_NOT_HERE;
+			reg.eax = reason;
 			reg.eip = Asm_Ret(4);
 		}
+		});
+	if (!NewTerrainManager::gReasons.Empty())
+		Install((LPVOID)0x40FE35, [](Register& reg) {
+			// 跳过原版按原因选择提示的分支，沿用其取消种植、退卡和播放音效流程。
+			if (NewTerrainManager::Reject((PlantingReason)reg.eax, (Board*)reg.ebp, reg.ebx, reg.esi, (SeedType)reg.edi))
+				reg.eip = 0x410719;
 		});
 	Install((LPVOID)0x41AE33, [](Register& reg) {
 		Board* aBoard = (Board*)reg.esi;
@@ -1110,8 +1163,19 @@ bool MiniGameManager::InitHooks()
 			aInfo->mMiniGame->Draw(aBoard, g);
 			g->PopState();
 		}
+		NewSceneManager::DrawCutScene(aBoard, (Sexy::Graphics*)reg.edi);
 		BoardEvents::Draw(aBoard, (Sexy::Graphics*)reg.edi);
 		}, OriginalCodeLocation_Front);
+
+	// 原版未命中时才检查新增对象。此处的栈坐标已由 MouseHitTest 转换至场地坐标。
+	if (NewGameObjectManager::Enabled())
+		Install((LPVOID)0x411BEF, [](Register& reg) {
+			auto b = (Board*)reg.ebp;
+			if (!BoardEvents::Playing(b)) return;
+			auto args = (int*)(reg.esp + 0x2C);
+			if (NewGameObjectManager::HitTest(b, args[0], args[1], (HitResult*)args[2]))
+				reg.eip = 0x411BE3;
+		});
 
 	Install((LPVOID)0x421F10, [](Register& reg) {
 		int* aStack = (int*)reg.esp;
@@ -1127,6 +1191,17 @@ bool MiniGameManager::InitHooks()
 		const auto* aInfo = GetGame(aBoard);
 		auto map = ActiveMap(aBoard);
 		MiniGameCell cell;
+		if (BoardEvents::Playing(aBoard) && NewGameObjectManager::Enabled())
+		{
+			int x = map ? map->mViewX + map->WorldX(aStack[2]) : aStack[2];
+			int y = map ? map->mViewY + map->WorldY(aStack[3]) : aStack[3];
+			if (NewGameObjectManager::MouseDown(aBoard, (HitResult*)reg.eax, x, y, aStack[4]))
+			{
+				reg.eax = 1;
+				reg.eip = Asm_Ret(16);
+				return;
+			}
+		}
 		if (map && aInfo->mMapCallbacks && gGame.mStarted && !aBoard->mPaused && map->ScreenToCell(aStack[2], aStack[3], cell) &&
 			aInfo->mMapCallbacks->MapMouseDown(aBoard, map, cell, aStack[4]))
 		{
@@ -1234,8 +1309,11 @@ bool MiniGameManager::InitHooks()
 	Install((LPVOID)0x44F817, [](Register& reg) {
 		Board* aBoard = ((LawnApp*)reg.ebp)->mBoard;
 		SeedBankPages::Restore(aBoard);
+		NewTerrainManager::RestoreNative(aBoard);
 		if (!gLoad.mInfo || gLoad.mBoard != aBoard)
 		{
+			NewSceneManager::Restore(aBoard);
+			NewGameObjectManager::Restore(aBoard);
 			BoardEvents::Loaded(aBoard);
 			return;
 		}
@@ -1250,6 +1328,8 @@ bool MiniGameManager::InitHooks()
 		if (ModResourceManager::GetBackground(aBackground)) aBoard->mBackground = (BackgroundType)aBackground;
 		const auto* aInfo = gGame.mInfo;
 		BindMap(aBoard, true);
+		NewSceneManager::Restore(aBoard);
+		NewGameObjectManager::Restore(aBoard);
 		if (aInfo->mSave)
 		{
 			aInfo->mSave->ReadingData(gLoad.mData.empty() ? nullptr : gLoad.mData.data(),
@@ -1277,6 +1357,7 @@ bool MiniGameManager::InitHooks()
 	Install((LPVOID)0x44F380, [](Register& reg) {
 		LawnApp* aApp = (LawnApp*)reg.edi;
 		BoardEvents::End(aApp->mBoard);
+		NewTerrainManager::gNative = {};
 		BoardSave::Clear();
 		if (gLoad.mBoard && gLoad.mBoard == aApp->mBoard) gLoad = {};
 		const auto* aInfo = GetGame(aApp->mBoard);

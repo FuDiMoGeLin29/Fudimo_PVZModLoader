@@ -8,6 +8,7 @@
 #include <climits>
 #include <string>
 #include <vector>
+#include <deque>
 
 // 1051 的 MusicTune 表示曲目，MusicFile 是音乐接口中真正加载的文件。
 // 新曲目一首对应一个文件。两组编号的起点不同，均只在本次启动中有效。
@@ -32,6 +33,9 @@ namespace ModAudio
 		std::string mPath;
 		int mId = -1;
 		std::vector<int*> mOutputs;
+		int mVariable = -1;
+
+		int& Variable() { return mOutputs.empty() ? mVariable : *mOutputs.front(); }
 	};
 
 	using ModResourceFiles::ResourcePath;
@@ -40,7 +44,8 @@ namespace ModAudio
 	{
 	public:
 		std::vector<Song> mSongs;
-		std::vector<Sample> mSounds;
+		// LoadNewSound 可以在游戏中继续添加。GetSoundRefById 返回的引用必须保持有效。
+		std::deque<Sample> mSounds;
 		std::vector<FoleyParams> mFoley;
 		bool mClosed = false;
 

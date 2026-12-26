@@ -6,8 +6,6 @@
 #include "TodList.h"
 #include "../SexyAppFramework/Image.h"
 #include "DataArray.h"
-#include "../SexyAppFramework/SexyVector.h"
-#include "Definition.h"
 enum ParticleSystemID { PARTICLESYSTEMID_NULL };
 
 enum ParticleEffect
@@ -451,8 +449,8 @@ public:
 	float mSpinVelocity;	// +0x30
 	ParticleID mCrossFadeParticleID;	// +0x34
 	int mCrossFadeDuration;	// +0x38
-	float mParticleInterp[16];	// +0x3C
-	float mParticleFieldInterp[2][4];	// +0x7C
+	float mParticleInterp[NUM_PARTICLE_TRACKS];	// +0x3C
+	float mParticleFieldInterp[MAX_PARTICLE_FIELDS][2];	// +0x7C
 
 };
 
@@ -469,3 +467,11 @@ void TodParticleLoadDefinitions();  // 0x515CE0
 void TodParticleFreeDefinitions();  // 0x515E30
 
 void RenderParticle(Sexy::Graphics* g, TodParticle* theParticle, const Sexy::Color& theColor, ParticleRenderParams* theParams, TodTriangleGroup* theTriangleGroup);  // 0x517E20
+extern int& gParticleDefCount;
+extern TodParticleDefinition*& gParticleDefArray;
+extern int& gParticleParamArraySize;
+extern ParticleParams*& gParticleParamArray;
+inline TodParticleDefinition* GetParticleDefinition(ParticleEffect theEffect)
+{
+	return gParticleDefArray && (unsigned)theEffect < (unsigned)gParticleDefCount ? &gParticleDefArray[theEffect] : nullptr;
+}

@@ -21,7 +21,7 @@ void __stdcall MapGridIndex(Register& r)
 	}
 }
 
-// 1051 在植物、墓碑、出土粒子和弹坑中各内联了一次 x * 80 + 40。
+// 1051 在植物、墓碑、出土粒子、弹坑和砸罐子等位置内联了 x * 80 + 40。
 template<MapRegister BoardReg, MapRegister ColReg, MapRegister ResultReg, int Next>
 void __stdcall MapGridPixelX(Register& r)
 {
@@ -132,7 +132,7 @@ bool MapObject(int type)
 	case RENDER_ITEM_STORM:
 		return false;
 	default:
-		return true;
+		return !NewRenderManager::ScreenSpace(type);
 	}
 }
 
@@ -355,7 +355,17 @@ void InstallMapHooks(Installer install)
 			};
 			draw(gGame.mInfo->mMapBackground);
 			draw(gGame.mInfo->mMapCallbacks);
+			if (NewTerrainManager::Enabled())
+			{
+				g->PushState();
+				PrepareMapTerrain(g, *map);
+				BeginMapView(g, view);
+				NewTerrainManager::Dispatch(b, map, g);
+				gMapGraphics = nullptr;
+				g->PopState();
+			}
 		}
+		else NewTerrainManager::Dispatch(b, nullptr, *(Sexy::Graphics**)(r.ebp + 12));
 	}, OriginalCodeLocation_Front);
 	install((LPVOID)0x416FA0, [](Register& r) {
 		auto b = *(Board**)(r.ebp + 8);
@@ -415,6 +425,8 @@ void InstallMapHooks(Installer install)
 	install((LPVOID)0x44D617, MapGridPixelX<&Register::ebx, &Register::ecx, &Register::eax, 0x44D620>);
 	install((LPVOID)0x44E0F6, MapGridPixelX<&Register::eax, &Register::edi, &Register::esi, 0x44E0FF>);
 	install((LPVOID)0x44D8AC, MapGridPixelX<&Register::ebx, &Register::edi, &Register::eax, 0x44D8B5>);
+	install((LPVOID)0x44DB6A, MapGridPixelX<&Register::ebx, &Register::edi, &Register::eax, 0x44DB73>);
+	install((LPVOID)0x429B2A, MapGridPixelX<&Register::ebp, &Register::ebx, &Register::eax, 0x429B33>);
 	install((LPVOID)0x41C740, [](Register& r) {
 		if (auto map = ActiveMap((Board*)r.ebx))
 		{

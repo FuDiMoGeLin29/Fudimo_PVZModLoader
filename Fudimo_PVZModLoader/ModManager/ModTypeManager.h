@@ -13,6 +13,8 @@ namespace ModTypeManager
 	bool LocalName(const char* theName);
 	bool RegisterTag(ModType theKind, const char* theTag, const char* theEntry);
 	bool RegisterAlias(ModInformation* theMod, ModType theKind, const char* theOldId, const char* theNewId);
+	// 带原版编号的新增对象在注册阶段保留名字，所有 Mod 完成注册后统一合并。
+	inline std::map<TypeName, int> gRegisteredTypes;
 	void Init();
 	const std::vector<int>& GetTypes(ModType theKind);
 	inline bool gDefinitionsReady = false;

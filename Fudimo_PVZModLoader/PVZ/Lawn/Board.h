@@ -1,5 +1,6 @@
 #pragma once
 #include "../../ModInterface/Internal/PVZArray.h"
+#include "../../ModInterface/Internal/SceneEffectTypes.h"
 #include "../PVZForward.h"
 #include "Plant.h"
 #include "Zombie.h"
@@ -12,6 +13,7 @@
 #include "../SexyAppFramework/Rect.h"
 #include "../SexyAppFramework/ButtonListener.h"
 
+class ModGameObject;
 class CursorObject;
 class CursorPreview;
 class GameButton;
@@ -124,7 +126,9 @@ enum RenderObjectType
 	RENDER_ITEM_SCREEN_FADE,
 	RENDER_ITEM_BOSS_PART,
 	RENDER_ITEM_GRID_ITEM,
-	RENDER_ITEM_GRID_ITEM_OVERLAY
+	RENDER_ITEM_GRID_ITEM_OVERLAY,
+	RENDER_ITEM_TRAIL,
+	RENDER_ITEM_MOD_OBJECT
 };
 
 class RenderItem
@@ -135,12 +139,15 @@ public:
 	union
 	{
 		GameObject* mGameObject;
+		unsigned int mModObjectID;
+		unsigned int mModValue;
 		Plant* mPlant;
 		Zombie* mZombie;
 		Coin* mCoin;
 		Projectile* mProjectile;
 		CursorPreview* mCursorPreview;
 		TodParticleSystem* mParticleSytem;
+		Trail* mTrail;
 		Reanimation* mReanimation;
 		GridItem* mGridItem;
 		LawnMower* mMower;
@@ -452,7 +459,7 @@ public:
 	int								mZombieCountDown;										//+0x559C
 	int								mZombieCountDownStart;									//+0x55A0
 	int								mHugeWaveCountDown;										//+0x55A4
-	bool							mHelpDisplayed[NUM_ADVICE_TYPES];						//+0x55A8
+	PVZArray::List<PVZArray::Member::HelpDisplayed, bool, NUM_ADVICE_TYPES> mHelpDisplayed;						//+0x55A8
 	AdviceType						mHelpIndex;												//+0x55EC
 	bool							mFinalBossKilled;										//+0x55F0
 	bool							mShowShovel;											//+0x55F1
@@ -562,8 +569,7 @@ public:
 	int GridToPixelY(int theGridX, int theGridY);
 	void ShakeBoard(int theShakeAmountX, int theShakeAmountY);
 	static int MakeRenderOrder(RenderLayer theRenderLayer, int theRow, int theLayerOffset);
-	GridItem* GetGriditemAt(GridItemType theGridItemType, int theGridX, int theGridY);
-	GridItem* GetGridItemAt(GridItemType theGridItemType, int theGridX, int theGridY);
+	GridItem* GetGridItemAt(GridItemType theGridItemType, int theGridX, int theGridY);  // 0x408E40
 	GridItem* GetCraterAt(int theGridX, int theGridY);
 	GridItem* GetGraveStoneAt(int theGridX, int theGridY);
 	GridItem* GetLadderAt(int theGridX, int theGridY);
@@ -582,6 +588,11 @@ public:
 	void ShowCoinBank(int theDuration = 1000);
 	void DrawUITop(Sexy::Graphics* g);
 	void DrawBackdrop(Sexy::Graphics* g);
+	// 仅改变当前关卡的场景效果，随关卡存档按 ModId:TypeId 恢复。
+	MODLOADOR_API PoolEffectType GetPoolEffectType() const;
+	MODLOADOR_API bool SetPoolEffectType(PoolEffectType theType);
+	MODLOADOR_API CutSceneType GetCutSceneType() const;
+	MODLOADOR_API bool SetCutSceneType(CutSceneType theType);
 	void LoadBackgroundImages();
 	GridItem* AddACrater(int theGridX, int theGridY);
 	bool							TakeSunMoney(int theAmount);
@@ -652,8 +663,7 @@ public:
 	Plant* SpecialPlantHitTest(int x, int y);
 	bool CanInteractWithBoardButtons();
 	void Pause(bool thePause);
-	int GetGraveStonesCount();
-	int GetGraveStoneCount();
+	int GetGraveStonesCount();  // 0x412850
 	void PickSpecialGraveStone();
 	void SpawnZombiesFromPool();
 	void BungeeDropZombie(BungeeDropGrid* theBungeeDropGrid, ZombieType theZombieType);
@@ -747,8 +757,7 @@ public:
 	bool CanUseGameObject(GameObjectType theGameObject);
 
 public:
-	int CountEnemyZombiesOnScreen();  // 0x408B60
-	int CountZombiesOnScreen();
+	int CountZombiesOnScreen();  // 0x408B60
 	int CountZombieByType(ZombieType theZombieType);
 	bool LoadGame(const std_string_PVZ& theFileName);  // 0x408DE0
 	void SaveGame(const std_string_PVZ& theFileName);
@@ -757,12 +766,12 @@ public:
 	void PickBackground();  // 0x40A550
 	Sexy::Rect GetShovelButtonRect();  // 0x40AE70
 	Sexy::Rect& GetZenButtonRect(GameObjectType theObjectType, Sexy::Rect& theRect);  // 0x40AF00
+	// 使用已注册的提示文本及样式。默认每局只出现一次。
+	MODLOADOR_API bool DisplayAdvice(AdviceType theHelpIndex, bool theAgain = false);
 	void DisplayAdviceAgain(const std_string_PVZ& theAdvice, MessageStyle theMessageStyle, AdviceType theHelpIndex);  // 0x40CA10
 	void DisplayAdvice(const std_string_PVZ& theAdvice, MessageStyle theMessageStyle, AdviceType theHelpIndex);
-	int CountEmptyPotsOrLillies(SeedType theSeedType);  // 0x40D430
-	int CountEmptyPotsOrLilies(SeedType theSeedType);
-	bool IsValidCabCannonSpotHelper(int theGridX, int theGridY);  // 0x40D4F0
-	bool IsValidCobCannonSpotHelper(int theGridX, int theGridY);
+	int CountEmptyPotsOrLilies(SeedType theSeedType);  // 0x40D430
+	bool IsValidCobCannonSpotHelper(int theGridX, int theGridY);  // 0x40D4F0
 	static bool CanZombieSpawnOnLevel(ZombieType theZombieType, int theLevel);  // 0x40D660
 	bool IsZombieWaveDistributionOk();
 	static bool IsZombieTypePoolOnly(ZombieType theZombieType);
@@ -778,10 +787,13 @@ public:
 	int GetSurvivalFlagsCompleted();  // 0x413260
 	void DrawIce(Sexy::Graphics* g, int theRow);  // 0x416140
 	int GetIceZPos(int theRow);
-	bool IterateGriditems(GridItem*& theGridItem);  // 0x41CAD0
-	bool IterateGridItems(GridItem*& theGridItem);
+	// Mod 新增的独立场上对象。与原版的场上对象共用 Board 坐标、层次和生命周期。
+	MODLOADOR_API ModGameObject* AddGameObject(GameObjectType theType, int theX, int theY, int theRow = -1);
+	MODLOADOR_API bool IterateGameObjects(ModGameObject*& theObject);
+	MODLOADOR_API ModGameObject* GameObjectTryToGet(unsigned int theID);
+	MODLOADOR_API unsigned int GameObjectGetID(const ModGameObject* theObject);
+	bool IterateGridItems(GridItem*& theGridItem);  // 0x41CAD0
 	bool IterateParticleSystems(TodParticleSystem*& theParticle);  // 0x41CB30
-	bool IterateParticles(TodParticleSystem*& theParticle);
 	void KillAllPlantsInRadius(int theX, int theY);  // 0x41CBF0
 };
 

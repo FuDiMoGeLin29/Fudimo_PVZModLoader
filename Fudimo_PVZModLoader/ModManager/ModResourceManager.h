@@ -38,6 +38,7 @@ struct ModMiniGameInfo
 	int mFlags = 0;
 	// -1 = automatic sequential placement (only used when mUseCustomPlacement).
 	bool mUseCustomPlacement = false;
+	bool mRegisteredPage = false;
 	int mPage = -1;
 	int mRow = -1;
 	int mCol = -1;

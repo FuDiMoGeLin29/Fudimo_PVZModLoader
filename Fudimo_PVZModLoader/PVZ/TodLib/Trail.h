@@ -19,6 +19,8 @@ enum TrailTracks
 	NUM_TRAIL_TRACKS,
 };
 
+enum TrailID : unsigned int { TRAILID_NULL };
+
 enum TrailType
 {
 	TRAIL_NONE = -1,
@@ -46,6 +48,8 @@ class TrailHolder
 {
 public:
 	DataArray<Trail> mTrails;	// +0x0
+	Trail* AllocTrail(int theRenderOrder, TrailType theTrailType);
+	Trail* AllocTrailFromDef(int theRenderOrder, TrailDefinition* theDefinition);
 
 };
 
@@ -80,6 +84,7 @@ public:
 	bool mIsAttachment;	// +0xD4
 	Sexy::Color mColorOverride;	// +0xD8
 
+	TrailType GetTrailType() const;
 	void AddPoint(float x, float y);  // 0x51BB30
 	void Update();  // 0x51BC00
 	bool GetNormalAtPoint(int nIndex, Sexy::SexyVector2& theNormal);  // 0x51BC40
@@ -93,3 +98,12 @@ bool TrailLoadADef(TrailDefinition* theTrailDef, const char* theTrailFileName); 
 void TrailLoadDefinitions();  // 0x51B960
 
 void TrailFreeDefinitions();  // 0x51BAB0
+// Includes registered trails once the game has loaded its definitions.
+extern int& gTrailDefCount;
+extern TrailDefinition*& gTrailDefArray;
+extern int& gTrailParamArraySize;
+extern TrailParams*& gTrailParamArray;
+inline TrailDefinition* GetTrailDefinition(TrailType theType)
+{
+	return gTrailDefArray && (unsigned)theType < (unsigned)gTrailDefCount ? &gTrailDefArray[theType] : nullptr;
+}

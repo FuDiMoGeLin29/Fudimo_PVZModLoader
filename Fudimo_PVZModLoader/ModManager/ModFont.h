@@ -54,6 +54,7 @@ namespace ModFont
 		}
 
 		void Close() { mClosed = true; }
+		const std::vector<Registration>& GetRegistrations() const { return mFonts; }
 
 		void Load(LawnApp* app)
 		{

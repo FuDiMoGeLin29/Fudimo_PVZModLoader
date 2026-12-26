@@ -58,7 +58,7 @@ int FudimoIModResource::LoadSound(ModAudio::Sample& theSound)
 	if (!aManager->LoadSound(anId, std_string_PVZ(theSound.mPath.c_str())))
 		return -1;
 
-	theSound.mId = anId;
+	theSound.mId = theSound.mVariable = anId;
 	for (auto anOutput : theSound.mOutputs)
 		*anOutput = anId;
 	// 首次加载失败后，运行时补载同一文件也要恢复依赖它的 Foley 变体。
@@ -78,7 +78,7 @@ void FudimoIModResource::SoundReleased(Sexy::SoundManager* theManager, int theId
 		if (aSound.mId < 0 || (theId >= 0 && aSound.mId != theId)) continue;
 		for (auto anOutput : aSound.mOutputs)
 			*anOutput = -1;
-		aSound.mId = -1;
+		aSound.mId = aSound.mVariable = -1;
 		aChanged = true;
 	}
 	if (aChanged && mOriginalFoley)
@@ -233,6 +233,7 @@ void FudimoIModResource::LoadingCompleted(LawnApp* theApp)
 void FudimoIModResource::Shutdown(LawnApp* theApp)
 {
 	if (!mApp || mApp != theApp) return;
+	theApp->KillGameScene(false);
 	ModEventManager::Shutdown(theApp);
 	mAudioThread.store(0);
 	mFonts.Release();

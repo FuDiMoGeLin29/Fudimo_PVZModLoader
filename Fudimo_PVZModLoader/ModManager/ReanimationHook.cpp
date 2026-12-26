@@ -1,4 +1,5 @@
 #include "ReanimationHook.h"
+#include "NewEffectManager.h"
 #include "SeedBankPages.h"
 #include "MiniGameManager.h"
 #include "../HookAsm/HookAsm.h"
@@ -10,6 +11,8 @@
 #include "../ModInterface/IReanimationSave.h"
 #include "ReanimationSave.h"
 #include "BoardSave.h"
+#include "FieldTypeSave.h"
+#include "NewAttachmentManager.h"
 #include "ModInformation.h"
 #include <vector>
 
@@ -153,7 +156,7 @@ void ReanimationHook::InitHooks()
 		Board* aBoard = (Board*)reg.ebp;
 		SaveGameContext* aSave = (SaveGameContext*)reg.ebx;
 		gPendingAnimationReads.clear();
-		if (!BoardTypeSave::SyncTypes(aSave, aBoard))
+		if (!BoardTypeSave::SyncTypes(aSave, aBoard) || !FieldTypeSave::Sync(aSave, aBoard))
 		{
 			aSave->mFailed = true;
 			reg.eip = 0x481C95;
@@ -174,6 +177,7 @@ void ReanimationHook::InitHooks()
 		auto aSave = (SaveGameContext*)reg.ebx;
 		BoardTypeSave::RestoreBackground(aSave, (Board*)reg.ebp);
 		BoardTypeSave::RestoreCards(aSave, (Board*)reg.ebp);
+		FieldTypeSave::Restore(aSave, (Board*)reg.ebp);
 		});
 	//原版 LawnSaveGame 没有检查 SyncBoard 的失败标记，不能把失败的缓冲区写回磁盘。
 	InstallSaveHook((LPVOID)0x48213F, [](Register& reg) {
@@ -214,5 +218,7 @@ void ReanimationHook::InitHooks()
 		auto& aAnimations = aBoard->mApp->mEffectSystem->mReanimationHolder->mReanimations;
 		if (HasWarning::Cancelled()) aSave->mFailed = true;
 		ReanimationSave::FinishRead(aSave, aAnimations, gPendingAnimationReads);
+		if (!aSave->mFailed) NewAttachmentManager::AfterLoad(aBoard->mApp->mEffectSystem);
+		if (!aSave->mFailed) NewEffectManager::AfterLoad(aBoard->mApp->mEffectSystem);
 		});
 }

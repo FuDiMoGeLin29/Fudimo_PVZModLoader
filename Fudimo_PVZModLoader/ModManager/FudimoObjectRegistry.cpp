@@ -1,5 +1,22 @@
 #include "FudimoObjectRegistry.h"
 #include "ModManager.h"
+#include "NewStoreManager.h"
+#include "NewRenderManager.h"
+#include "NewSceneManager.h"
+#include "NewTypingCheckManager.h"
+#include "NewStringManager.h"
+#include "NewEmitterManager.h"
+#include "NewChallengePageManager.h"
+#include "NewScreenManager.h"
+#include "NewPlantNeedManager.h"
+#include "NewPotManager.h"
+#include "NewVariationManager.h"
+#include "NewAttachmentManager.h"
+#include "NewMotionManager.h"
+#include "NewEquipmentManager.h"
+#include "NewMessageManager.h"
+#include "NewGardenManager.h"
+#include "NewGameObjectManager.h"
 #include "ModInformation.h"
 #include "../HookAsm/HookAsm.h"
 #include "FudimoIModInformation.h"
@@ -12,6 +29,8 @@
 #include "ModDataManager.h"
 #include "../ModInterface/ModInterfaceIncludes.h"
 #include "NewCursorManager.h"
+#include "NewEffectManager.h"
+#include "NewTerrainManager.h"
 #include "FudimoIExtraClass.h"
 #include "ModLoaderLogger.h"
 #include "ModResourceManager.h"
@@ -633,4 +652,184 @@ bool FudimoObjectRegistry::ReloadModData()
 bool FudimoObjectRegistry::RegisterSeedPacketEvent(ISeedPacketEvent* theEvent, EventPriority thePriority)
 {
 	return ModEventManager::Register(ModEventManager::gSeedPacketEvents, gModManager->getCurrentMod(nullptr), theEvent, thePriority);
+}
+
+ParticleEffect FudimoObjectRegistry::RegisterParticle(INewParticle* theParticle)
+{
+	return NewEffectManager::Register(theParticle, gModManager->getCurrentMod(nullptr));
+}
+
+TrailType FudimoObjectRegistry::RegisterTrail(INewTrail* theTrail)
+{
+	return NewEffectManager::Register(theTrail, gModManager->getCurrentMod(nullptr));
+}
+
+GridSquareType FudimoObjectRegistry::RegisterGridSquare(INewGridSquare* theSquare)
+{
+	return NewTerrainManager::Register(theSquare, gModManager->getCurrentMod(nullptr));
+}
+
+PlantRowType FudimoObjectRegistry::RegisterPlantRow(INewPlantRow* theRow)
+{
+	return NewTerrainManager::Register(theRow, gModManager->getCurrentMod(nullptr));
+}
+
+StorePages FudimoObjectRegistry::RegisterStorePage(INewStorePage* thePage)
+{
+	return NewStoreManager::Register(thePage, gModManager->getCurrentMod(nullptr));
+}
+
+StoreItem FudimoObjectRegistry::RegisterStoreItem(INewStoreItem* theItem, StorePages thePage, int theSpot)
+{
+	return NewStoreManager::Register(theItem, gModManager->getCurrentMod(nullptr), thePage, theSpot);
+}
+
+GameObjectType FudimoObjectRegistry::RegisterGameObject(INewGameObject* theObject, IObjectSave<ModGameObject>* theSave, int theSaveVersion)
+{
+	return NewGameObjectManager::Register(theObject, gModManager->getCurrentMod(nullptr), theSave, theSaveVersion);
+}
+
+GardenType FudimoObjectRegistry::RegisterZenGarden(INewZenGarden* theGarden)
+{
+	return NewGardenManager::Register(theGarden, gModManager->getCurrentMod(nullptr));
+}
+
+MessageStyle FudimoObjectRegistry::RegisterMessageStyle(INewMessageStyle* theStyle)
+{
+	return NewMessageManager::Register(theStyle, gModManager->getCurrentMod(nullptr));
+}
+
+AdviceType FudimoObjectRegistry::RegisterAdvice(INewAdvice* theAdvice)
+{
+	return NewMessageManager::Register(theAdvice, gModManager->getCurrentMod(nullptr));
+}
+
+HelmType FudimoObjectRegistry::RegisterHelm(INewHelm* theHelm)
+{
+	return NewEquipmentManager::Register(theHelm, gModManager->getCurrentMod(nullptr));
+}
+
+ShieldType FudimoObjectRegistry::RegisterShield(INewShield* theShield)
+{
+	return NewEquipmentManager::Register(theShield, gModManager->getCurrentMod(nullptr));
+}
+
+MagnetItemType FudimoObjectRegistry::RegisterMagnetItem(INewMagnetItem* theItem)
+{
+	return NewEquipmentManager::Register(theItem, gModManager->getCurrentMod(nullptr));
+}
+
+ProjectileMotion FudimoObjectRegistry::RegisterProjectileMotion(INewProjectileMotion* theMotion)
+{
+	return NewMotionManager::Register(theMotion, gModManager->getCurrentMod(nullptr));
+}
+
+CoinMotion FudimoObjectRegistry::RegisterCoinMotion(INewCoinMotion* theMotion)
+{
+	return NewMotionManager::Register(theMotion, gModManager->getCurrentMod(nullptr));
+}
+
+EffectType FudimoObjectRegistry::RegisterAttachEffect(INewAttachEffect* theEffect)
+{
+	return NewAttachmentManager::Register(theEffect, gModManager->getCurrentMod(nullptr));
+}
+
+FilterEffect FudimoObjectRegistry::RegisterFilterEffect(INewFilterEffect* theFilter)
+{
+	return NewVariationManager::Register(theFilter, gModManager->getCurrentMod(nullptr));
+}
+
+DrawVariation FudimoObjectRegistry::RegisterDrawVariation(INewDrawVariation* theVariation)
+{
+	return NewVariationManager::Register(theVariation, gModManager->getCurrentMod(nullptr));
+}
+
+ScaryPotType FudimoObjectRegistry::RegisterScaryPot(INewScaryPot* thePot)
+{
+	return NewPotManager::Register(thePot, gModManager->getCurrentMod(nullptr));
+}
+
+PottedPlantNeed FudimoObjectRegistry::RegisterPottedPlantNeed(INewPottedPlantNeed* theNeed)
+{
+	return NewPlantNeedManager::Register(theNeed, gModManager->getCurrentMod(nullptr));
+}
+
+AlmanacPage FudimoObjectRegistry::RegisterAlmanacPage(INewAlmanacPage* thePage)
+{
+	return NewScreenManager::Register(thePage, gModManager->getCurrentMod(nullptr));
+}
+
+AwardType FudimoObjectRegistry::RegisterAwardScreen(INewAwardScreen* theScreen)
+{
+	return NewScreenManager::Register(theScreen, gModManager->getCurrentMod(nullptr));
+}
+
+Dialogs FudimoObjectRegistry::RegisterDialog(INewDialog* theDialog)
+{
+	return NewScreenManager::Register(theDialog, gModManager->getCurrentMod(nullptr));
+}
+
+ChallengePage FudimoObjectRegistry::RegisterChallengePage(INewChallengePage* thePage)
+{
+	return NewChallengePageManager::Register(thePage, gModManager->getCurrentMod(nullptr));
+}
+
+EmitterType FudimoObjectRegistry::RegisterEmitter(INewEmitter* theEmitter)
+{
+	return NewEmitterManager::Register(theEmitter, gModManager->getCurrentMod(nullptr));
+}
+
+ParticleFieldType FudimoObjectRegistry::RegisterParticleField(INewParticleField* theField)
+{
+	return NewEmitterManager::Register(theField, gModManager->getCurrentMod(nullptr));
+}
+
+TodCurves FudimoObjectRegistry::RegisterCurve(INewCurve* theCurve)
+{
+	return NewEmitterManager::Register(theCurve, gModManager->getCurrentMod(nullptr));
+}
+
+const char* FudimoObjectRegistry::RegisterLawnString(const char* theName, const char* theText)
+{
+	return NewStringManager::Register(theName, theText, gModManager->getCurrentMod(nullptr));
+}
+
+const char* FudimoObjectRegistry::RegisterStringFormat(const TodStringListFormat& theFormat)
+{
+	return NewStringManager::Register(theFormat, gModManager->getCurrentMod(nullptr));
+}
+
+GridItemState FudimoObjectRegistry::RegisterZenTool(INewZenTool* theTool)
+{
+	return NewPlantNeedManager::Register(theTool, gModManager->getCurrentMod(nullptr));
+}
+
+bool FudimoObjectRegistry::RegisterTypingCheck(INewTypingCheck* theCheck)
+{
+	return NewTypingCheckManager::Register(theCheck, gModManager->getCurrentMod(nullptr));
+}
+
+PlantingReason FudimoObjectRegistry::RegisterPlantingReason(INewPlantingReason* theReason)
+{
+	return NewTerrainManager::Register(theReason, gModManager->getCurrentMod(nullptr));
+}
+
+PoolEffectType FudimoObjectRegistry::RegisterPoolEffect(INewPoolEffect* thePool)
+{
+	return NewSceneManager::Register(thePool, gModManager->getCurrentMod(nullptr));
+}
+
+CutSceneType FudimoObjectRegistry::RegisterCutScene(INewCutScene* theScene)
+{
+	return NewSceneManager::Register(theScene, gModManager->getCurrentMod(nullptr));
+}
+
+GameScenes FudimoObjectRegistry::RegisterGameScene(INewGameScene* theScene)
+{
+	return NewScreenManager::Register(theScene, gModManager->getCurrentMod(nullptr));
+}
+
+RenderObjectType FudimoObjectRegistry::RegisterRenderItem(INewRenderItem* theItem)
+{
+	return NewRenderManager::Register(theItem, gModManager->getCurrentMod(nullptr));
 }

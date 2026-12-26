@@ -258,8 +258,7 @@ public:
 	void UpdateGraveBuster();
 	TodParticleSystem* AddAttachedParticle(int thePosX, int thePosY, int theRenderPosition, ParticleEffect theEffect);
 		void					GetPeaHeadOffset(int& theOffsetX, int& theOffsetY);
-	bool MakeSun();  // 0x45F980
-	bool MakesSun();
+	bool MakesSun();  // 0x45F980
 	static void DrawSeedType(Sexy::Graphics* g, SeedType theSeedType, SeedType theImitaterType, DrawVariation theDrawVariation, float thePosX, float thePosY);  // 0x4660B0
 	void KillAllPlantsNearDoom();
 	bool IsOnHighGround();

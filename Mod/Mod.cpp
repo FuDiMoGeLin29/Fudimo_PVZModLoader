@@ -20,6 +20,7 @@
 #include "CursorExample.inl"
 #include "ExampleEvents.inl"
 #include "PeashooterExample.inl"
+#include "ObjectExamples.inl"
 #include <cmath>
 #include <corecrt_math_defines.h>
 //// 这是导出变量的一个示例
@@ -1001,7 +1002,7 @@ MOD_API bool ModInit(IObjectRegistry* registry)
 	//MessageBoxA(nullptr, "ModInit", "ModInit", MB_OK);
 	if (!registry || registry->GetVTableVersion() < 8) return false;
 	auto aModInfo = registry->getIModInformation();
-	if (!aModInfo || aModInfo->GetVTableVersion() < 3 || !aModInfo->hasModExtensions())
+	if (!aModInfo || aModInfo->GetVTableVersion() < 3 || !aModInfo->hasObjectExtensions())
 	{
 		return false;
 	}
@@ -1058,5 +1059,5 @@ MOD_API bool ModInit(IObjectRegistry* registry)
 	auto aResource = aModInfo->getIModResource();
 	if (!aResource || aResource->GetVTableVersion() < 2) return false;
 	if (registry->RegisterNewMiniGame(new MusicTestGame(aResource, UIAudio::gTune)) < 0) return false;
-	return ExampleEvents::Register(registry);
+	return ObjectExamples::Register(registry) && ExampleEvents::Register(registry);
 }

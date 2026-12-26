@@ -1,4 +1,10 @@
 #include "TodParticle.h"
+
+int& gParticleDefCount = *reinterpret_cast<int*>(0x6A9F08);
+TodParticleDefinition*& gParticleDefArray = *reinterpret_cast<TodParticleDefinition**>(0x6A9F0C);
+int& gParticleParamArraySize = *reinterpret_cast<int*>(0x6A9F10);
+ParticleParams*& gParticleParamArray = *reinterpret_cast<ParticleParams**>(0x6A9F14);
+
 #include "Definition.h"
 #include <stdint.h>
 

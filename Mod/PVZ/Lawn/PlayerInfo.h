@@ -82,7 +82,7 @@ public:
 	int					mCoins;								//+0x28
 	int					mFinishedAdventure;					//+0x2C
 	PVZArray::List<PVZArray::Member::ChallengeRecords, int, 100> mChallengeRecords;				//+0x30
-	int					mPurchases[MAX_PURCHASES];			//+0x1C0
+	PVZArray::List<PVZArray::Member::Purchases, int, MAX_PURCHASES> mPurchases;			//+0x1C0
 	int					mPlayTimeActivePlayer;				//+0x300
 	int					mPlayTimeInactivePlayer;			//+0x304
 	int					mHasUsedCheatKeys;					//+0x308

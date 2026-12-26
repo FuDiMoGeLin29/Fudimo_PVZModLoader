@@ -2471,8 +2471,8 @@ PVZ_5D5EC0 dd 05D5EC0h
 	ret
 ?ShowShovel@CutScene@@QAEXXZ endp
 
-; bool CutScene::IsInShovelToturial()
-?IsInShovelToturial@CutScene@@QAE_NXZ proc public
+; bool CutScene::IsInShovelTutorial()
+?IsInShovelTutorial@CutScene@@QAE_NXZ proc public
 	push ebp
 	mov ebp, esp
 	push ebx
@@ -2487,7 +2487,7 @@ PVZ_5D5EC0 dd 05D5EC0h
 	pop ebx
 	pop ebp
 	ret
-?IsInShovelToturial@CutScene@@QAE_NXZ endp
+?IsInShovelTutorial@CutScene@@QAE_NXZ endp
 
 ; void CutScene::Update()
 ?Update@CutScene@@QAEXXZ proc public
@@ -7341,8 +7341,8 @@ PVZ_5D5EC0 dd 05D5EC0h
 	ret 4
 ?GetLines@ToolTipWidget@@QAEXAAV?$PVZVector@Vstd_string_PVZ@@@@@Z endp
 
-; void ToolTipWidget::CaculateSize()
-?CaculateSize@ToolTipWidget@@QAEXXZ proc public
+; void ToolTipWidget::CalculateSize()
+?CalculateSize@ToolTipWidget@@QAEXXZ proc public
 	push ebp
 	mov ebp, esp
 	push ebx
@@ -7357,7 +7357,7 @@ PVZ_5D5EC0 dd 05D5EC0h
 	pop ebx
 	pop ebp
 	ret
-?CaculateSize@ToolTipWidget@@QAEXXZ endp
+?CalculateSize@ToolTipWidget@@QAEXXZ endp
 
 ; void ToolTipWidget::SetWarningText(const std_string_PVZ& theWarningText)
 ?SetWarningText@ToolTipWidget@@QAEXABVstd_string_PVZ@@@Z proc public

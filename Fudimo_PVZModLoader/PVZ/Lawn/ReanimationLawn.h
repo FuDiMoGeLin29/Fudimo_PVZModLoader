@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include "../../ModInterface/Internal/PVZArray.h"
 #include "../PVZForward.h"
 #include "LawnMower.h"
@@ -48,8 +48,9 @@ class ReanimatorCache
 public:
 	PVZArray::List<PVZArray::Member::PlantImages, Sexy::MemoryImage*, SeedType::NUM_SEED_TYPES> mPlantImages;
 	ImageVariationList		mImageVariationList;
-	Sexy::MemoryImage* mLawnMowers[LawnMowerType::NUM_MOWER_TYPES];
-	Sexy::MemoryImage* mZombieImages[ZombieType::NUM_CACHED_ZOMBIE_TYPES];
+	PVZArray::List<PVZArray::Member::LawnMowerImages, Sexy::MemoryImage*, NUM_MOWER_TYPES> mLawnMowers;
+	// [] 优先按实际 ZombieType 取图。原版图鉴专用的带杆姿态可通过 mOriginal[ZOMBIE_CACHED_POLEVAULTER_WITH_POLE] 访问。
+	PVZArray::List<PVZArray::Member::ZombieImages, Sexy::MemoryImage*, NUM_CACHED_ZOMBIE_TYPES> mZombieImages;
 	LawnApp* mApp;
 
 public:

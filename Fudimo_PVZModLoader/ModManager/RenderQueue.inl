@@ -1,3 +1,5 @@
+#include "NewGameObjectManager.h"
+#include "NewRenderManager.h"
 // Board::DrawGameObjects (1051)。保留原版排序、逐项绘制及其地图变换 Hook。
 // 每次绘制独立持有一个 vector，嵌套绘制也不会覆盖外层尚未绘制的项目。
 namespace DataArrayHooks
@@ -85,6 +87,17 @@ namespace DataArrayHooks
 			while (systems.IterateNext(particle))
 				if (!particle->mDead && !particle->mIsAttachment)
 					Add(RENDER_ITEM_PARTICLE, particle->mRenderOrder).mParticleSytem = particle;
+			if (effects.mTrailHolder)
+			{
+				Trail* trail = nullptr;
+				while (effects.mTrailHolder->mTrails.IterateNext(trail))
+					if (!trail->mDead && !trail->mIsAttachment)
+						Add(RENDER_ITEM_TRAIL, trail->mRenderOrder).mTrail = trail;
+			}
+			ModGameObject* object = nullptr;
+			while (board.IterateGameObjects(object))
+				if (object->mVisible)
+					Add(RENDER_ITEM_MOD_OBJECT, object->mRenderOrder).mModObjectID = object->mID;
 			Reanimation* animation = nullptr;
 			while (board.IterateReanimations(animation))
 				if (!animation->mIsAttachment)
@@ -99,6 +112,7 @@ namespace DataArrayHooks
 					Add(RENDER_ITEM_GRID_ITEM_OVERLAY, RENDER_LAYER_PARTICLE + (int)(grid->mPosY - 30.0)).mGridItem = grid;
 			}
 			AddIce(board, MiniGameManager::GetBoardMap(&board));
+			NewRenderManager::Collect(&board, mItems);
 		}
 	};
 
@@ -159,6 +173,20 @@ namespace DataArrayHooks
 		hooks.Add(0x416F94, [](Register& r) {
 			r.ebx = (int)Queue(r)->mItems.data() + offsetof(RenderItem, mGameObject);
 			*(int*)(r.esp + 0x14) = r.ebx;
+		}, OriginalCodeLocation_Without);
+		// 紧接地图镜头变换。原版的 0..24 仍走跳转表，新增类型绘制后共用还原 Graphics 的出口。
+		static_assert(RENDER_ITEM_GRID_ITEM_OVERLAY == 24);
+		hooks.Add(0x416FA6, [](Register& r) {
+			if ((unsigned)r.eax <= RENDER_ITEM_GRID_ITEM_OVERLAY) return;
+			auto item = (RenderItem*)(r.ebx - offsetof(RenderItem, mGameObject));
+			auto g = *(Sexy::Graphics**)(r.ebp + 12);
+			if (item->mRenderObjectType == RENDER_ITEM_TRAIL && !item->mTrail->mDead)
+				item->mTrail->Draw(g);
+			else if (item->mRenderObjectType == RENDER_ITEM_MOD_OBJECT)
+				NewGameObjectManager::Draw(*(Board**)(r.ebp + 8), item->mModObjectID, g);
+			else
+				NewRenderManager::Draw(*(Board**)(r.ebp + 8), g, *item);
+			r.eip = 0x41732E;
 		}, OriginalCodeLocation_Without);
 		hooks.Add(0x417340, [](Register& r) { Queue(r)->~RenderQueue(); });
 	}

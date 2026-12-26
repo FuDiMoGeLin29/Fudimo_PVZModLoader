@@ -1,6 +1,10 @@
 ﻿#pragma once
 #include "ModConfigManager.h"
 #include "BoardSave.h"
+#include "NewGameObjectManager.h"
+#include "NewTypingCheckManager.h"
+#include "NewSceneManager.h"
+#include "NewMessageManager.h"
 #include "../PVZ/PVZ.h"
 
 namespace BoardEvents
@@ -13,6 +17,10 @@ namespace BoardEvents
 	inline void Begin(Board* theBoard)
 	{
 		BoardSave::Clear();
+		NewTypingCheckManager::Reset();
+		NewSceneManager::Begin(theBoard);
+		NewGameObjectManager::Begin(theBoard);
+		NewMessageManager::Begin(theBoard);
 		gBoard = theBoard;
 		gStarted = false;
 		gWon = false;

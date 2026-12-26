@@ -1,4 +1,5 @@
 #include "GridItemHook.h"
+#include "NewPlantNeedManager.h"
 #include "../HookAsm/HookAsm.h"
 #include "../PVZ/PVZ.h"
 #include "../ModInterface/INewGridItem.h"
@@ -12,6 +13,24 @@ static INewGridItem* GetNewGridItem(GridItem* theGridItem)
 {
 	int aType = theGridItem->mGridItemType;
 	return aType >= (GRIDITEM_IZOMBIE_BRAIN + 1) ? gModManager->getNewGridItem(aType - (GRIDITEM_IZOMBIE_BRAIN + 1)) : nullptr;
+}
+
+GridItem* ZenGarden::UseZenTool(Plant* plant, GridItemState type)
+{
+	if (!NewPlantNeedManager::CanUse(this, plant, type) || plant->mDead ||
+		mBoard->GetZenToolAt(plant->mPlantCol, plant->mRow)) return nullptr;
+	auto tool = mBoard->mGridItems.DataArrayAlloc();
+	if (!tool) return nullptr;
+	tool->mGridItemType = GRIDITEM_ZEN_TOOL;
+	tool->mGridItemState = type;
+	tool->mGridX = plant->mPlantCol;
+	tool->mGridY = plant->mRow;
+	tool->mPosX = (float)plant->mX + 40;
+	tool->mPosY = (float)plant->mY + 40;
+	tool->mRenderOrder = Board::MakeRenderOrder(RENDER_LAYER_ABOVE_UI, 0, 0);
+	GridItemHook::Initialize(tool);
+	if (!tool->mDead) NewPlantNeedManager::InitializeTool(tool, plant);
+	return tool->mDead ? nullptr : tool;
 }
 
 void GridItem::GridItemInitialize(int theGridX, int theGridY, GridItemType theType)
@@ -98,6 +117,8 @@ void GridItemHook::InitHooks()
 			return;
 		}
 		INewGridItem* aNewGridItem = GetNewGridItem(aGridItem);
+		if (aGridItem->mGridItemType == GRIDITEM_ZEN_TOOL && !aGridItem->mDead)
+			NewPlantNeedManager::DrawTool(aGridItem, aGraphics);
 		if (aNewGridItem == nullptr && gModManager->getIGridItemEvents().empty())
 		{
 			return;

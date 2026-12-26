@@ -1,3 +1,4 @@
+#include "HookInstaller.h"
 // 1051 把大部分 DataArrayInitialize / Dispose 内联在各对象持有者中。
 // 只替换对象块的 new[] / delete[]，原版仍负责对象构造、析构、ID 和空闲链。
 namespace DataArrayHooks
@@ -62,39 +63,6 @@ namespace DataArrayHooks
 		}
 	}
 
-	// 一组相关 Hook 全部安装成功后才启用。失败时按逆序恢复，避免分配与释放路径不配对。
-	class Installer
-	{
-		std::vector<void*> mHooks;
-		bool mSuccess = true;
-	public:
-		void Add(int address, HookCallBack callback, OriginalCodeLocation location = OriginalCodeLocation_Behind)
-		{
-			if (!mSuccess) return;
-			auto target = reinterpret_cast<void*>(address);
-			if (HookBegin(target, callback, location) == ErrorOk)
-				mHooks.push_back(target);
-			else
-				mSuccess = false;
-		}
-
-		void ReplaceCall(int address, int target, HookCallBack callback)
-		{
-			int displacement;
-			memcpy(&displacement, (void*)(address + 1), sizeof(displacement));
-			if (*(BYTE*)address != 0xE8 || address + 5 + displacement != target)
-				mSuccess = false;
-			Add(address, callback, OriginalCodeLocation_Without);
-		}
-
-		bool Finish()
-		{
-			if (!mSuccess)
-				for (auto i = mHooks.rbegin(); i != mHooks.rend(); ++i) HookStop(*i);
-			return mSuccess;
-		}
-	};
-
 	void InstallRenderQueue(Installer& hooks);
 
 	bool Init()
@@ -139,6 +107,17 @@ namespace DataArrayHooks
 			zombies.Reserve(zombies.mSize + 2);
 		});
 		hooks.Add(0x518A70, [](Register& r) {
+			auto type = *(ParticleEffect*)(r.esp + 16);
+			if ((unsigned)type >= NUM_PARTICLES)
+			{
+				auto def = GetParticleDefinition(type);
+				if (!def || !def->mEmitterDefs || def->mEmitterDefCount <= 0)
+				{
+					r.eax = 0;
+					r.eip = Asm_Ret(16);
+					return;
+				}
+			}
 			auto& systems = ((TodParticleHolder*)r.esi)->mParticleSystems;
 			systems.Reserve(systems.mSize + 1);
 		});

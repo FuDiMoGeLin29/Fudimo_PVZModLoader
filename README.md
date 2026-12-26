@@ -13,7 +13,7 @@
 - **管理 Mod**　搜索、启用或禁用模组，检查版本依赖、循环依赖和重复 ID，编辑配置和按键，查看加载器日志。
 - **只写配置也能做关卡**　复制[数据包示例](Examples/README.md)，用文本定义新对象、地形、关卡、开局布局、出怪和掉落，使用原版资源时无需编译 DLL。
 - **让多个 Mod 协作**　通过[扩展接口](Mod/Extensions.md)按稳定名称查询对象，组合标签，按优先级订阅事件，交换消息和接口，分别保存本局与玩家进度。
-- **扩展游戏对象**　新增植物、僵尸、子弹、动画、特殊卡牌、小推车、掉落物和场地物品，也可以监听原版对象的事件。
+- **扩展游戏对象**　新增植物、僵尸、子弹、动画、特殊卡牌、小推车、掉落物和场地物品，也可以监听原版对象的事件。可用[独立场上对象](#object-types)制作有点击区域、绘制顺序和存档的交互物品。
 - **制作小游戏**　设置卡组、出怪波次、旗帜和胜负条件，保存并恢复自定义玩法进度。
 - **设计地图**　注册背景，自定义行列数、格子尺寸、高地和斜坡，在大地图上移动和缩放镜头。
 - **自定义工具与字体**　注册战场光标，从资源清单、位图字体描述文件、系统字体或自定义工厂获取 `Sexy::Font`。
@@ -70,6 +70,7 @@
 
 | 关卡 | 可以验证的效果 |
 | --- | --- |
+| [萤火草坪](#object-types) | 主菜单输入 **FUDIMO**，按「选关」进入「扩展示例」页。点每只萤火可得 50 阳光，原格恢复种植。守住 10 波即可过关。 |
 | [音乐测试](#music-test) | 不选卡、不出怪，单独测试循环播放、单次播放、暂停和续关。 |
 | 守住左三列 | 在正常战斗中播放同一首音乐，暂停后恢复可检查播放位置。 |
 | 高地防线 | 第 2 行的豌豆会被台阶挡住，僵尸走下高地后才能被击中。 |
@@ -121,11 +122,35 @@ dotnet publish .\Fudimo_PVZModLoader_Launcher\Fudimo_PVZModLoader_Launcher.cspro
 
 修改 C++ 源文件时请保留原有编码。`ModMetadata.xml` 使用 UTF-8，其中要导出给游戏的文字须能用 GBK（代码页 936）表示。
 
-本版模板声明 `pvz:ModAPI>=1`，表示需要支持扩展接口的加载器。[事件示例](Mod/ExampleEvents.inl) 默认用 F7 切换统计面板，F8 重载配置，F9 重新读取数值与掉落。首次运行后可在 Launcher 中选择「模组配置与键位」。[豌豆射手头部和卡面示例](Mod/PeashooterExample.inl) 默认关闭，设置 `Enable = true` 并重新编译后才会注册。
+本版模板使用对象扩展，依赖 `pvz:ModAPI>=2`。已有的 `pvz:ModAPI>=1` 依赖仍受支持。[事件示例](Mod/ExampleEvents.inl) 默认用 F7 切换统计面板，F8 重载配置，F9 重新读取数值与掉落。首次运行后可在 Launcher 中选择「模组配置与键位」。[豌豆射手头部和卡面示例](Mod/PeashooterExample.inl) 默认关闭，设置 `Enable = true` 并重新编译后才会注册。
 
 [格子标尺示例](Mod/CursorExample.inl) 演示原版光标和字体的扩展。在「起伏的草坪」「层峦草坪」或「月下山坡」中按 F6 拿起标尺，左键切换格子详情，右键或 Esc 放下。更新已有 Mod 时，请同步 SDK 头文件、PVZ 实现和导入库并重新编译，才能通过原成员下标访问扩展数据。
 
 更多资料见 [接口与资源示例](Mod/API_NOTES.md)、[自定义地图](Fudimo_PVZModLoader/MiniGameMap.md)、[Mod 元信息格式](Fudimo_PVZModLoader_Launcher/ModMetadata.md)、[Launcher 使用说明](Fudimo_PVZModLoader_Launcher/README.md) 和 [离线测试](Fudimo_PVZModLoader/Tests/README.md)。
+
+<a id="object-types"></a>
+
+### 新增对象与界面
+
+完整示例见 [ObjectExamples.inl](Mod/ObjectExamples.inl)。在「萤火草坪」点掉一只萤火后退出并续关，另外两只和它们所在的格子会一起恢复。主菜单输入 `FUDIMO` 可以打开说明页，按 Enter 选关，Esc 返回。也可以直接进入「扩展示例」页。
+
+在 `ModInit` 中用 [IObjectRegistry](Mod/ModInterface/IObjectRegistry.h) 注册。下面列出本版新增的 36 个入口。带 `GetTypeId()` 的 33 类对象按 `ModId:TypeId` 查找，同一名称可在不同类别分别使用。文本和格式返回标记，口令按输入字符匹配。
+
+| 用途 | 注册函数 |
+| --- | --- |
+| 场上交互对象、额外绘制层 | `RegisterGameObject`、`RegisterRenderItem` |
+| 格子、行、禁止种植的原因 | `RegisterGridSquare`、`RegisterPlantRow`、`RegisterPlantingReason` |
+| 水面、开场和僵尸进家过场 | `RegisterPoolEffect`、`RegisterCutScene` |
+| 子弹弹道、掉落物运动 | `RegisterProjectileMotion`、`RegisterCoinMotion` |
+| 头盔、护盾、磁力菇吸附物、罐子内容 | `RegisterHelm`、`RegisterShield`、`RegisterMagnetItem`、`RegisterScaryPot` |
+| 粒子、发射器、粒子场、插值曲线 | `RegisterParticle`、`RegisterEmitter`、`RegisterParticleField`、`RegisterCurve` |
+| 拖尾、附件效果、滤镜、植物外观 | `RegisterTrail`、`RegisterAttachEffect`、`RegisterFilterEffect`、`RegisterDrawVariation` |
+| 花园、盆栽需求、工具 | `RegisterZenGarden`、`RegisterPottedPlantNeed`、`RegisterZenTool` |
+| 商店页、商品 | `RegisterStorePage`、`RegisterStoreItem` |
+| 选关页、图鉴页、奖励界面、对话框、独立全屏界面 | `RegisterChallengePage`、`RegisterAlmanacPage`、`RegisterAwardScreen`、`RegisterDialog`、`RegisterGameScene` |
+| 消息样式、关卡提示、文本、富文本、口令 | `RegisterMessageStyle`、`RegisterAdvice`、`RegisterLawnString`、`RegisterStringFormat`、`RegisterTypingCheck` |
+
+更新自己的 Mod 时，同步 `ModInterface`、`PVZ` 和导入库后重新编译。在 [ModMetadata.xml](Mod/ModMetadata.xml) 中声明 `<DependModId>pvz:ModAPI&gt;=2</DependModId>`。这个依赖由加载器提供。接口调用、存档规则、原版容量和函数改名见 [对象扩展与迁移](Mod/API_NOTES.md#object-types)。
 
 <a id="level-music"></a>
 

@@ -4,12 +4,14 @@
 #include "../PVZ/TodLib/TodFoley.h"
 #include "MiniGameManager.h"
 #include "MiniGameMap.h"
-#include "NewPlantManager.h"
+#include "ReanimatorCacheHook.h"
 #include "NewZombieManager.h"
 #include "SeedChooserScreenHook.h"
 #include "SeedBankPages.h"
 #include "ChallengeHook.h"
 #include "ModManager.h"
+#include "NewStoreManager.h"
+#include "NewMessageManager.h"
 #include "FudimoIModResource.h"
 #include "ModSoundManager.h"
 #include <cstddef>
@@ -38,13 +40,7 @@ namespace PVZArray
 		switch (member)
 		{
 		case Member::GridSquareType:
-			if (value && (*value < GRIDSQUARE_NONE || *value > GRIDSQUARE_HIGH_GROUND)) return nullptr;
-			if (!map)
-			{
-				auto& ground = board->mGridSquareType[x][y];
-				if (value) ground = (GridSquareType)*value;
-				return &ground;
-			}
+			if (!map) return NewTerrainManager::gNative.Square(board, x, y, value);
 			if (value)
 			{
 				auto tile = map->Tile(x, y);
@@ -72,14 +68,9 @@ namespace PVZArray
 		switch (member)
 		{
 		case Member::PlantRow:
-			if (value && (*value < PLANTROW_DIRT || *value > PLANTROW_HIGH_GROUND)) return nullptr;
-			if (map)
-			{
-				if (value && !map->SetRow(row, (PlantRowType)*value)) return nullptr;
-				return &map->mRows[row];
-			}
-			if (value) board->mPlantRow[row] = (PlantRowType)*value;
-			return &board->mPlantRow[row];
+			if (!map) return NewTerrainManager::gNative.Row(board, row, value);
+			if (value && !map->SetRow(row, (PlantRowType)*value)) return nullptr;
+			return &map->mRowTypes[row];
 		case Member::WaveRowGotLawnMowered:
 			return native ? &board->mWaveRowGotLawnMowered[row] : &map->mMowered[row];
 		case Member::IceMinX:
@@ -162,6 +153,21 @@ namespace PVZArray
 				screen->mApp->mSeedChooserScreen != screen) return nullptr;
 			return reinterpret_cast<ChosenSeed*>(screen + 1) + (i - NUM_SEED_TYPES);
 		}
+
+		case Member::HelpDisplayed:
+		{
+			auto playerBoard = Owner<Board>(field, offsetof(Board, mHelpDisplayed));
+			auto displayed = NewMessageManager::Displayed(playerBoard, i);
+			if (value && displayed) *displayed = *value != 0;
+			return displayed;
+		}
+		case Member::Purchases:
+		{
+			auto player = Owner<PlayerInfo>(field, offsetof(PlayerInfo, mPurchases));
+			auto count = NewStoreManager::PurchaseCount(player, i);
+			if (count && value) *count = *value;
+			return count;
+		}
 		case Member::ChallengeRecords:
 		{
 			auto player = Owner<PlayerInfo>(field, offsetof(PlayerInfo, mChallengeRecords));
@@ -170,6 +176,11 @@ namespace PVZArray
 			if (value) player->mChallengeRecords[i] = *value;
 			return &player->mChallengeRecords[i];
 		}
+		case Member::ChallengePages:
+		{
+			auto screen = Owner<ChallengeScreen>(field, offsetof(ChallengeScreen, mPageButton));
+			return ChallengeHook::GetPageButton(screen, i);
+		}
 		case Member::ChallengeButtons:
 		{
 			auto screen = Owner<ChallengeScreen>(field, offsetof(ChallengeScreen, mChallengeButtons));
@@ -177,13 +188,11 @@ namespace PVZArray
 			return (unsigned)i < NUM_CHALLENGE_MODES ? &screen->mChallengeButtons[i] : nullptr;
 		}
 		case Member::PlantImages:
-		{
-			auto cache = Owner<ReanimatorCache>(field, offsetof(ReanimatorCache, mPlantImages));
-			if (i < NUM_SEED_TYPES) return &cache->mPlantImages[i];
-			auto& extra = NewPlantManager::gNewPlantImages;
-			size_t index = i - (SEED_ZOMBIE_IMP + 1);
-			return index < extra.size() ? &extra[index] : nullptr;
-		}
+			return ReanimatorCacheHook::GetImage(Owner<ReanimatorCache>(field, offsetof(ReanimatorCache, mPlantImages)), member, i);
+		case Member::LawnMowerImages:
+			return ReanimatorCacheHook::GetImage(Owner<ReanimatorCache>(field, offsetof(ReanimatorCache, mLawnMowers)), member, i);
+		case Member::ZombieImages:
+			return ReanimatorCacheHook::GetImage(Owner<ReanimatorCache>(field, offsetof(ReanimatorCache, mZombieImages)), member, i);
 		case Member::FoleyTypeData:
 		{
 			auto foley = Owner<TodFoley>(field, offsetof(TodFoley, mFoleyTypeData));
