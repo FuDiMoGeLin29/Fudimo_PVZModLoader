@@ -66,7 +66,7 @@ namespace CursorExample
 			else sprintf_s(text, "C%d   R%d", col + 1, row + 1);
 
 			std_string_PVZ label(text);
-			int width = font->StringWidth(label) + 16;
+			int width = font->StringWidthFix(label) + 16;
 			int height = font->GetHeight() + 10;
 			int x = c.mX + width + 15 < 800 ? 13 : -width - 13;
 			int y = c.mY + height + 15 < 600 ? 13 : -height - 13;
@@ -74,7 +74,7 @@ namespace CursorExample
 			g->FillRect(x, y, width, height);
 			g->SetFont(font);
 			g->SetColor(Sexy::Color(255, 242, 174));
-			g->DrawString(label, x + 8, y + 5 + font->GetAscent());
+			g->DrawStringFix(label, x + 8, y + 5 + font->GetAscent());
 		}
 	};
 

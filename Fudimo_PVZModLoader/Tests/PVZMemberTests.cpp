@@ -4,6 +4,21 @@
 #include <cassert>
 #include <cstdio>
 
+static void TestStringFormats()
+{
+	TodStringListFormat format;
+	assert(!format.mNewFont && !format.mLineSpacingOffset && !format.mFormatFlags);
+	assert(format.mFormatName && !*format.mFormatName);
+	assert(CharIsSpaceInFormat(' ', format));
+	assert(!CharIsSpaceInFormat('\n', format));
+	SetBit(format.mFormatFlags, TOD_FORMAT_HIDE_UNTIL_MAGNETSHROOM);
+	assert(!CharIsSpaceInFormat('\n', format));
+	SetBit(format.mFormatFlags, TOD_FORMAT_IGNORE_NEWLINES);
+	assert(CharIsSpaceInFormat('\n', format));
+	assert(!CharIsSpaceInFormat('\t', format) && !CharIsSpaceInFormat('\r', format));
+	assert(!TodStringListReadFile(nullptr) && !TodStringListReadFile(""));
+}
+
 static void TestPlantAndZombieTypes()
 {
 	assert(Plant::GetImage(SEED_NONE) == nullptr);
@@ -82,6 +97,7 @@ int main()
 	FoleyParams sound;
 	assert(sound.mFoleyType == FOLEY_NONE && !sound.mPitchRange && !sound.mFoleyFlags);
 	for (auto sample : sound.mSfxID) assert(!sample);
+	TestStringFormats();
 	TestPlantAndZombieTypes();
 	TestAnimationDefaults();
 	TestRatioOperators();

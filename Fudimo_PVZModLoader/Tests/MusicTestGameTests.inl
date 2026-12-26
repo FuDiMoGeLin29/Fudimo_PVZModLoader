@@ -14,7 +14,7 @@ void Sexy::Graphics::FillRect(int x, int y, int w, int h)
 {
 	CHECK(x >= 0 && y >= 0 && x + w <= 800 && y + h <= 600);
 }
-void TodDrawString(Sexy::Graphics*, const std_string_PVZ& text, int x, int y, Sexy::Font* font,
+void TodDrawStringFix(Sexy::Graphics*, const std_string_PVZ& text, int x, int y, Sexy::Font* font,
 	const Sexy::Color&, DrawStringJustification align)
 {
 	CHECK(align == DS_ALIGN_CENTER && x == 400 && y > 0 && y < 600 && font == musicFont);

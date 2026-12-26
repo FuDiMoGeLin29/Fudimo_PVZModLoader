@@ -152,6 +152,27 @@ dotnet publish .\Fudimo_PVZModLoader_Launcher\Fudimo_PVZModLoader_Launcher.cspro
 
 更新自己的 Mod 时，同步 `ModInterface`、`PVZ` 和导入库后重新编译。在 [ModMetadata.xml](Mod/ModMetadata.xml) 中声明 `<DependModId>pvz:ModAPI&gt;=2</DependModId>`。这个依赖由加载器提供。接口调用、存档规则、原版容量和函数改名见 [对象扩展与迁移](Mod/API_NOTES.md#object-types)。
 
+<a id="wrapped-text"></a>
+
+### 中文和自动换行
+
+在 Mod 的绘制回调里，使用 `TodDrawStringWarppedFix` 绘制自动换行的中文。函数名中的 `Warpped` 是接口的实际拼写。游戏里的 Mod 介绍也使用这个函数，切换条目时重新排版，滚动时只绘制可见行。
+
+```cpp
+#include "PVZ/PVZ.h"
+
+void DrawIntroduction(Sexy::Graphics* g, Sexy::Font* font, const SexyString& text)
+{
+    if (!g || !font) return;
+    Sexy::Rect area(280, 130, 490, 380);
+    TodDrawStringWarppedFix(g, text, area, font, Sexy::Color::Black, DS_ALIGN_LEFT);
+}
+```
+
+用 `TodGetStringWrappedHeightFix(area.mWidth, text, font)` 获取全文高度。单行用 `TodDrawStringFix`，带颜色标记的正文用 `g->WriteWordWrappedFix`。更多例子见 [文字绘制和排版复用](Mod/API_NOTES.md#wrapped-text)。
+
+有 `Fix` 对应版本的旧文字接口已标为弃用，原函数和虚表仍保留，已有的 Mod DLL 可以继续使用。新代码请用修复版。需要调用原版函数、读取指定的字符串文件或临时切换格式表时，见 [文字接口兼容与字符串表](Mod/API_NOTES.md#legacy-text)。更新源码时请同步模板中的整个 `PVZ` 目录和工程文件，再重新编译 Mod。
+
 <a id="level-music"></a>
 
 ### 给小游戏添加背景音乐

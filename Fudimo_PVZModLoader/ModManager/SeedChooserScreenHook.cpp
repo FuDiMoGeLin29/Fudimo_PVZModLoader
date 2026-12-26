@@ -112,7 +112,7 @@ namespace
 		g->PushState();
 		g->mTransX -= theBank->mX;
 		// 长页码独占一行，避免数字压到箭头上。
-		int width = font ? font->StringWidth(label) : 0;
+		int width = font ? font->StringWidthFix(label) : 0;
 		int y = width > 48 ? 80 : 61;
 		g->SetColor(Sexy::Color(57, 29, 13, 205));
 		g->FillRect(683, 40, 114, 32);
@@ -136,13 +136,13 @@ namespace
 			if (Sexy::IMAGE_ZEN_NEXTGARDEN)
 				DrawPageArrow(g, r, direction < 0);
 			else
-				TodDrawString(g, std_string_PVZ(direction < 0 ? "<" : ">"), r.mX + r.mWidth / 2, 61,
+				TodDrawStringFix(g, std_string_PVZ(direction < 0 ? "<" : ">"), r.mX + r.mWidth / 2, 61,
 					font, Sexy::Color(255, 225, 110), DS_ALIGN_CENTER);
 		}
 		if (font)
 		{
-			TodDrawString(g, label, 741, y + 1, font, Sexy::Color(35, 15, 5), DS_ALIGN_CENTER);
-			TodDrawString(g, label, 740, y, font, Sexy::Color(255, 230, 140), DS_ALIGN_CENTER);
+			TodDrawStringFix(g, label, 741, y + 1, font, Sexy::Color(35, 15, 5), DS_ALIGN_CENTER);
+			TodDrawStringFix(g, label, 740, y, font, Sexy::Color(255, 230, 140), DS_ALIGN_CENTER);
 		}
 		g->PopState();
 	}
@@ -152,7 +152,7 @@ namespace
 		char aBuffer[64];
 		ModUiStrings::FormatPageOf(aBuffer, sizeof(aBuffer), thePage, theCount);
 		std_string_PVZ aLabel(aBuffer);
-		TodDrawString(g, aLabel, x, y, Sexy::FONT_BRIANNETOD12, Sexy::Color(255, 222, 111), DS_ALIGN_CENTER);
+		TodDrawStringFix(g, aLabel, x, y, Sexy::FONT_BRIANNETOD12, Sexy::Color(255, 222, 111), DS_ALIGN_CENTER);
 	}
 
 	void DrawPages(Sexy::Graphics* g)

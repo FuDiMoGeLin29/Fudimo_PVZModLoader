@@ -6,11 +6,13 @@
 #include "../PVZ/ButtonListener.h"
 #include "../PVZ/ListListener.h"
 #include "../PVZ/GameButton.h"
+#include "../PVZ/TodStringFile.h"
 
 #include <string>
 #include <vector>
 
 class LawnApp;
+class ModInformation;
 
 namespace Sexy
 {
@@ -61,7 +63,16 @@ private:
     GameButton* mCloseButton;
 
     // [[[USER_DECLARATIONS]]]
-    // 在此标记区域内添加你的成员声明
+    void UpdateDetails(int theIndex, const ModInformation& theMod, Sexy::Font* theFont);
+    void DrawDescription(Sexy::Graphics* g);
+    SexyString mNameText;
+    SexyString mAuthorText;
+    SexyString mVersionText;
+    TodWrappedText mDescription;
+    Sexy::Font* mDetailsFont = nullptr;
+    int mDetailsIndex = -1;
+    int mDescriptionTop = 0;
+    int mDescriptionMax = 0;
     // [[[END_USER_DECLARATIONS]]]
 };
 

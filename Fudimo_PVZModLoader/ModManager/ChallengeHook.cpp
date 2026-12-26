@@ -584,7 +584,7 @@ void ChallengeHook::InitHooks()
 			sprintf_s(aDebug, "tab=%d first=%d count=%d screen=%p",
 				GetCurrentTab(gScreen), gPageTabs.GetTab(0), gPageTabs.GetVisibleCount(), (void*)gScreen);
 			std_string_PVZ aLabel(aDebug);
-			TodDrawString((Sexy::Graphics*)reg.esi, aLabel, 400, 90, FONT_DWARVENTODCRAFT12,
+			TodDrawStringFix((Sexy::Graphics*)reg.esi, aLabel, 400, 90, FONT_DWARVENTODCRAFT12,
 				Sexy::Color(255, 0, 0), DS_ALIGN_CENTER);
 		}
 		if (gBank && *(ChallengeScreen**)(reg.esp + 0x20) == gScreen)

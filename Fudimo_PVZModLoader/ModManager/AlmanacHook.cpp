@@ -318,7 +318,7 @@ namespace
 		std_string_PVZ aLabel(aBuffer);
 		Sexy::Color aColor = (theDialog->mOpenPage == ALMANAC_PAGE_ZOMBIES)
 			? Sexy::Color(235, 235, 210) : Sexy::Color(42, 42, 90);
-		TodDrawString(theGraphics, aLabel, PAGE_LABEL_X, PAGE_LABEL_Y, Sexy::FONT_BRIANNETOD12,
+		TodDrawStringFix(theGraphics, aLabel, PAGE_LABEL_X, PAGE_LABEL_Y, Sexy::FONT_BRIANNETOD12,
 			aColor, DS_ALIGN_LEFT);
 	}
 

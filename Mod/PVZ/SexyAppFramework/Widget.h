@@ -83,11 +83,22 @@ public:
 	virtual void MouseDrag(int x, int y);
 	virtual void MouseWheel(int theDelta);
 	virtual bool IsPointVisible(int x, int y);
+	[[deprecated("Use WriteCenteredLineFix")]]
 	virtual Rect WriteCenteredLine(Graphics* g, int anOffset, const SexyString& theLine);
+	[[deprecated("Use WriteCenteredLineFix")]]
 	virtual Rect WriteCenteredLine(Graphics* g, int anOffset, const SexyString& theLine, Color color1, Color color2, const Point& offset);
+	[[deprecated("Use WriteStringFix")]]
 	virtual int WriteString(Graphics* g, const SexyString& theString, int theX, int theY, int theWidth = -1, int theJustification = -1, bool drawString = true, int theOffset = 0, int theLength = -1);
+	[[deprecated("Use WriteWordWrappedFix")]]
 	virtual int WriteWordWrapped(Graphics* g, const Rect& theRect, const SexyString& theLine, int theLineSpacing, int theJustification);
+	[[deprecated("Use GetWordWrappedHeightFix")]]
 	virtual int GetWordWrappedHeight(Graphics* g, int theWidth, const SexyString& theLine, int aLineSpacing);
+
+	Rect WriteCenteredLineFix(Graphics* g, int anOffset, const SexyString& theLine);
+	Rect WriteCenteredLineFix(Graphics* g, int anOffset, const SexyString& theLine, Color theColor, Color theShadowColor, const Point& theShadowOffset);
+	int WriteStringFix(Graphics* g, const SexyString& theString, int theX, int theY, int theWidth = -1, int theJustification = -1, bool drawString = true, int theOffset = 0, int theLength = -1);
+	int WriteWordWrappedFix(Graphics* g, const Rect& theRect, const SexyString& theLine, int theLineSpacing = -1, int theJustification = -1);
+	int GetWordWrappedHeightFix(Graphics* g, int theWidth, const SexyString& theLine, int theLineSpacing = -1);
 	virtual int GetNumDigits(int theNumber);
 	virtual void WriteNumberFromStrip(Graphics* g, int theNumber, int theX, int theY, Image* theNumberStrip, int aSpacing);
 	virtual bool Contains(int theX, int theY);

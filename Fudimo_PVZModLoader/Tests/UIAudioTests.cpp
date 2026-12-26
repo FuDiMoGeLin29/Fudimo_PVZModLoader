@@ -34,6 +34,7 @@ bool NewScreenManager::IsGameScene(const Sexy::Widget*) { return false; }
 bool LawnApp::KillGameScene(bool) { return false; }
 void NewScreenManager::Removing(const UIScreenContext&) {}
 #include "ModManager/UserProfiles.h"
+#include "PVZ/TodLib/TodTextLayout.h"
 
 using namespace HookAsm;
 static std::map<uintptr_t, HookCallBack> callbacks;
@@ -432,6 +433,70 @@ struct TestExtension : IUIExtension
 	}
 };
 
+static void TestModDescription()
+{
+	using TodText::Wrap;
+	using Lines = std::vector<std::string>;
+	const std::string aChar = "\xD6\xD0"; // GBK, one glyph
+	auto aWidth = [](const std::string& s) {
+		int w = 0;
+		for (size_t i = 0; i < s.size(); ++i)
+		{
+			unsigned char c = s[i];
+			if (c >= 0x81)
+			{
+				CHECK(i + 1 < s.size() && (unsigned char)s[i + 1] >= 0x40);
+				++i;
+				w += 16;
+			}
+			else
+				w += c == ' ' ? 4 : c == 'i' ? 3 : 9;
+		}
+		return w;
+	};
+
+	// The bitmap scratch surface must cover the measured pixels including any overhang.
+	const std::string aPair = "\x81\x41";
+	CHECK(TodText::PadBitmapLine(aPair + " Wi", 9, 56) == aPair + " Wi  ");
+	CHECK(TodText::PadBitmapLine(aChar, 9, 18) == aChar);
+	CHECK(TodText::PadBitmapLine(aChar, 9, 19) == aChar + " ");
+	CHECK(Wrap("", 20, aWidth, 936).empty());
+	CHECK(Wrap("a\r\n\r\nb\nc\rd", 20, aWidth, 936) == Lines({"a", "", "b", "c", "d"}));
+	CHECK(Wrap(aChar + aChar + aChar, 32, aWidth, 936) == Lines({aChar + aChar, aChar}));
+	CHECK(Wrap(aChar + " 12", 31, aWidth, 936) == Lines({aChar, "12"}));
+	const std::string aStop = "\xA1\xA3"; // full-width period
+	CHECK(Wrap(aChar + "123" + aStop, 43, aWidth, 936) == Lines({aChar, "123" + aStop}));
+	CHECK(Wrap(aChar + "ABC!", 43, aWidth, 936) == Lines({aChar, "ABC!"}));
+	const std::string aQuote = "\xA1\xB6";
+	CHECK(Wrap(aChar + aQuote + aChar, 32, aWidth, 936) == Lines({aChar, aQuote + aChar}));
+	CHECK(Wrap("WiWiWi", 24, aWidth, 936) == Lines({"WiWi", "Wi"}));
+	CHECK(Wrap("one two three", 45, aWidth, 936) == Lines({"one", "two", "three"}));
+	CHECK(Wrap(aChar + "1", 1, aWidth, 936) == Lines({aChar, "1"}));
+	const std::string aList = aChar + aChar + aChar + aChar + "\xA1\xA2"; // ideographic comma
+	CHECK(Wrap(aList + "23 " + aChar, 100, aWidth, 936) == Lines({aList, "23 " + aChar}));
+	const std::string aGB18030 = "\x81\x30\x81\x30";
+	CHECK(Wrap(aGB18030 + aChar, 4, [](const std::string& s) { return (int)s.size(); }, 936)
+		== Lines({aGB18030, aChar}));
+	const std::string aUtf8 = "\xE4\xB8\xAD\xF0\x9F\x8C\xBB";
+	CHECK(Wrap(aUtf8, 4, [](const std::string& s) { return (int)s.size(); }, CP_UTF8)
+		== Lines({aUtf8.substr(0, 3), aUtf8.substr(3)}));
+
+	// Long, space-free Chinese descriptions must stay within the panel and round-trip.
+	std::string aText;
+	for (int i = 0; i < 1000; ++i)
+		aText += aChar;
+	auto aLines = Wrap(aText, 490, aWidth, 936);
+	CHECK(aLines.size() == 34);
+	std::string aJoined;
+	for (const auto& line : aLines)
+	{
+		CHECK(!line.empty() && aWidth(line) <= 490);
+		aJoined += line;
+	}
+	CHECK(aJoined == aText);
+	puts("PASS: Mod descriptions, GBK/GB18030/UTF-8, mixed text, explicit breaks and long lines");
+}
+
 static void TestProfiles()
 {
 	using namespace UserProfiles;
@@ -544,6 +609,7 @@ int main()
 	TestCatalog();
 	RegisterFonts();
 	TestAudio();
+	TestModDescription();
 	TestProfiles();
 	TestUI();
 }

@@ -193,12 +193,12 @@ namespace ExampleEvents
 			else
 				sprintf_s(aText, "%s  %d     Sun  %d", gTitle, gStats.mShots, gStats.mSun);
 			std_string_PVZ label(aText);
-			int w = font->StringWidth(label) + 18;
+			int w = font->StringWidthFix(label) + 18;
 			g->SetColor(Sexy::Color(30, 46, 23, (int)(255 * gOpacity)));
 			g->FillRect(400 - w / 2, 93, w, font->GetHeight() + 10);
 			g->SetFont(font);
 			g->SetColor(Sexy::Color(255, 242, 174));
-			g->DrawString(label, 409 - w / 2, 98 + font->GetAscent());
+			g->DrawStringFix(label, 409 - w / 2, 98 + font->GetAscent());
 		}
 	};
 

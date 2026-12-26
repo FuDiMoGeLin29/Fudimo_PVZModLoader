@@ -126,4 +126,6 @@ public:
 LawnStoneButton* MakeButton(int theId, Sexy::ButtonListener* theListener, const std_string_PVZ& theText);
 NewLawnButton* MakeNewButton(int theId, Sexy::ButtonListener* theListener, const std_string_PVZ& theText, Sexy::Font* theFont, Sexy::Image* theImageNormal, Sexy::Image* theImageOver, Sexy::Image* theImageDown);
 
+[[deprecated("Use DrawStoneButtonFix")]]
 void DrawStoneButton(Sexy::Graphics* g, int x, int y, int theWidth, int theHeight, bool isDown, bool isHighLighted, const std_string_PVZ& theLabel);  // 0x447B00
+void DrawStoneButtonFix(Sexy::Graphics* g, int x, int y, int theWidth, int theHeight, bool isDown, bool isHighLighted, const std_string_PVZ& theLabel);

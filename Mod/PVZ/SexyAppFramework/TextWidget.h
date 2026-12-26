@@ -38,11 +38,21 @@ public:
 	virtual SexyStringVector GetLines();
 	virtual void SetLines(SexyStringVector theNewLines);
 	virtual void Clear();
+	[[deprecated("Use DrawColorStringFix")]]
 	virtual void DrawColorString(Graphics* g, const SexyString& theString, int x, int y, bool useColors);
+	[[deprecated("Use DrawColorStringHilitedFix")]]
 	virtual void DrawColorStringHilited(Graphics* g, const SexyString& theString, int x, int y, int theStartPos, int theEndPos);
+	[[deprecated("Use GetStringIndexFix")]]
 	virtual int GetStringIndex(const SexyString& theString, int thePixel);
 
+	[[deprecated("Use GetColorStringWidthFix")]]
 	virtual int GetColorStringWidth(const SexyString& theString);
+
+	void DrawColorStringFix(Graphics* g, const SexyString& theString, int x, int y, bool useColors);
+	void DrawColorStringHilitedFix(Graphics* g, const SexyString& theString, int x, int y, int theStartPos, int theEndPos);
+	int GetStringIndexFix(const SexyString& theString, int thePixel);
+	int GetColorStringWidthFix(const SexyString& theString);
+
 	virtual void Resize(int theX, int theY, int theWidth, int theHeight);
 	virtual Color GetLastColor(const SexyString& theString);
 	virtual void AddToPhysicalLines(int theIdx, const SexyString& theLine);

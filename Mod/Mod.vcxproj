@@ -348,6 +348,7 @@
     <ClInclude Include="PVZ\TodLib\TodList.h" />
     <ClInclude Include="PVZ\TodLib\TodParticle.h" />
     <ClInclude Include="PVZ\TodLib\TodStringFile.h" />
+    <ClInclude Include="PVZ\TodLib\TodTextLayout.h" />
     <ClInclude Include="PVZ\Lawn\ToolTipWidget.h" />
     <ClInclude Include="PVZ\SexyAppFramework\TriVertex.h" />
     <ClInclude Include="PVZ\UnknownClass.h" />
@@ -389,6 +390,7 @@
     <ClCompile Include="PVZ\SexyAppFramework\Flags.cpp" />
     <ClCompile Include="PVZ\SexyAppFramework\Font.cpp" />
     <ClCompile Include="PVZ\Lawn\GameButton.cpp" />
+    <ClCompile Include="PVZ\Lawn\LawnText.cpp" />
     <ClCompile Include="PVZ\Lawn\CursorObject.cpp" />
     <ClCompile Include="PVZ\Lawn\GameObject.cpp" />
     <ClCompile Include="PVZ\SexyAppFramework\BassLoader.cpp" />
@@ -432,6 +434,8 @@
     <ClCompile Include="PVZ\TodLib\Trail.cpp" />
     <ClCompile Include="PVZ\TodLib\TodParticle.cpp" />
     <ClCompile Include="PVZ\TodLib\TodStringFile.cpp" />
+    <ClCompile Include="PVZ\TodLib\TodTextLayout.cpp" />
+    <ClCompile Include="PVZ\TodLib\TodTextMatrix.cpp" />
     <ClCompile Include="PVZ\Lawn\ToolTipWidget.cpp" />
     <ClCompile Include="PVZ\SexyAppFramework\Widget.cpp" />
     <ClCompile Include="PVZ\SexyAppFramework\WidgetContainer.cpp" />

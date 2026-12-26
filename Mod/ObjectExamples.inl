@@ -149,7 +149,7 @@ namespace ObjectExamples
 			g->FillRect(518, 20, 141, 32);
 			char text[40];
 			sprintf_s(text, "剩余萤火  %u", item.mModValue);
-			TodDrawString(g, std_string_PVZ(text), 588, 42, Sexy::FONT_BRIANNETOD12,
+			TodDrawStringFix(g, std_string_PVZ(text), 588, 42, Sexy::FONT_BRIANNETOD12,
 				Sexy::Color(255, 249, 170), DS_ALIGN_CENTER);
 		}
 	};
@@ -248,11 +248,11 @@ namespace ObjectExamples
 			auto font = Sexy::FONT_BRIANNETOD12;
 			if (!font) return;
 			auto title = Sexy::FONT_BRIANNETOD16 ? Sexy::FONT_BRIANNETOD16 : font;
-			TodDrawString(g, std_string_PVZ("萤火草坪"), 400, 209, title, Sexy::Color(255, 236, 135), DS_ALIGN_CENTER);
+			TodDrawStringFix(g, std_string_PVZ("萤火草坪"), 400, 209, title, Sexy::Color(255, 236, 135), DS_ALIGN_CENTER);
 			auto text = Sexy::Color(232, 241, 212);
-			TodDrawString(g, std_string_PVZ("三只萤火停在池塘边的草地上。"), 400, 260, font, text, DS_ALIGN_CENTER);
-			TodDrawString(g, std_string_PVZ("每点击一只，就能获得 50 阳光，并在那格种植。"), 400, 292, font, text, DS_ALIGN_CENTER);
-			TodDrawString(g, std_string_PVZ("守住十波进攻即可过关。"), 400, 324, font, text, DS_ALIGN_CENTER);
+			TodDrawStringFix(g, std_string_PVZ("三只萤火停在池塘边的草地上。"), 400, 260, font, text, DS_ALIGN_CENTER);
+			TodDrawStringFix(g, std_string_PVZ("每点击一只，就能获得 50 阳光，并在那格种植。"), 400, 292, font, text, DS_ALIGN_CENTER);
+			TodDrawStringFix(g, std_string_PVZ("守住十波进攻即可过关。"), 400, 324, font, text, DS_ALIGN_CENTER);
 		}
 
 		void ButtonDepress(int id) override

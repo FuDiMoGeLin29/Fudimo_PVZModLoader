@@ -105,6 +105,9 @@ public:
 	void DrawRect(const Sexy::Rect& theRect);  // 0x586EF0
 	bool DrawLineClipHelper(double* theStartX, double* theStartY, double* theEndX, double* theEndY);  // 0x586F10
 	void DrawLine(int theStartX, int theEndX, int theEndY);  // 0x587080
+	[[deprecated("Use StringWidthFix")]]
+	int StringWidth(const SexyString& theString);
+	[[deprecated("Use DrawStringFix")]]
 	void DrawString(const std_string_PVZ& theString, int theX, int theY);  // 0x587120
 	void DrawImageF(Sexy::Image* theImage, float theX, float theY);  // 0x587630
 	void DrawImageF(Sexy::Image* theImage, float theX, float theY, const Sexy::Rect& theSrcRect);  // 0x5876B0
@@ -116,10 +119,22 @@ public:
 	void DrawImageBox(const Sexy::Rect& theSrcRect, const Sexy::Rect& theDestRect, Sexy::Image* theComponentImage);  // 0x587930
 	void DrawImageCel(Sexy::Image* theImageStrip, int theX, int theY, int theCel);  // 0x587E50
 	void DrawImageCel(Sexy::Image* theImageStrip, int theX, int theY, int theCelCol, int theCelRow);  // 0x587E80
+	[[deprecated("Use WriteStringFix")]]
 	int WriteString(const std_string_PVZ& theString, int theX, int theY, int theWidth, int theJustification, bool drawString, int theOffset, int theLength, int theOldColor);  // 0x587EF0
+	[[deprecated("Use WriteWordWrappedFix")]]
 	int WriteWordWrapped(const Sexy::Rect& theRect, const std_string_PVZ& theLine, int theLineSpacing, int theJustification);  // 0x588310
+	[[deprecated("Use DrawStringWordWrappedFix")]]
 	int DrawStringWordWrapped(const std_string_PVZ& theLine, int theX, int theY);  // 0x5886B0
+	[[deprecated("Use GetWordWrappedHeightFix")]]
 	int GetWordWrappedHeight(int theWidth, const std_string_PVZ& theLine, int aLineSpacing);  // 0x588700
+
+	// Justification: -1 left, 0 center, 1 right. Offsets and lengths are in bytes.
+	int StringWidthFix(const SexyString& theString);
+	void DrawStringFix(const SexyString& theString, int theX, int theY);
+	int WriteStringFix(const SexyString& theString, int theX, int theY, int theWidth = -1, int theJustification = -1, bool drawString = true, int theOffset = 0, int theLength = -1, int theOldColor = -1);
+	int WriteWordWrappedFix(const Rect& theRect, const SexyString& theLine, int theLineSpacing = -1, int theJustification = -1);
+	int DrawStringWordWrappedFix(const SexyString& theLine, int theX, int theY, int theWrapWidth = -1, int theLineSpacing = -1, int theJustification = -1);
+	int GetWordWrappedHeightFix(int theWidth, const SexyString& theLine, int theLineSpacing = -1);
 };
 }
 
@@ -137,4 +152,6 @@ public:
 };
 }
 
+[[deprecated("Use WriteWordWrappedHelperFix")]]
 int WriteWordWrappedHelper(Sexy::Graphics* g, const std_string_PVZ& theString, int theX, int theY, int theWidth, int theJustification, int theOffset, int theLength, int theOldColor, int theMaxChars);  // 0x5882C0
+int WriteWordWrappedHelperFix(Sexy::Graphics* g, const SexyString& theString, int theX, int theY, int theWidth, int theJustification, int theOffset, int theLength, int theOldColor, int theMaxChars);

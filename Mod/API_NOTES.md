@@ -624,7 +624,91 @@ bool RegisterFonts(IObjectRegistry* registry)
 | `RegisterNewSysFont` | 已安装的系统字体，支持字号、粗体、斜体、下划线和阴影。 |
 | `RegisterCustomFont` | 实现 `INewFont::CreateFont(LawnApp*)`，返回交给框架管理的新对象。可以继承 `Sexy::Font`，重写 `StringWidth`、`DrawString` 和 `Duplicate` 等虚函数。 |
 
-绘制时先检查指针，再调用 `g->SetFont(label)` 和 `g->DrawString(...)`。退出时框架清空接收指针并释放它拥有的字体。请勿手动释放登记的字体，也不要把资源管理器持有的字体直接作为工厂返回值。
+绘制时先检查指针，再调用 `g->SetFont(label)` 和 `g->DrawStringFix(...)`。退出时框架清空接收指针并释放它拥有的字体。请勿手动释放登记的字体，也不要把资源管理器持有的字体直接作为工厂返回值。
+
+<a id="wrapped-text"></a>
+
+### 文字绘制和排版复用
+
+`TodDrawStringWarppedFix` 的六个参数顺序和原来的 `TodDrawStringWrapped` 相同。注意新名字拼作 `WarppedFix`。头文件可包含 `PVZ/PVZ.h`。使用独立工程时，把 `PVZ/TodLib/TodTextLayout.cpp`、`PVZ/TodLib/TodTextMatrix.cpp` 和 `PVZ/Lawn/LawnText.cpp` 一起加入工程，并保留原版的 C++ 与 MASM 绑定。
+
+```cpp
+Sexy::Rect area(280, 130, 490, 380);
+int height = TodGetStringWrappedHeightFix(area.mWidth, text, font);
+TodDrawStringWarppedFix(g, text, area, font, Sexy::Color::Black, DS_ALIGN_LEFT);
+```
+
+测量和绘制共用同一套换行规则。按字体测量完整文字段，中文可以逐字换行，英文单词和数字尽量保留在同一行。支持 CRLF、LF、单独的 CR、空行和超长单词。正高度的矩形会与当前裁剪区取交集。高度为零时沿用现有的纵向裁剪区。宽度小于等于零时返回零。需要滚动时使用全文高度减去可见区域高度，最小值取零。
+
+**经常重绘的长介绍**可以在控件内保留一个 `TodWrappedText`。下面的两个方法分别在内容变化时和绘制时调用。
+
+```cpp
+class Description
+{
+    TodWrappedText mText;
+    int mMaxScroll = 0;
+
+public:
+    void SetText(const SexyString& text, Sexy::Font* font)
+    {
+        int height = mText.SetText(text, 490, font, Sexy::Color::Black);
+        mMaxScroll = height > 380 ? height - 380 : 0;
+    }
+
+    void Draw(Sexy::Graphics* g, int scroll) const
+    {
+        if (!g) return;
+        if (scroll < 0) scroll = 0;
+        if (scroll > mMaxScroll) scroll = mMaxScroll;
+        Sexy::GraphicsAutoState state(g);
+        g->ClipRect(280, 130, 490, 380);
+        Sexy::Rect area(280, 130 - scroll, 490, 380 + scroll);
+        TodDrawStringWarppedFix(g, mText, area, DS_ALIGN_LEFT);
+    }
+};
+```
+
+排版结果保存文字并借用字体指针。内容、字体、颜色、格式定义、语言或宽度变更后重新调用 `SetText`。字体释放后不要再绘制旧排版。只改变滚动位置时无需再测量。
+
+| 场合 | 接口和约定 |
+| --- | --- |
+| 单行与格式 | `TodDrawStringFix` 的 y 是基线，`TodStringTranslateFix` 只翻译完整的 `[KEY]`。`TodWriteStringFix` 和自动换行支持已注册的 `{格式名}`。测量时可用 `drawString = false`。 |
+| 段落与对齐 | `TodDrawStringWrappedHelperFix` 同时提供全文高度和可选绘制。用 `DS_ALIGN_LEFT`、`DS_ALIGN_CENTER`、`DS_ALIGN_RIGHT`，或对应的 `_VERTICAL_MIDDLE` 让整段文字在矩形内垂直居中。 |
+| 字体与普通字符串 | `Font` 和 `Graphics` 有 `StringWidthFix`、`DrawStringFix`，`ImageFont` 另有 `DrawStringExFix`。这组接口按字面绘制。自定义字体继续通过原虚函数测量和绘制。 |
+| 彩色文字 | `Graphics` 和 `Widget` 有 `WriteStringFix`、`WriteWordWrappedFix`、`GetWordWrappedHeightFix`。对齐参数为 -1 左、0 中、1 右。启用 `mWriteColoredString` 时，`^ff0000^红色^oldclr^` 会恢复原色，`^^` 输出一个 ^。带标记的单行用 `WriteStringFix` 的测量模式取宽度。 |
+| 其他控件 | `Graphics::DrawStringWordWrappedFix` 从基线开始，可指定宽度。`Widget::WriteCenteredLineFix` 有普通和阴影两个版本。`TextWidget` 提供 `DrawColorStringFix`、`DrawColorStringHilitedFix`、`GetStringIndexFix` 和 `GetColorStringWidthFix`。 |
+| 关卡界面 | `DrawStoneButtonFix` 保留原版石头按钮的状态和按压偏移。`ToolTipWidget::CalculateSizeFix` 与 `DrawFix` 使用相同的提示框行宽。`AwardScreen::DrawBottomFix` 绘制奖励页的标题、奖励名和正文。 |
+| 变换与逐字动画 | `TodDrawStringMatrixFix` 的矩阵原点是首字基线左端。`MessageWidget::DrawReanimatedTextFix` 读取已创建的原版字幕动画，按完整字符取动画编号。 |
+
+**编码与兼容性**　原版 `SexyString` 保存窄字符串。文字应与运行环境的 Windows 代码页和渲染器配置一致。中文版示例沿用 CP936。偏移、长度、选区和光标索引仍按字节计算，切片会跳过不完整的首尾字符。代码不会自动转码，也不能补齐字体缺少的字形。中文版旧位图渲染器的几款小字体无法容纳完整汉字时，修复版会使用游戏的 `FONT_BRIANNETOD16`。SDL 的 FreeType 路径使用补丁已加载的渲染器。无法创建渲染目标时，矩阵文字在基线原点按普通文字绘制。
+
+<a id="legacy-text"></a>
+### 文字接口兼容与字符串表
+
+每个已有 `Fix` 版本的旧文字接口都标为弃用。旧函数继续使用原版流程，字体仍可重写原虚函数。调用时一般把函数名加上 `Fix` 即可，`TodDrawStringWrapped` 对应 `TodDrawStringWarppedFix`。换行辅助函数 `TodDrawStringWrappedHelperFix` 同时接受颜色在对齐方式之前和颜色在末尾的写法。`TodWriteWordWrappedHelperFix` 的 `theMaxChars` 限制的是从字符串开头计算的字节位置，负数表示不限。
+
+MSVC 对旧的 `TodDrawStringWrapped` 报 C4995，其他旧文字函数报 C4996，并提示替代名称。单独包含头文件或使用修复版不会触发这些诊断。开启 `/sdl` 后，MSVC 会把 C4996 升为错误。如果特意要保留原版效果，可只在需要的调用附近把 C4996 改回警告。
+
+```cpp
+#pragma warning(push)
+#pragma warning(3: 4996)
+TodDrawString(g, text, x, y, font, color, DS_ALIGN_LEFT);
+#pragma warning(pop)
+```
+
+如果工程启用了 `/WX`，可紧挨旧调用的上一行写 `#pragma warning(suppress: 4996)`。调用 `TodDrawStringWrapped` 时对应的编号是 4995。
+
+**字符串文件**　1051 的无参 `TodStringListReadFile()` 和 `TodStringListLoad()` 固定读取 `Properties\LawnStrings.txt`。给它们传入相对路径时，会通过游戏的资源接口读取指定文件，再交给原版 `TodStringListReadItems` 解析。`ReadFile` 返回成功与否，`Load` 在失败时显示错误框。请在游戏已初始化字符串表后调用，避免在每一帧重复读取。已经由加载器自动读取的 Mod 默认文件无需再加载。
+
+```cpp
+if (TodStringListReadFile("properties\\ExtraStrings.txt"))
+{
+    SexyString text = TodStringTranslateFix("[MYMOD_TITLE]");
+    // TodStringListFind("MYMOD_TITLE") 使用不带方括号的键。
+}
+```
+
+解析单条记录时，`TodStringListReadName` 可写入 `SexyString` 或 `std::string`，`TodStringListReadValue` 写入 `SexyString`，二者都会更新传入的读取指针。普通 Mod 添加格式优先使用注册接口。`TodStringListSetColors` 会直接替换整个游戏的活动格式表，只借用数组、名称和字体指针。临时替换前保存 `gTodStringFormats` 与 `gTodStringFormatCount` 的值，在数组失效前恢复。游戏初始化时装入 `gLawnStringFormats` 的 12 项，`gTodDefaultStringFormats` 只有最初的 2 项。
 
 ### 继续用原成员名读写
 

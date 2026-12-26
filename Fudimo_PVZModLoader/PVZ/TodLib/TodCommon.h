@@ -55,7 +55,9 @@ void TodDrawImageScaledF(Sexy::Graphics* g, Sexy::Image* theImage, float thePosX
 inline void	SetBit(uint32_t& theNum, int theIdx, bool theValue = true) { if (theValue) theNum |= 1 << theIdx; else theNum &= ~(1 << theIdx); }
 inline bool				TestBit(uint32_t theNum, int theIdx) { return theNum & (1 << theIdx); }
 
+[[deprecated("Use TodDrawStringFix")]]
 void TodDrawString(Sexy::Graphics* g, const std_string_PVZ& theText, int thePosX, int thePosY, Sexy::Font* theFont, const Sexy::Color& theColor, DrawStringJustification theJustification);
+void TodDrawStringFix(Sexy::Graphics* g, const std_string_PVZ& theText, int thePosX, int thePosY, Sexy::Font* theFont, const Sexy::Color& theColor, DrawStringJustification theJustification);
 
 bool TodLoadResources(const std_string_PVZ& theGroup);
 
@@ -116,7 +118,9 @@ float TodAnimateCurveFloat(int theTimeStart, int theTimeEnd, int theTimeAge, flo
 
 void TodDrawImageCelScaled(Sexy::Graphics* g, Sexy::Image* theImageStrip, int thePosX, int thePosY, int theCelRow, float theScaleX, float theScaleY);  // 0x511D90
 
+[[deprecated("Use TodDrawStringMatrixFix")]]
 void TodDrawStringMatrix(Sexy::Graphics* g, Sexy::Font* theFont, const Sexy::SexyMatrix3& theMatrix, const std_string_PVZ& theString, const Sexy::Color& theColor);  // 0x511E50
+void TodDrawStringMatrixFix(Sexy::Graphics* g, Sexy::Font* theFont, const Sexy::SexyMatrix3& theMatrix, const std_string_PVZ& theString, const Sexy::Color& theColor);
 
 void TodDrawImageCelF(Sexy::Graphics* g, Sexy::Image* theImageStrip, float thePosX, float thePosY, int theCelCol);  // 0x512570
 

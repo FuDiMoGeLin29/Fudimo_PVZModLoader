@@ -453,6 +453,9 @@
     <ClCompile Include="PVZ\Lawn\GameButton.cpp">
       <Filter>PVZ\Lawn</Filter>
     </ClCompile>
+    <ClCompile Include="PVZ\Lawn\LawnText.cpp">
+      <Filter>PVZ\Lawn</Filter>
+    </ClCompile>
     <ClCompile Include="PVZ\Lawn\GameObject.cpp">
       <Filter>PVZ\Lawn</Filter>
     </ClCompile>
@@ -574,6 +577,12 @@
       <Filter>PVZ\TodLib</Filter>
     </ClCompile>
     <ClCompile Include="PVZ\TodLib\TodStringFile.cpp">
+      <Filter>PVZ\TodLib</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\TodLib\TodTextLayout.cpp">
+      <Filter>PVZ\TodLib</Filter>
+    </ClCompile>
+    <ClCompile Include="PVZ\TodLib\TodTextMatrix.cpp">
       <Filter>PVZ\TodLib</Filter>
     </ClCompile>
     <ClCompile Include="PVZ\Lawn\ToolTipWidget.cpp">
@@ -1590,6 +1599,9 @@
       <Filter>PVZ\TodLib</Filter>
     </ClInclude>
     <ClInclude Include="PVZ\TodLib\TodStringFile.h">
+      <Filter>PVZ\TodLib</Filter>
+    </ClInclude>
+    <ClInclude Include="PVZ\TodLib\TodTextLayout.h">
       <Filter>PVZ\TodLib</Filter>
     </ClInclude>
     <ClInclude Include="PVZ\Lawn\ToolTipWidget.h">

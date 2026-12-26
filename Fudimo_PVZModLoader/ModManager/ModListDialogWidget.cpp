@@ -1,9 +1,9 @@
 #include "ModListDialogWidget.h"
+#include <algorithm>
 #include "../PVZ/LawnApp.h"
 #include "../PVZ/Resources.h"
 //#include "../../GameConstants.h"
 #include "../PVZ/TodCommon.h"
-#include "../PVZ/TodStringFile.h"
 #include "../PVZ/Graphics.h"
 #include "../PVZ/WidgetManager.h"
 #include "../PVZ/ListWidget.h"
@@ -71,6 +71,50 @@ ModListDialogWidget::~ModListDialogWidget()
     // [[[END_USER_DESTROY]]]
 }
 
+namespace
+{
+    const Rect DESCRIPTION_RECT(280, 130, 500, 380);
+    constexpr int SCROLL_MARGIN = 10;
+}
+
+void ModListDialogWidget::UpdateDetails(int theIndex, const ModInformation& theMod, Font* theFont)
+{
+    if (mDetailsIndex == theIndex && mDetailsFont == theFont) return;
+
+    mNameText = ("Mod名称：" + theMod.mModName).c_str();
+    mAuthorText = ("Mod作者：" + theMod.mModAuthor).c_str();
+    mVersionText = ("Mod版本：" + theMod.mModVersion).c_str();
+    mDetailsIndex = theIndex;
+    mDetailsFont = theFont;
+    mDescriptionTop = 0;
+
+    int aHeight = mDescription.SetText(("Mod介绍：" + theMod.mModDescription).c_str(),
+        DESCRIPTION_RECT.mWidth - SCROLL_MARGIN, theFont, Color::Black);
+    mDescriptionMax = (std::max)(0, aHeight - DESCRIPTION_RECT.mHeight);
+}
+
+void ModListDialogWidget::DrawDescription(Graphics* g)
+{
+    const auto& r = DESCRIPTION_RECT;
+    GraphicsAutoState aState(g);
+    g->ClipRect(r.mX, r.mY, r.mWidth, r.mHeight);
+
+    // 外层裁剪固定在面板内，正文随滚轮上下移动。
+    Rect aTextRect(r.mX, r.mY - mDescriptionTop, r.mWidth - SCROLL_MARGIN, r.mHeight + mDescriptionTop);
+    TodDrawStringWarppedFix(g, mDescription, aTextRect, DS_ALIGN_LEFT);
+
+    if (mDescriptionMax > 0)
+    {
+        int x = r.mX + r.mWidth - 4;
+        int aHeight = (std::max)(12, r.mHeight * r.mHeight / (r.mHeight + mDescriptionMax));
+        int aTop = (int)((long long)mDescriptionTop * (r.mHeight - aHeight) / mDescriptionMax);
+        g->SetColor(Color(100, 53, 21, 42));
+        g->FillRect(x, r.mY, 4, r.mHeight);
+        g->SetColor(Color(100, 53, 21, 155));
+        g->FillRect(x, r.mY + aTop, 4, aHeight);
+    }
+}
+
 void ModListDialogWidget::Draw(Graphics* g)
 {
     if (Sexy::IMAGE_CHALLENGE_BACKGROUND)
@@ -78,13 +122,16 @@ void ModListDialogWidget::Draw(Graphics* g)
     if (mCloseButton) mCloseButton->Draw(g);
     Widget::Draw(g);
 
-    std::vector<ModInformation>& aMods = gModManager->getMods();
-    if (mModList->mSelectIdx != -1)
+    const auto& aMods = gModManager->getMods();
+    int aIndex = mModList->mSelectIdx;
+    auto aFont = FONT_BRIANNETOD16;
+    if (aFont && (size_t)aIndex < aMods.size())
     {
-        TodDrawString(g, (std::string("Mod名称：") + aMods[mModList->mSelectIdx].mModName).c_str(), 280, 110, FONT_BRIANNETOD16, Color::Black, DrawStringJustification::DS_ALIGN_LEFT_VERTICAL_MIDDLE);
-        TodDrawStringWrapped(g, (std::string("Mod介绍：") + aMods[mModList->mSelectIdx].mModDescription).c_str(), Sexy::Rect(280, 130, 500, 380), FONT_BRIANNETOD16, Color::Black, DrawStringJustification::DS_ALIGN_LEFT);
-        TodDrawString(g, (std::string("Mod作者：") + aMods[mModList->mSelectIdx].mModAuthor).c_str(), 280, 530, FONT_BRIANNETOD16, Color::Black, DrawStringJustification::DS_ALIGN_LEFT_VERTICAL_MIDDLE);
-        TodDrawString(g, (std::string("Mod版本：") + aMods[mModList->mSelectIdx].mModVersion).c_str(), 540, 530, FONT_BRIANNETOD16, Color::Black, DrawStringJustification::DS_ALIGN_LEFT_VERTICAL_MIDDLE);
+        UpdateDetails(aIndex, aMods[aIndex], aFont);
+        TodDrawStringFix(g, mNameText, 280, 110, aFont, Color::Black, DrawStringJustification::DS_ALIGN_LEFT_VERTICAL_MIDDLE);
+        DrawDescription(g);
+        TodDrawStringFix(g, mAuthorText, 280, 530, aFont, Color::Black, DrawStringJustification::DS_ALIGN_LEFT_VERTICAL_MIDDLE);
+        TodDrawStringFix(g, mVersionText, 540, 530, aFont, Color::Black, DrawStringJustification::DS_ALIGN_LEFT_VERTICAL_MIDDLE);
     }
 
     // [[[USER_DRAW]]]
@@ -139,6 +186,17 @@ void ModListDialogWidget::MouseUp(int x, int y, int theBtnNum, int theClickCount
 
 void ModListDialogWidget::MouseWheel(int theDelta)
 {
+    if (mWidgetManager && mDescriptionMax > 0 && mDetailsIndex == mModList->mSelectIdx)
+    {
+        auto aPos = GetAbsPos();
+        if (DESCRIPTION_RECT.Contains(mWidgetManager->mLastMouseX - aPos.mX, mWidgetManager->mLastMouseY - aPos.mY))
+        {
+            int aStep = (std::max)(1, mDetailsFont->GetLineSpacing());
+            mDescriptionTop = (int)std::clamp<long long>(mDescriptionTop - (long long)theDelta * aStep, 0, mDescriptionMax);
+            MarkDirty();
+            return;
+        }
+    }
     mModList->mPosition -= theDelta / 2.0;
     std::vector<ModInformation>& aMods = gModManager->getMods();
     double aMaxPosition = (double)aMods.size() - ((double)mModList->mHeight / (double)mModList->mItemHeight);

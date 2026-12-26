@@ -145,9 +145,9 @@ public:
 		g->SetColor(Sexy::Color(24, 43, 25, 220));
 		g->FillRect(154, 236, 492, 116);
 		auto aTitleFont = Sexy::FONT_BRIANNETOD16 ? Sexy::FONT_BRIANNETOD16 : aFont;
-		TodDrawString(g, std_string_PVZ(aTitle), 400, 266, aTitleFont, Sexy::Color(255, 228, 126), DS_ALIGN_CENTER);
-		TodDrawString(g, std_string_PVZ(aInfo), 400, 297, aFont, Sexy::Color(214, 235, 200), DS_ALIGN_CENTER);
-		TodDrawString(g, std_string_PVZ("1 循环    2 播放一次    3 停止    回车 完成测试"), 400, 332,
+		TodDrawStringFix(g, std_string_PVZ(aTitle), 400, 266, aTitleFont, Sexy::Color(255, 228, 126), DS_ALIGN_CENTER);
+		TodDrawStringFix(g, std_string_PVZ(aInfo), 400, 297, aFont, Sexy::Color(214, 235, 200), DS_ALIGN_CENTER);
+		TodDrawStringFix(g, std_string_PVZ("1 循环    2 播放一次    3 停止    回车 完成测试"), 400, 332,
 			aFont, Sexy::Color(255, 248, 208), DS_ALIGN_CENTER);
 	}
 

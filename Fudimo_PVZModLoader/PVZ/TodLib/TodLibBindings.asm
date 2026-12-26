@@ -299,6 +299,8 @@ PVZ_518FB0 dd 0518FB0h
 PVZ_519240 dd 0519240h
 PVZ_519390 dd 0519390h
 PVZ_519410 dd 0519410h
+PVZ_519520 dd 0519520h
+PVZ_5195D0 dd 05195D0h
 PVZ_5196C0 dd 05196C0h
 PVZ_5197B0 dd 05197B0h
 PVZ_519870 dd 0519870h
@@ -4375,6 +4377,42 @@ PVZ_51BDD0 dd 051BDD0h
 	pop ebp
 	ret
 ?TodStringListFind@@YA?AVstd_string_PVZ@@ABV1@@Z endp
+
+; SexyString TodStringTranslate(const SexyString& theString)
+?TodStringTranslate@@YA?AVstd_string_PVZ@@ABV1@@Z proc public
+	push ebp
+	mov ebp, esp
+	push ebx
+	push esi
+	push edi
+	mov edi, dword ptr [ebp+8]
+	mov edx, dword ptr [ebp+12]
+	call dword ptr [PVZ_519520]
+	mov eax, dword ptr [ebp+8]
+	pop edi
+	pop esi
+	pop ebx
+	pop ebp
+	ret
+?TodStringTranslate@@YA?AVstd_string_PVZ@@ABV1@@Z endp
+
+; SexyString TodStringTranslate(const SexyChar* theString)
+?TodStringTranslate@@YA?AVstd_string_PVZ@@PBD@Z proc public
+	push ebp
+	mov ebp, esp
+	push ebx
+	push esi
+	push edi
+	mov esi, dword ptr [ebp+8]
+	mov ecx, dword ptr [ebp+12]
+	call dword ptr [PVZ_5195D0]
+	mov eax, dword ptr [ebp+8]
+	pop edi
+	pop esi
+	pop ebx
+	pop ebp
+	ret
+?TodStringTranslate@@YA?AVstd_string_PVZ@@PBD@Z endp
 
 ; bool TodStringListExists(const std_string_PVZ& theName)
 ?TodStringListExists@@YA_NABVstd_string_PVZ@@@Z proc public

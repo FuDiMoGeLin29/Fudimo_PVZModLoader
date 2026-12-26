@@ -3,6 +3,7 @@
 #include "../../ModInterface/Internal/ModLoaderAPI.h"
 #include <stdint.h>
 #include "../TodLib/TodCommon.h"
+#include "../TodLib/TodStringFile.h"
 #include "../TodLib/TodFoley.h"
 #include "LawnCommon.h"
 #include "../TodLib/Reanimator.h"
@@ -464,8 +465,9 @@ extern ReanimationParams*			gLawnReanimationArray;	//0x6A1340
 //extern ReanimationParams			gLawnReanimationArray[(int)ReanimationType::NUM_REANIMS];	//0x6A1340
 //extern TrailParams					gLawnTrailArray[(int)TrailType::NUM_TRAILS];				//0x6A19F4
 
-//extern int							gLawnStringFormatCount;
-//extern TodStringListFormat			gLawnStringFormats[12];  //0x6A5010
+// LawnApp installs this table at 0x44E907. The count is an immediate in 1051.
+constexpr int gLawnStringFormatCount = 12;
+extern TodStringListFormat (&gLawnStringFormats)[gLawnStringFormatCount];  // 0x6A5010
 
 bool LawnGetCloseRequest();  // 0x44E8A0
 

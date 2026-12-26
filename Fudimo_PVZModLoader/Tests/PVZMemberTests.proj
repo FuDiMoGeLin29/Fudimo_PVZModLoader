@@ -12,6 +12,15 @@
     <MSBuild Projects="$(Mod)\Mod.vcxproj" Targets="Build"
              Properties="Configuration=Release;Platform=Win32;OutDir=$(Work)\out\;IntDir=$(Work)\obj\" />
 
+    <!-- Exercise layout without a game process, and verify what a Mod author sees under /sdl. -->
+    <Exec WorkingDirectory="$(Work)" Command='cl.exe /nologo /EHsc /MT /Gy /W3 /sdl /std:c++14 "$(MSBuildThisFileDirectory)TodTextTests.cpp" /link /OPT:REF' />
+    <Exec WorkingDirectory="$(Work)" Command="TodTextTests.exe" />
+    <Exec WorkingDirectory="$(Work)" Command='$(Compile) /W3 /sdl /WX "$(MSBuildThisFileDirectory)TodTextDiagnostics.cpp"' />
+    <Exec WorkingDirectory="$(Work)" Command='$(Compile) /W3 /sdl /DTEST_LEGACY_TOD_TEXT /FoTodTextLegacy.obj "$(MSBuildThisFileDirectory)TodTextDiagnostics.cpp" &gt;TodTextWarning.log 2&gt;&amp;1' />
+    <!-- One legacy call per declaration, including overloads and concrete font overrides. -->
+    <Exec WorkingDirectory="$(Work)" Command='findstr /C:"C4995:" TodTextWarning.log | find /c /v "" | findstr /X "1" &gt;nul' />
+    <Exec WorkingDirectory="$(Work)" Command='findstr /C:"C4996:" TodTextWarning.log | find /c /v "" | findstr /X "37" &gt;nul' />
+
     <!-- Verify the SDK import library independently of the loader project. -->
     <Exec WorkingDirectory="$(Work)" Command='$(Compile) "$(MSBuildThisFileDirectory)ModImportTests.cpp"' />
     <Exec WorkingDirectory="$(Work)" Command='link.exe /nologo /DLL ModImportTests.obj "$(Mod)\Fudimo_PVZModLoader.lib" /OUT:ModImportTests.dll' />
@@ -19,6 +28,8 @@
     <!-- Exclude the mod entry point, allocator and callbacks from the offline executable. -->
     <Error Condition="!Exists('$(Work)\obj\%(MemberSource.Filename).obj')" Text="Missing Mod object for %(MemberSource.Identity)" />
     <Exec WorkingDirectory="$(Work)" Command='$(Compile) "$(MSBuildThisFileDirectory)PVZMemberTests.cpp"' />
+    <!-- The native text adapters import the loader. Verify linkage without loading it in the offline test. -->
+    <Exec WorkingDirectory="$(Work)" Command='link.exe /nologo /LTCG /OPT:REF /LIBPATH:"$(Mod)" /DLL /OUT:TodTextBindings.dll TodTextDiagnostics.obj TodTextLegacy.obj /INCLUDE:_TestTextCalls /INCLUDE:_TestTextCallsFix /INCLUDE:_TestOtherCalls @(MemberSource->&apos;obj\%(Filename).obj&apos;, &apos; &apos;) user32.lib gdi32.lib' />
     <Exec WorkingDirectory="$(Work)" Command='link.exe /nologo /LTCG /OPT:REF /LIBPATH:"$(Mod)" /OUT:PVZMemberTests.exe PVZMemberTests.obj @(MemberSource->&apos;obj\%(Filename).obj&apos;, &apos; &apos;) user32.lib gdi32.lib' />
     <Exec WorkingDirectory="$(Work)" Command="PVZMemberTests.exe" />
 

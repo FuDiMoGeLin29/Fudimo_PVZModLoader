@@ -42,7 +42,9 @@ public:
 	void SetLabel(const std_string_PVZ& theNewLabel, MessageStyle theMessageStyle);  // 0x459010
 	void LayoutReanimText();  // 0x4591E0
 	void Update();  // 0x4594B0
+	[[deprecated("Use DrawReanimatedTextFix")]]
 	void DrawReanimatedText(Sexy::Graphics* g, Sexy::Font* theFont, const Sexy::Color& theColor, float thePosY);  // 0x459710
+	void DrawReanimatedTextFix(Sexy::Graphics* g, Sexy::Font* theFont, const Sexy::Color& theColor, float thePosY);
 	Sexy::Font* GetFont();  // 0x459990
 	void Draw(Sexy::Graphics* g);  // 0x4599E0
 };

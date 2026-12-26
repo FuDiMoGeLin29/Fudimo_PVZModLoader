@@ -317,6 +317,13 @@ int Sexy::Graphics::GetDrawMode()
     return result;
 }
 
+int Graphics::StringWidth(const SexyString& theString)
+{
+	// The original Graphics helper just calls the font's virtual method.
+#pragma warning(suppress: 4996)
+	return mFont ? mFont->StringWidth(theString) : 0;
+}
+
 Sexy::GraphicsAutoState::GraphicsAutoState(Graphics* theG) : mG(theG)
 {
 	mG->PushState();

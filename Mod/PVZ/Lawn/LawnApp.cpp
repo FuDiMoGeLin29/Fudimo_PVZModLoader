@@ -11,6 +11,8 @@
 //#include "../ConsoleInterface.h"
 
 ReanimationParams* gLawnReanimationArray = (ReanimationParams*)0x6A1340;
+TodStringListFormat (&gLawnStringFormats)[gLawnStringFormatCount] =
+	*reinterpret_cast<TodStringListFormat (*)[gLawnStringFormatCount]>(0x6A5010);
 
 ParticleSystemID LawnApp::ParticleGetID(TodParticleSystem* theParticle)
 {

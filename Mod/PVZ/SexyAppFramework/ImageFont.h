@@ -125,7 +125,9 @@ public:
 	ImageFont(const Sexy::ImageFont& theImageFont);  // 0x58D1C0
 	ImageFont(Sexy::Image* theFontImage, const std_string_PVZ& theFontDescFileName);  // 0x58D280
 	virtual void GenerateActiveFontLayers();  // 0x58D410
+	[[deprecated("Use DrawStringExFix")]]
 	virtual void DrawStringEx(Sexy::Graphics* theArg1, int theArg2, int theArg3, const std_string_PVZ& theArg4, const Sexy::Color& theArg5, const Sexy::Rect* theArg6, PVZList<Sexy::Rect>* theArg7, int* theArg8);  // vftable + 0x34
+	void DrawStringExFix(Graphics* g, int theX, int theY, const SexyString& theString, const Color& theColor, const Rect* theClipRect = nullptr, PVZList<Rect>* theDrawnAreas = nullptr, int* theWidth = nullptr);
 	virtual void SetPointSize(int thePointSize);  // 0x58EB50
 	virtual int GetPointSize();  // 0x58EB70
 	virtual void SetScale(double theScale);  // 0x58EB60
@@ -137,9 +139,11 @@ public:
 	virtual void Prepare();  // 0x58EE10
 	virtual void WriteToCache(const std_string_PVZ& theFilePath, const std_string_PVZ& theCacheName);  // 0x58F730
 	virtual ~ImageFont();  // 0x58D360
+	[[deprecated("Use StringWidthFix")]]
 	virtual int StringWidth(const std_string_PVZ& theString) override;  // 0x58DF70
 	virtual int CharWidth(char theChar) override;  // 0x58E270
 	virtual int CharWidthKern(char theChar, char thePrevChar) override;  // 0x58DFF0
+	[[deprecated("Use DrawStringFix")]]
 	virtual void DrawString(Sexy::Graphics* g, int theX, int theY, const std_string_PVZ& theString, const Sexy::Color& theColor, const Sexy::Rect& theClipRect) override;  // 0x58EAB0
 	virtual Sexy::ImageFont* Duplicate() override;  // 0x58EAE0
 	char GetMappedChar(char theChar);  // 0x58DF00

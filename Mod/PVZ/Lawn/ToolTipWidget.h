@@ -24,11 +24,15 @@ public:
 	ToolTipWidget();
 	~ToolTipWidget();  // 0x408A00
 	void GetLines(PVZVector<std_string_PVZ>& theLines);  // 0x51A530
+	[[deprecated("Use CalculateSizeFix")]]
 	void CalculateSize();  // 0x51A710
 	void SetLabel(const SexyString& theLabel);  // 0x51A8D0
 	void SetTitle(const SexyString& theTitle);  // 0x51A950
 	void SetWarningText(const SexyString& theWarningText);  // 0x51A9D0
+	[[deprecated("Use DrawFix")]]
 	void Draw(Sexy::Graphics* g);  // 0x51AA50
+	void CalculateSizeFix();
+	void DrawFix(Sexy::Graphics* g);
 	void FlashWarning();
 	void Update();
 	void SetPosition(int theX, int theY);

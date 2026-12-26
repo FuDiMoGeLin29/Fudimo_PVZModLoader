@@ -30,7 +30,9 @@ public:
 	virtual void KeyChar(char theChar) override;  // 0x407760
 	virtual void MouseDown(int x, int y, int theClickCount) override;  // 0x4079F0
 	virtual void MouseUp(int x, int y, int theClickCount) override;  // 0x407A70
+	[[deprecated("Use DrawBottomFix")]]
 	static void DrawBottom(Sexy::Graphics* g, const std_string_PVZ& theTitle, const std_string_PVZ& theAward, const std_string_PVZ& theMessage);  // 0x4064D0
+	static void DrawBottomFix(Sexy::Graphics* g, const std_string_PVZ& theTitle, const std_string_PVZ& theAward, const std_string_PVZ& theMessage);
 	void DrawAwardSeed(Sexy::Graphics* g);  // 0x4066A0
 	void StartButtonPressed();  // 0x407780
 };
