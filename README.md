@@ -10,18 +10,21 @@
 
 ## 主要功能
 
-- **管理 Mod**　搜索、启用或禁用模组，检查缺失依赖、循环依赖和重复 ID，查看加载器日志。
+- **管理 Mod**　搜索、启用或禁用模组，检查版本依赖、循环依赖和重复 ID，编辑配置和按键，查看加载器日志。
+- **只写配置也能做关卡**　复制[数据包示例](Examples/README.md)，用文本定义新对象、地形、关卡、开局布局、出怪和掉落，使用原版资源时无需编译 DLL。
+- **让多个 Mod 协作**　通过[扩展接口](Mod/Extensions.md)按稳定名称查询对象，组合标签，按优先级订阅事件，交换消息和接口，分别保存本局与玩家进度。
 - **扩展游戏对象**　新增植物、僵尸、子弹、动画、特殊卡牌、小推车、掉落物和场地物品，也可以监听原版对象的事件。
 - **制作小游戏**　设置卡组、出怪波次、旗帜和胜负条件，保存并恢复自定义玩法进度。
 - **设计地图**　注册背景，自定义行列数、格子尺寸、高地和斜坡，在大地图上移动和缩放镜头。
-- **扩展界面与音频**　在原版界面添加控件，为关卡注册音乐，使用按需扩容的普通音效和支持随机变调的 Foley。示例见 [UIAudio.inl](Mod/UIAudio.inl)。
+- **自定义工具与字体**　注册战场光标，从资源清单、位图字体描述文件、系统字体或自定义工厂获取 `Sexy::Font`。
+- **扩展界面与音频**　在原版界面添加控件，为关卡[注册音乐](#level-music)，使用按需扩容的普通音效和支持随机变调的 Foley。示例见 [UIAudio.inl](Mod/UIAudio.inl)。
 
 ## 安装和启动
 
 请自行准备一份能正常运行的 1051 版游戏。如果只有源码，请先按[构建说明](#build)生成所需文件。
 
 1. 将 `Fudimo_PVZModLoader.dll` 和 `RunGameAndInjectDll.dll` 放到 `PlantsVsZombies.exe` 同一目录，并创建 `mods` 文件夹。**Launcher 单文件包只包含启动器**，这两个 DLL 需要另行放置。
-2. 将每个 Mod 解压到 `mods` 下的独立子目录。**目录名必须与 DLL 主文件名一致**，避免多套一层文件夹。保留随 Mod 提供的清单和资源目录。
+2. 将每个 Mod 解压到 `mods` 下的独立子目录。DLL 模组的目录名须与 DLL 主文件名一致。纯数据包的目录内应直接包含 `FudimoPack.ini`。避免多套一层目录。保留随 Mod 提供的清单和资源目录。
 3. 打开 `Fudimo_PVZModLoader_Launcher.exe`，确认游戏目录，按 `F5` 刷新。检查要启用的 Mod 及其依赖，点击「启动游戏」。
 
 安装测试模组 `ModTemplete` 后，相关文件应按以下方式摆放。
@@ -39,21 +42,48 @@
         ├── main.pak
         ├── images/
         ├── music/
+        │   └── fudimo_marimba.ogg
         └── properties/
+            ├── resources.xml
+            └── LawnStrings.txt
 ```
 
-Launcher 扫描时优先读取 `FudimoMod.ini`，没有清单时会尝试静态解析 DLL 中的常量。扫描过程不会执行 Mod 代码。**启动游戏后，加载器会执行已启用的 Mod，请只启用来源可信的模组。**
+如果目录中有 `FudimoPack.ini`，Launcher 和游戏都把它当作纯数据包。即使清单出错也不会执行该目录的同名 DLL。DLL 模组要附带数据规则时，直接加 `data\Fudimo.ini` 即可。
+
+对 DLL 模组，Launcher 扫描时优先读取 `FudimoMod.ini`，没有清单时会尝试静态解析 DLL 中的常量。扫描过程不会执行 Mod 代码。**启动游戏后，加载器会执行已启用的 Mod，请只启用来源可信的模组。**
 
 ### 试试示例关卡
 
-启用完整的 `ModTemplete` 测试包后，主菜单会多一个「试听」按钮。按下和松开可分别测试普通音效与 Foley。进入小游戏界面并切换到 Mod 页可体验以下关卡。
+想先看一个最小示例，可以把 [LawnPatrol](Examples/LawnPatrol) 或 [PeaWorkshop](Examples/PeaWorkshop) 整个目录复制到 `mods`，刷新后单独启用。选择「草坪巡逻」检查两旗出怪，选择「晶豆试炼」体验新植物、子弹、僵尸、补给卡、封印、小推车和会飞向阳光槽的掉落物。
+
+[多页卡槽示例](Examples/SeedBankPages)提供四个可独立测试的关卡。自选关卡用 `ChooseSeeds=true` 和 `SeedSlots=12` 开启第二页。选卡和对战都能用菜单下方的箭头翻页。选满或选完所有可用卡后即可开始。
+
+「长传送带」有 12 个槽，第 11、12 张卡在第二页。拿卡后可以切页再种植，用掉前面的卡后，后面的卡会自动往前补位。
+
+在 Launcher 中启用「测试模组」（`ModTemplete`）。主菜单的「试听」按钮用于测试音效，按下播放普通音效，松开播放随机变调的 Foley。要试听背景音乐，请进入 **小游戏 → Mod 页 → 音乐测试**。
 
 | 关卡 | 可以验证的效果 |
 | --- | --- |
-| 守住左三列 | 播放自定义循环音乐，暂停后恢复可检查播放位置。 |
+| [音乐测试](#music-test) | 不选卡、不出怪，单独测试循环播放、单次播放、暂停和续关。 |
+| 守住左三列 | 在正常战斗中播放同一首音乐，暂停后恢复可检查播放位置。 |
 | 高地防线 | 第 2 行的豌豆会被台阶挡住，僵尸走下高地后才能被击中。 |
 | 层峦草坪 | 按住方向键移动镜头，用鼠标滚轮缩放，观察多层高地和斜坡。 |
 | 坚守六十秒 | 中途保存后再续关，观察底部的计时条是否延续上次进度。 |
+
+<a id="music-test"></a>
+
+### 试听新增音乐
+
+进入「音乐测试」后，游戏会循环播放模板自带的 `fudimo_marimba.ogg`，每轮约 16 秒。画面中央显示播放状态、曲目编号 `MusicTune` 和文件编号 `MusicFile`。主键盘和数字小键盘均可操作。
+
+| 按键 | 预期效果 |
+| --- | --- |
+| `1` | 从头循环播放，听完一轮后自动重播。 |
+| `2` | 从头播放一次。约 16 秒后显示「播放结束」，暂停再恢复也不会重播。 |
+| `3` | 立即停止。按 `1` 或 `2` 可重新播放。 |
+| `Enter` | 完成关卡。即使曲目加载失败也可以结束测试。 |
+
+**暂停**后恢复会从原位置继续。**保存退出再续关**时，本关只记住播放模式。循环或单次播放中的曲目从头开始，已经停止或播完的曲目保持静音。
 
 <a id="build"></a>
 
@@ -74,23 +104,62 @@ dotnet publish .\Fudimo_PVZModLoader_Launcher\Fudimo_PVZModLoader_Launcher.cspro
 | `Fudimo_PVZModLoader_Launcher\bin\Release\net10.0\win-x86\publish\` | 取出 NativeAOT 单文件启动器，运行时无需另装 .NET |
 | `Release\ModTemplete.dll`、`Release\FudimoMod.ini`、`Release\images\`、`Release\music\`、`Release\properties\` | 复制到 `mods\ModTemplete\`，保留子目录结构 |
 
-**模板资源提示**　构建会复制地图图片和资源清单，不会生成测试包的 `main.pak`。模板还引用了 `images\xiaohui` 和 `reanim\test.reanim`。更新已有测试包时请保留配套资源。仅使用源码制作新 Mod 时，请提供相应资源，或移除对应的示例注册和清单项。
+**模板资源提示**　首次从源码安装完整模板时，还需将 `Mod\main.pak` 和 `Mod\properties\LawnStrings.txt` 按上面的目录结构复制到模组目录。更新已有测试包时请保留这些资源。制作自己的 Mod 时，若移除了 `main.pak`，请为 `images\xiaohui` 和 `reanim\test.reanim` 提供相应资源，或移除对应的示例注册和清单项。
 
 ## 开发自己的 Mod
 
-1. 复制 `ModTemplete` 工程，编辑 [ModMetadata.xml](Mod/ModMetadata.xml) 中的名称、作者、版本和唯一的 `ModId`。每个依赖写一条 `DependModId`，填写对应模组的完整 ID，区分大小写。编译时会自动生成导出数据和 `FudimoMod.ini`。
+1. 复制 `ModTemplete` 工程，编辑 [ModMetadata.xml](Mod/ModMetadata.xml) 中的名称、作者、版本和唯一的 `ModId`。每个依赖写一条 `DependModId`，填写区分大小写的完整 ID。可附加版本要求，如 `Core>=1.2`，用 `?Core>=1.2` 表示可选联动。编译时会自动生成导出数据和 `FudimoMod.ini`。
 2. 在 [Mod.cpp](Mod/Mod.cpp) 的 `ModInit(IObjectRegistry* registry)` 中注册对象和事件。例如，用 `RegisterPlant` 注册植物，用 `RegisterNewMiniGame` 注册关卡。可用接口见 [IObjectRegistry.h](Mod/ModInterface/IObjectRegistry.h)。
 3. 为需要存档的对象、动画和关卡分别提供稳定的 `GetTypeId()`、`GetReanimationId()` 和 `GetLevelId()`。Mod 加载顺序变化时，运行时分配的类型编号也可能变化，请勿将这些编号写死在存档中。
 4. 使用框架的资源接口时保留相对路径。例如，读取 `images\example.png` 时，框架先查已挂载的 PAK，再依次查当前 Mod 目录和游戏根目录。建议为资源的文件名和 ID 加上模组专属前缀，避免重名。
 
 修改 C++ 源文件时请保留原有编码。`ModMetadata.xml` 使用 UTF-8，其中要导出给游戏的文字须能用 GBK（代码页 936）表示。
 
+本版模板声明 `pvz:ModAPI>=1`，表示需要支持扩展接口的加载器。[事件示例](Mod/ExampleEvents.inl) 默认用 F7 切换统计面板，F8 重载配置，F9 重新读取数值与掉落。首次运行后可在 Launcher 中选择「模组配置与键位」。[豌豆射手头部和卡面示例](Mod/PeashooterExample.inl) 默认关闭，设置 `Enable = true` 并重新编译后才会注册。
+
+[格子标尺示例](Mod/CursorExample.inl) 演示原版光标和字体的扩展。在「起伏的草坪」「层峦草坪」或「月下山坡」中按 F6 拿起标尺，左键切换格子详情，右键或 Esc 放下。更新已有 Mod 时，请同步 SDK 头文件、PVZ 实现和导入库并重新编译，才能通过原成员下标访问扩展数据。
+
 更多资料见 [接口与资源示例](Mod/API_NOTES.md)、[自定义地图](Fudimo_PVZModLoader/MiniGameMap.md)、[Mod 元信息格式](Fudimo_PVZModLoader_Launcher/ModMetadata.md)、[Launcher 使用说明](Fudimo_PVZModLoader_Launcher/README.md) 和 [离线测试](Fudimo_PVZModLoader/Tests/README.md)。
+
+<a id="level-music"></a>
+
+### 给小游戏添加背景音乐
+
+[音乐测试](Mod/MusicTest.inl)和「守住左三列」共用一首曲目。[UIAudio.inl](Mod/UIAudio.inl) 在 `ModInit` 期间注册一次，[Mod.cpp](Mod/Mod.cpp) 再注册关卡。**直接修改模板时，请在已有的 `GetLevelSettings` 中写入 `theSettings.mMusicTune = UIAudio::gTune;`。**
+
+在自己的 Mod 中，把音频放进 `music` 目录，使用相对路径注册。[模板工程](Mod/Mod.vcxproj) 会将该目录下的 `.ogg`、`.wav`、`.mp3` 和 `.mo3` 文件复制到输出目录。下面以模板自带的曲目为例。在 `ModInit` 里先调用 `if (!RegisterLevelMusic(registry)) return false;`，再注册关卡。
+
+```cpp
+static MusicTune gLevelTune = MUSIC_TUNE_NONE;
+
+static bool RegisterLevelMusic(IObjectRegistry* registry)
+{
+	gLevelTune = registry->RegisterNewMusic("music\\fudimo_marimba.ogg", true, 0);
+	return gLevelTune != MUSIC_TUNE_NONE;
+}
+```
+
+`true` 表示默认循环，`0` 表示从头播放。注册成功后，在小游戏类的 `GetLevelSettings` 中指定曲目。已有这个函数时只需加入赋值语句。
+
+```cpp
+void GetLevelSettings(MiniGameSettings& theSettings) override
+{
+	theSettings.mMusicTune = gLevelTune;
+}
+```
+
+原版 `Music` 会在进关时选曲，并处理音量、暂停和恢复。请勿在 `Update` 中每帧调用 `PlayNewMusic`，否则会反复重播开头。关卡的 `mMusicTune` 默认为 `-1`，此时继承背景的 `BackgroundSettings::mMusicTune`。两处都未指定或指定的文件加载失败时，游戏按原版规则选曲。
+
+- **检查加载结果**　`RegisterNewMusic` 返回本次启动的 `MusicTune`，注册失败返回 `MUSIC_TUNE_NONE`。实际文件在音频系统就绪后加载。在 `ModInit` 中用 `registry->getIModInformation()->getIModResource()` 取得 [IModResource](Mod/ModInterface/IModResource.h) 并保存指针。接口版本至少为 2 时，在加载完成后从游戏主线程调用 `GetMusicFile(gLevelTune)` 可查询文件编号。未加载或加载失败返回 `MUSIC_FILE_NONE`。
+- **控制播放**　用 `PlayNewMusic(gLevelTune, false)` 单次播放，传 `true` 循环播放。`StopNewMusic(gLevelTune)` 只停止当前匹配的曲目。调用这些接口时传入 `MusicTune`，不要传 `MusicFile`。
+- **处理续关**　Mod 加载顺序改变时，两个编号都可能变化。示例用 `IMiniGameSave` 保存播放模式，续关时用本次注册的编号恢复。按键处理见 `KeyDown`，读档处理见 `OnLoaded` 和 `Update`。
 
 ## 排查与反馈
 
-- **找不到模组**　确认选择了包含 `PlantsVsZombies.exe` 的目录，检查 `mods\目录名\目录名.dll` 是否存在，再按 `F5`。
+- **找不到模组**　确认选择了包含 `PlantsVsZombies.exe` 的目录，检查 `mods\目录名\目录名.dll` 或 `mods\目录名\FudimoPack.ini` 是否存在，再按 `F5`。
 - **模组未生效**　查看 Launcher 的「加载器日志」或游戏目录中的 `Fudimo_PVZModLoader_latest.log`。禁用清单 `Fudimo_PVZModLoader_DisableMods.txt` 每行记录一个 Mod 文件夹名。
+- **音乐测试没有声音**　显示「曲目加载失败」时，检查 `mods\ModTemplete\music\fudimo_marimba.ogg`，并在加载器日志中搜索「音频加载失败」。显示「音乐不可用」或播放中听不到声音时，检查游戏音乐音量和音频设备。
+- **旧版模板在火炬树桩附近崩溃**　如果同时启用了「测试模组」，请更新 `mods\ModTemplete\ModTemplete.dll`。旧版[豌豆事件](Mod/Mod.cpp)会让解冻后的散射子弹再次分裂，耗尽子弹池并触发 `0x8`。更新后可直接尝试续关，无需清理存档。
 - **更新后无法续关**　如需保留原档，在清理或重开提示中选「否」，恢复保存时使用的框架和 Mod 版本后再尝试读取。
 
 反馈问题时，请附上游戏版本、框架版本或提交号、已启用的 Mod 及版本、复现步骤和相关日志。若发生崩溃，请一并提供异常地址和调用栈。

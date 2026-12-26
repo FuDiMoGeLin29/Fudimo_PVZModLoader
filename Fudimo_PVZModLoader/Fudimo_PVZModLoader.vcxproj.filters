@@ -384,6 +384,9 @@
     <ClCompile Include="ModManager\SeedCardHook.cpp">
       <Filter>ModManager</Filter>
     </ClCompile>
+    <ClCompile Include="ModManager\SeedBankPages.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
     <ClCompile Include="ModManager\SeedChooserScreenHook.cpp">
       <Filter>ModManager</Filter>
     </ClCompile>
@@ -1067,6 +1070,9 @@
     <ClInclude Include="ModManager\MapPreview.inl">
       <Filter>ModManager</Filter>
     </ClInclude>
+    <ClInclude Include="ModManager\MapFog.inl">
+      <Filter>ModManager</Filter>
+    </ClInclude>
     <ClInclude Include="ModManager\BackgroundHooks.inl">
       <Filter>ModManager</Filter>
     </ClInclude>
@@ -1086,6 +1092,42 @@
       <Filter>ModInterface</Filter>
     </ClInclude>
     <ClInclude Include="ModInterface\IUIExtension.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\IModEvent.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\ICustomEvent.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\IModDataReader.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\IBoardEvent.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\ISeedPacketEvent.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\IKeyBinding.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\IBoardSave.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\IPlayerSave.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\ICapabilityProvider.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\ILootModifier.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\INewFont.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\INewCursor.h">
       <Filter>ModInterface</Filter>
     </ClInclude>
     <ClInclude Include="ModManager\FudimoIExtraClass.h">
@@ -1128,6 +1170,27 @@
       <Filter>ModInterface\Internal</Filter>
     </ClInclude>
     <ClInclude Include="ModInterface\Internal\ModInterface.h">
+      <Filter>ModInterface\Internal</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\Internal\CursorContext.h">
+      <Filter>ModInterface\Internal</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\Internal\SysFontSettings.h">
+      <Filter>ModInterface\Internal</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\Internal\ModMessage.h">
+      <Filter>ModInterface\Internal</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\Internal\ModData.h">
+      <Filter>ModInterface\Internal</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\Internal\ModType.h">
+      <Filter>ModInterface\Internal</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\Internal\ZombieLoot.h">
+      <Filter>ModInterface\Internal</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\Internal\PVZArray.h">
       <Filter>ModInterface\Internal</Filter>
     </ClInclude>
     <ClInclude Include="ModManager\ModInformation.h">
@@ -1175,7 +1238,13 @@
     <ClInclude Include="ModManager\SeedCardHook.h">
       <Filter>ModManager</Filter>
     </ClInclude>
+    <ClInclude Include="ModManager\SeedBankPages.h">
+      <Filter>ModManager</Filter>
+    </ClInclude>
     <ClInclude Include="ModManager\SeedChooserPages.h">
+      <Filter>ModManager</Filter>
+    </ClInclude>
+    <ClInclude Include="ModManager\SeedChooserBank.inl">
       <Filter>ModManager</Filter>
     </ClInclude>
     <ClInclude Include="ModManager\SeedChooserScreenHook.h">
@@ -1508,6 +1577,39 @@
     <ClCompile Include="ModManager\ModUIManager.cpp">
       <Filter>ModManager</Filter>
     </ClCompile>
+    <ClCompile Include="ModManager\ModTypeManager.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
+    <ClCompile Include="ModManager\ModEventManager.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
+    <ClCompile Include="ModManager\ModConfigManager.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
+    <ClCompile Include="ModManager\ModIni.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
+    <ClCompile Include="ModManager\BoardSave.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
+    <ClCompile Include="ModManager\PlayerSave.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
+    <ClCompile Include="ModManager\ModDataManager.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
+    <ClCompile Include="ModManager\ModDependencies.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
+    <ClCompile Include="ModManager\NewCursorManager.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
+    <ClCompile Include="ModManager\ModFont.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
+    <ClCompile Include="ModManager\PVZArray.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
     <ClCompile Include="ModManager\ModSoundManager.cpp">
       <Filter>ModManager</Filter>
     </ClCompile>
@@ -1539,6 +1641,64 @@
       <Filter>ModManager</Filter>
     </ClInclude>
     <ClInclude Include="ModManager\ModUIManager.h">
+      <Filter>ModManager</Filter>
+    </ClInclude>
+    <ClInclude Include="ModManager\ModTypeManager.h">
+      <Filter>ModManager</Filter>
+    </ClInclude>
+    <ClInclude Include="ModManager\ModEventManager.h">
+      <Filter>ModManager</Filter>
+    </ClInclude>
+    <ClInclude Include="ModManager\ModConfigManager.h">
+      <Filter>ModManager</Filter>
+    </ClInclude>
+    <ClInclude Include="ModManager\ModIni.h">
+      <Filter>ModManager</Filter>
+    </ClInclude>
+    <ClInclude Include="ModManager\BoardSave.h">
+      <Filter>ModManager</Filter>
+    </ClInclude>
+    <ClInclude Include="ModManager\PlayerSave.h">
+      <Filter>ModManager</Filter>
+    </ClInclude>
+    <ClInclude Include="ModManager\BoardEvents.h">
+      <Filter>ModManager</Filter>
+    </ClInclude>
+    <ClInclude Include="ModManager\ModLoot.h">
+      <Filter>ModManager</Filter>
+    </ClInclude>
+    <ClInclude Include="ModManager\ModDataManager.h">
+      <Filter>ModManager</Filter>
+    </ClInclude>
+    <ClInclude Include="ModManager\ModDataTypes.inl">
+      <Filter>ModManager</Filter>
+    </ClInclude>
+    <ClInclude Include="ModManager\ModDataItems.inl">
+      <Filter>ModManager</Filter>
+    </ClInclude>
+    <ClInclude Include="ModManager\ModDataCards.inl">
+      <Filter>ModManager</Filter>
+    </ClInclude>
+    <ClInclude Include="ModManager\ModDataLayout.inl">
+      <Filter>ModManager</Filter>
+    </ClInclude>
+    <ClInclude Include="ModManager\ModDataMap.inl">
+      <Filter>ModManager</Filter>
+    </ClInclude>
+    <ClInclude Include="ModManager\ModDependencies.h">
+      <Filter>ModManager</Filter>
+    </ClInclude>
+    <ResourceCompile Include="Fudimo_PVZModLoader.rc" />
+    <ClInclude Include="ModManager\ModApi.h">
+      <Filter>ModManager</Filter>
+    </ClInclude>
+    <ClInclude Include="ModManager\NativeTypeNames.inl">
+      <Filter>ModManager</Filter>
+    </ClInclude>
+    <ClInclude Include="ModManager\NewCursorManager.h">
+      <Filter>ModManager</Filter>
+    </ClInclude>
+    <ClInclude Include="ModManager\ModFont.h">
       <Filter>ModManager</Filter>
     </ClInclude>
     <ClInclude Include="ModManager\ModSoundManager.h">

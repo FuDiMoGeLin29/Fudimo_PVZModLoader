@@ -81,6 +81,125 @@ struct HillsTest : INewMiniGame
 	}
 };
 
+int Board::LeftFogColumn() { return 5; }
+bool Sexy::SexyAppBase::Is3DAccelerated() { return true; }
+
+static void TestMapGraveStone(Board* b, MiniGameMap& map)
+{
+	using namespace ArrayTest;
+	auto& looks = Grid<Member::GridCelLook>(b->mGridCelLook);
+	auto& offsets = Grid<Member::GridCelOffset>(b->mGridCelOffset);
+	auto item = (GridItem*)calloc(1, sizeof(GridItem));
+	item->mBoard = b;
+	Register r = {};
+	r.ebp = (int)item;
+	for (auto xy : { std::pair<int, int>(2, 3), { 2, 7 }, { 11, 3 }, { 11, 7 }, { 12, 0 }, { 0, -1 } })
+	{
+		int x = item->mGridX = xy.first, y = item->mGridY = xy.second;
+		bool valid = map.Contains(x, y);
+		looks[x][y] = 17;
+		offsets[x][y][0] = -3;
+		offsets[x][y][1] = 4;
+		r.ecx = (int)b;
+		registered.at(0x44D3E5)(r);
+		CHECK(r.eip == 0x44D3F6 && r.esi == (valid ? 17 : 0) && r.edx == (valid ? -3 : 0) && r.eax == (valid ? 4 : 0));
+		r.eax = (int)b;
+		registered.at(0x44E0AA)(r);
+		CHECK(r.eip == 0x44E0B8 && r.eax == (int)b && r.edx == (valid ? -3 : 0) && r.ecx == (valid ? 4 : 0));
+		r.esi = (int)b;
+		r.edx = x;
+		registered.at(0x44D4D2)(r);
+		CHECK(r.eip == (valid ? 0x44D4E2 : 0x44D58E));
+	}
+	// Second column is 90 pixels wide. The next one starts at 40 + 80 + 90, not 200.
+	r.ebx = (int)b;
+	r.ecx = r.edi = 2;
+	registered.at(0x44D617)(r);
+	CHECK(r.eip == 0x44D620 && r.eax == 210);
+	r.eax = (int)b;
+	registered.at(0x44E0F6)(r);
+	CHECK(r.eip == 0x44E0FF && r.esi == 210);
+	registered.at(0x44D8AC)(r);
+	CHECK(r.eip == 0x44D8B5 && r.eax == 210);
+	item->mBoard = nullptr;
+	r.eip = 0;
+	registered.at(0x44D3E5)(r);
+	CHECK(!r.eip && r.eax == 210);
+	free(item);
+	map.mVisuals.clear();
+	puts("PASS: native and extended gravestones, particles, grave buster clipping, variable column widths and crater position");
+}
+
+static void TestMapFog(Board* b, MiniGameMap& map)
+{
+	using namespace ArrayTest;
+	auto& fog = Grid<Member::GridCelFog>(b->mGridCelFog);
+	auto& look = Grid<Member::GridCelLook>(b->mGridCelLook);
+	int frame[6] = {};
+	Register r = {};
+	r.esp = (int)frame;
+	r.ebp = (int)b;
+	r.eax = 5;
+	frame[4] = 3;
+	fog[5][6] = 199;
+	fog[11][7] = INT_MAX;
+	fog[11][8] = 11;
+	registered.at(0x41A65B)(r);
+	CHECK(r.eip == 0x41A6A9 && !fog[4][0] && fog[5][6] == 200 && fog[11][7] == 255 && fog[11][8] == 14);
+	auto plant = (Plant*)calloc(1, sizeof(Plant));
+	plant->mPlantCol = 11;
+	plant->mRow = 7;
+	frame[1] = (int)b;
+	frame[2] = (int)plant;
+	r.ebx = 1;
+	fog[10][6] = 20;
+	registered.at(0x41A430)(r);
+	CHECK(r.eip == 101 && fog[10][6] == 20 && fog[11][7] == 249 && fog[11][8] == 8);
+	r.ebx = 4;
+	fog[8][5] = fog[8][6] = 20;
+	registered.at(0x41A430)(r);
+	CHECK(fog[8][5] == 20 && fog[8][6] == 14 && fog[10][6] == 14 && fog[11][8] == 2);
+	free(plant);
+	for (int x = 0; x < map.GetColumns(); ++x)
+		for (int y = 0; y <= map.GetRows(); ++y) fog[x][y] = 0;
+	auto canvas = (Sexy::Graphics*)calloc(1, sizeof(Sexy::Graphics));
+	auto image = (Sexy::Image*)calloc(1, sizeof(Sexy::Image));
+	image->mWidth = 1280;
+	image->mHeight = 170;
+	image->mNumCols = 8;
+	image->mNumRows = 1;
+	std::vector<std::pair<Sexy::Rect, Sexy::Rect>> rects;
+	terrainRects = &rects;
+	fog[11][8] = 255;
+	look[11][0] = 10;
+	DrawMapFog(b, map, canvas, image, true);
+	CHECK(graphicsStack.empty() && !canvas->mColorizeImages && rects.size() == 2);
+	CHECK(rects[0].first.mX == 320 && rects[0].second.mX == 865 && rects[1].second.mX == 945);
+	CHECK(rects[0].second.mY == 830 && rects[0].second.mHeight == 200);
+	rects.clear();
+	DrawMapFog(b, map, canvas, image, false);
+	CHECK(rects.size() == 2 && rects[0].second.mX == 875 && rects[0].second.mY == 833);
+	rects.clear();
+	canvas->mClipRect = Sexy::Rect(0, 0, 800, 600);
+	canvas->mScaleX = canvas->mScaleY = 1;
+	DrawMapFog(b, map, canvas, image, true);
+	CHECK(rects.empty());
+	canvas->mTransX = -240;
+	canvas->mTransY = -320;
+	DrawMapFog(b, map, canvas, image, true);
+	CHECK(rects.size() == 2);
+	rects.clear();
+	canvas->mTransX = canvas->mTransY = 0;
+	canvas->mScaleX = canvas->mScaleY = 0.5f;
+	DrawMapFog(b, map, canvas, image, true);
+	CHECK(rects.size() == 2);
+	terrainRects = nullptr;
+	free(canvas);
+	free(image);
+	map.mVisuals.clear();
+	puts("PASS: map fog updates, lantern and torchwood radius, extra fog row, world drawing and edge overlap");
+}
+
 static void TestMap(Board* b, LawnApp* app)
 {
 	HillsTest game;
@@ -119,6 +238,8 @@ static void TestMap(Board* b, LawnApp* app)
 	start();
 	auto& map = gGame.mMap;
 	CHECK(game.ready == 1 && map.GetWidth() == 960 && map.GetHeight() == 820);
+	TestMapGraveStone(b, map);
+	TestMapFog(b, map);
 
 	CutScene scene = {};
 	scene.mBoard = b;
@@ -282,7 +403,7 @@ static void TestMap(Board* b, LawnApp* app)
 				RENDER_ITEM_PLANT, RENDER_ITEM_PLANT_OVERLAY, RENDER_ITEM_PLANT_MAGNET_ITEMS,
 				RENDER_ITEM_MOWER, RENDER_ITEM_PROJECTILE, RENDER_ITEM_PROJECTILE_SHADOW, RENDER_ITEM_GRID_ITEM,
 				RENDER_ITEM_GRID_ITEM_OVERLAY, RENDER_ITEM_CURSOR_PREVIEW, RENDER_ITEM_PARTICLE, RENDER_ITEM_REANIMATION,
-				RENDER_ITEM_ICE, RENDER_ITEM_BOSS_PART, RENDER_ITEM_COIN })
+				RENDER_ITEM_ICE, RENDER_ITEM_BOSS_PART, RENDER_ITEM_COIN, RENDER_ITEM_FOG })
 			{
 				drawItem.mRenderObjectType = type;
 				registered.at(0x416FA0)(draw);
@@ -292,7 +413,7 @@ static void TestMap(Board* b, LawnApp* app)
 				CHECK(graphicsStack.empty() && canvas->mTransX == 4 && canvas->mTransY == 7);
 			}
 			for (auto type : { RENDER_ITEM_TOP_UI, RENDER_ITEM_BOTTOM_UI, RENDER_ITEM_COIN_BANK, RENDER_ITEM_SCREEN_FADE,
-				RENDER_ITEM_BACKDROP, RENDER_ITEM_DOOR_MASK, RENDER_ITEM_FOG, RENDER_ITEM_STORM })
+				RENDER_ITEM_BACKDROP, RENDER_ITEM_DOOR_MASK, RENDER_ITEM_STORM })
 			{
 				drawItem.mRenderObjectType = type;
 				registered.at(0x416FA0)(draw);
@@ -546,7 +667,7 @@ static void TestMap(Board* b, LawnApp* app)
 	b->mIceTimer[1] = 0;
 	for (int x : { 940, 939 })
 	{
-		map.mIceMinX[7] = x;
+		map.IceMinX(7) = x;
 		r.eax = (int)b;
 		fire(0x40DD90);
 		CHECK(r.eax == (x < 940));
@@ -556,7 +677,7 @@ static void TestMap(Board* b, LawnApp* app)
 	auto* iceImage = reinterpret_cast<Sexy::Image*>(ice);
 	auto* capImage = reinterpret_cast<Sexy::Image*>(cap);
 	auto graphics = (Sexy::Graphics*)calloc(1, sizeof(Sexy::Graphics));
-	map.mIceTimer[7] = 5;
+	map.IceTimer(7) = 5;
 	graphics->mClipRect = Sexy::Rect(0, 0, 800, 600);
 	graphics->mTransX = -240;
 	iceStart = iceEnd = 0;
@@ -578,9 +699,35 @@ static void TestMap(Board* b, LawnApp* app)
 	CHECK(iceStart == 952 && iceEnd == 1040);
 	free(graphics);
 	puts("PASS: extended ice rendering, fade, dynamic render queue and bobsled eligibility");
-	map.mIceTimer[7] = 1;
-	map.UpdateIce();
-	CHECK(!map.mIceTimer[7] && map.mIceMinX[7] == map.RightEdge());
+	// Follow 1051's per-row register layout through the 6/7 boundary and the loop exit.
+	r.ebx = (int)b;
+	for (int row = 1; row <= 8; ++row)
+	{
+		frame[4] = row;
+		r.eax = 200003 + row * 10000;
+		fire(0x414254);
+		if (row == 8)
+		{
+			CHECK(r.eip == 0x414266);
+			break;
+		}
+		CHECK(r.eip == 0x414121 && frame[5] == r.eax && r.ebp == (int)&map.IceTimer(row));
+		CHECK(r.ebp - 0x18 == (int)&map.IceMinX(row) && r.ebp + 0x18 == (int)&map.IceParticle(row));
+	}
+	map.IceTimer(7) = 1;
+	map.IceParticle(7) = (ParticleSystemID)233;
+	frame[7] = 200;
+	fire(0x414194);
+	CHECK(r.ecx == 1 && r.eip == 0x414199 && map.HasIceParticles());
+	r.esi = 1;
+	--*(int*)r.ebp;
+	fire(0x414171);
+	CHECK(r.eip == 0x41417E && !map.IceTimer(7) && map.IceMinX(7) == map.RightEdge());
+	map.IceParticle(7) = PARTICLESYSTEMID_NULL;
+	r.esi = 0;
+	fire(0x414171);
+	CHECK(r.eip == 0x414246 && !map.HasIceParticles());
+	puts("PASS: native ice loop across rows 6/7, particle slot layout, slope column and melt branches");
 	auto shot = (Projectile*)calloc(1, sizeof(Projectile));
 	auto mower = (LawnMower*)calloc(1, sizeof(LawnMower));
 	auto z = (Zombie*)calloc(1, sizeof(Zombie));
@@ -642,8 +789,8 @@ static void TestMap(Board* b, LawnApp* app)
 		}
 	}
 	const auto savedPick = map.mPicks[6];
-	map.mIceTimer[7] = 30;
-	map.mIceMinX[7] = 865;
+	map.IceTimer(7) = 30;
+	map.IceMinX(7) = 865;
 	bytes.clear();
 	SaveGameContext save = {};
 	MiniGameManager::SyncGame(&save, b);
@@ -673,7 +820,7 @@ static void TestMap(Board* b, LawnApp* app)
 	CHECK(game.ready == 12 && map.GetCameraX() == 240 && map.GetCameraY() == 320);
 	CHECK(map.mPicks[6].mSecondLastPicked == savedPick.mSecondLastPicked &&
 		map.mPicks[6].mLastPicked == savedPick.mLastPicked);
-	CHECK(map.Tile(11, 7).mType == 8 && map.Tile(11, 7).mCanPlant && map.mIceTimer[7] == 30);
+	CHECK(map.Tile(11, 7).mType == 8 && map.Tile(11, 7).mCanPlant && map.IceTimer(7) == 30);
 	r.edi = (int)app;
 	fire(0x44F380);
 	r.ebp = (int)&scene;

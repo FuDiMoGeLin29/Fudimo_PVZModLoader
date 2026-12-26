@@ -1,4 +1,5 @@
 #include "ModResourceManager.h"
+#include "SeedBankPages.h"
 #include "FudimoIModResource.h"
 #include "ModLoaderLogger.h"
 #include "MiniGameManager.h"
@@ -218,7 +219,7 @@ int ModResourceManager::RegisterNewMiniGame(INewMiniGame* theMiniGame, ModInform
 	const auto d = theMiniGame->GetMiniGameDefinition();
 	if (!d.mName || !*d.mName || d.mStartingSun < -1 || d.mStartingSun > 9990 ||
 		d.mWaveCount < 0 || d.mWaveCount > MAX_ZOMBIE_WAVES || d.mConveyorBelt < -1 || d.mConveyorBelt > 1 ||
-		d.mSeedCount < 0 || d.mSeedCount > SEEDBANK_MAX || (d.mSeedCount && !d.mSeedTypes) ||
+		!SeedBankPages::ValidCount(d.mSeedCount) || (d.mSeedCount && !d.mSeedTypes) ||
 		d.mZombieTypeCount < 0 || (d.mZombieTypeCount && !d.mZombieTypes) ||
 		d.mBackground < -1 || (d.mBackground > BACKGROUND_6_BOSS && !GetBackground(d.mBackground)) ||
 		(d.mFlags & ~(MINIGAME_NO_SUN | MINIGAME_NO_MOWERS | MINIGAME_MANUAL_SPAWN)) ||
@@ -302,7 +303,7 @@ int ModResourceManager::RegisterNewMiniGame(INewMiniGame* theMiniGame, ModInform
 	}
 	if (aSettings.mChallengeState > STATECHALLENGE_TREE_BABBLING ||
 		(aSettings.mLastConveyorSeedType >= 0 && !IsValidMiniGameSeed(aSettings.mLastConveyorSeedType)) ||
-		aSettings.mSeedSlots < -1 || aSettings.mSeedSlots > SEEDBANK_MAX ||
+		(aSettings.mSeedSlots != -1 && !SeedBankPages::ValidCount(aSettings.mSeedSlots)) ||
 		(aSettings.mChooseSeeds == 1 && (aSettings.mSeedSlots == 0 || d.mSeedCount || d.mConveyorBelt == 1)) ||
 		aSettings.mWavesPerFlag < -1 || aSettings.mWavesPerFlag == 0 || aSettings.mWavesPerFlag > MAX_ZOMBIE_WAVES ||
 		!FudimoIModResource::ValidTune(aSettings.mMusicTune) ||

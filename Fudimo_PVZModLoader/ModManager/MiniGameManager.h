@@ -1,14 +1,18 @@
 #pragma once
+#include "../PVZ/SeedPacket.h"
 
 namespace Sexy { class Graphics; }
 class Board;
 class MiniGameMap;
 class LawnApp;
+class PlayerInfo;
 class SaveGameContext;
 
 class MiniGameManager
 {
 public:
+	static bool NeedsBoardHooks();
+	static bool CanPlantAt(Board* theBoard, int theGridX, int theGridY, SeedType theType);
 	static bool InitHooks();
 	static void SyncGame(SaveGameContext* theSave, Board* theBoard);
 	static void StartGame(LawnApp* theApp, int theIndex);
@@ -17,5 +21,6 @@ public:
 	static bool DrawHouseDoor(Board* theBoard, Sexy::Graphics* g, bool theTop);
 	static MiniGameMap* GetBoardMap(Board* theBoard);
 	static const MiniGameMap* GetCurrentMap(int theBackground);
+	static int* GameRecord(PlayerInfo* thePlayer, int theIndex, const int* theValue);
 	static bool HasBeaten(LawnApp* theApp, int theIndex);
 };

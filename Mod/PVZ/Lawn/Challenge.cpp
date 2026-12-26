@@ -27,6 +27,7 @@ int gZombieWaves[NUM_LEVELS] = {  //0x6A34E8
 	10, 20, 20, 30, 20, 20, 30, 20, 30, 30,
 };
 
+#ifdef MODLOADOR_EXPORTS
 ZombieAllowedLevels gZombieAllowedLevels[NUM_ZOMBIE_TYPES] = {  //0x6A35B0
 	{ ZOMBIE_NORMAL,
 		{
@@ -246,6 +247,10 @@ ZombieAllowedLevels gZombieAllowedLevels[NUM_ZOMBIE_TYPES] = {  //0x6A35B0
 	{ ZOMBIE_TALLNUT_HEAD, {0} },
 	{ ZOMBIE_REDEYE_GARGANTUAR, {0} },
 };
+#else
+// Resolve the live level table shared with the game. The Mod DLL stores only the view.
+decltype(gZombieAllowedLevels) gZombieAllowedLevels{};
+#endif
 
 SeedType gArtChallengeWallnut[MAX_GRID_SIZE_Y][ART_CHALLEGE_SIZE_X] = {  //0x6A3260
 	{SEED_NONE,     SEED_NONE,      SEED_NONE,      SEED_NONE,      SEED_WALLNUT,   SEED_WALLNUT,   SEED_WALLNUT,   SEED_NONE,      SEED_NONE},
@@ -2109,11 +2114,12 @@ bool Challenge::TreeOfWisdomMouseOn(int theX, int theY)
 
 int Challenge::TreeOfWisdomGetSize()
 {
-	// The original PlayerInfo has a fixed number of challenge records.
 	const int anIndex = mApp->GetCurrentChallengeIndex();
 	PlayerInfo* aPlayer = mApp->mPlayerInfo;
-	if (!aPlayer || (unsigned int)anIndex >= _countof(aPlayer->mChallengeRecords))
-		return 0;
+	if (!aPlayer || anIndex < 0) return 0;
+#ifdef MODLOADOR_EXPORTS
+	if (anIndex >= NUM_CHALLENGE_MODES) return 0;
+#endif
 	return aPlayer->mChallengeRecords[anIndex];
 }
 

@@ -5,6 +5,13 @@
 #include "FudimoIModInformation.h"
 #include "FudimoIModResource.h"
 #include "ModUIManager.h"
+#include "ModTypeManager.h"
+#include "ModConfigManager.h"
+#include "BoardSave.h"
+#include "PlayerSave.h"
+#include "ModDataManager.h"
+#include "../ModInterface/ModInterfaceIncludes.h"
+#include "NewCursorManager.h"
 #include "FudimoIExtraClass.h"
 #include "ModLoaderLogger.h"
 #include "ModResourceManager.h"
@@ -95,6 +102,7 @@ void FudimoObjectRegistry::RegisterProjectileEvent(IProjectileEvent* theProjecti
 	{
 		return;
 	}
+	ModEventManager::Track(gModManager->getCurrentMod(nullptr), theProjectileEvent);
 	gModManager->getIProjectileEvents().push_back(theProjectileEvent);
 }
 
@@ -161,6 +169,7 @@ void FudimoObjectRegistry::RegisterReanimationEvent(IReanimationEvent* theReanim
 	{
 		return;
 	}
+	ModEventManager::Track(gModManager->getCurrentMod(nullptr), theReanimationEvent);
 	gModManager->getIReanimationEvents().push_back(theReanimationEvent);
 }
 
@@ -209,6 +218,7 @@ void FudimoObjectRegistry::RegisterPlantEvent(IPlantEvent* thePlantEvent)
 	{
 		return;
 	}
+	ModEventManager::Track(gModManager->getCurrentMod(nullptr), thePlantEvent);
 	gModManager->getIPlantEvents().push_back(thePlantEvent);
 }
 
@@ -255,6 +265,7 @@ void FudimoObjectRegistry::RegisterGridItemEvent(IGridItemEvent* theGridItemEven
 {
 	if (theGridItemEvent != nullptr)
 	{
+		ModEventManager::Track(gModManager->getCurrentMod(nullptr), theGridItemEvent);
 		gModManager->getIGridItemEvents().push_back(theGridItemEvent);
 	}
 }
@@ -285,6 +296,7 @@ void FudimoObjectRegistry::RegisterLawnMowerEvent(ILawnMowerEvent* theLawnMowerE
 {
 	if (theLawnMowerEvent != nullptr)
 	{
+		ModEventManager::Track(gModManager->getCurrentMod(nullptr), theLawnMowerEvent);
 		gModManager->getILawnMowerEvents().push_back(theLawnMowerEvent);
 	}
 }
@@ -315,6 +327,7 @@ void FudimoObjectRegistry::RegisterCoinEvent(ICoinEvent* theCoinEvent)
 {
 	if (theCoinEvent != nullptr)
 	{
+		ModEventManager::Track(gModManager->getCurrentMod(nullptr), theCoinEvent);
 		gModManager->getICoinEvents().push_back(theCoinEvent);
 	}
 }
@@ -357,6 +370,7 @@ void FudimoObjectRegistry::RegisterZombieEvent(IZombieEvent* theZombieEvent)
 {
 	if (theZombieEvent != nullptr)
 	{
+		ModEventManager::Track(gModManager->getCurrentMod(nullptr), theZombieEvent);
 		gModManager->getIZombieEvents().push_back(theZombieEvent);
 	}
 }
@@ -470,4 +484,153 @@ FoleyType FudimoObjectRegistry::RegisterNewFoley(const FoleyParams& theParams)
 {
 	if (!gModManager->getCurrentMod(nullptr)) return FOLEY_NONE;
 	return gModManager->getIModResource()->GetCatalog().AddFoley(theParams);
+}
+
+CursorType FudimoObjectRegistry::RegisterNewCursor(INewCursor* theCursor)
+{
+	return NewCursorManager::Register(theCursor, gModManager->getCurrentMod(nullptr));
+}
+
+bool FudimoObjectRegistry::SetCursorType(Board* theBoard, CursorType theType)
+{
+	return NewCursorManager::SetCursorType(theBoard, theType);
+}
+
+bool FudimoObjectRegistry::RegisterNewFont(const char* theFontId, Sexy::Font*& theFont)
+{
+	return gModManager->getIModResource()->GetFonts().Add(gModManager->getCurrentMod(nullptr),
+		ModFont::Source::Resource, theFontId, theFont);
+}
+
+bool FudimoObjectRegistry::RegisterNewFontFromFilename(const char* theFilename, Sexy::Font*& theFont)
+{
+	return gModManager->getIModResource()->GetFonts().Add(gModManager->getCurrentMod(nullptr),
+		ModFont::Source::File, theFilename, theFont);
+}
+
+bool FudimoObjectRegistry::RegisterNewSysFont(const char* theFace, Sexy::Font*& theFont, const SysFontSettings& theSettings)
+{
+	return gModManager->getIModResource()->GetFonts().Add(gModManager->getCurrentMod(nullptr),
+		ModFont::Source::System, theFace, theFont, theSettings);
+}
+
+bool FudimoObjectRegistry::RegisterCustomFont(INewFont* theFactory, Sexy::Font*& theFont)
+{
+	return gModManager->getIModResource()->GetFonts().Add(gModManager->getCurrentMod(nullptr),
+		ModFont::Source::Custom, nullptr, theFont, {}, theFactory);
+}
+
+bool FudimoObjectRegistry::RegisterModEvent(IModEvent* theEvent)
+{
+	return ModEventManager::Register(ModEventManager::gModEvents, gModManager->getCurrentMod(nullptr), theEvent);
+}
+
+bool FudimoObjectRegistry::RegisterBoardEvent(IBoardEvent* theEvent, EventPriority thePriority)
+{
+	return ModEventManager::Register(ModEventManager::gBoardEvents, gModManager->getCurrentMod(nullptr), theEvent, thePriority);
+}
+
+bool FudimoObjectRegistry::RegisterLootModifier(ILootModifier* theModifier, EventPriority thePriority)
+{
+	return ModEventManager::Register(ModEventManager::gLootModifiers, gModManager->getCurrentMod(nullptr), theModifier, thePriority);
+}
+
+bool FudimoObjectRegistry::SetEventPriority(ModInterface* theEvent, EventPriority thePriority)
+{
+	return ModEventManager::SetPriority(gModManager->getCurrentMod(nullptr), theEvent, thePriority);
+}
+
+bool FudimoObjectRegistry::RegisterBoardSave(const char* theName, int theVersion, IBoardSave* theSave)
+{
+	return BoardSave::Register(gModManager->getCurrentMod(nullptr), theName, theVersion, theSave);
+}
+
+bool FudimoObjectRegistry::RegisterTypeAlias(ModType theKind, const char* theOldId, const char* theNewId)
+{
+	return ModTypeManager::RegisterAlias(gModManager->getCurrentMod(nullptr), theKind, theOldId, theNewId);
+}
+
+bool FudimoObjectRegistry::RegisterTag(ModType theKind, const char* theTag, const char* theEntry)
+{
+	return gModManager->getCurrentMod(nullptr) && ModTypeManager::RegisterTag(theKind, theTag, theEntry);
+}
+
+bool FudimoObjectRegistry::RegisterModInterface(const char* theName, ModInterface* theInterface)
+{
+	return ModEventManager::RegisterInterface(gModManager->getCurrentMod(nullptr), theName, theInterface);
+}
+
+bool FudimoObjectRegistry::RegisterCapability(CapabilityTarget theTarget, const char* theName, ICapabilityProvider* theProvider)
+{
+	return ModEventManager::RegisterCapability(gModManager->getCurrentMod(nullptr), theTarget, theName, theProvider);
+}
+
+bool FudimoObjectRegistry::SendModMessage(const char* theModId, const char* theKey, const void* theData, int theSize)
+{
+	return ModEventManager::Send(gModManager->getCurrentMod(nullptr), theModId, theKey, theData, theSize);
+}
+
+bool FudimoObjectRegistry::RegisterConfigBool(const char* theName, bool& theValue, const char* theDescription)
+{
+	return ModConfigManager::RegisterBool(gModManager->getCurrentMod(nullptr), theName, theValue, theDescription);
+}
+
+bool FudimoObjectRegistry::RegisterConfigInt(const char* theName, int& theValue, int theMin, int theMax, const char* theDescription)
+{
+	return ModConfigManager::RegisterInt(gModManager->getCurrentMod(nullptr), theName, theValue, theMin, theMax, theDescription);
+}
+
+bool FudimoObjectRegistry::RegisterConfigFloat(const char* theName, float& theValue, float theMin, float theMax, const char* theDescription)
+{
+	return ModConfigManager::RegisterFloat(gModManager->getCurrentMod(nullptr), theName, theValue, theMin, theMax, theDescription);
+}
+
+bool FudimoObjectRegistry::RegisterConfigString(const char* theName, char* theBuffer, int theCapacity, const char* theDescription)
+{
+	return ModConfigManager::RegisterString(gModManager->getCurrentMod(nullptr), theName, theBuffer, theCapacity, theDescription);
+}
+
+bool FudimoObjectRegistry::RegisterKeyBinding(const char* theName, int theDefaultKey, IKeyBinding* theBinding, EventPriority thePriority, const char* theDescription)
+{
+	return ModConfigManager::RegisterKey(gModManager->getCurrentMod(nullptr), theName, theDefaultKey, theBinding, thePriority, theDescription);
+}
+
+bool FudimoObjectRegistry::ReloadModConfig()
+{
+	return ModConfigManager::Reload();
+}
+
+bool FudimoObjectRegistry::RegisterPlayerSave(const char* theName, int theVersion, IPlayerSave* theSave)
+{
+	return PlayerSave::Register(gModManager->getCurrentMod(nullptr), theName, theVersion, theSave);
+}
+
+bool FudimoObjectRegistry::RegisterModEntry(const char* theGroup, const char* theName, ModInterface* theEntry)
+{
+	return ModEventManager::RegisterEntry(gModManager->getCurrentMod(nullptr), theGroup, theName, theEntry);
+}
+
+bool FudimoObjectRegistry::RegisterCustomEvent(const char* theName, ICustomEvent* theEvent, int theMinVersion, EventPriority thePriority)
+{
+	return ModEventManager::RegisterCustom(gModManager->getCurrentMod(nullptr), theName, theEvent, theMinVersion, thePriority);
+}
+
+ModEventResult FudimoObjectRegistry::PostCustomEvent(const char* theName, ModInterface* theData)
+{
+	return ModEventManager::Post(theName, theData);
+}
+
+bool FudimoObjectRegistry::RegisterDataSection(const char* theName, IModDataReader* theReader)
+{
+	return ModDataManager::RegisterReader(gModManager->getCurrentMod(nullptr), theName, theReader);
+}
+
+bool FudimoObjectRegistry::ReloadModData()
+{
+	return ModDataManager::Reload();
+}
+
+bool FudimoObjectRegistry::RegisterSeedPacketEvent(ISeedPacketEvent* theEvent, EventPriority thePriority)
+{
+	return ModEventManager::Register(ModEventManager::gSeedPacketEvents, gModManager->getCurrentMod(nullptr), theEvent, thePriority);
 }

@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using System.Text;
 
@@ -11,20 +13,19 @@ internal sealed partial class ModCatalog
     {
         DependencyRef result = new DependencyRef();
         result.Raw = (raw ?? string.Empty).Trim();
-        result.ModId = result.Raw;
-
-        if (result.Raw.Length == 0)
-            return result;
+        result.Optional = result.Raw.StartsWith('?') && result.Raw.Length > 1;
+        string text = result.Optional ? result.Raw[1..].Trim() : result.Raw;
+        result.ModId = text;
 
         string[] operators = { ">=", "<=", "==", ">", "<", "=", "@" };
         foreach (string candidate in operators)
         {
-            int index = result.Raw.IndexOf(candidate, StringComparison.Ordinal);
+            int index = text.IndexOf(candidate, StringComparison.Ordinal);
             if (index <= 0)
                 continue;
 
-            string idPart = result.Raw.Substring(0, index).Trim();
-            string versionPart = result.Raw.Substring(index + candidate.Length).Trim();
+            string idPart = text.Substring(0, index).Trim();
+            string versionPart = text.Substring(index + candidate.Length).Trim();
             if (idPart.Length == 0 || versionPart.Length == 0)
                 continue;
             if (!LooksLikeVersion(versionPart))
@@ -41,12 +42,12 @@ internal sealed partial class ModCatalog
 
     private static bool LooksLikeVersion(string text)
     {
-        if (text.Length == 0 || !char.IsDigit(text[0]))
+        if (text.Length == 0 || !char.IsAsciiDigit(text[0]))
             return false;
 
         foreach (char c in text)
         {
-            if (!char.IsLetterOrDigit(c) && c != '.' && c != '-' && c != '_' && c != '+')
+            if (!char.IsAsciiLetterOrDigit(c) && c != '.' && c != '-' && c != '_' && c != '+')
                 return false;
         }
 
@@ -139,8 +140,31 @@ internal sealed partial class ModCatalog
         return tokens;
     }
 
+    private const string ApiId = "pvz:ModAPI";
+
+    // 与游戏加载器共用版本资源。只读文件，不需要载入模块或调用任何导出函数。
+    private string ReadApiLevel()
+    {
+        try
+        {
+            if (!File.Exists(LoaderDllPath)) return "";
+            var info = FileVersionInfo.GetVersionInfo(LoaderDllPath);
+            const string prefix = ApiId + "=";
+            var tag = info.SpecialBuild ?? "";
+            if (!info.IsSpecialBuild || !tag.StartsWith(prefix, StringComparison.Ordinal)) return "";
+            var value = tag[prefix.Length..];
+            return LooksLikeVersion(value) ? value : "";
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or
+                                  System.ComponentModel.Win32Exception or ArgumentException or BadImageFormatException)
+        {
+            return "";
+        }
+    }
+
     private void RecomputeDependencyStates()
     {
+        string apiLevel = null;
         Dictionary<string, List<ModInfo>> modsById =
             new Dictionary<string, List<ModInfo>>(StringComparer.Ordinal);
 
@@ -201,15 +225,33 @@ internal sealed partial class ModCatalog
             foreach (DependencyRef dependency in info.Dependencies)
             {
                 string line = "• " + dependency.Raw;
-
-                List<ModInfo> candidates;
-                if (!modsById.TryGetValue(dependency.Raw, out candidates) &&
-                    !modsById.TryGetValue(dependency.ModId, out candidates))
+                bool exact = modsById.TryGetValue(dependency.Raw, out var candidates);
+                bool optional = dependency.Optional && !exact;
+                if (optional && modsById.TryGetValue(dependency.Raw[1..].Trim(), out var direct))
+                {
+                    exact = true;
+                    candidates = direct;
+                }
+                if (optional) line += "（可选）";
+                if (!exact && dependency.ModId == ApiId)
+                {
+                    apiLevel ??= ReadApiLevel();
+                    bool found = apiLevel.Length > 0;
+                    bool ok = found && IsConstraintSatisfied(dependency.Operator, dependency.Version, apiLevel);
+                    line += found ? "  →  加载器 API " + apiLevel : "  →  加载器未提供扩展 API";
+                    if (found && !ok) line += "，版本不符";
+                    if (!optional && !ok)
+                        info.Issues.Add(new ModIssue(IssueKind.VersionMismatch,
+                            "需要支持 " + dependency.Raw + " 的加载器，请检查游戏目录和 Fudimo_PVZModLoader.dll 版本。", true));
+                    info.DependencyLines.Add(line);
+                    continue;
+                }
+                if (!exact && !modsById.TryGetValue(dependency.ModId, out candidates))
                 {
                     line += "  →  未安装";
-                    info.Issues.Add(new ModIssue(IssueKind.MissingDependency,
-                        "缺少依赖 Mod「" + dependency.ModId + "」" +
-                        DescribeConstraint(dependency) + "。", true));
+                    if (!optional)
+                        info.Issues.Add(new ModIssue(IssueKind.MissingDependency,
+                            "缺少依赖 Mod「" + dependency.ModId + "」" + DescribeConstraint(dependency) + "。", true));
                     info.DependencyLines.Add(line);
                     continue;
                 }
@@ -229,11 +271,8 @@ internal sealed partial class ModCatalog
                     resolution += "，" + candidates.Count + " 个文件夹";
                 line += "  →  " + resolution + "（" + versionText + "）";
 
-                if (dependency.Operator.Length > 0 && !modsById.ContainsKey(dependency.Raw))
+                if (!exact && dependency.Operator.Length > 0)
                 {
-                    // Launcher 支持版本比较，但加载器最终查找完整 ID。
-                    info.Issues.Add(new ModIssue(IssueKind.MissingDependency,
-                        "加载器会按完整 ID 查找「" + dependency.Raw + "」，请确认 DLL 中声明的依赖。", true));
                     bool satisfied = false;
                     foreach (ModInfo candidate in pool)
                     {
@@ -247,13 +286,14 @@ internal sealed partial class ModCatalog
                     if (!satisfied)
                     {
                         line += "，要求 " + dependency.Operator + dependency.Version + " → 版本不符";
-                        info.Issues.Add(new ModIssue(IssueKind.VersionMismatch,
-                            "依赖 Mod「" + dependency.ModId + "」版本不符：需要 " +
-                            dependency.Operator + " " + dependency.Version + "，已安装 " + versionText + "。", true));
+                        if (!optional)
+                            info.Issues.Add(new ModIssue(IssueKind.VersionMismatch,
+                                "依赖 Mod「" + dependency.ModId + "」需要 " +
+                                dependency.Operator + " " + dependency.Version + "，已安装 " + versionText + "。", true));
                     }
                 }
 
-                if (enabledCandidates.Count == 0)
+                if (!optional && enabledCandidates.Count == 0)
                 {
                     line += "，需要启用";
                     info.Issues.Add(new ModIssue(IssueKind.DependencyDisabled,
@@ -284,7 +324,8 @@ internal sealed partial class ModCatalog
             int count = 0;
             foreach (var dep in mod.Dependencies)
             {
-                if (!active.TryGetValue(dep.Raw, out var target)) continue;
+                if (!active.TryGetValue(dep.Raw, out var target) &&
+                    (dep.Optional || !active.TryGetValue(dep.ModId, out target))) continue;
                 if (!users.TryGetValue(target, out var list)) users[target] = list = [];
                 list.Add(mod);
                 count++;

@@ -74,6 +74,22 @@ namespace ModResourceFiles
 			thePath.resize(aDot);
 	}
 
+	inline std::string ResourcePath(const ModInformation& theMod, const char* theName, bool theSound = false)
+	{
+		if (!IsRelative(theName))
+			return {};
+		auto aPath = Normalize(theName);
+		auto aPrefix = FolderPrefixLength(theMod, aPath, 0);
+		if (aPrefix) aPath.erase(0, aPrefix);
+		if (theSound) StripSoundExtension(aPath);
+		if (!IsRelative(aPath.c_str()) || aPath.back() == '\\' ||
+			aPath == ".." || aPath.starts_with("..\\") || aPath.find("\\..\\") != std::string::npos ||
+			aPath.ends_with("\\.."))
+			return {};
+
+		return Qualify(theMod, aPath.c_str());
+	}
+
 	// 原版将动画定义的路径再包成 compiled\<路径>.compiled。
 	// 只剥离本加载器登记的目录名，不拿当前资源去其他 Mod 的目录试读。
 	inline const ModInformation* SplitOwner(std::string& path, const std::vector<ModInformation>& mods)

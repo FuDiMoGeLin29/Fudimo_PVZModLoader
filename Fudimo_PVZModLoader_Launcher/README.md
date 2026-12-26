@@ -23,17 +23,25 @@ dotnet publish .\Fudimo_PVZModLoader_Launcher.csproj -c Release -r win-x86
 
 - 启动时按原配置、当前目录、程序目录及上级目录查找游戏。可直接粘贴路径并按回车，或浏览选择目录。游戏目录中应有 PlantsVsZombies.exe、Fudimo_PVZModLoader.dll、RunGameAndInjectDll.dll 以及 mods 文件夹。
 - Ctrl+F 搜索，F5 刷新当前页。下拉框提供全部七个排序字段。拖动列表和详情之间的分隔条可调节宽度。单击复选框、双击行或使用右键菜单启停。批量操作作用于全部模组，包含被筛选隐藏的项。
-- [元信息格式](ModMetadata.md)见项目内说明。优先读取有效 Win32 模组旁的 FudimoMod.ini，缺失时只解析支持的常量导出。扫描过程不执行 DLL。启动游戏后会执行启用的模组，请只使用可信来源。
-- 加载器按大小写精确匹配 Mod ID。界面保留版本约束提示，DLL 声明依赖时请使用完整 ID。循环、缺失、禁用依赖和重复 ID 可在异常筛选和详情里查看。
+- [元信息格式](ModMetadata.md)见项目内说明。有 FudimoPack.ini 时按纯数据包处理。DLL 模组优先读取有效 Win32 模组旁的 FudimoMod.ini，缺失时只解析支持的常量导出。扫描过程不执行 DLL。启动游戏后会执行启用的模组，请只使用可信来源。
+- 加载器按大小写精确匹配 Mod ID。支持版本要求和可选依赖，例如 `Core>=1.2` 和 `?SkinPack`。模板依赖 `pvz:ModAPI>=1` 时，会从加载器的 Windows 版本资源读取支持情况，无需另装同名 Mod。循环、缺失、禁用依赖和重复 ID 可在异常筛选和详情里查看。
 - 禁用清单每行一个文件夹名，按系统 ANSI 编码写入。手动编辑后按 F5 刷新。日志页显示末尾 128 KB，可打开完整文件。启动后只监视新出现的游戏进程，支持最小化及退出恢复。
+
+### 编辑参数与按键
+
+启用有配置的 Mod 并运行游戏一次。刷新后，在模组详情或右键菜单选择「模组配置与键位」。可搜索、翻页、改绑按键、恢复有声明的默认值，按 Ctrl+S 保存。录制按键时 Esc 取消，Backspace 解除绑定。保存后重启游戏或使用 Mod 自己提供的重载按键，ModTemplete 默认为 F8。
+
+窗口只编辑已有 `FudimoConfig.ini` 的 `[Config]` 与 `[Keys]`。框架新生成文件的注释提供说明、类型、范围与默认值。旧文件的其他段、未知键和注释会保留。文件在编辑期间被其他程序更改时，重新打开窗口再操作。关卡和数值规则另见[数据包说明](../Examples/README.md)。
 
 ## 离线验证
 
-先生成 Release Win32 的 ModTemplete，保留输出目录中的 ModTemplete.dll 和 FudimoMod.ini。用 VS x86 开发者命令提示符，在本目录执行
+先生成 Release Win32 的加载器和 ModTemplete，保留输出目录中的 Fudimo_PVZModLoader.dll、ModTemplete.dll 和 FudimoMod.ini。用 VS x86 开发者命令提示符，在本目录执行
 
 ~~~bat
 cl /nologo /LD /MT /O2 Tests\Probe.cpp /Fo"%TEMP%\Probe.obj" /link /OUT:"%TEMP%\Probe.dll" /IMPLIB:"%TEMP%\Probe.lib"
 dotnet run --project Tests\LauncherTests.csproj -c Release -- "%TEMP%\Probe.dll" "..\Release\ModTemplete.dll"
+dotnet run --project Tests\ConfigWindow\ConfigWindowTests.csproj -c Release
 ~~~
 
 测试使用独立临时目录，不启动游戏。Probe 会在被加载时设置进程环境变量，测试会检查该变量没有改变。
+配置窗口测试用 Avalonia Headless 检查两种宽度下的布局、搜索、改绑、恢复默认、跨页保存和取消。

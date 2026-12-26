@@ -173,4 +173,49 @@ public:
 	MusicTune RegisterNewMusic(const char* theFilename, bool theLoop, int theOffset) override;
 	bool RegisterNewSound(const char* theFilename, int& theSoundId) override;
 	FoleyType RegisterNewFoley(const FoleyParams& theParams) override;
+	CursorType RegisterNewCursor(INewCursor* theCursor) override;
+	bool SetCursorType(Board* theBoard, CursorType theType) override;
+	bool RegisterNewFont(const char* theFontId, Sexy::Font*& theFont) override;
+	bool RegisterNewFontFromFilename(const char* theFilename, Sexy::Font*& theFont) override;
+	bool RegisterNewSysFont(const char* theFace, Sexy::Font*& theFont, const SysFontSettings& theSettings) override;
+	bool RegisterCustomFont(INewFont* theFactory, Sexy::Font*& theFont) override;
+
+	// ModInit 中登记。全局关卡事件同样适用于冒险、生存、解谜和原版小游戏。
+	virtual bool RegisterModEvent(IModEvent* theEvent) override;
+	virtual bool RegisterBoardEvent(IBoardEvent* theEvent, EventPriority thePriority) override;
+	virtual bool RegisterLootModifier(ILootModifier* theModifier, EventPriority thePriority) override;
+	// 对已经登记的七类对象事件设置顺序，不改变对象自身的回调。
+	virtual bool SetEventPriority(ModInterface* theEvent, EventPriority thePriority) override;
+	virtual bool RegisterBoardSave(const char* theName, int theVersion, IBoardSave* theSave) override;
+
+	// theOldId 和 theNewId 都是当前 Mod 内的标识。标签和成员使用完整的 ModId:名称。
+	virtual bool RegisterTypeAlias(ModType theKind, const char* theOldId, const char* theNewId) override;
+	virtual bool RegisterTag(ModType theKind, const char* theTag, const char* theEntry) override;
+	virtual bool RegisterModInterface(const char* theName, ModInterface* theInterface) override;
+	virtual bool RegisterCapability(CapabilityTarget theTarget, const char* theName, ICapabilityProvider* theProvider) override;
+	// ModInit 和 AfterRegistration 期间发送，所有 Mod 完成 AfterRegistration 后按发送顺序投递。
+	virtual bool SendModMessage(const char* theModId, const char* theKey, const void* theData, int theSize) override;
+
+	// 初值为默认值，变量及缓冲区须一直有效。配置位于当前 Mod 的 FudimoConfig.ini。
+	// theDescription 可选，单行说明随默认值写入新配置，供启动器展示。已存在的文件不改写。
+	virtual bool RegisterConfigBool(const char* theName, bool& theValue, const char* theDescription) override;
+	virtual bool RegisterConfigInt(const char* theName, int& theValue, int theMin, int theMax, const char* theDescription) override;
+	virtual bool RegisterConfigFloat(const char* theName, float& theValue, float theMin, float theMax, const char* theDescription) override;
+	virtual bool RegisterConfigString(const char* theName, char* theBuffer, int theCapacity, const char* theDescription) override;
+	virtual bool RegisterKeyBinding(const char* theName, int theDefaultKey, IKeyBinding* theBinding, EventPriority thePriority, const char* theDescription) override;
+	// 仅限游戏主线程。全部配置校验通过才一起应用，失败保留原值。
+	virtual bool ReloadModConfig() override;
+
+	virtual bool RegisterPlayerSave(const char* theName, int theVersion, IPlayerSave* theSave) override;
+
+	// 扩展注册表。theGroup 使用完整名称，theName 只写本地名，注册后由框架补上本 Mod 的 ID。
+	virtual bool RegisterModEntry(const char* theGroup, const char* theName, ModInterface* theEntry) override;
+	// 自定义事件只在游戏主线程同步分发。事件名写成 ModId:名称。
+	virtual bool RegisterCustomEvent(const char* theName, ICustomEvent* theEvent, int theMinVersion, EventPriority thePriority) override;
+	virtual ModEventResult PostCustomEvent(const char* theName, ModInterface* theData) override;
+	// 注册本 Mod 的 INI 段读取器。其他 Mod 可以在 data\Fudimo.ini 使用 [ModId:段名]。
+	virtual bool RegisterDataSection(const char* theName, IModDataReader* theReader) override;
+	// 主线程重读已加载的 data\Fudimo.ini。仅定义表数值和掉落支持重载，任一文件出错时全部保留原值。
+	virtual bool ReloadModData() override;
+	virtual bool RegisterSeedPacketEvent(ISeedPacketEvent* theEvent, EventPriority thePriority) override;
 };

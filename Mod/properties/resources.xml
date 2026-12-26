@@ -1,6 +1,11 @@
 <?xml version="1.0"?>
 <ResourceManifest>
 
+<Resources id="FudimoFonts">
+  <SetDefaults path="fonts" idprefix="FONT_" />
+  <Font id="FUDIMO_RULER" path="!sys:Verdana" size="12" bold="true" />
+</Resources>
+
 <Resources id="LoadingImages">
   
 <SetDefaults path="images" idprefix="IMAGE_" />

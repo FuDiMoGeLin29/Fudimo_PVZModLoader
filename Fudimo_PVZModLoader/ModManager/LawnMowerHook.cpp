@@ -7,6 +7,7 @@
 #include "FudimoIExtraClass.h"
 #include "ExtraClassSyncFuncs.h"
 #include "ObjectAnimation.h"
+#include "BoardEvents.h"
 
 static INewLawnMower* GetNewLawnMower(LawnMower* theLawnMower)
 {
@@ -75,7 +76,9 @@ void LawnMowerHook::InitHooks()
 {
 	//初始小推车和备用小推车。0x40BD18 是多条跳转的目标，不能跨过它。
 	auto aInitialize = [](Register& reg) {
-		Initialize((LawnMower*)reg.esi);
+		auto aMower = (LawnMower*)reg.esi;
+		BoardEvents::ChooseLawnMower(aMower, NUM_MOWER_TYPES + (int)gModManager->getINewLawnMowers().size());
+		Initialize(aMower);
 		};
 	HookBegin((LPVOID)0x40BD0F, aInitialize, OriginalCodeLocation_Front);
 	HookBegin((LPVOID)0x458D85, aInitialize);

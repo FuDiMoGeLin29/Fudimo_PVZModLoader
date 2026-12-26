@@ -3,11 +3,15 @@
 #include "../PVZ/Zombie.h"
 
 class Board;
+class ZombieAllowedLevels;
+struct ZombiePicker;
 
 class NewZombieManager
 {
 public:
 	static void InitNewZombie();
+	static ZombieAllowedLevels* GetAllowedLevels(int theType);
+	static int* GetPickerCount(const ZombiePicker* thePicker, int theType, bool theAllWaves);
 	static ZombieType GetBaseType(ZombieType theType);
 	static int GetRegisteredCount();
 	static int GetRegisteredType(int theIndex);

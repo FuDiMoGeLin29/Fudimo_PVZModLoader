@@ -72,6 +72,13 @@ namespace ModSoundManager
 		return aPage != aManager->second.end() ? &aPage->second : nullptr;
 	}
 
+	void* GetSourcePage(DSoundManager* theManager, int theId)
+	{
+		if (!theManager || theId < 0) return nullptr;
+		if (theId < SLOTS_PER_PAGE) return theManager;
+		return FindPage(theManager, theId);
+	}
+
 	static SoundPage* LoadPage(DSoundManager* theManager, int theId)
 	{
 		if (!gReady || theId < SLOTS_PER_PAGE || theId == INT_MAX) return nullptr;

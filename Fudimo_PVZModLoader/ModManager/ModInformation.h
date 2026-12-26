@@ -14,6 +14,7 @@ public:
 	std::string mModAuthor;
 	std::string mModVersion;
 	HMODULE mModuleHandle;
+	bool mDataOnly = false;
 	std::string mDllName;
 	std::string mDllDirectory;
 	std::string mGameDirectory;
@@ -26,6 +27,7 @@ public:
 	int mNewCoinStartType;
 	int mNewGridItemStartType;
 	int mNewBackgroundStartType;
+	int mNewCursorStartType;
 	int mNewSpecialSeedCardStartType;
 	int mNewZombieCount = 0;
 	int mNewLawnMowerCount = 0;
@@ -55,6 +57,7 @@ public:
 		mNewCoinStartType = -1;
 		mNewGridItemStartType = -1;
 		mNewBackgroundStartType = -1;
+		mNewCursorStartType = -1;
 		mNewSpecialSeedCardStartType = -1;
 	}
 };

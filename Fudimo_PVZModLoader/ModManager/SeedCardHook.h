@@ -2,5 +2,5 @@
 class SeedCardHook
 {
 public:
-	static void InitHooks();
+	static bool InitHooks();
 };

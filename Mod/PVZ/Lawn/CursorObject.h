@@ -10,8 +10,9 @@ enum PlantID;
 enum ReanimationID;
 enum SeedType;
 
-enum CursorType
+enum CursorType : int
 {
+	CURSOR_TYPE_INVALID = -1,
 	CURSOR_TYPE_NORMAL,
 	CURSOR_TYPE_PLANT_FROM_BANK,
 	CURSOR_TYPE_PLANT_FROM_USABLE_COIN,
@@ -29,7 +30,8 @@ enum CursorType
 	CURSOR_TYPE_GLOVE,
 	CURSOR_TYPE_MONEY_SIGN,
 	CURSOR_TYPE_WHEEELBARROW,
-	CURSOR_TYPE_TREE_FOOD
+	CURSOR_TYPE_TREE_FOOD,
+	NUM_CURSOR_TYPES
 };
 
 class CursorObject : public GameObject

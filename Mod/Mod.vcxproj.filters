@@ -278,6 +278,18 @@
     <ClInclude Include="UIAudio.inl">
       <Filter>头文件</Filter>
     </ClInclude>
+    <ClInclude Include="MusicTest.inl">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="CursorExample.inl">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="ExampleEvents.inl">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="PeashooterExample.inl">
+      <Filter>头文件</Filter>
+    </ClInclude>
     <ClInclude Include="ModInterface\IExtraClass.h">
       <Filter>ModInterface</Filter>
     </ClInclude>
@@ -308,6 +320,27 @@
     <ClInclude Include="ModInterface\Internal\ModInterface.h">
       <Filter>ModInterface\Internal</Filter>
     </ClInclude>
+    <ClInclude Include="ModInterface\Internal\PVZArray.h">
+      <Filter>ModInterface\Internal</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\Internal\CursorContext.h">
+      <Filter>ModInterface\Internal</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\Internal\SysFontSettings.h">
+      <Filter>ModInterface\Internal</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\Internal\ModMessage.h">
+      <Filter>ModInterface\Internal</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\Internal\ModData.h">
+      <Filter>ModInterface\Internal</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\Internal\ModType.h">
+      <Filter>ModInterface\Internal</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\Internal\ZombieLoot.h">
+      <Filter>ModInterface\Internal</Filter>
+    </ClInclude>
     <ClInclude Include="ModInterface\Internal\LawnMowerDefinition.h">
       <Filter>ModInterface\Internal</Filter>
     </ClInclude>
@@ -330,6 +363,42 @@
       <Filter>ModInterface</Filter>
     </ClInclude>
     <ClInclude Include="ModInterface\IUIExtension.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\IModEvent.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\ICustomEvent.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\IModDataReader.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\IBoardEvent.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\ISeedPacketEvent.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\IKeyBinding.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\IBoardSave.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\IPlayerSave.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\ICapabilityProvider.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\ILootModifier.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\INewFont.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\INewCursor.h">
       <Filter>ModInterface</Filter>
     </ClInclude>
     <ClInclude Include="ModInterface\IGridItemEvent.h">

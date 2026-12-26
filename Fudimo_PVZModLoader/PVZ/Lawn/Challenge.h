@@ -3,7 +3,7 @@
 #ifndef __CHALLENGE_H__
 #define __CHALLENGE_H__
 
-#include "../../ModInterface/Internal/ModLoaderAPI.h"
+#include "../../ModInterface/Internal/PVZArray.h"
 #include "LawnCommon.h"
 #include "Zombie.h"
 #include "SeedPacket.h"
@@ -263,6 +263,6 @@ public:
 	int						mAllowedOnLevel[NUM_LEVELS];
 };
 extern int gZombieWaves[NUM_LEVELS]; //0x6A34E8
-extern ZombieAllowedLevels gZombieAllowedLevels[NUM_ZOMBIE_TYPES];  //0x6A35B0
+extern PVZArray::List<PVZArray::Member::ZombieAllowedLevels, ZombieAllowedLevels, NUM_ZOMBIE_TYPES> gZombieAllowedLevels;  //0x6A35B0
 
 #endif

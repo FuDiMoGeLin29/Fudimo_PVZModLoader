@@ -1,4 +1,5 @@
 #include "ReanimationHook.h"
+#include "SeedBankPages.h"
 #include "MiniGameManager.h"
 #include "../HookAsm/HookAsm.h"
 #include "../PVZ/PVZ.h"
@@ -8,6 +9,7 @@
 #include "../ModInterface/IReanimationEvent.h"
 #include "../ModInterface/IReanimationSave.h"
 #include "ReanimationSave.h"
+#include "BoardSave.h"
 #include "ModInformation.h"
 #include <vector>
 
@@ -159,7 +161,8 @@ void ReanimationHook::InitHooks()
 		}
 		MiniGameManager::SyncGame(aSave, aBoard);
 		auto& aAnimations = aBoard->mApp->mEffectSystem->mReanimationHolder->mReanimations;
-		if (aSave->mFailed || !ReanimationSave::SyncTypes(aSave, aAnimations, gReanimationParamArray,
+		if (!SeedBankPages::Sync(aSave, aBoard) || !BoardSave::Sync(aSave, aBoard) ||
+			!ReanimationSave::SyncTypes(aSave, aAnimations, gReanimationParamArray,
 			*(ReanimatorDefinition**)0x6A9EE8, LoadReanimationDefinition, gReanimationTypes, &gMissingAnimations))
 		{
 			aSave->mFailed = true;

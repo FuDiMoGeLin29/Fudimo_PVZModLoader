@@ -401,10 +401,22 @@ namespace
 	}
 }
 
+// 新增关卡复用当前页的 20 个控件。其他页没有对应的 Widget，不能返回错误页的按钮。
+int ChallengeHook::GetModButtonIndex(ChallengeScreen* theScreen, int theEntry)
+{
+	if (!gBank || gScreen != theScreen || gFirstCard < 0 || theEntry < 0) return -1;
+	for (int i = 0; i < ENTRIES_PER_PAGE; ++i)
+		if (GetEntryIndex(i) == theEntry) return gFirstCard + i;
+	return -1;
+}
+
 void ChallengeHook::InitHooks()
 {
 	if (ModResourceManager::GetMiniGames().empty())
 	{
+		// 冒险、生存等模式可以单独使用全局事件，不创建小游戏页和按钮。
+		if (MiniGameManager::NeedsBoardHooks() && !MiniGameManager::InitHooks())
+			MessageBoxA(nullptr, "关卡事件初始化失败，请检查游戏版本和其他 Mod。", "Fudimo", MB_ICONERROR);
 		return;
 	}
 

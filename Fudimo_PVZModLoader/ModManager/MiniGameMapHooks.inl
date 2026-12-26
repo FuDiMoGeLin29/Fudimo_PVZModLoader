@@ -1,6 +1,7 @@
 #pragma once
 
 #include "MapPreview.inl"
+#include "MapFog.inl"
 
 // 此文件只在 MiniGameManager.cpp 的匿名命名空间内使用。地址和寄存器对应 1051。
 namespace
@@ -17,6 +18,43 @@ void __stdcall MapGridIndex(Register& r)
 	{
 		r.*ResultReg = map->GroundIndex(b, r.*ColReg, r.*RowReg);
 		r.eip = Next;
+	}
+}
+
+// 1051 在植物、墓碑、出土粒子和弹坑中各内联了一次 x * 80 + 40。
+template<MapRegister BoardReg, MapRegister ColReg, MapRegister ResultReg, int Next>
+void __stdcall MapGridPixelX(Register& r)
+{
+	if (auto map = ActiveMap((Board*)(r.*BoardReg)))
+	{
+		r.*ResultReg = map->mViewX + map->Left(r.*ColReg);
+		r.eip = Next;
+	}
+}
+
+// 墓碑本体与出土粒子使用同一组偏移，图案只在绘制本体时读取。
+template<bool Draw>
+void __stdcall MapGraveStone(Register& r)
+{
+	auto item = (GridItem*)r.ebp;
+	auto b = item->mBoard;
+	if (auto map = ActiveMap(b))
+	{
+		int x = item->mGridX, y = item->mGridY;
+		bool valid = map->Contains(x, y);
+		auto offset = valid ? map->Offset(b, x, y) : nullptr;
+		r.edx = offset ? offset[0] : 0;
+		if constexpr (Draw)
+		{
+			r.eax = offset ? offset[1] : 0;
+			r.esi = valid ? (std::max)(0, map->Look(b, x, y)) : 0;
+			r.eip = 0x44D3F6;
+		}
+		else
+		{
+			r.ecx = offset ? offset[1] : 0;
+			r.eip = 0x44E0B8;
+		}
 	}
 }
 
@@ -91,7 +129,6 @@ bool MapObject(int type)
 	case RENDER_ITEM_SCREEN_FADE:
 	case RENDER_ITEM_BACKDROP:
 	case RENDER_ITEM_DOOR_MASK:
-	case RENDER_ITEM_FOG:
 	case RENDER_ITEM_STORM:
 		return false;
 	default:
@@ -149,8 +186,8 @@ int PickMapRow(Board* b, MiniGameMap& map, ZombieType type)
 	for (auto& pick : map.mPicks)
 	{
 		if (!pick.mWeight) continue;
-		if (pick.mLastPicked < INT_MAX) ++pick.mLastPicked;
-		if (pick.mSecondLastPicked < INT_MAX) ++pick.mSecondLastPicked;
+		if (pick.mLastPicked < (float)INT_MAX) ++pick.mLastPicked;
+		if (pick.mSecondLastPicked < (float)INT_MAX) ++pick.mSecondLastPicked;
 	}
 	auto& pick = map.mPicks[picked];
 	pick.mSecondLastPicked = pick.mLastPicked;
@@ -266,6 +303,7 @@ template<class Installer>
 void InstallMapHooks(Installer install)
 {
 	InstallMapPreviewHooks(install);
+	InstallMapFogHooks(install);
 	// WidgetManager::MouseWheel 已更新最后输入时间，尚未把滚轮转发给焦点控件。
 	install((LPVOID)0x5395F9, [](Register& r) {
 		auto manager = (Sexy::WidgetManager*)r.eax;
@@ -373,14 +411,10 @@ void InstallMapHooks(Installer install)
 			r.eip = Asm_Ret();
 		}
 	});
-	// PlantInitialize 内联了 GridToPixelX。
-	install((LPVOID)0x45DBB4, [](Register& r) {
-		if (auto map = ActiveMap((Board*)r.edx))
-		{
-			r.eax = map->mViewX + map->Left(r.edi);
-			r.eip = 0x45DBBD;
-		}
-	});
+	install((LPVOID)0x45DBB4, MapGridPixelX<&Register::edx, &Register::edi, &Register::eax, 0x45DBBD>);
+	install((LPVOID)0x44D617, MapGridPixelX<&Register::ebx, &Register::ecx, &Register::eax, 0x44D620>);
+	install((LPVOID)0x44E0F6, MapGridPixelX<&Register::eax, &Register::edi, &Register::esi, 0x44E0FF>);
+	install((LPVOID)0x44D8AC, MapGridPixelX<&Register::ebx, &Register::edi, &Register::eax, 0x44D8B5>);
 	install((LPVOID)0x41C740, [](Register& r) {
 		if (auto map = ActiveMap((Board*)r.ebx))
 		{
@@ -592,22 +626,12 @@ void InstallMapHooks(Installer install)
 			r.eip = 0x52FA08;
 		}
 	});
-	// 墓碑、弹坑在扩展格上没有原版的随机偏移数据。
-	install((LPVOID)0x44D3E5, [](Register& r) {
-		auto item = (GridItem*)r.ebp;
-		if (ActiveMap((Board*)r.ecx) && (item->mGridX >= MAX_GRID_SIZE_X || item->mGridY >= MAX_GRID_SIZE_Y))
-		{
-			r.edx = r.eax = r.esi = 0;
-			r.eip = 0x44D3F6;
-		}
-	});
-	install((LPVOID)0x44E0AA, [](Register& r) {
-		auto item = (GridItem*)r.ebp;
-		if (ActiveMap((Board*)r.eax) && (item->mGridX >= MAX_GRID_SIZE_X || item->mGridY >= MAX_GRID_SIZE_Y))
-		{
-			r.edx = r.ecx = 0;
-			r.eip = 0x44E0B8;
-		}
+	install((LPVOID)0x44D3E5, MapGraveStone<true>);
+	install((LPVOID)0x44E0AA, MapGraveStone<false>);
+	// 判断墓碑吞噬者的遮挡高度前，DrawGraveStone 还会独立检查一次 9×6。
+	install((LPVOID)0x44D4D2, [](Register& r) {
+		if (auto map = ActiveMap((Board*)r.esi))
+			r.eip = map->Contains(r.edx, ((GridItem*)r.ebp)->mGridY) ? 0x44D4E2 : 0x44D58E;
 	});
 
 	// 原版出怪先判定行能否使用，再按僵尸种类筛选。继续调用后者，避免水生僵尸出现在草地。
@@ -709,6 +733,36 @@ void InstallMapHooks(Installer install)
 		}
 	});
 
+	// Board::UpdateIce 已将行号与绘制顺序加一。替换行指针与结束条件，其余逻辑沿用原版。
+	install((LPVOID)0x414254, [](Register& r) {
+		if (auto map = ActiveMap((Board*)r.ebx))
+		{
+			int row = *(int*)(r.esp + 0x10);
+			r.eip = 0x414266;
+			if (!map->Contains(0, row)) return;
+			*(int*)(r.esp + 0x14) = r.eax;
+			r.ebp = (int)&map->IceTimer(row);
+			r.eip = 0x414121;
+		}
+	});
+	// 冰面融化后把起点移到本关的右边界，并让原版回收已有粒子。
+	install((LPVOID)0x414171, [](Register& r) {
+		if (auto map = ActiveMap((Board*)r.ebx))
+		{
+			*(int*)(r.ebp - 0x18) = map->RightEdge();
+			r.eip = r.esi ? 0x41417E : 0x414246;
+		}
+	});
+	// 原版固定取第九列的地面高度。斜坡上按冰道左端所在列定位。
+	install((LPVOID)0x414194, [](Register& r) {
+		if (auto map = ActiveMap((Board*)r.ebx))
+		{
+			int x = *(int*)(r.esp + 0x1C);
+			r.ecx = x < map->mViewX ? 0 : map->Column(x - map->mViewX);
+			r.eip = 0x414199;
+		}
+	});
+
 	// CanAddBobSled 在整张地图查找足够长的冰道。原版要求至少铺设 100 像素。
 	install((LPVOID)0x40DD90, [](Register& r) {
 		if (auto map = ActiveMap((Board*)r.eax))
@@ -738,7 +792,7 @@ void InstallMapHooks(Installer install)
 	// 冰道和火焰只把额外行放到扩展数组。原有六行的读写和存档保持不变。
 	install((LPVOID)0x40DBED, [](Register& r) {
 		if (auto map = ActiveMap((Board*)r.esi); map && r.ebp >= MAX_GRID_SIZE_Y)
-			r.eip = map->mIceTimer[r.ebp] ? 0x40DBF7 : 0x40DC37;
+			r.eip = map->IceTimer(r.ebp) ? 0x40DBF7 : 0x40DC37;
 	});
 	install((LPVOID)0x40DFC0, [](Register& r) {
 		auto b = (Board*)r.esi;
@@ -759,7 +813,7 @@ void InstallMapHooks(Installer install)
 	install((LPVOID)0x466985, [](Register& r) {
 		if (auto map = ActiveMap((Board*)r.eax); map && (unsigned)r.edx >= MAX_GRID_SIZE_Y)
 		{
-			if (map->Contains(0, r.edx)) map->mIceTimer[r.edx] = 20;
+			if (map->Contains(0, r.edx)) map->IceTimer(r.edx) = 20;
 			r.eip = 0x466990;
 		}
 	});
@@ -771,7 +825,7 @@ void InstallMapHooks(Installer install)
 				r.eip = 0x52822D;
 				return;
 			}
-			int& timer = map->mIceTimer[r.ecx];
+			int& timer = map->IceTimer(r.ecx);
 			r.eax = (std::max)(500, timer);
 			r.ecx = (int)&timer;
 			r.eip = 0x5281F5;
@@ -781,7 +835,7 @@ void InstallMapHooks(Installer install)
 	install((LPVOID)0x528203, [](Register& r) {
 		auto b = ((Zombie*)r.esi)->mBoard;
 		if (auto map = ActiveMap(b); map && r.eax >= MAX_GRID_SIZE_Y)
-			r.eax = ((uintptr_t)&map->mIceMinX[r.eax] - (uintptr_t)b->mIceMinX) / 4;
+			r.eax = ((uintptr_t)&map->IceMinX(r.eax) - (uintptr_t)b->mIceMinX) / 4;
 	});
 	install((LPVOID)0x52A890, [](Register& r) {
 		auto b = (Board*)r.edx;

@@ -1,7 +1,7 @@
 using Fudimo_PVZModLoader_Launcher;
 using System.Text;
 
-if (args.Length != 2) throw new ArgumentException("需要 Probe.dll 和 ModTemplete.dll 的路径。");
+if (args.Length is < 2 or > 3) throw new ArgumentException("需要 Probe.dll、ModTemplete.dll 和可选的加载器路径。");
 var root = Directory.CreateDirectory(Path.Combine(AppContext.BaseDirectory, "Fudimo-Launcher-" + Guid.NewGuid().ToString("N")));
 var catalog = new ModCatalog();
 var mods = Path.Combine(root.FullName, "mods");
@@ -25,6 +25,9 @@ try
 {
     Check(IntPtr.Size == 4, "x86");
     const string marker = "FUDIMO_TEST_MOD_EXECUTED";
+    var loader = Path.Combine(root.FullName, "Fudimo_PVZModLoader.dll");
+    var source = args.Length == 3 ? args[2] : Path.Combine(Path.GetDirectoryName(args[1])!, Path.GetFileName(loader));
+    File.Copy(source, loader);
     var cwd = Environment.CurrentDirectory;
     Environment.SetEnvironmentVariable(marker, null);
     Add("Broken", args[0], null);
@@ -110,6 +113,97 @@ try
     Check(Environment.GetEnvironmentVariable(marker) == null && Environment.CurrentDirectory == cwd,
           "刷新执行了探针或更改了工作目录");
     using (File.Open(probe.DllPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) { }
-    Console.WriteLine("PASS Launcher x86: metadata, search, sort, dependencies, edits, log, preflight");
+    var pack = Directory.CreateDirectory(Path.Combine(mods, "Sprout")).FullName;
+    var manifest = Path.Combine(pack, ModMetadata.PackName);
+    File.WriteAllText(manifest, "ModId=Sprout\nModName=萌芽\nDependModCount=3\n" +
+        "DependModId=Core>=1.2\nDependModId=?Probe>=8\nDependModId=?Other\n", Encoding.UTF8);
+    File.WriteAllText(child, "ModId=Child\nModVersion=2\nDependModId=Core>=1.10.0\n");
+    File.WriteAllText(disabled, "Broken\r\n");
+    await catalog.ScanAsync(root.FullName);
+    ModCatalog.ModInfo Pack() => catalog.Visible("", false).Single(m => m.FolderName == "Sprout");
+    Check(Pack().IsPack && Pack().DllPath == manifest && Pack().ModName == "萌芽" && !Pack().HasProblem, "纯数据包、版本与可选依赖");
+    Check(catalog.Visible("数据包", false).Any(m => m.IsPack), "数据包搜索");
+    Check(!catalog.Visible("", false).Single(m => m.FolderName == "Child").HasProblem, "兼容版本约束被误判");
+    catalog.SaveDisabled(false, Pack());
+    await catalog.ScanAsync(root.FullName);
+    Check(!Pack().Enabled, "禁用数据包");
+    catalog.SaveDisabled(true, Pack());
+
+    File.Copy(args[0], Path.Combine(pack, "Sprout.dll"));
+    File.WriteAllText(Path.Combine(pack, ModMetadata.ManifestName), "ModId=Wrong\n");
+    await catalog.ScanAsync(root.FullName);
+    Check(Pack().ModId == "Sprout" && Pack().IsPack && !Pack().LoadFailed, "数据包优先级");
+    foreach (var text in new[] { "ModId=pvz", "ModId=bad:id", "ModId=a\nModId=b", "ModId=s\nDependModCount=1", new string('a', 65537) })
+    {
+        File.WriteAllText(manifest, text);
+        await catalog.ScanAsync(root.FullName);
+        Check(Pack().LoadFailed && Pack().IsPack, "损坏数据包回退至 DLL");
+    }
+    File.WriteAllText(manifest, "ModId=Sprout\nModVersion=1\nDependModId=Child@2\n");
+    File.WriteAllText(child, "ModId=Child\nModVersion=2\nDependModId=Sprout>=1\n");
+    await catalog.ScanAsync(root.FullName);
+    Check(Pack().Label == "循环依赖", "带版本的依赖循环");
+    File.WriteAllText(child, "ModId=Child\nModVersion=2\nDependModId=?Sprout>=1\n");
+    await catalog.ScanAsync(root.FullName);
+    Check(!Pack().HasProblem, "可选依赖相互引用");
+    Check(Environment.GetEnvironmentVariable(marker) == null, "数据包扫描执行了 DLL");
+    File.WriteAllText(manifest, "ModId=Sprout\nDependModId=pvz:ModAPI>=1\nDependModId=?pvz:ModAPI>=999\n");
+    await catalog.ScanAsync(root.FullName);
+    Check(!Pack().HasProblem && Pack().DependencyLines[0].Contains("加载器 API 1"), "加载器内置 API");
+    File.WriteAllText(manifest, "ModId=Sprout\nDependModId=pvz:ModAPI>=999\n");
+    await catalog.ScanAsync(root.FullName);
+    Check(Pack().Issues.Any(x => x.Kind == ModCatalog.IssueKind.VersionMismatch), "未来 API");
+    File.Copy(args[0], loader, true);
+    File.WriteAllText(manifest, "ModId=Sprout\nDependModId=pvz:ModAPI>=1\n");
+    await catalog.ScanAsync(root.FullName);
+    Check(Pack().HasProblem && Pack().DependencyLines[0].Contains("未提供扩展 API"), "旧版加载器");
+    Check(Environment.GetEnvironmentVariable(marker) == null, "读取加载器版本执行了 DLL");
+    File.Delete(loader);
+    await catalog.ScanAsync(root.FullName);
+    Check(Pack().HasProblem, "加载器缺失");
+    File.Copy(source, loader);
+    Console.WriteLine("PASS Launcher x86: built-in API, old or missing DLL, optional and newer API requirements");
+    // 配置编辑只读写 FudimoConfig.ini，不要求 DLL 能加载。
+    string binary = Path.Combine(mods, "Broken", "Broken.dll");
+    string cfg = ModConfigFile.FileName(binary);
+    var prefix = new UTF8Encoding(true);
+    string original = "; test\r\n[Config]\r\n; @Label 显示统计\n; @Fudimo Stats bool 0 1 false\nStats=true\n" +
+        "; @Fudimo Every int 0 100 0\r\nEvery = 5  \r\n; @Fudimo Alpha float 0.1 1 0.8\nAlpha=1\n" +
+        "; @Fudimo Title string 0 20 Pea shots\nTitle=测试\n; @Fudimo Empty string 0 8 \nEmpty=\n" +
+        "[Keys]\n; @Fudimo Switch key 0 255 118\nSwitch=120\n[Other]\nData = unknown#1=2";
+    File.WriteAllText(cfg, original, prefix);
+    var config = new ModConfigFile(binary);
+    var fields = config.Fields;
+    Check(fields.Count == 6 && fields[0].Label == "显示统计" && fields[0].Default == "false" && fields[4].Default == "", "配置注释和空默认值");
+    Check(!config.Save() && fields[0].Valid("TRUE") && !fields[0].Valid("yes"), "布尔和未修改");
+    Check(fields[1].Valid("100") && !fields[1].Valid("101") && !fields[1].Valid("+1"), "整数范围");
+    Check(fields[2].Valid("0.125") && !fields[2].Valid("NaN") && !fields[2].Valid("1.2"), "浮点类型");
+    Check(!fields[3].Valid("\nFake=1") && fields[3].Valid("Pea = 10") && !fields[3].Valid("012345678901234567890"), "字符串边界");
+    Check(!fields[5].Valid("256") && fields[5].Valid("0"), "键位边界");
+    fields[1].Value = "-1";
+    try { config.Save(); throw new Exception("未拒绝无效配置"); }
+    catch (InvalidDataException) { }
+    Check(File.ReadAllText(cfg) == original, "失败保留原值");
+    fields[1].Value = "20";
+    Check(config.Save(), "保存设置");
+    var expected = original.Replace("Every = 5  ", "Every = 20  ");
+    Check(File.ReadAllBytes(cfg).SequenceEqual(prefix.GetPreamble().Concat(prefix.GetBytes(expected))), "保留 BOM、混合换行和未知字段");
+    config = new ModConfigFile(binary);
+    config.Reset();
+    Check(config.Fields[1].Value == "0" && config.Fields[5].Value == "118" && config.Fields[3].Value == "Pea shots", "恢复默认");
+    File.WriteAllText(cfg, "[Config]\nOld=true\n[Keys]\nOld=119\n");
+    try { config.Save(); throw new Exception("误覆盖外部修改"); }
+    catch (IOException) { }
+    config = new ModConfigFile(binary);
+    Check(config.Fields.Count == 2 && config.Fields[0].Kind == "bool" && config.Fields[1].Kind == "key", "兼容旧配置");
+    foreach (var invalid in new[] { "[Config]\na=1\na=2", "[Config]\nabc", "x\0y", new string('x', 65537) })
+    {
+        File.WriteAllText(cfg, invalid);
+        try { new ModConfigFile(binary); throw new Exception("未拒绝无效文件"); }
+        catch (InvalidDataException) { }
+    }
+    Check(Environment.GetEnvironmentVariable(marker) == null, "编辑配置时执行了 DLL");
+    Console.WriteLine("PASS Launcher x86: typed settings, key bindings, original formatting, rollback and concurrent edits");
+    Console.WriteLine("PASS Launcher x86: metadata, search, sort, dependencies, edits, log, preflight, packs and optional dependencies");
 }
 finally { root.Delete(true); }

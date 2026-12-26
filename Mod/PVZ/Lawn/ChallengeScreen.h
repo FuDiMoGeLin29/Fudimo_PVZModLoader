@@ -1,3 +1,4 @@
+#include "../../ModInterface/Internal/PVZArray.h"
 #ifndef __CHALLENGESCREEN_H__
 #define __CHALLENGESCREEN_H__
 
@@ -40,7 +41,7 @@ private:
 public:
 	NewLawnButton*				mBackButton;								//+0x8C
 	Sexy::ButtonWidget*			mPageButton[MAX_CHALLANGE_PAGES];			//+0x90
-	Sexy::ButtonWidget*			mChallengeButtons[NUM_CHALLENGE_MODES];		//+0xA0
+	PVZArray::List<PVZArray::Member::ChallengeButtons, Sexy::ButtonWidget*, NUM_CHALLENGE_MODES> mChallengeButtons;		//+0xA0
 	LawnApp*					mApp;										//+0x1C0
 	ToolTipWidget*				mToolTip;									//+0x1C4
 	ChallengePage				mPageIndex;									//+0x1C8

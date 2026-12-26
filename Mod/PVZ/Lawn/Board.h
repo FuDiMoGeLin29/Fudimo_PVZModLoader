@@ -1,4 +1,5 @@
 #pragma once
+#include "../../ModInterface/Internal/PVZArray.h"
 #include "../PVZForward.h"
 #include "Plant.h"
 #include "Zombie.h"
@@ -29,7 +30,7 @@ namespace Sexy
 }
 enum MessageStyle;
 enum BoardResult;
-enum CursorType;
+enum CursorType : int;
 enum ParticleEffect;
 
 class Coin;
@@ -153,10 +154,22 @@ public:
 
 struct ZombiePicker
 {
-	int								mZombieCount;
-	int								mZombiePoints;
-	int								mZombieTypeCount[NUM_ZOMBIE_TYPES];
-	int								mAllWavesZombieTypeCount[NUM_ZOMBIE_TYPES];
+	int mZombieCount;
+	int mZombiePoints;
+	PVZArray::List<PVZArray::Member::ZombieTypeCount, int, NUM_ZOMBIE_TYPES> mZombieTypeCount;
+	PVZArray::List<PVZArray::Member::AllWavesZombieTypeCount, int, NUM_ZOMBIE_TYPES> mAllWavesZombieTypeCount;
+
+#ifndef MODLOADOR_EXPORTS
+	// Mod 在栈上创建的对象只有原版大小，额外计数由加载器持有。原版 PickZombieWaves 已自行扩栈。
+	ZombiePicker() { PVZArray::InitModZombiePicker(this, nullptr); }
+	ZombiePicker(const ZombiePicker& other) : ZombiePicker() { *this = other; }
+	ZombiePicker& operator=(const ZombiePicker& other)
+	{
+		if (this != &other) PVZArray::InitModZombiePicker(this, &other);
+		return *this;
+	}
+	~ZombiePicker() { PVZArray::FreeModZombiePicker(this); }
+#endif
 };
 
 //void								ZombiePickerInitForWave(ZombiePicker* theZombiePicker);
@@ -393,24 +406,24 @@ public:
 	CutScene* mCutScene;												//+0x15C
 	Challenge* mChallenge;												//+0x160
 	bool							mPaused;												//+0x164
-	GridSquareType					mGridSquareType[MAX_GRID_SIZE_X][MAX_GRID_SIZE_Y];		//+0x168
-	int								mGridCelLook[MAX_GRID_SIZE_X][MAX_GRID_SIZE_Y];			//+0x240
-	int								mGridCelOffset[MAX_GRID_SIZE_X][MAX_GRID_SIZE_Y][2];	//+0x318
-	int								mGridCelFog[MAX_GRID_SIZE_X][MAX_GRID_SIZE_Y + 1];		//+0x4C8
+	PVZArray::Grid<PVZArray::Member::GridSquareType, GridSquareType, MAX_GRID_SIZE_X, MAX_GRID_SIZE_Y> mGridSquareType;		//+0x168
+	PVZArray::Grid<PVZArray::Member::GridCelLook, int, MAX_GRID_SIZE_X, MAX_GRID_SIZE_Y> mGridCelLook;			//+0x240
+	PVZArray::Grid<PVZArray::Member::GridCelOffset, int[2], MAX_GRID_SIZE_X, MAX_GRID_SIZE_Y> mGridCelOffset;	//+0x318
+	PVZArray::Grid<PVZArray::Member::GridCelFog, int, MAX_GRID_SIZE_X, MAX_GRID_SIZE_Y + 1> mGridCelFog;		//+0x4C8
 	bool							mEnableGraveStones;										//+0x5C4
 	int								mSpecialGraveStoneX;									//+0x5C8
 	int								mSpecialGraveStoneY;									//+0x5CC
 	float							mFogOffset;												//+0x5D0
 	int								mFogBlownCountDown;										//+0x5D4
-	PlantRowType					mPlantRow[MAX_GRID_SIZE_Y];								//+0x5D8
-	int								mWaveRowGotLawnMowered[MAX_GRID_SIZE_Y];				//+0x5F0
+	PVZArray::List<PVZArray::Member::PlantRow, PlantRowType, MAX_GRID_SIZE_Y> mPlantRow;								//+0x5D8
+	PVZArray::List<PVZArray::Member::WaveRowGotLawnMowered, int, MAX_GRID_SIZE_Y> mWaveRowGotLawnMowered;				//+0x5F0
 	int								mBonusLawnMowersRemaining;								//+0x608
-	int								mIceMinX[MAX_GRID_SIZE_Y];								//+0x60C
-	int								mIceTimer[MAX_GRID_SIZE_Y];								//+0x624
-	ParticleSystemID				mIceParticleID[MAX_GRID_SIZE_Y];						//+0x63C
-	TodSmoothArray					mRowPickingArray[MAX_GRID_SIZE_Y];						//+0x654
+	PVZArray::List<PVZArray::Member::IceMinX, int, MAX_GRID_SIZE_Y> mIceMinX;								//+0x60C
+	PVZArray::List<PVZArray::Member::IceTimer, int, MAX_GRID_SIZE_Y> mIceTimer;								//+0x624
+	PVZArray::List<PVZArray::Member::IceParticleID, ParticleSystemID, MAX_GRID_SIZE_Y> mIceParticleID;						//+0x63C
+	PVZArray::List<PVZArray::Member::RowPickingArray, TodSmoothArray, MAX_GRID_SIZE_Y> mRowPickingArray;						//+0x654
 	ZombieType						mZombiesInWave[MAX_ZOMBIE_WAVES][MAX_ZOMBIES_IN_WAVE];	//+0x6B4
-	bool							mZombieAllowed[100];									//+0x54D4
+	PVZArray::List<PVZArray::Member::ZombieAllowed, bool, 100> mZombieAllowed;									//+0x54D4
 	int								mSunCountDown;											//+0x5538
 	int								mNumSunsFallen;											//+0x553C
 	int								mShakeCounter;											//+0x5540
@@ -455,7 +468,7 @@ public:
 	int								mIceTrapCounter;										//+0x5618
 	int								mBoardRandSeed;											//+0x561C
 	ParticleSystemID				mPoolSparklyParticleID;									//+0x5620
-	ReanimationID					mFwooshID[MAX_GRID_SIZE_Y][12];							//+0x5624
+	PVZArray::Grid<PVZArray::Member::FwooshID, ReanimationID, MAX_GRID_SIZE_Y, 12> mFwooshID;							//+0x5624
 	int								mFwooshCountDown;										//+0x5744
 	int								mTimeStopCounter;										//+0x5748
 	bool							mDroppedFirstCoin;										//+0x574C

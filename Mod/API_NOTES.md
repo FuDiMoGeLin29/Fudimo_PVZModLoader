@@ -1,6 +1,8 @@
 # Fudimo_PVZModLoader Mod 接口补充说明
 
-本文件记录最近新增、尚未写进模板示例的接口。示例代码里的 `registry` 是 `ModInit(IObjectRegistry* registry)` 传入的注册器。
+本文件记录新增接口及对应的模板示例。示例代码里的 `registry` 是 `ModInit(IObjectRegistry* registry)` 传入的注册器。
+
+跨 Mod 注册表、事件优先级、按键、玩家存档及升级方式见 [扩展接口](Extensions.md)。不需要 C++ 的对象、关卡、布阵和数值示例见 [数据包](../Examples/README.md)。
 
 ## 1. 新增动画（Reanimation）
 
@@ -107,11 +109,17 @@ bool RegisterSounds(IObjectRegistry* registry)
 
 ### 2.2 关卡音乐
 
+启用 ModTemplete 后，进入「小游戏」的 Mod 页，选择「音乐测试」。[UIAudio.inl](UIAudio.inl) 注册一次 `music/fudimo_marimba.ogg`，[MusicTest.inl](MusicTest.inl) 通过 `mMusicTune` 让原版进入关卡时自动播放。「守住左三列」继续共用这次注册得到的编号。
+
+这关没有选卡和出怪。按 **1** 从头循环，按 **2** 从头播放一次，按 **3** 停止，数字小键盘也可以使用。暂停和恢复沿用原版菜单，按 **回车** 完成关卡。屏幕中间显示当前状态和本次启动的两个编号。若显示「曲目加载失败」，请检查 `mods/ModTemplete/music/fudimo_marimba.ogg` 是否存在，再查看加载器日志。加载失败时依然可以按回车结束。
+
+暂停后恢复会从原位置继续播放。退出这关再读档时，`IMiniGameSave` 只保存试听模式。确认继续后，循环和单次模式都用本次注册的曲目从头试听，停止和播完的曲目保持安静。
+
 ```cpp
 static MusicTune tune = MUSIC_TUNE_NONE;
 
 // 在 ModInit 里登记，保存到 Mod 的成员或静态变量。
-tune = registry->RegisterNewMusic("music\\garden.ogg", true, 0);
+tune = registry->RegisterNewMusic("music\\fudimo_marimba.ogg", true, 0);
 
 // 在 GetLevelSettings 或 GetBackgroundSettings 中使用本次注册的编号。
 settings.mMusicTune = tune;
@@ -387,13 +395,14 @@ public:
 | 名称和封面 | `mName` 必填，`mIconIndex` 选用原版缩略图，也可以传入长期有效的 `mCoverImage`。 |
 | 位置 | `mUseCustomPlacement = 1` 后用 `mPage/mRow/mCol`，均从 0 开始，每页 4 行 5 列。空缺和冲突的位置自动分配。 |
 | 模式和地形 | 新关卡直接使用注册返回的 `GameMode`。`mTemplateMode` 仅保留 MG01 存档兼容性，旧 Mod 应显式配置所需玩法。未指定地形时默认使用白天草地。 |
-| 卡槽 | `mConveyorBelt` 取 -1、0、1，分别为继承、普通卡槽、传送带。`mSeedTypes/mSeedCount` 最多 10 项，用于预设卡槽或循环发卡。主动选卡不能同时指定固定卡组或开启传送带。 |
+| 卡槽 | `mConveyorBelt` 取 -1、0、1，分别为继承、普通卡槽、传送带。`mSeedTypes/mSeedCount` 用于预设卡组或循环发卡。超过 10 槽自动分页。主动选卡不能同时指定固定卡组或开启传送带。 |
 | 出怪 | `mZombieTypes/mZombieTypeCount` 指定候选池，`mWaveCount` 取 0 沿用通用波数或 1 到 100。每波上限 50。新僵尸使用注册后的类型编号，原版生成但不在池中的类型会替换为池中的类型。 |
 | 阳光和规则 | `mStartingSun` 为 -1 或 0 到 9990。`mFlags` 可组合 `MINIGAME_NO_SUN`、`MINIGAME_NO_MOWERS`、`MINIGAME_MANUAL_SPAWN`。手动出怪必须实现关卡回调，自行生成僵尸和判定胜负。 |
 
 `GetLevelSettings` 在注册时调用，字段默认 -1 表示继承，开关用 0 或 1。计时单位是游戏更新次数。
 
 - 用 `mSeedSlots/mChooseSeeds` 设置选卡，用 `mConveyorBeltCounter/mConveyorDelay/mLastConveyorSeedType` 设置初始发卡倒计时、间隔和前一张卡。
+- [多页卡槽](Extensions.md#多页卡槽)支持自由选卡、固定卡组和传送带。每页 10 槽，未显示页的冷却照常更新。
 - 用 `mFirstWaveDelay/mWaveInterval/mWavesPerFlag` 设置首波、后续波次和旗帜间隔。间隔须为正数。旗帜提示等原版流程仍可能增加等待时间。
 - 用 `mSunCountDown/mNumSunsFallen/mMaxSunPlants` 设置阳光进度。用 `mShowShovel/mShowBowlingLine/mGraveStones/mFog` 设置场地。`mMusicTune` 支持原版曲目 1 到 13 和 `RegisterNewMusic` 返回的曲目。
 - 用 `mChallengeState/mChallengeStateCounter/mChallengeScore/mSurvivalStage` 设置挑战状态。老虎机、砸罐子、雨天等专属字段仅适用于对应玩法。计时、随机种子、彩蛋模式等见 `INewMiniGame.h`。专属对象需要由玩法自行初始化。
@@ -557,9 +566,97 @@ const char* GetTypeId() override { return "IcePea"; }
 - 新增音乐使用原版播放器，每首曲目对应一个文件。原版草地音乐的多层分轨混音仅适用于原版曲目。
 - 选卡翻页依赖扩展 `SeedChooserScreen` 的 `mChosenSeeds`（对象尾部追加，`this+0xD40`）；mod 新植物数量不要超过 ~50（`cmp imm8` 上限 127）。
 
+## 4. 战场光标、字体和动态数组
+
+[CursorExample.inl](CursorExample.inl) 是完整例子。用本次的加载器、头文件和导入库重新编译 Mod。原来的二进制已经把数组步长编进了机器码，单独更新加载器不会改变旧 DLL 的下标运算。新光标和字体接口需要 `IObjectRegistry` 第 8 版，原有接口顺序不变。
+
+### 注册和使用光标
+
+`IModInformation` 第 3 版提供 `getNewCursorStartType()` 和 `getNewCursorStartType(modId)`。跨 Mod 使用工具时，优先调用 `getNewCursorType(modId, typeId)`，它按稳定标识查找已经注册的工具，找不到时返回 `CURSOR_TYPE_INVALID`。在 `ModInit` 里查询其他 Mod 的工具时，先声明依赖，确保对方完成注册。
+
+`INewCursor` 对应战场上拿在手里的工具。注册对象由 Mod 保管，生命周期覆盖整局游戏。让 `GetTypeId()` 返回本 Mod 内唯一且不随版本变化的字符串。在 `ModInit` 中调用 `RegisterNewCursor`，成功时返回从 `NUM_CURSOR_TYPES` 开始分配的 `CursorType`，失败返回 `CURSOR_TYPE_INVALID`。
+
+```cpp
+// 在游戏主线程的关卡回调里调用。ruler 是注册返回值。
+bool ToggleRuler(IObjectRegistry* registry, Board* board, CursorType ruler)
+{
+    if (!board || !board->mCursorObject || ruler == CURSOR_TYPE_INVALID) return false;
+    bool held = board->mCursorObject->mCursorType == ruler;
+    return registry->SetCursorType(board, held ? CURSOR_TYPE_NORMAL : ruler);
+}
+```
+
+- 拿起工具前先归还手里的卡片。原版花园工具持有植物、关卡暂停或场地未就绪时，拿起可能失败。使用 `SetCursorType` 可以收到 `OnPickedUp` 和 `OnCleared` 回调。
+- `Update`、`Draw`、`DrawPreview` 和鼠标事件共用 `CursorContext`。`mX/mY` 相对场地控件，`mBoardX/mBoardY` 可交给场地对象。只有 `mOnLawn` 为真时才读 `mCell`。格子下标从 0 开始。
+- `Draw` 在鼠标热点绘制，单位为屏幕像素。`DrawPreview` 的原点在格子左上角，自动跟随地图平移和缩放。请勿重复扣除镜头偏移。
+- 左键 `MouseDown` 返回 `true` 保留工具并接收松开事件，返回 `false` 放下。右键和 Esc 走原版取消流程。
+- 保存时若正持有新增工具，TID3 会记录 Mod ID 和工具标识。读档时按标识换算编号，工具缺失时沿用未知 Mod 数据清理提示。恢复场地和关卡数据后会调用一次 `OnLoaded`，默认转发到 `OnPickedUp`。若拿起工具有一次性的消耗，请重写 `OnLoaded` 处理恢复。工具对象自己的状态需要通过关卡存档另存。
+
+### 注册字体
+
+在 `ModInit` 中登记。用全局变量或长期存活的成员接收 `Sexy::Font*`，避免传入局部指针。注册的返回值表示登记成功，游戏加载完成后再判断指针是否为空。
+
+```cpp
+Sexy::Font* label = nullptr;
+Sexy::Font* value = nullptr;
+
+bool RegisterFonts(IObjectRegistry* registry)
+{
+    SysFontSettings style;
+    style.mPointSize = 11;
+    style.mBold = true;
+    return registry->RegisterNewFont("FONT_FUDIMO_RULER", label) &&
+           registry->RegisterNewSysFont("Arial", value, style);
+}
+```
+
+| 入口 | 字体来源 |
+| --- | --- |
+| `RegisterNewFont` | 在 `properties/resources.xml` 声明的字体 ID，模板示例为 `FONT_FUDIMO_RULER`。原版 `ResourceManager` 持有该字体。 |
+| `RegisterNewFontFromFilename` | 1051 的 `ImageFont` 描述文件，例如 `fonts\\labels.txt`。描述文件引用的贴图也要随 Mod 发布。 |
+| `RegisterNewSysFont` | 已安装的系统字体，支持字号、粗体、斜体、下划线和阴影。 |
+| `RegisterCustomFont` | 实现 `INewFont::CreateFont(LawnApp*)`，返回交给框架管理的新对象。可以继承 `Sexy::Font`，重写 `StringWidth`、`DrawString` 和 `Duplicate` 等虚函数。 |
+
+绘制时先检查指针，再调用 `g->SetFont(label)` 和 `g->DrawString(...)`。退出时框架清空接收指针并释放它拥有的字体。请勿手动释放登记的字体，也不要把资源管理器持有的字体直接作为工厂返回值。
+
+### 继续用原成员名读写
+
+```cpp
+void ChangeCell(Board* board, int col, int row)
+{
+    if (!board || !board->mGridSquareType.Contains(col, row)) return;
+    board->mGridSquareType[col][row] = GRIDSQUARE_GRASS;
+    board->mGridCelLook[col][row] = 3;
+    board->mGridCelOffset[col][row][0] = -2;
+    board->mGridCelOffset[col][row][1] = 1;
+    board->mGridCelFog[col][row] = 120;
+}
+```
+
+| 成员 | 访问范围与含义 |
+| --- | --- |
+| `Board::mGridSquareType` | 先列后行。写入同时更新地图类型和泳池判定，保留格子的高度、坡度、自定义编号和种植限制。 |
+| `mGridCelLook`、`mGridCelOffset`、`mGridCelFog` | 图案、两个偏移分量、雾浓度。偏移的最后一维只用 0 和 1。雾多一行，允许 `row == map->GetRows()`。 |
+| `mPlantRow`、`mRowPickingArray`、`mWaveRowGotLawnMowered`、`mIceMinX`、`mIceTimer`、`mIceParticleID`、`mFwooshID` | 按地图行数访问。地图须保留至少一条非泥地行，设置最后一条可用行时请先启用其他行。`mFwooshID[row][i]` 每行仍为 12 个槽位。 |
+| `SeedBank::mSeedPackets` | 用 `mNumPackets` 遍历全部卡槽，`mSeedPackets[i]` 始终按全局下标返回实际卡片引用。第 11 槽下标为 10，翻页不改变引用。 |
+| `mZombieAllowed`、`gZombieAllowedLevels`、`ZombiePicker` 两组计数 | 本局出怪许可、冒险关卡许可、当前波和全关计数。使用 `PVZArray::GetZombieTypeCount()` 获取包含注册类型的数量。用 `ZombiePicker picker{};` 正常构造和复制，不要用 `malloc` 或整块复制代替构造。 |
+| `SeedChooserScreen::mChosenSeeds`、`ReanimatorCache::mPlantImages` | 当前选卡界面的扩展种子、按植物类型索引的缓存。缓存条目可能还没有生成贴图。 |
+| `PlayerInfo::mChallengeRecords`、`ChallengeScreen::mChallengeButtons` | 下标为 `GameMode - 1`。自定义分数按玩家、Mod 和关卡标识保存。只有当前展示页的新增关卡有可访问的按钮。 |
+| `TodFoley::mFoleyTypeData`、`Sexy::DSoundManager` 的音效源、文件名、大小、音量和声像数组 | 使用当前 Foley 实例和已分配的普通音效页。播放音效仍调用原版播放接口。 |
+
+保留了 1051 对象的大小和成员偏移。用 `Contains` 检查下标，直接对成员使用 `[]`。扩展项不保证连续，指针偏移、`_countof`、`sizeof` 和整块 `memcpy` 无法遍历扩展项。不要跨关卡或跨界面缓存元素引用。
+
+`mGridSquareType`、`mPlantRow`、`mZombieAllowed`、`mChallengeRecords` 的写入需要同步其他状态，非 const 下标返回代理。要保留读出的值或传给 `printf` 一类的可变参数函数，请先写成 `GridSquareType ground = board->mGridSquareType[x][y];` 这样的显式类型，避免用 `auto` 保留代理。
+
 ## 5. ModTemplete 里的验证示例
 
-示例由 `Mod.cpp` 中的 `ModInit` 注册。界面与音频示例在 `UIAudio.inl` 中。
+示例由 `Mod.cpp` 中的 `ModInit` 注册。界面与音频注册见 [UIAudio.inl](UIAudio.inl)，独立试听关卡见 [MusicTest.inl](MusicTest.inl)。
+
+[ExampleEvents.inl](ExampleEvents.inl) 演示按标签统计射击、共享接口、跨关卡保存和配置。F7 显示统计，F8 重载参数，F9 重载数据文件的数值和掉落。跨局统计与额外加号掉落默认关闭。卡槽事件 ISeedPacketEvent 支持修改费用、冷却、点击、闪光和绘制，见[卡槽示例](Extensions.md#卡槽费用和冷却)。
+
+[PeashooterExample.inl](PeashooterExample.inl) 的 `Enable` 默认为 `false`。需要演示原版的头部挂接与卡面缓存时再开启并编译。其他植物即使用相同动画也不会自动走这个分支。
+
+在「起伏的草坪」「层峦草坪」或「月下山坡」中按 F6 拿起格子标尺。移动到原版范围外，滚轮缩放或用方向键移动镜头，检查黄框贴合当前格。左键切换行列号和详细读数。G 表示地形，L 表示图案，括号内为两个偏移分量，F 表示雾浓度。右键、Esc 或再次按 F6 放下。
 
 示例内容与验证方法：
 
@@ -574,7 +671,7 @@ const char* GetTypeId() override { return "IcePea"; }
 | 7 | 新小推车 | 在选卡界面带上免费的小推车卡，放到草地空格 | 小推车从该格启动，上方有青色标记 |
 | 8 | 新掉落物 | 小推车启动时掉落蓝底黄色加号 | 飞到阳光槽后增加 50 阳光，上限 9990 |
 | 9 | 新场地物品 | 放卡的位置显示绿色倒计时条 | 经过 600 次更新后消失。可中途存档再读档，检查剩余时间是否延续 |
-| 10 | 原版音乐管理 | 进入「守住左三列」 | 播放 `music/fudimo_marimba.ogg`。暂停再恢复时从暂停位置继续，退出后切回原版菜单音乐。 |
+| 10 | 原版音乐管理 | 进入「音乐测试」 | 按 2 后等待 16 秒，确认显示「播放结束」。按 1 后暂停并恢复，检查音乐从暂停位置继续。按 3 停止，按回车完成关卡。 |
 
 在 Config.h 里修改 TEST_ZOMBIE_COUNT 后重新编译 Release Win32。设为 1 可只测试自然出怪，设为 26 可检查 25 个可见条目刚好占满一页的情况，设为 27 可检查下一页只有一个条目。更换注册数量后请新开一局测试。
 

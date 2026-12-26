@@ -114,6 +114,7 @@ public partial class MainWindow : Window
         GameFolder.Click += (_, _) => OpenPath(catalog.GameDirectory);
         ModFolder.Click += (_, _) => OpenPath(catalog.ModsDirectoryPath);
         OpenSelected.Click += (_, _) => OpenSelectedFolder();
+        Configure.Click += async (_, _) => await ConfigureSelected();
         CopyId.Click += (_, _) => Copy(Selected?.ModId);
         CopyPath.Click += (_, _) => Copy(Selected?.DllPath);
         DisableFile.Click += (_, _) =>
@@ -144,6 +145,7 @@ public partial class MainWindow : Window
             return item;
         }
         var toggle = Add("启用 / 禁用", ToggleSelected);
+        var settings = Add("模组配置", async () => await ConfigureSelected());
         var folder = Add("打开文件夹", OpenSelectedFolder);
         var id = Add("复制 ID", () => Copy(Selected?.ModId));
         var path = Add("复制路径", () => Copy(Selected?.DllPath));
@@ -153,6 +155,7 @@ public partial class MainWindow : Window
         {
             toggle.Header = Selected?.Enabled == true ? "禁用模组" : "启用模组";
             toggle.IsEnabled = Toggle.IsEnabled;
+            settings.IsEnabled = Configure.IsVisible && Configure.IsEnabled;
             folder.IsEnabled = path.IsEnabled = Selected != null;
             id.IsEnabled = CopyId.IsEnabled;
             reload.IsEnabled = !Busy;
@@ -234,6 +237,7 @@ public partial class MainWindow : Window
         DisableAll.IsEnabled = editable && catalog.EnabledCount > 0;
         Toggle.IsEnabled = editable && Selected != null;
         Mods.IsEnabled = !scanning;
+        Configure.IsEnabled = !scanning && !PendingPath;
         bool valid = catalog.ValidateLaunchEnvironment(out var reason);
         Launch.IsEnabled = valid && editable;
         if (!clock.IsRunning)
@@ -295,6 +299,7 @@ public partial class MainWindow : Window
     private void ShowDetails()
     {
         var mod = Selected;
+        Configure.IsVisible = mod != null && !string.IsNullOrEmpty(mod.DllPath) && File.Exists(ModConfigFile.FileName(mod.DllPath));
         Inspector.IsVisible = DetailTools.IsVisible = mod != null;
         NoDetail.IsVisible = mod == null;
         DetailState.IsVisible = mod != null;
@@ -304,7 +309,7 @@ public partial class MainWindow : Window
         if (mod == null) return;
         Inspector.Offset = default;
         ModTitle.Text = mod.DisplayName;
-        SubTitle.Text = $"{mod.Author}   ·   {mod.Version}";
+        SubTitle.Text = $"{mod.Kind}   ·   {mod.Author}   ·   {mod.Version}";
         DetailState.Text = mod.Enabled ? "已启用" : "已禁用";
         Identity.Text = mod.Id;
         FolderLabel.Text = @"mods\" + mod.FolderName;
@@ -316,6 +321,19 @@ public partial class MainWindow : Window
         CheckResult.Text = BuildIssueText(mod);
         Report.Background = Brush.Parse(mod.HasProblem ? "#FFF1DB" : "#E8F6EC");
         CheckResult.Foreground = Brush.Parse(mod.HasProblem ? "#875315" : "#176440");
+    }
+
+    private async Task ConfigureSelected()
+    {
+        if (Selected is not { } mod || !Configure.IsEnabled || !Configure.IsVisible) return;
+        try
+        {
+            var file = new ModConfigFile(mod.DllPath);
+            if (file.Fields.Count == 0) { Alert("配置文件没有可编辑的 [Config] 或 [Keys] 参数。"); return; }
+            if (await new ModConfigWindow(mod.DisplayName, file).ShowDialog<bool>(this))
+                Notify("已保存模组配置，重启游戏或通过模组重载后生效");
+        }
+        catch (Exception e) { Alert("无法编辑模组配置。\n" + e.Message); }
     }
 
     private void ShowLog(bool visible)

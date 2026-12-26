@@ -66,13 +66,13 @@ void SeedPacket::PickNextSlotMachineSeed()
 	}
 }
 
-// 0x487190: esi = this
+// 0x487190: edi = this (the function copies EDI to ESI for CanPickUp)
 void SeedPacket::FlashIfReady()
 {
 	uintptr_t func = 0x487190;
 	_asm
 	{
-		mov esi, this;
+		mov edi, this;
 		call func;
 	}
 }
@@ -302,7 +302,10 @@ int SeedBank::CountOfTypeOnConveyorBelt(SeedType theSeedType)
 	int aCount = 0;
 	for (int i = 0; i < mNumPackets; ++i)
 	{
-		if (mSeedPackets[i].mPacketType == theSeedType)
+		auto aPacket = i < SEEDBANK_MAX ? &mSeedPackets[i] :
+			static_cast<SeedPacket*>(PVZArray::ResolvePVZArray(&mSeedPackets, PVZArray::Member::SeedPackets, i, 0, nullptr));
+		if (!aPacket) break;
+		if (aPacket->mPacketType == theSeedType)
 			++aCount;
 	}
 	return aCount;

@@ -1,6 +1,10 @@
 #include "MiniGameManager.h"
+#include "SeedBankPages.h"
+#include "SeedChooserScreenHook.h"
 #include "ModResourceManager.h"
 #include "ModManager.h"
+#include "ModLoaderLogger.h"
+#include "BoardEvents.h"
 #include "NewZombieManager.h"
 #include "GameCalls.h"
 #include "ExtraClassSyncFuncs.h"
@@ -36,6 +40,7 @@ namespace
 		int mSeedIndex = 0;
 		int mNativeBackground = BACKGROUND_1_DAY;
 		bool mStreetReady = false;
+		bool mSeedBankAllocationFailed = false;
 		bool mStarted = false;
 		bool mWon = false;
 	};
@@ -100,11 +105,11 @@ namespace
 namespace
 {
 	//原版 mChallengeRecords 只有 100 项。单独按玩家、Mod 和关卡标识保存。
-	std::map<std::string, bool> gRecords;
+	std::map<std::string, int> gRecords;
 
-	std::string GetRecordKey(LawnApp* theApp, const ModMiniGameInfo& theInfo)
+	std::string GetRecordKey(PlayerInfo* thePlayer, const ModMiniGameInfo& theInfo)
 	{
-		std::string aKey = std::to_string(theApp->mPlayerInfo->mId);
+		std::string aKey = std::to_string(thePlayer->mId);
 		const char* aDigits = "0123456789ABCDEF";
 		for (const auto* aText : { &theInfo.mModId, &theInfo.mLevelId })
 		{
@@ -134,18 +139,31 @@ namespace
 		return aFile;
 	}
 
+	int* Record(PlayerInfo* thePlayer, const ModMiniGameInfo& theInfo, const int* theValue)
+	{
+		if (!thePlayer) return nullptr;
+		std::string aKey = GetRecordKey(thePlayer, theInfo);
+		auto [it, inserted] = gRecords.try_emplace(aKey);
+		int& aRecord = it->second;
+		if (theValue)
+		{
+			aRecord = *theValue;
+			if (!GetRecordFile().empty() &&
+				!WritePrivateProfileStringA("Won", aKey.c_str(), std::to_string(aRecord).c_str(), GetRecordFile().c_str()))
+				OutputDebugStringA("Fudimo: could not save MiniGames.ini\n");
+		}
+		else if (inserted && !GetRecordFile().empty())
+			aRecord = (int)GetPrivateProfileIntA("Won", aKey.c_str(), 0, GetRecordFile().c_str());
+		return &aRecord;
+	}
+
 	void FinishGame(LawnApp* theApp)
 	{
 		gGame.mWon = true;
-		if (theApp->mPlayerInfo)
-		{
-			std::string aKey = GetRecordKey(theApp, *gGame.mInfo);
-			gRecords[aKey] = true;
-			if (!GetRecordFile().empty() && !WritePrivateProfileStringA("Won", aKey.c_str(), "1", GetRecordFile().c_str()))
-			{
-				OutputDebugStringA("Fudimo: could not save MiniGames.ini\n");
-			}
-		}
+		// 不覆盖 Mod 记录的更高分数。
+		int* aRecord = Record(theApp->mPlayerInfo, *gGame.mInfo, nullptr);
+		const int aWon = 1;
+		if (aRecord && !*aRecord) Record(theApp->mPlayerInfo, *gGame.mInfo, &aWon);
 	}
 
 	void SetAllowedZombies(Board* theBoard, const ModMiniGameInfo& theInfo)
@@ -188,10 +206,13 @@ namespace
 		}
 	}
 
-	void FinishWaves(Board* theBoard, const ModMiniGameInfo& theInfo)
+	void FinishWaves(Board* theBoard, const ModMiniGameInfo* theInfo)
 	{
-		const auto& aPool = theInfo.mZombieTypes;
-		SetAllowedZombies(theBoard, theInfo);
+		if (!theInfo && (theBoard != BoardEvents::gBoard || ModEventManager::gBoardEvents.empty())) return;
+		if (theBoard->mNumWaves < 0 || theBoard->mNumWaves > MAX_ZOMBIE_WAVES) return;
+		static const std::vector<int> anEmptyPool;
+		const auto& aPool = theInfo ? theInfo->mZombieTypes : anEmptyPool;
+		if (theInfo) SetAllowedZombies(theBoard, *theInfo);
 		int aTypeCount = NUM_ZOMBIE_TYPES + (int)gModManager->getINewZombies().size();
 		for (int i = 0; i < theBoard->mNumWaves; i++)
 		{
@@ -206,10 +227,11 @@ namespace
 				}
 				aWave.Add(aType);
 			}
-			if (theInfo.mMiniGame)
-			{
-				theInfo.mMiniGame->PickZombieWave(theBoard, i, aWave);
-			}
+			if (theInfo && theInfo->mMiniGame) theInfo->mMiniGame->PickZombieWave(theBoard, i, aWave);
+			BoardEvents::Dispatch(theBoard, [&](IBoardEvent* e) {
+				aWave.mCount = std::clamp(aWave.mCount, 0, (int)MAX_ZOMBIES_IN_WAVE);
+				e->PickZombieWave(theBoard, i, aWave);
+				});
 			int aCount = 0;
 			for (int j = 0; j < aWave.mCount && j < MAX_ZOMBIES_IN_WAVE; j++)
 			{
@@ -268,16 +290,38 @@ namespace
 		if (aSettings.mSukhbirMode >= 0) theBoard->mSukhbirMode = aSettings.mSukhbirMode != 0;
 	}
 
+	// 固定卡组不能丢卡。传送带的 mSeedTypes 是出卡顺序，只有显式指定更多槽时才扩大传送带。
+	int SeedSlotCount(Board* theBoard, const ModMiniGameInfo& theInfo)
+	{
+		if (gGame.mStarted && SeedBankPages::Paged(theBoard->mSeedBank))
+			return theBoard->mSeedBank->mNumPackets;
+		int aCount = theInfo.mSettings.mSeedSlots;
+		if (!theInfo.mSeedTypes.empty() || theInfo.mConveyorBelt == 1)
+		{
+			int aDefault = HasConveyor(theBoard, theInfo) ? SEEDBANK_MAX : (int)theInfo.mSeedTypes.size();
+			if (aCount <= SEEDBANK_MAX || aCount < aDefault) aCount = aDefault;
+		}
+		if (aCount <= SEEDBANK_MAX) return aCount;
+		if (gGame.mSeedBankAllocationFailed || !theBoard->mSeedBank) return SEEDBANK_MAX;
+		if (SeedBankPages::Prepare(theBoard, aCount)) return aCount;
+
+		// 不能把尚未分配的槽数交给原版的内嵌数组循环，也不要在同一局反复尝试分配。
+		gGame.mSeedBankAllocationFailed = true;
+		gModManager->getLogger().Log(LogLevel::WARNING, "无法分配 %d 个卡槽，本局使用原版 10 槽", aCount);
+		return SEEDBANK_MAX;
+	}
+
 	void SetLevelData(Board* theBoard, const ModMiniGameInfo& theInfo)
 	{
 		ApplySettings(theBoard, theInfo);
 		SeedBank* aBank = theBoard->mSeedBank;
-		if (!aBank || (theInfo.mSeedTypes.empty() && theInfo.mConveyorBelt != 1))
+		bool aDefaultCards = theInfo.mSettings.mChooseSeeds == 0 && theInfo.mSettings.mSeedSlots > SEEDBANK_MAX;
+		if (!aBank || (theInfo.mSeedTypes.empty() && theInfo.mConveyorBelt != 1 && !aDefaultCards))
 		{
 			return;
 		}
 		bool aConveyor = HasConveyor(theBoard, theInfo);
-		aBank->mNumPackets = aConveyor ? SEEDBANK_MAX : (int)theInfo.mSeedTypes.size();
+		aBank->mNumPackets = SeedSlotCount(theBoard, theInfo);
 		aBank->UpdateWidth();
 		if (aConveyor && theInfo.mSettings.mConveyorBeltCounter < 0)
 		{
@@ -285,14 +329,13 @@ namespace
 		}
 		for (int i = 0; i < aBank->mNumPackets; i++)
 		{
-			if (aConveyor)
-			{
-				aBank->mSeedPackets[i].mPacketType = SEED_NONE;
-			}
+			auto p = SeedBankPages::Packet(aBank, i);
+			if (!aConveyor && i < (int)theInfo.mSeedTypes.size())
+				p->SetPacketType((SeedType)theInfo.mSeedTypes[i]);
+			else if (!aConveyor && theInfo.mSeedTypes.empty() && i < SEED_IMITATER)
+				p->SetPacketType((SeedType)i);
 			else
-			{
-				aBank->mSeedPackets[i].SetPacketType((SeedType)theInfo.mSeedTypes[i]);
-			}
+				p->mPacketType = p->mImitaterType = SEED_NONE;
 		}
 	}
 
@@ -306,7 +349,7 @@ namespace
 		aBank->UpdateConveyorBelt();
 		int& aCounter = theBoard->mChallenge->mConveyorBeltCounter;
 		if (aCounter > 0) aCounter--;
-		if (aCounter > 0 || aBank->GetNumSeedsOnConveyorBelt() >= SEEDBANK_MAX)
+		if (aCounter > 0 || aBank->GetNumSeedsOnConveyorBelt() >= aBank->mNumPackets)
 		{
 			return;
 		}
@@ -394,22 +437,75 @@ namespace
 	}
 
 	constexpr int MG01 = 0x3130474D, MG02 = 0x3230474D, MG03 = 0x3330474D, MG04 = 0x3430474D;
+	constexpr int MG05 = 0x3530474D;
+
+	void SyncMapFloat(SaveGameContext* save, float& value)
+	{
+		int bits;
+		static_assert(sizeof(bits) == sizeof(value));
+		std::memcpy(&bits, &value, sizeof(bits));
+		save->SyncInt(bits);
+		std::memcpy(&value, &bits, sizeof(value));
+		if (!std::isfinite(value)) save->mFailed = true;
+	}
+
+	// MG02～04 的两次间隔是 int，不能把旧档的整数位模式解释成 float。
+	void SyncPick(SaveGameContext* save, TodSmoothArray& pick, bool extended)
+	{
+		if (extended)
+		{
+			save->SyncInt(pick.mItem);
+			SyncMapFloat(save, pick.mWeight);
+			SyncMapFloat(save, pick.mLastPicked);
+			SyncMapFloat(save, pick.mSecondLastPicked);
+		}
+		else
+		{
+			int last = pick.mLastPicked >= (float)INT_MAX ? INT_MAX : (int)pick.mLastPicked;
+			int second = pick.mSecondLastPicked >= (float)INT_MAX ? INT_MAX : (int)pick.mSecondLastPicked;
+			save->SyncInt(last);
+			save->SyncInt(second);
+			pick.mLastPicked = (float)last;
+			pick.mSecondLastPicked = (float)second;
+		}
+		if (pick.mLastPicked < 0 || pick.mSecondLastPicked < 0) save->mFailed = true;
+	}
+
+	// MG05 只写原版数组外的格子。尺寸已和关卡定义比对，不以存档中的任意长度分配内存。
+	void SyncVisuals(SaveGameContext* save, MiniGameMap& map)
+	{
+		int present = !map.mVisuals.empty();
+		save->SyncInt(present);
+		if (present != 0 && present != 1) save->mFailed = true;
+		if (save->mFailed || !present) return;
+		for (int y = 0; y <= map.GetRows() && !save->mFailed; ++y)
+			for (int x = 0; x < map.GetColumns() && !save->mFailed; ++x)
+			{
+				if (x < MAX_GRID_SIZE_X && y < MAX_GRID_SIZE_Y) continue;
+				auto& cell = map.Visual(x, y);
+				if (y < map.GetRows())
+				{
+					save->SyncInt(cell.mLook);
+					save->SyncInt(cell.mOffset[0]);
+					save->SyncInt(cell.mOffset[1]);
+				}
+				if (x >= MAX_GRID_SIZE_X || y > MAX_GRID_SIZE_Y) save->SyncInt(cell.mFog);
+			}
+	}
+
 	// 非默认倍率使用 MG04，在原有地图数据前记录地形格式和倍率。先恢复倍率再校验镜头边界。
 	void SyncMap(SaveGameContext* save, const ModMiniGameInfo& info, int format)
 	{
 		if (!info.mMap.Enabled() || save->mFailed) return;
 		auto& map = save->mReading ? gLoad.mMap : gGame.mMap;
 		if (save->mReading) map = info.mMap;
-		if (format == MG04)
+		const bool extended = format == MG05;
+		if (format == MG04 || extended)
 		{
 			format = map.HasRelief() ? MG03 : MG02;
 			save->SyncInt(format);
 			float zoom = map.GetZoom();
-			int bits;
-			static_assert(sizeof(bits) == sizeof(zoom));
-			std::memcpy(&bits, &zoom, sizeof(bits));
-			save->SyncInt(bits);
-			std::memcpy(&zoom, &bits, sizeof(zoom));
+			SyncMapFloat(save, zoom);
 			if (save->mFailed || (format != MG03 && (format != MG02 || info.mMap.HasRelief())) ||
 				!std::isfinite(zoom) || zoom < 0.1f || zoom > 4.0f)
 			{
@@ -434,16 +530,27 @@ namespace
 		}
 		for (int row = 0; row < rows && !save->mFailed; row++)
 		{
-			auto& pick = map.mPicks[row];
-			save->SyncInt(pick.mLastPicked);
-			save->SyncInt(pick.mSecondLastPicked);
-			if (pick.mLastPicked < 0 || pick.mSecondLastPicked < 0) save->mFailed = true;
+			SyncPick(save, map.mPicks[row], extended);
+			if (extended)
+			{
+				map.mHasRowFields = true;
+				int type = map.Row(row);
+				save->SyncInt(type);
+				if (type < PLANTROW_DIRT || type > PLANTROW_HIGH_GROUND) save->mFailed = true;
+				else if (save->mReading) map.SetRow(row, (PlantRowType)type, true);
+				if (row >= MAX_GRID_SIZE_Y)
+				{
+					int id = map.IceParticle(row);
+					save->SyncInt(id);
+					map.IceParticle(row) = (ParticleSystemID)id;
+				}
+			}
 			if (row >= MAX_GRID_SIZE_Y)
 			{
 				save->SyncInt(map.mMowered[row]);
-				save->SyncInt(map.mIceTimer[row]);
-				save->SyncInt(map.mIceMinX[row]);
-				if (map.mIceTimer[row] < 0 || map.mIceMinX[row] < -4096 || map.mIceMinX[row] > map.RightEdge())
+				save->SyncInt(map.IceTimer(row));
+				save->SyncInt(map.IceMinX(row));
+				if (map.IceTimer(row) < 0 || map.IceMinX(row) < -4096 || map.IceMinX(row) > map.RightEdge())
 					save->mFailed = true;
 				for (int i = 0; i < 12 && !save->mFailed; i++)
 				{
@@ -490,6 +597,8 @@ namespace
 				if (save->mFailed) break;
 			}
 		}
+		if (!map.HasLane()) save->mFailed = true;
+		if (extended && !save->mFailed) SyncVisuals(save, map);
 		if (y > map.MaxY()) save->mFailed = true;
 		if (!save->mFailed) map.SetCamera(x, y);
 	}
@@ -511,6 +620,8 @@ void MiniGameManager::SyncGame(SaveGameContext* theSave, Board* theBoard)
 	const auto& aMap = aReading ? aInfo->mMap : gGame.mMap;
 	const int aFormat = !aMap.Enabled() ? MG01 : aMap.HasRelief() ? MG03 : MG02;
 	int aMagic = aMap.Enabled() && aMap.GetZoom() != 1 ? MG04 : aFormat;
+	if (aMap.Enabled() && (aMap.mHasRowFields || aMap.HasIceParticles() || !aMap.mVisuals.empty() || aMap.mRows != aInfo->mMap.mRows))
+		aMagic = MG05;
 	// 保持旧 MG01 字段布局。关卡身份只依赖稳定标识，不写入本次注册的 GameMode。
 	int aTemplate = aInfo->mLegacyTemplate;
 	int aVersion = aInfo->mSaveVersion;
@@ -525,7 +636,7 @@ void MiniGameManager::SyncGame(SaveGameContext* theSave, Board* theBoard)
 	theSave->SyncInt(aBackground);
 	// 初始地图为平地的关卡也可能通过 SetTile 在运行时创建高地。
 	const bool validFormat = aMagic == aFormat || (aFormat == MG02 && aMagic == MG03) ||
-		(aMap.Enabled() && aMagic == MG04);
+		(aMap.Enabled() && (aMagic == MG04 || aMagic == MG05));
 	// 旧版仅传定义的关卡写入版本 0。迁移到默认版本 1 时，两边都没有玩法数据才兼容。
 	const bool legacyDefinition = aReading && aVersion == 0 && aInfo->mSaveVersion == 1 && !aHasSave && !aInfo->mSave;
 	if (theSave->mFailed || !validFormat || aTemplate != aInfo->mLegacyTemplate ||
@@ -660,27 +771,35 @@ const MiniGameMap* MiniGameManager::GetCurrentMap(int theBackground)
 	return gGame.mMap.Enabled() ? &gGame.mMap : nullptr;
 }
 
+// 普通植物和特殊卡共用场景、小游戏和关卡事件的种植限制。
+bool MiniGameManager::CanPlantAt(Board* theBoard, int theGridX, int theGridY, SeedType theType)
+{
+	auto map = ActiveMap(theBoard);
+	if (map && (!map->Contains(theGridX, theGridY) || !map->Tile(theGridX, theGridY).mCanPlant)) return false;
+	const auto* aInfo = GetGame(theBoard);
+	if (aInfo && aInfo->mMiniGame && !aInfo->mMiniGame->CanPlantAt(theBoard, theGridX, theGridY, theType)) return false;
+	return theBoard != BoardEvents::gBoard || !ModEventManager::Consumed([=](IBoardEvent* e) {
+		return !e->CanPlantAt(theBoard, theGridX, theGridY, theType);
+		});
+}
+
 int MiniGameManager::GetCurrentMiniGame(Board* theBoard)
 {
 	const auto* aInfo = GetGame(theBoard);
 	return aInfo ? aInfo->mGameMode : -1;
 }
 
-bool MiniGameManager::HasBeaten(LawnApp* theApp, int theIndex)
+int* MiniGameManager::GameRecord(PlayerInfo* thePlayer, int theIndex, const int* theValue)
 {
 	const auto& aGames = ModResourceManager::GetMiniGames();
-	if (!theApp || !theApp->mPlayerInfo || (size_t)theIndex >= aGames.size())
-	{
-		return false;
-	}
-	std::string aKey = GetRecordKey(theApp, aGames[theIndex]);
-	auto aRecord = gRecords.find(aKey);
-	if (aRecord != gRecords.end())
-	{
-		return aRecord->second;
-	}
-	return gRecords[aKey] = !GetRecordFile().empty() &&
-		GetPrivateProfileIntA("Won", aKey.c_str(), 0, GetRecordFile().c_str()) != 0;
+	if ((size_t)theIndex >= aGames.size()) return nullptr;
+	return Record(thePlayer, aGames[theIndex], theValue);
+}
+
+bool MiniGameManager::HasBeaten(LawnApp* theApp, int theIndex)
+{
+	auto aRecord = theApp ? GameRecord(theApp->mPlayerInfo, theIndex, nullptr) : nullptr;
+	return aRecord && *aRecord != 0;
 }
 
 void MiniGameManager::StartGame(LawnApp* theApp, int theIndex)
@@ -695,6 +814,11 @@ void MiniGameManager::StartGame(LawnApp* theApp, int theIndex)
 	GameCalls::PreNewGame(theApp, aMode, true);
 }
 
+bool MiniGameManager::NeedsBoardHooks()
+{
+	return !ModEventManager::gBoardEvents.empty() || !ModConfigManager::gBindings.empty() || BoardSave::HasSaves();
+}
+
 bool MiniGameManager::InitHooks()
 {
 	bool aSuccess = true;
@@ -706,6 +830,12 @@ bool MiniGameManager::InitHooks()
 		}
 	};
 
+	for (const auto& aGame : ModResourceManager::GetMiniGames())
+	{
+		if (aGame.mSettings.mSeedSlots <= SEEDBANK_MAX && aGame.mSeedTypes.size() <= SEEDBANK_MAX) continue;
+		if (!SeedChooserScreenHook::InitBankHooks() || !SeedBankPages::InitHooks()) return false;
+		break;
+	}
 	for (const auto& aGame : ModResourceManager::GetMiniGames())
 	{
 		if (!aGame.mMap.Enabled()) continue;
@@ -734,6 +864,8 @@ bool MiniGameManager::InitHooks()
 	Install((LPVOID)0x40AF90, [](Register& reg) {
 		Board* aBoard = *(Board**)(reg.esp + 4);
 		if (aBoard->mApp->mBoard != aBoard) return;
+		SeedBankPages::Clear();
+		BoardEvents::Begin(aBoard);
 		gGame = {};
 		const auto* aInfo = ModResourceManager::GetMiniGame(aBoard->mApp->mGameMode);
 		if (!aInfo) return;
@@ -765,6 +897,7 @@ bool MiniGameManager::InitHooks()
 			BindMap(aBoard, false);
 			if (aInfo->mMiniGame) aInfo->mMiniGame->Initialize(aBoard);
 		}
+		BoardEvents::Dispatch(aBoard, [=](IBoardEvent* e) { e->Initialize(aBoard); });
 		});
 	//原版已确定默认波数，尚未进入选怪循环。
 	Install((LPVOID)0x4094CB, [](Register& reg) {
@@ -776,10 +909,7 @@ bool MiniGameManager::InitHooks()
 		});
 	Install((LPVOID)0x40ABF4, [](Register& reg) {
 		Board* aBoard = (Board*)reg.edi;
-		if (const auto* aInfo = GetGame(aBoard))
-		{
-			FinishWaves(aBoard, *aInfo);
-		}
+		FinishWaves(aBoard, GetGame(aBoard));
 		});
 	//原版进度条使用 mNumWaves - 1 作除数。
 	Install((LPVOID)0x414270, [](Register& reg) {
@@ -801,23 +931,20 @@ bool MiniGameManager::InitHooks()
 		});
 	Install((LPVOID)0x40BD30, [](Register& reg) {
 		const auto* aInfo = GetGame((Board*)reg.edi);
-		if (aInfo && (!aInfo->mSeedTypes.empty() || aInfo->mConveyorBelt == 1 || aInfo->mSettings.mChooseSeeds >= 0))
+		if (aInfo && (!aInfo->mSeedTypes.empty() || aInfo->mConveyorBelt == 1 || aInfo->mSettings.mChooseSeeds >= 0 ||
+			aInfo->mSettings.mSeedSlots > SEEDBANK_MAX))
 		{
-			reg.eax = aInfo->mSettings.mChooseSeeds == 1;
+			reg.eax = aInfo->mSettings.mChooseSeeds == 1 ||
+				(aInfo->mSettings.mChooseSeeds == -1 && aInfo->mSeedTypes.empty() && aInfo->mConveyorBelt != 1);
 			reg.eip = Asm_Ret();
 		}
 		});
 	Install((LPVOID)0x41BEE0, [](Register& reg) {
 		Board* aBoard = (Board*)reg.edi;
 		const auto* aInfo = GetGame(aBoard);
-		if (aInfo && (!aInfo->mSeedTypes.empty() || aInfo->mConveyorBelt == 1))
+		if (aInfo && (!aInfo->mSeedTypes.empty() || aInfo->mConveyorBelt == 1 || aInfo->mSettings.mSeedSlots >= 0))
 		{
-			reg.eax = HasConveyor(aBoard, *aInfo) ? SEEDBANK_MAX : (int)aInfo->mSeedTypes.size();
-			reg.eip = Asm_Ret();
-		}
-		else if (aInfo && aInfo->mSettings.mSeedSlots >= 0)
-		{
-			reg.eax = aInfo->mSettings.mSeedSlots;
+			reg.eax = SeedSlotCount(aBoard, *aInfo);
 			reg.eip = Asm_Ret();
 		}
 		});
@@ -831,6 +958,7 @@ bool MiniGameManager::InitHooks()
 				aInfo->mMiniGame->InitLevel(aBoard, aBoard->mChallenge);
 			}
 		}
+		BoardEvents::Dispatch(aBoard, [=](IBoardEvent* e) { e->InitLevel(aBoard, aBoard->mChallenge); });
 		}, OriginalCodeLocation_Front);
 	Install((LPVOID)0x422CD0, [](Register& reg) {
 		Board* aBoard = (*(Challenge**)(reg.esp + 4))->mBoard;
@@ -861,6 +989,7 @@ bool MiniGameManager::InitHooks()
 				aInfo->mMiniGame->StartLevel(aBoard);
 			}
 		}
+		BoardEvents::Start(aBoard);
 		});
 
 	Install((LPVOID)0x41C040, [](Register& reg) {
@@ -905,9 +1034,19 @@ bool MiniGameManager::InitHooks()
 		}
 		});
 
+	// 原版 ScoreCoin 内联了 AddSunMoney。两个入口的 eax 和 ecx 分别是 Board 和收入。
+	if (!ModEventManager::gBoardEvents.empty())
+	{
+		auto AddSun = [](Register& reg) { reg.ecx = BoardEvents::AddSunMoney((Board*)reg.eax, reg.ecx); };
+		Install((LPVOID)0x41B960, AddSun);
+		Install((LPVOID)0x430A11, AddSun);
+	}
+
 	//Board::UpdateGame，暂停和选卡期间不推进玩法计时。
 	Install((LPVOID)0x415B2F, [](Register& reg) {
 		Board* aBoard = (Board*)reg.esi;
+		if (BoardEvents::Playing(aBoard))
+			BoardEvents::Dispatch(aBoard, [=](IBoardEvent* e) { e->Update(aBoard); });
 		const auto* aInfo = GetGame(aBoard);
 		if (!aInfo)
 		{
@@ -922,7 +1061,6 @@ bool MiniGameManager::InitHooks()
 		{
 			return;
 		}
-		if (auto map = ActiveMap(aBoard)) map->UpdateIce();
 		MiniGameResult aResult = aInfo->mMiniGame->Update(aBoard);
 		if (aResult == MINIGAME_WIN || aResult == MINIGAME_LOSE)
 		{
@@ -952,13 +1090,11 @@ bool MiniGameManager::InitHooks()
 		{
 			aInfo->mMiniGame->OnWave(aBoard, aBoard->mCurrentWave);
 		}
+		BoardEvents::Dispatch(aBoard, [=](IBoardEvent* e) { e->OnWave(aBoard, aBoard->mCurrentWave); });
 		});
 	Install((LPVOID)0x425550, [](Register& reg) {
 		Board* aBoard = ((Challenge*)reg.ecx)->mBoard;
-		const auto* aInfo = GetGame(aBoard);
-		auto map = ActiveMap(aBoard);
-		if ((map && (!map->Contains(reg.ebx, reg.edi) || !map->Tile(reg.ebx, reg.edi).mCanPlant)) ||
-			(aInfo && aInfo->mMiniGame && !aInfo->mMiniGame->CanPlantAt(aBoard, reg.ebx, reg.edi, *(SeedType*)(reg.esp + 4))))
+		if (!CanPlantAt(aBoard, reg.ebx, reg.edi, *(SeedType*)(reg.esp + 4)))
 		{
 			reg.eax = PLANTING_NOT_HERE;
 			reg.eip = Asm_Ret(4);
@@ -974,11 +1110,20 @@ bool MiniGameManager::InitHooks()
 			aInfo->mMiniGame->Draw(aBoard, g);
 			g->PopState();
 		}
+		BoardEvents::Draw(aBoard, (Sexy::Graphics*)reg.edi);
 		}, OriginalCodeLocation_Front);
 
 	Install((LPVOID)0x421F10, [](Register& reg) {
 		int* aStack = (int*)reg.esp;
 		Board* aBoard = ((Challenge*)aStack[1])->mBoard;
+		if (BoardEvents::Input(aBoard, [&](IBoardEvent* e) {
+			return e->MouseDown(aBoard, aStack[2], aStack[3], aStack[4], (HitResult*)reg.eax);
+			}))
+		{
+			reg.eax = 1;
+			reg.eip = Asm_Ret(16);
+			return;
+		}
 		const auto* aInfo = GetGame(aBoard);
 		auto map = ActiveMap(aBoard);
 		MiniGameCell cell;
@@ -999,7 +1144,8 @@ bool MiniGameManager::InitHooks()
 	Install((LPVOID)0x4221E0, [](Register& reg) {
 		Board* aBoard = ((Challenge*)reg.edi)->mBoard;
 		const auto* aInfo = GetGame(aBoard);
-		if (gGame.mStarted && aInfo && aInfo->mMiniGame && aInfo->mMiniGame->MouseUp(aBoard))
+		if (BoardEvents::Input(aBoard, [=](IBoardEvent* e) { return e->MouseUp(aBoard); }) ||
+			(gGame.mStarted && aInfo && aInfo->mMiniGame && aInfo->mMiniGame->MouseUp(aBoard)))
 		{
 			reg.eax = 1;
 			reg.eip = Asm_Ret();
@@ -1007,6 +1153,8 @@ bool MiniGameManager::InitHooks()
 		});
 	Install((LPVOID)0x421920, [](Register& reg) {
 		Board* aBoard = ((Challenge*)reg.esi)->mBoard;
+		if (BoardEvents::Playing(aBoard))
+			BoardEvents::Dispatch(aBoard, [&](IBoardEvent* e) { e->MouseMove(aBoard, reg.eax, reg.edx); });
 		const auto* aInfo = GetGame(aBoard);
 		if (gGame.mStarted && aInfo && aInfo->mMiniGame)
 		{
@@ -1018,8 +1166,9 @@ bool MiniGameManager::InitHooks()
 		const auto* aInfo = GetGame(aBoard);
 		int key = *(int*)(reg.esp + 4);
 		auto map = ActiveMap(aBoard);
-		if (gGame.mStarted && aInfo && ((aInfo->mMiniGame && aInfo->mMiniGame->KeyDown(aBoard, key)) ||
-			(map && !aBoard->mPaused && map->Scroll(key))))
+		if (BoardEvents::KeyDown(aBoard, key) ||
+			(gGame.mStarted && aInfo && ((aInfo->mMiniGame && aInfo->mMiniGame->KeyDown(aBoard, key)) ||
+				(map && !aBoard->mPaused && map->Scroll(key)))))
 		{
 			reg.eip = Asm_Ret(4);
 		}
@@ -1061,6 +1210,8 @@ bool MiniGameManager::InitHooks()
 	//TryLoadGame 只在找到文件后建立场地，不经过 Board::InitLevel。
 	Install((LPVOID)0x44F804, [](Register& reg) {
 		auto aApp = (LawnApp*)reg.ebp;
+		SeedBankPages::Clear();
+		BoardEvents::Begin(nullptr);
 		gLoad = {};
 		gLoad.mInfo = ModResourceManager::GetMiniGame(aApp->mGameMode);
 		if (gLoad.mInfo) gLoad.mBoard = aApp->mBoard;
@@ -1082,7 +1233,12 @@ bool MiniGameManager::InitHooks()
 		}, OriginalCodeLocation_Front);
 	Install((LPVOID)0x44F817, [](Register& reg) {
 		Board* aBoard = ((LawnApp*)reg.ebp)->mBoard;
-		if (!gLoad.mInfo || gLoad.mBoard != aBoard) return;
+		SeedBankPages::Restore(aBoard);
+		if (!gLoad.mInfo || gLoad.mBoard != aBoard)
+		{
+			BoardEvents::Loaded(aBoard);
+			return;
+		}
 		gGame = {};
 		gGame.mBoard = aBoard;
 		gGame.mInfo = gLoad.mInfo;
@@ -1100,6 +1256,7 @@ bool MiniGameManager::InitHooks()
 				(int)gLoad.mData.size(), aBoard, gModManager->getIExtraClass());
 		}
 		gLoad = {};
+		BoardEvents::Loaded(aBoard);
 		if (aInfo->mMiniGame && aInfo->mMiniGame->GetVTableVersion() >= 2)
 		{
 			aInfo->mMiniGame->OnLoaded(aBoard);
@@ -1108,6 +1265,7 @@ bool MiniGameManager::InitHooks()
 	//CheckForGameEnd 已确认通关，跳过原版的解锁和计分，返回小游戏页。
 	Install((LPVOID)0x452510, [](Register& reg) {
 		LawnApp* aApp = (LawnApp*)reg.esi;
+		if (aApp->mBoard == BoardEvents::gBoard) BoardEvents::gWon = true;
 		if (GetGame(aApp->mBoard))
 		{
 			FinishGame(aApp);
@@ -1118,17 +1276,14 @@ bool MiniGameManager::InitHooks()
 		});
 	Install((LPVOID)0x44F380, [](Register& reg) {
 		LawnApp* aApp = (LawnApp*)reg.edi;
+		BoardEvents::End(aApp->mBoard);
+		BoardSave::Clear();
 		if (gLoad.mBoard && gLoad.mBoard == aApp->mBoard) gLoad = {};
 		const auto* aInfo = GetGame(aApp->mBoard);
-		if (!aInfo)
-		{
-			return;
-		}
-		if (aInfo->mMiniGame)
-		{
+		if (aInfo && aInfo->mMiniGame)
 			aInfo->mMiniGame->EndLevel(aApp->mBoard, gGame.mWon);
-		}
-		gGame = {};
+		SeedBankPages::Clear(aApp->mBoard);
+		if (aInfo) gGame = {};
 		});
 	return aSuccess;
 }

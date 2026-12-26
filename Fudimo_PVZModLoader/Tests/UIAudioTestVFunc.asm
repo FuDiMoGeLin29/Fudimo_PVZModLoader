@@ -19,7 +19,10 @@ extern @TestPlayMusic@20:proc
 extern @TestUnloadMusic@12:proc
 extern @TestIsPlaying@12:proc
 
+extern @TestDeleteFont@12:proc
 .const
+public _TestFontVTable
+_TestFontVTable dword @TestDeleteFont@12
 public _TestHostVTable
 _TestHostVTable dword 3 dup(0), @TestAddWidget@12, @TestRemoveWidget@12
 public _TestAppVTable

@@ -23,8 +23,13 @@
 #include "ModManager/AlmanacHook.h"
 #include "ModManager/FudimoIModResource.h"
 #include "ModManager/ModUIManager.h"
+#include "ModManager/NewCursorManager.h"
 #include "ModManager/ModLoaderLogger.h"
 #include "ModManager/ModResourceManager.h"
+#include "ModManager/ModEventManager.h"
+#include "ModManager/ModDataManager.h"
+#include "ModManager/PlayerSave.h"
+#include "ModManager/FudimoIModInformation.h"
 #include "ModManager/GridItemHook.h"
 #include "ModManager/LawnMowerHook.h"
 #include "ModManager/CoinHook.h"
@@ -142,12 +147,15 @@ __declspec(dllexport) void _stdcall ModLoaderInit(HMODULE hModule)
 	NewPlantManager::InitNewPlant();
 	PlantHook::InitHooks();
 	//-----------------------------------新增特殊卡牌-----------------------------------
-	SeedCardHook::InitHooks();
+	if (!SeedCardHook::InitHooks())
+		gModManager->getLogger().Log(LogLevel::WARNING, "特殊卡牌或卡槽事件初始化失败，请检查游戏版本和 Hook 冲突");
 	//-----------------------------------选卡界面相关Hook-----------------------------------
 	SeedChooserScreenHook::InitHooks();
 	AlmanacHook::InitHooks();
 	if (!gModManager->getIModResource()->Init())
-		gModManager->getLogger().Log(LogLevel::WARNING, "新增音频初始化失败，请检查游戏版本或 Hook 冲突");
+		gModManager->getLogger().Log(LogLevel::WARNING, "新增音频或资源加载钩子初始化失败，请检查游戏版本或 Hook 冲突");
+	if (!NewCursorManager::Init())
+		gModManager->getLogger().Log(LogLevel::WARNING, "新增工具光标初始化失败，请检查游戏版本或 Hook 冲突");
 	if (!ModUIManager::Init())
 		gModManager->getLogger().Log(LogLevel::WARNING, "Mod 界面扩展初始化失败，请检查游戏版本或 Hook 冲突");
 	ModResourceManager::Init();
@@ -157,6 +165,10 @@ __declspec(dllexport) void _stdcall ModLoaderInit(HMODULE hModule)
 	CoinHook::InitHooks();
 	NewZombieManager::InitNewZombie();
 	ZombieHook::InitHooks();
+	ModDataManager::ApplyDefinitions();
+	if (!PlayerSave::Init())
+		gModManager->getLogger().Log(LogLevel::WARNING, "玩家扩展存档初始化失败，本次不读写扩展存档");
+	ModEventManager::AfterDefinitions(gModManager->getIModInformation());
 	//无音频设备的调试环境
 	char aNoMusic[8] = {};
 	if (GetEnvironmentVariableA("FUDIMO_DEBUG_NOMUSIC", aNoMusic, sizeof(aNoMusic)) > 0)
@@ -182,7 +194,7 @@ __declspec(dllexport) void _stdcall ModLoaderInit(HMODULE hModule)
 		std::vector<ModInformation>& aMods = gModManager->getMods();
         for (auto& mod : aMods)
 		{
-			_chdir(mod.mDllDirectory.c_str());
+			if (_chdir(mod.mDllDirectory.c_str()) != 0) continue;
 			if (FileExists("main.pak"))
 			{
 				PakInterface::AddPakFile("main.pak");

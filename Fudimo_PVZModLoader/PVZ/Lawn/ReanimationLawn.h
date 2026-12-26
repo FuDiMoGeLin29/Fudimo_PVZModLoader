@@ -1,4 +1,5 @@
 #pragma once
+#include "../../ModInterface/Internal/PVZArray.h"
 #include "../PVZForward.h"
 #include "LawnMower.h"
 #include "../SexyAppFramework/Graphics.h"
@@ -45,7 +46,7 @@ typedef TodList<ReanimCacheImageVariation> ImageVariationList;
 class ReanimatorCache
 {
 public:
-	Sexy::MemoryImage* mPlantImages[SeedType::NUM_SEED_TYPES];
+	PVZArray::List<PVZArray::Member::PlantImages, Sexy::MemoryImage*, SeedType::NUM_SEED_TYPES> mPlantImages;
 	ImageVariationList		mImageVariationList;
 	Sexy::MemoryImage* mLawnMowers[LawnMowerType::NUM_MOWER_TYPES];
 	Sexy::MemoryImage* mZombieImages[ZombieType::NUM_CACHED_ZOMBIE_TYPES];

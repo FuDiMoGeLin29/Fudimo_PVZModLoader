@@ -38,6 +38,7 @@ ModLoaderLogger& ModLoaderLogger::GetInstance()
 	static ModLoaderLogger log;
 	return log;
 }
+ModLoaderLogger& ModManager::getLogger() { return mLogger; }
 ModManager::ModManager() : mLogger(ModLoaderLogger::GetInstance()), mIExtraClass(nullptr)
 {
 }
@@ -142,7 +143,10 @@ std::vector<INewBackground*>& ModManager::getINewBackgrounds() { return mNewBack
 std::vector<INewGridItem*>& ModManager::getINewGridItems() { return mNewGridItems; }
 std::vector<INewCoin*>& ModManager::getINewCoins() { return mNewCoins; }
 std::vector<INewLawnMower*>& ModManager::getINewLawnMowers() { return mNewLawnMowers; }
+#include "ModManager/NewCursorManager.cpp"
 #include "ModManager/BoardTypeSave.cpp"
+#include "ModManager/ModTypeManager.cpp"
+#include "ModManager/BoardSave.cpp"
 #include "ModManager/ModResourceManager.cpp"
 // Music playback is tested separately with the 1051 audio vtables.
 static ModAudio::Catalog testAudio;
@@ -172,6 +176,7 @@ namespace TestGameCalls
 #define MessageBoxA TestSavePrompt
 #include "ModManager/HasWarning.cpp"
 #undef MessageBoxA
+#include "ModManager/SeedBankPages.cpp"
 #include "ModManager/MiniGameManager.cpp"
 #undef GameCalls
 #include "ModManager/ReanimationSave.h"
@@ -217,10 +222,26 @@ GameObject::GameObject() :
 {
 }
 
-void SeedPacket::SetPacketType(SeedType t, SeedType)
+SeedPacket::SeedPacket()
+	: mRefreshCounter(0), mRefreshTime(0), mIndex(-1), mOffsetX(0), mPacketType(SEED_NONE),
+	mImitaterType(SEED_NONE), mSlotMachineCountDown(0), mSlotMachiningNextSeed(SEED_NONE),
+	mSlotMachiningPosition(0), mActive(true), mRefreshing(false), mTimesUsed(0)
+{
+	mWidth = SEED_PACKET_WIDTH;
+	mHeight = SEED_PACKET_HEIGHT;
+}
+void SeedPacket::SetPacketType(SeedType t, SeedType imitater)
 {
 	mPacketType = t;
+	mImitaterType = imitater;
+	mActive = true;
+	mRefreshing = false;
+	mRefreshCounter = mRefreshTime = 0;
 }
+void SeedPacket::Update() { if (mRefreshing) ++mRefreshCounter; }
+static int bankFlashCount = 0;
+void SeedPacket::FlashIfReady() { ++bankFlashCount; }
+int Board::GetSeedPacketPositionX(int index) { return 79 + index * 51; }
 static int losses = 0;
 void Board::ZombiesWon(Zombie* theZombie)
 {
@@ -241,9 +262,10 @@ bool Board::RowCanHaveZombieType(int row, ZombieType)
 {
 	return row >= 0;
 }
+static bool testConveyor = false;
 bool Board::HasConveyorBeltSeedBank()
 {
-	return false;
+	return testConveyor;
 }
 
 // PVZ 1051 stores SyncInt directly. SyncBytes prefixes the byte count.
@@ -477,7 +499,12 @@ static void TestBoardTypes(ModManager& mgr)
 	b->mZombiesInWave[0][1] = ZOMBIE_INVALID;
 	b->mZombieAllowed[NUM_ZOMBIE_TYPES] = true;
 	NewZombieManager::GetExtraZombieAllowed(b)[1] = 1;
-	bank->mNumPackets = 1;
+	bank->mNumPackets = 12;
+	CHECK(SeedBankPages::Prepare(b, bank->mNumPackets));
+	auto extra = SeedBankPages::Packet(bank, 11);
+	extra->mPacketType = (SeedType)(seed + 2);
+	extra->mImitaterType = (SeedType)seed;
+	extra->mSlotMachiningNextSeed = (SeedType)(seed + 1);
 	bank->mSeedPackets[0].mPacketType = (SeedType)(seed + 2);
 	bank->mSeedPackets[0].mImitaterType = (SeedType)seed;
 	bank->mSeedPackets[0].mSlotMachiningNextSeed = SEED_SUNFLOWER;
@@ -485,6 +512,7 @@ static void TestBoardTypes(ModManager& mgr)
 	cursor->mImitaterType = (SeedType)(seed + 1);
 	c->mLastConveyorSeedType = (SeedType)(seed + 2);
 	auto objects = [&](SaveGameContext& save) {
+		CHECK(SeedBankPages::Sync(&save, b));
 		SyncBoardObjectTypes(&save, b, b->mZombies, &Zombie::mZombieType, &ModInformation::mNewZombieStartType,
 			&ModInformation::mNewZombieCount, NUM_ZOMBIE_TYPES);
 		SyncBoardObjectTypes(&save, nullptr, b->mPlants, &Plant::mSeedType, &ModInformation::mNewPlantStartType,
@@ -563,6 +591,8 @@ static void TestBoardTypes(ModManager& mgr)
 	CHECK(NewZombieManager::GetExtraZombieAllowed(b)[2] && !NewZombieManager::GetExtraZombieAllowed(b)[1]);
 	CHECK(bank->mSeedPackets[0].mPacketType == seed + 3 && bank->mSeedPackets[0].mImitaterType == seed + 2);
 	CHECK(bank->mSeedPackets[0].mSlotMachiningNextSeed == SEED_SUNFLOWER);
+	extra = SeedBankPages::Packet(bank, 11);
+	CHECK(extra && extra->mPacketType == seed + 3 && extra->mImitaterType == seed + 2 && extra->mSlotMachiningNextSeed == seed);
 	CHECK(cursor->mType == seed + 2 && cursor->mImitaterType == seed && c->mLastConveyorSeedType == seed + 3);
 	// Save a second time after reordering, then unload the entire owner.
 	bytes.clear();
@@ -590,6 +620,10 @@ static void TestBoardTypes(ModManager& mgr)
 	CHECK(!b->mLawnMowers.mSize && !b->mCoins.mSize && !b->mGridItems.mSize);
 	CHECK(b->mZombiesInWave[0][0] == ZOMBIE_NORMAL && b->mZombiesInWave[0][1] == ZOMBIE_INVALID);
 	CHECK(bank->mSeedPackets[0].mPacketType == SEED_NONE && cursor->mType == SEED_NONE);
+	extra = SeedBankPages::Packet(bank, 11);
+	CHECK(extra && extra->mPacketType == SEED_NONE && extra->mImitaterType == SEED_NONE && extra->mSlotMachiningNextSeed == SEED_NONE);
+	SeedBankPages::Clear(b);
+	bank->mNumPackets = 1;
 	HasWarning::Reset();
 	puts("PASS: missing Mod cancel/accept, six object pools, cards, cursor and wave compaction");
 	bytes.clear();
@@ -939,6 +973,8 @@ struct Game : DefinitionGame, IMiniGameSave
 		return x < 3;
 	}
 };
+#include "CursorTests.inl"
+#include "PVZArrayTests.inl"
 #include "DataArrayTests.inl"
 #include "MiniGameMapTests.inl"
 #include "ObjectDefinitionTests.inl"
@@ -1604,13 +1640,21 @@ static void TestLoadFailureChoices()
 }
 
 
+#include "ModExtensionsTests.inl"
+#include "SeedPacketTests.inl"
+#include "SeedBankTests.inl"
+
 int main()
 {
+	TestSeedPackets();
+	TestSeedBankPages();
+	ExtensionTest::Run();
 	TestDynamicDataArray();
 	TestRenderQueue();
 	TestLoadFailureChoices();
 	ModManager mgr;
 	gModManager = &mgr;
+	TestCursors();
 	TestProjectileExtraClass(mgr);
 	TestAnimations(mgr);
 	TestObjectDefinitions(mgr);
@@ -1625,6 +1669,9 @@ int main()
 	mgr.getINewBackgrounds().push_back(&resumed);
 	mgr.getINewZombies().resize(100);
 	gZombieTypeCount = NUM_ZOMBIE_TYPES + 100;
+	ArrayTest::TestPicker();
+	ArrayTest::TestBoard();
+	ArrayTest::TestOtherFields();
 	{
 		auto aBoard = (Board*)calloc(1, sizeof(Board));
 		auto aChallenge = (Challenge*)calloc(1, sizeof(Challenge));
@@ -1749,7 +1796,8 @@ int main()
 	PlayerInfo* player = (PlayerInfo*)calloc(1, sizeof(PlayerInfo));
 	app->mPlayerInfo = player;
 	player->mChallengeRecords[99] = 123;
-	gRecords[GetRecordKey(app, *gGame.mInfo)] = true;
+	ArrayTest::TestRecords(player);
+	gRecords[GetRecordKey(app->mPlayerInfo, *gGame.mInfo)] = true;
 	r.ecx = (int)app;
 	r.eax = app->mGameMode;
 	fire(0x454120);

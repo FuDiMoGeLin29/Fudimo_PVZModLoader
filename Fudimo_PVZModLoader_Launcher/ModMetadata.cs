@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 
 namespace Fudimo_PVZModLoader_Launcher
@@ -9,6 +10,7 @@ namespace Fudimo_PVZModLoader_Launcher
     internal sealed class ModMetadata
     {
         internal const string ManifestName = "FudimoMod.ini";
+        internal const string PackName = "FudimoPack.ini";
         internal string Id = string.Empty;
         internal string Name = string.Empty;
         internal string Author = string.Empty;
@@ -50,18 +52,36 @@ namespace Fudimo_PVZModLoader_Launcher
             return result.ToString();
         }
 
+        internal static ModMetadata ReadPack(string path, Encoding encoding)
+        {
+            var info = ReadManifest(path);
+            if (info.Id.Length is 0 or > 128 || info.Id == "pvz" ||
+                info.Id.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not ('.' or '_' or '-')))
+                throw new InvalidDataException("数据包的 ModId 无效。");
+            if (info.Name.Length == 0) info.Name = info.Id;
+
+            // 1051 的 Mod 接口使用系统 ANSI 字符串，禁止静默替换导致依赖错配。
+            foreach (string field in new[] { info.Name, info.Description, info.Author, info.Version }.Concat(info.Dependencies))
+                if (encoding.GetString(encoding.GetBytes(field)) != field)
+                    throw new InvalidDataException("清单含有当前游戏编码无法表示的字符。");
+            if (info.Dependencies.Any(d => d.Contains('\r') || d.Contains('\n')))
+                throw new InvalidDataException("依赖项不能换行。");
+            return info;
+        }
+
         private static ModMetadata ReadManifest(string path)
         {
+            var fileName = Path.GetFileName(path);
             const int limit = 65536;
             byte[] bytes;
             using (var reader = new BinaryReader(File.OpenRead(path)))
                 bytes = reader.ReadBytes(limit + 1);
             if (bytes.Length > limit)
-                throw new InvalidDataException(ManifestName + " 超过 64 KiB。");
+                throw new InvalidDataException(fileName + " 超过 64 KiB。");
 
             string text = new UTF8Encoding(false, true).GetString(bytes).TrimStart('\uFEFF');
             if (text.Contains("\0"))
-                throw new InvalidDataException(ManifestName + " 含有无效字符。");
+                throw new InvalidDataException(fileName + " 含有无效字符。");
 
             var info = new ModMetadata();
             int expected = -1;
@@ -77,11 +97,11 @@ namespace Fudimo_PVZModLoader_Launcher
 
                     int separator = line.IndexOf('=');
                     if (separator <= 0)
-                        throw new InvalidDataException(ManifestName + " 需要使用 键=值 格式。");
+                        throw new InvalidDataException(fileName + " 需要使用 键=值 格式。");
                     string key = line.Substring(0, separator).Trim().ToLowerInvariant();
                     string value = Unescape(line.Substring(separator + 1).Trim());
                     if (key != "dependmodid" && !seen.Add(key))
-                        throw new InvalidDataException(ManifestName + " 中存在重复字段。");
+                        throw new InvalidDataException(fileName + " 中存在重复字段。");
                     switch (key)
                     {
                         case "modid": info.Id = value; break;
@@ -98,7 +118,7 @@ namespace Fudimo_PVZModLoader_Launcher
                                 throw new InvalidDataException("依赖项为空或数量过多。");
                             info.Dependencies.Add(value);
                             break;
-                        default: throw new InvalidDataException(ManifestName + " 中存在未知字段。");
+                        default: throw new InvalidDataException(fileName + " 中存在未知字段。");
                     }
                 }
             }

@@ -137,7 +137,7 @@
                       <CheckBox IsChecked="{Binding IsEnabled, Mode=OneWay}" Click="CheckClicked" Margin="6,0,0,0" VerticalAlignment="Center"/>
                       <StackPanel Grid.Column="1" Margin="7,0" Spacing="5">
                         <TextBlock FontWeight="SemiBold" Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis"/>
-                        <TextBlock Classes="muted" Text="{Binding Id}" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Classes="muted" Text="{Binding DisplayId}" TextTrimming="CharacterEllipsis"/>
                       </StackPanel>
                       <StackPanel Grid.Column="2" Margin="7,0" Spacing="5">
                         <TextBlock Text="{Binding Version}" TextTrimming="CharacterEllipsis"/>
@@ -183,6 +183,8 @@
                   <TextBlock Classes="muted" Grid.Row="1" Text="文件夹"/><SelectableTextBlock x:Name="FolderLabel" Grid.Row="1" Grid.Column="1" FontSize="13" TextWrapping="Wrap"/>
                   <TextBlock Classes="muted" Grid.Row="2" Text="路径"/><TextBlock x:Name="DllPath" Grid.Row="2" Grid.Column="1" FontSize="13" TextTrimming="CharacterEllipsis"/>
                 </Grid>
+                <Button x:Name="Configure" IsVisible="False" HorizontalAlignment="Stretch" Margin="0,4,0,0"
+                        ToolTip.Tip="编辑 FudimoConfig.ini 中的参数和按键" Content="模组配置与键位"/>
                 <TextBlock Classes="section" Text="模组描述"/>
                 <SelectableTextBlock x:Name="Description" TextWrapping="Wrap" Foreground="#4B6157"/>
                 <TextBlock Classes="section" Text="依赖检查"/>

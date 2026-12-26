@@ -1,0 +1,56 @@
+﻿<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="Fudimo_PVZModLoader_Launcher.ModConfigWindow"
+        Title="模组配置" Icon="/Fudimo.ico" Width="656" Height="620" MinWidth="490" MinHeight="420"
+        FontFamily="Microsoft YaHei UI, Microsoft YaHei, Segoe UI" FontSize="14" Foreground="#1F4031"
+        Background="#F3F7F4" WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+  <Window.Styles>
+    <Style Selector="Button">
+      <Setter Property="Padding" Value="14,8"/><Setter Property="Background" Value="White"/>
+      <Setter Property="BorderBrush" Value="#D8E5DB"/><Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Cursor" Value="Hand"/><Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/><Setter Property="Foreground" Value="#284E3B"/>
+    </Style>
+    <Style Selector="Button:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="#E4F2E9"/></Style>
+    <Style Selector="Button.primary"><Setter Property="Foreground" Value="White"/><Setter Property="Background" Value="#11744E"/>
+      <Setter Property="BorderThickness" Value="0"/><Setter Property="FontWeight" Value="SemiBold"/></Style>
+    <Style Selector="Button.primary:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="#159362"/></Style>
+    <Style Selector="TextBox"><Setter Property="Background" Value="White"/><Setter Property="VerticalContentAlignment" Value="Center"/>
+      <Setter Property="BorderBrush" Value="#D8E5DB"/><Setter Property="CornerRadius" Value="8"/></Style>
+    <Style Selector="TextBlock.muted"><Setter Property="FontSize" Value="12"/><Setter Property="Foreground" Value="#60776A"/></Style>
+    <Style Selector="TextBlock.error"><Setter Property="Foreground" Value="#A84228"/></Style>
+  </Window.Styles>
+
+  <Grid RowDefinitions="Auto,*,Auto">
+    <StackPanel Spacing="10" Margin="24,20,24,12">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+        <TextBlock x:Name="Heading" TextTrimming="CharacterEllipsis" FontWeight="Bold" FontSize="21"/>
+        <TextBlock Grid.Column="1" x:Name="Count" Classes="muted" VerticalAlignment="Center"/>
+      </Grid>
+      <TextBox x:Name="Search" PlaceholderText="搜索选项或键位" MinHeight="36"/>
+    </StackPanel>
+
+    <Border Grid.Row="1" Background="White" Margin="24,0" CornerRadius="12" ClipToBounds="True"
+            BorderBrush="#DBE8DE" BorderThickness="1">
+      <Grid>
+        <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel x:Name="Options" Margin="18,2,20,2"/>
+        </ScrollViewer>
+        <TextBlock x:Name="Empty" Text="没有匹配的设置" Classes="muted" VerticalAlignment="Center" HorizontalAlignment="Center" IsVisible="False"/>
+      </Grid>
+    </Border>
+
+    <StackPanel Grid.Row="2" Spacing="12" Margin="24,12,24,20">
+      <StackPanel x:Name="Pages" Spacing="12" HorizontalAlignment="Center" Orientation="Horizontal" IsVisible="False">
+        <Button x:Name="Previous" Content="上一页"/><TextBlock x:Name="Page" VerticalAlignment="Center"/>
+        <Button x:Name="Next" Content="下一页"/>
+      </StackPanel>
+      <TextBlock Classes="muted" TextWrapping="Wrap" x:Name="Status"/>
+      <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10">
+        <Button x:Name="ResetAll" Content="恢复默认值" ToolTip.Tip="仅重置带默认值的选项，保存后生效"/>
+        <Button Grid.Column="2" x:Name="Cancel" Content="取消" MinWidth="75"/>
+        <Button Grid.Column="3" x:Name="Apply" Classes="primary" Content="保存配置" MinWidth="100"/>
+      </Grid>
+    </StackPanel>
+  </Grid>
+</Window>

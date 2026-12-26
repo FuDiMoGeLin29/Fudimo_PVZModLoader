@@ -1,7 +1,7 @@
 ﻿#pragma once
 
 // 主菜单按住“试听”播放 Sample，松开后播放随机变调的 Foley。
-// 「守住左三列」使用本 Mod 的音乐。注册编号每次启动都要重新取得。
+// 「音乐测试」与「守住左三列」共用本 Mod 的曲目。注册编号每次启动都要重新取得。
 namespace UIAudio
 {
 	int gClick = -1;
@@ -57,7 +57,8 @@ namespace UIAudio
 		aFoley.mSfxID[1] = &gTap2;
 		aFoley.mFoleyFlags = 1u << FOLEYFLAGS_DONT_REPEAT;
 		gTapFoley = registry->RegisterNewFoley(aFoley);
-		gTune = registry->RegisterNewMusic("music\\fudimo_marimba.ogg");
+		// 从头循环播放。实际文件在游戏资源加载完成后读取，此时只保存动态分配的曲目编号。
+		gTune = registry->RegisterNewMusic("music\\fudimo_marimba.ogg", true, 0);
 
 		static AudioButton aButton;
 		return gTapFoley != FOLEY_NONE && gTune != MUSIC_TUNE_NONE &&

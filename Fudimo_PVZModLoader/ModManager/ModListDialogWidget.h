@@ -1,4 +1,4 @@
-#ifndef MODLISTDIALOGWIDGET_H
+﻿#ifndef MODLISTDIALOGWIDGET_H
 #define MODLISTDIALOGWIDGET_H
 
 #include "../PVZ/Widget.h"

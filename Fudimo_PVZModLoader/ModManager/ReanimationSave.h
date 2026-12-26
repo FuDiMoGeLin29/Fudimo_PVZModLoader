@@ -3,6 +3,7 @@
 #include "../ModInterface/INewReanimation.h"
 #include <map>
 #include "NewImageSaveHook.h"
+#include "ModTypeManager.h"
 
 //旧档只保存每个 Mod 的起始编号。新档对正在使用的新增动画另外记录稳定标识。
 //只在保存和读取时建立索引，运行中仍然使用原版的连续编号。
@@ -114,6 +115,11 @@ namespace ReanimationSave
 			theSave->SyncInt(aTracks);
 			if (aOld < NUM_REANIMS || aTracks < -1 || (!theTypes.empty() && aOld <= theTypes.back().mOldStart) ||
 				!SyncName(theSave, aKey.first) || !SyncName(theSave, aKey.second)) return false;
+			if (theSave->mReading && aKey.second.compare(0, 3, "id:") == 0)
+			{
+				auto anId = ModTypeManager::GetAlias(ModType::Reanimation, aKey.first, aKey.second.substr(3));
+				if (anId) aKey.second = "id:" + *anId;
+			}
 			auto aFound = aCurrent.find(aKey);
 			// 重复标识无法确定归属。缺少定义或轨道布局变化时，可以按存档中的旧轨道数跳过。
 			if (aFound != aCurrent.end() && aFound->second < NUM_REANIMS) return false;

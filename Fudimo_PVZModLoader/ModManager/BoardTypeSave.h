@@ -42,7 +42,7 @@ namespace BoardTypeSave
 {
 	enum Group
 	{
-		Seeds, Projectiles, Zombies, Mowers, Coins, GridItems, Backgrounds, NumGroups
+		Seeds, Projectiles, Zombies, Mowers, Coins, GridItems, Backgrounds, Cursors, NumGroups
 	};
 
 	bool SyncTypes(SaveGameContext* theSave, Board* theBoard);

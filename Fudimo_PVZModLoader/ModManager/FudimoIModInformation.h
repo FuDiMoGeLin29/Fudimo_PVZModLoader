@@ -41,4 +41,36 @@ public:
 	// 获取本 Mod 或指定 Mod 的背景起始类型，找不到 Mod 时返回 -1。
 	virtual int getNewBackgroundStartType() override;
 	virtual int getNewBackgroundStartType(const char* modId) override;
+	virtual int getNewCursorStartType() override;
+	virtual int getNewCursorStartType(const char* modId) override;
+	virtual CursorType getNewCursorType(const char* modId, const char* typeId) override;
+
+	// 注册结束后使用。原版例如 pvz:SEED_PEASHOOTER，新增内容使用 ModId:TypeId。
+	virtual int getType(ModType theKind, const char* theName) override;
+	virtual const char* getTypeName(ModType theKind, int theType) override;
+	virtual bool isInTag(ModType theKind, const char* theTag, int theType) override;
+	virtual int getTagCount(ModType theKind, const char* theTag) override;
+	virtual int getTagType(ModType theKind, const char* theTag, int theIndex) override;
+
+	// 接口名格式为 ModId:名称。未装对应 Mod、目标不适用或版本太低时返回 nullptr。
+	virtual ModInterface* getModInterface(const char* theName, int theMinVersion) override;
+	virtual ModInterface* getCapability(CapabilityTarget theTarget, void* theObject, const char* theName, int theMinVersion) override;
+	virtual int getKeyBinding(const char* theName) override;
+
+	// 可选联动时可写 Core>=1.2。纯数据包没有 HMODULE。
+	virtual bool isModLoaded(const char* theDependency) override;
+	virtual bool isDataPack(const char* theModId) override;
+	// 遍历已命名的有效类型，不包括别名。返回本次运行的真实编号。
+	virtual int getTypeCount(ModType theKind) override;
+	virtual int getTypeAt(ModType theKind, int theIndex) override;
+
+	// 从 AfterDefinitions 起可查。使用加载器已扩展的表，不改编号，不释放返回值。
+	virtual PlantDefinition* getPlantDefinition(int theType) override;
+	virtual ProjectileDefinition* getProjectileDefinition(int theType) override;
+	virtual ZombieDefinition* getZombieDefinition(int theType) override;
+
+	// 扩展注册表内按注册顺序枚举，条目名含提供者的 ModId。无效索引或版本不符时返回 nullptr。
+	virtual int getModEntryCount(const char* theGroup) override;
+	virtual const char* getModEntryName(const char* theGroup, int theIndex) override;
+	virtual ModInterface* getModEntry(const char* theGroup, const char* theName, int theMinVersion) override;
 };

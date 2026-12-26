@@ -1,11 +1,12 @@
-#pragma once
+﻿#pragma once
+#include "../../ModInterface/Internal/PVZArray.h"
 #include "../PVZForward.h"
 #ifndef __SEEDPACKET_H__
 #define __SEEDPACKET_H__
 
 #include "GameObject.h"
 
-constexpr int   SEEDBANK_MAX			= 10;
+constexpr int   SEEDBANK_MAX			= 10;	// 一页的卡槽数，总槽数见 mNumPackets
 constexpr int   SEED_BANK_OFFSET_X		= 0;
 constexpr int   SEED_BANK_OFFSET_X_END  = 10;
 constexpr int   SEED_CHOOSER_OFFSET_Y   = 516;
@@ -133,7 +134,8 @@ class SeedBank : public GameObject
 {
 public:
 	int					mNumPackets;					//+0x24
-	SeedPacket			mSeedPackets[SEEDBANK_MAX];		//+0x28
+	// 扩展卡槽也按全局下标访问。跨页请用 mSeedPackets[i]，不能用首地址加偏移。
+	PVZArray::List<PVZArray::Member::SeedPackets, SeedPacket, SEEDBANK_MAX> mSeedPackets;	//+0x28
 	int					mCutSceneDarken;				//+0x348
 	int					mConveyorBeltCounter;			//+0x34C
 

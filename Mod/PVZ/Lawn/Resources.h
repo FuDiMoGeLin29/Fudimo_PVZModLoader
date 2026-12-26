@@ -6,6 +6,9 @@
 
 namespace Sexy
 {
+	extern Image*& IMAGE_PROJECTILEPEA;
+	extern Image*& IMAGE_PROJECTILESNOWPEA;
+	extern Image*& IMAGE_PROJECTILECACTUS;
 	extern Image*& IMAGE_REANIM_CORNPULT_BUTTER_SPLAT;
 	extern Font*& FONT_BRIANNETOD16;
 	extern Image*& IMAGE_CHALLENGE_WINDOW;                                 //0x6A72C8

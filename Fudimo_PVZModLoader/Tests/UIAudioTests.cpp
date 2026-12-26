@@ -85,6 +85,7 @@ extern "C" void __fastcall TestPlaySample(LawnApp* self, void*, int id)
 }
 extern "C" bool __fastcall TestInitialized(Sexy::SoundManager*, void*) { return true; }
 #include "SoundSlotTests.inl"
+#include "FontTests.inl"
 extern "C" void __fastcall TestPlayMusic(Sexy::MusicInterface*, void*, int file, int offset, bool noLoop)
 {
 	filePlayed = file;
@@ -193,6 +194,8 @@ static void TestCatalog()
 	puts("PASS: registration, resource ownership, stable outputs, invalid inputs and 1024 Foley types");
 }
 
+#include "MusicTestGameTests.inl"
+
 static void TestAudio()
 {
 	using namespace TestNativeAudio;
@@ -241,7 +244,10 @@ static void TestAudio()
 	callbacks.at(0x452CB0)(r);
 	CHECK(a == 255 && alias == a && b == 256 && missing == -1);
 	CHECK(paths.size() == 6 && paths[0] == "mods\\First\\sounds\\a" && paths[5] == "mods\\Second\\once.ogg");
-	CHECK(!ModResourceFiles::gOwner && loaded == 2 && warnings == 2);
+	CHECK(!ModResourceFiles::gOwner && loaded == 2 && warnings == 4);
+	CheckFonts();
+	CHECK(resources.GetFoleyCapacity(app->mSoundSystem) == capacity);
+	CHECK(resources.GetFoleyCapacity((TodFoley*)2) == MAX_FOLEY_TYPES);
 	CHECK(table != stock && table[0].mPitchRange == 4 && count == capacity);
 	CHECK(table[count - 1].mFoleyType == count - 1 && table[count - 1].mSfxID[0] == &a);
 	CHECK(table[count - 1].mSfxID[1] == &b && table[count - 1].mFoleyFlags == f.mFoleyFlags);
@@ -340,7 +346,9 @@ static void TestAudio()
 	TestSoundPages(manager, missing, a, alias);
 	caller = &second;
 	CHECK(resources.LoadNewMusic("ONCE.OGG") == single && loaded == 2);
-	CHECK(resources.LoadNewMusic("new.ogg") == NUM_MUSIC_TUNES + 3 && loaded == 3);
+	auto demo = resources.LoadNewMusic("new.ogg");
+	CHECK(demo == NUM_MUSIC_TUNES + 3 && loaded == 3);
+	TestMusicLevel((MusicTune)demo, bad, single);
 	auto module = resources.LoadNewMusic("tracker.mo3");
 	CHECK(module == NUM_MUSIC_TUNES + 4 && loaded == 4);
 	resources.PlayNewMusic(module, false);
@@ -367,6 +375,8 @@ static void TestAudio()
 	callbacks.at(0x44F200)(r);
 	CHECK(!playing && unloaded == loaded && resources.GetMusicFile(song) == MUSIC_FILE_NONE);
 	CHECK(table == stock && count == NUM_FOLEY);
+	CHECK(resources.GetFoleyCapacity(app->mSoundSystem) == MAX_FOLEY_TYPES);
+	CheckReleasedFonts();
 	for (auto& entry : c.mSongs) CHECK(!entry.mStreamData && !entry.mLoaded);
 	puts("PASS: native sample slots, extended Foley table, music fallback, offsets, replay and shutdown");
 }
@@ -477,6 +487,7 @@ int main()
 	first.mDllDirectory = "C:\\game\\mods\\First";
 	second.mDllDirectory = "C:\\game\\mods\\Second";
 	TestCatalog();
+	RegisterFonts();
 	TestAudio();
 	TestUI();
 }

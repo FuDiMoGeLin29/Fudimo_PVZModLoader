@@ -2,6 +2,11 @@
 #include "ModManager.h"
 #include "FudimoIExtraClass.h"
 #include "FudimoIModResource.h"
+#include "NewCursorManager.h"
+#include "ModTypeManager.h"
+#include "ModDependencies.h"
+#include "../PVZ/PVZ.h"
+#include "ModConfigManager.h"
 #include <intrin.h>
 
 int FudimoIModInformation::getModCount()
@@ -11,126 +16,93 @@ int FudimoIModInformation::getModCount()
 
 const char* FudimoIModInformation::getModId(int index)
 {
+	if ((size_t)index >= gModManager->getMods().size()) return nullptr;
 	return gModManager->getMods()[index].mModId.c_str();
 }
 
 const char* FudimoIModInformation::getModName(int index)
 {
+	if ((size_t)index >= gModManager->getMods().size()) return nullptr;
 	return gModManager->getMods()[index].mModName.c_str();
 }
 
 const char* FudimoIModInformation::getModName(const char* modId)
 {
-	for (size_t i = 0; i < gModManager->getMods().size(); i++)
-	{
-		if (gModManager->getMods()[i].mModId == modId)
-		{
-			return gModManager->getMods()[i].mModName.c_str();
-		}
-	}
-	return nullptr;
+	auto aMod = gModManager->getModInformation(modId);
+	return aMod ? aMod->mModName.c_str() : nullptr;
 }
 
 const char* FudimoIModInformation::getModDescription(int index)
 {
+	if ((size_t)index >= gModManager->getMods().size()) return nullptr;
 	return gModManager->getMods()[index].mModDescription.c_str();
 }
 
 const char* FudimoIModInformation::getModDescription(const char* modId)
 {
-	for (size_t i = 0; i < gModManager->getMods().size(); i++)
-	{
-		if (gModManager->getMods()[i].mModId == modId)
-		{
-			return gModManager->getMods()[i].mModDescription.c_str();
-		}
-	}
-	return nullptr;
+	auto aMod = gModManager->getModInformation(modId);
+	return aMod ? aMod->mModDescription.c_str() : nullptr;
 }
 
 const char* FudimoIModInformation::getModAuthor(int index)
 {
+	if ((size_t)index >= gModManager->getMods().size()) return nullptr;
 	return gModManager->getMods()[index].mModAuthor.c_str();
 }
 
 const char* FudimoIModInformation::getModAuthor(const char* modId)
 {
-	for (size_t i = 0; i < gModManager->getMods().size(); i++)
-	{
-		if (gModManager->getMods()[i].mModId == modId)
-		{
-			return gModManager->getMods()[i].mModAuthor.c_str();
-		}
-	}
-	return nullptr;
+	auto aMod = gModManager->getModInformation(modId);
+	return aMod ? aMod->mModAuthor.c_str() : nullptr;
 }
 
 const char* FudimoIModInformation::getModVersion(int index)
 {
+	if ((size_t)index >= gModManager->getMods().size()) return nullptr;
 	return gModManager->getMods()[index].mModVersion.c_str();
 }
 
 const char* FudimoIModInformation::getModVersion(const char* modId)
 {
-	for (size_t i = 0; i < gModManager->getMods().size(); i++)
-	{
-		if (gModManager->getMods()[i].mModId == modId)
-		{
-			return gModManager->getMods()[i].mModVersion.c_str();
-		}
-	}
-	return nullptr;
+	if (modId && !strcmp(modId, FUDIMO_MOD_API_ID)) return FUDIMO_MOD_API_LEVEL;
+	auto aMod = gModManager->getModInformation(modId);
+	return aMod ? aMod->mModVersion.c_str() : nullptr;
 }
 
 HMODULE FudimoIModInformation::getModuleHandle(int index)
 {
+	if ((size_t)index >= gModManager->getMods().size()) return nullptr;
 	return gModManager->getMods()[index].mModuleHandle;
 }
 
 HMODULE FudimoIModInformation::getModuleHandle(const char* modId)
 {
-	for (size_t i = 0; i < gModManager->getMods().size(); i++)
-	{
-		if (gModManager->getMods()[i].mModId == modId)
-		{
-			return gModManager->getMods()[i].mModuleHandle;
-		}
-	}
-	return nullptr;
+	auto aMod = gModManager->getModInformation(modId);
+	return aMod ? aMod->mModuleHandle : nullptr;
 }
 
 const char* FudimoIModInformation::getModDllName(int index)
 {
+	if ((size_t)index >= gModManager->getMods().size()) return nullptr;
 	return gModManager->getMods()[index].mDllName.c_str();
 }
 
 const char* FudimoIModInformation::getModDllName(const char* modId)
 {
-	for (size_t i = 0; i < gModManager->getMods().size(); i++)
-	{
-		if (gModManager->getMods()[i].mModId == modId)
-		{
-			return gModManager->getMods()[i].mDllName.c_str();
-		}
-	}
-	return nullptr;
+	auto aMod = gModManager->getModInformation(modId);
+	return aMod ? aMod->mDllName.c_str() : nullptr;
 }
 
 const char* FudimoIModInformation::getModDllDirectory(int index)
 {
+	if ((size_t)index >= gModManager->getMods().size()) return nullptr;
 	return gModManager->getMods()[index].mDllDirectory.c_str();
 }
 
 const char* FudimoIModInformation::getModDllDirectory(const char* modId)
 {
-	for (size_t i = 0; i < gModManager->getMods().size(); i++)
-	{
-        if (gModManager->getMods()[i].mModId == modId)
-        {
-            return gModManager->getMods()[i].mDllDirectory.c_str();
-        }
-	}
-    return nullptr;
+	auto aMod = gModManager->getModInformation(modId);
+	return aMod ? aMod->mDllDirectory.c_str() : nullptr;
 }
 
 IExtraClass* FudimoIModInformation::getIExtraClass()
@@ -264,4 +236,123 @@ int FudimoIModInformation::getNewBackgroundStartType(const char* modId)
 {
 	ModInformation* aMod = gModManager->getModInformation(modId);
 	return aMod != nullptr ? aMod->mNewBackgroundStartType : -1;
+}
+
+int FudimoIModInformation::getNewCursorStartType()
+{
+	ModInformation* aMod = gModManager->getCurrentMod(_ReturnAddress());
+	return aMod != nullptr ? aMod->mNewCursorStartType : -1;
+}
+
+int FudimoIModInformation::getNewCursorStartType(const char* modId)
+{
+	ModInformation* aMod = gModManager->getModInformation(modId);
+	return aMod != nullptr ? aMod->mNewCursorStartType : -1;
+}
+
+CursorType FudimoIModInformation::getNewCursorType(const char* modId, const char* typeId)
+{
+	return NewCursorManager::GetType(gModManager->getModInformation(modId), typeId);
+}
+
+int FudimoIModInformation::getType(ModType theKind, const char* theName)
+{
+	return ModTypeManager::Find(theKind, theName);
+}
+
+const char* FudimoIModInformation::getTypeName(ModType theKind, int theType)
+{
+	return ModTypeManager::GetName(theKind, theType);
+}
+
+bool FudimoIModInformation::isInTag(ModType theKind, const char* theTag, int theType)
+{
+	auto aTag = ModTypeManager::GetTag(theKind, theTag);
+	return aTag && std::find(aTag->begin(), aTag->end(), theType) != aTag->end();
+}
+
+int FudimoIModInformation::getTagCount(ModType theKind, const char* theTag)
+{
+	auto aTag = ModTypeManager::GetTag(theKind, theTag);
+	return aTag ? (int)aTag->size() : 0;
+}
+
+int FudimoIModInformation::getTagType(ModType theKind, const char* theTag, int theIndex)
+{
+	auto aTag = ModTypeManager::GetTag(theKind, theTag);
+	return aTag && (size_t)theIndex < aTag->size() ? (*aTag)[theIndex] : -1;
+}
+
+ModInterface* FudimoIModInformation::getModInterface(const char* theName, int theMinVersion)
+{
+	return ModEventManager::FindInterface(theName, theMinVersion);
+}
+
+ModInterface* FudimoIModInformation::getCapability(CapabilityTarget theTarget, void* theObject, const char* theName, int theMinVersion)
+{
+	return ModEventManager::GetCapability(theTarget, theObject, theName, theMinVersion);
+}
+
+int FudimoIModInformation::getKeyBinding(const char* theName)
+{
+	return ModConfigManager::GetKey(theName);
+}
+
+bool FudimoIModInformation::isModLoaded(const char* theDependency)
+{
+	return ModDependencies::Find(gModManager->getMods(), theDependency) != nullptr;
+}
+
+bool FudimoIModInformation::isDataPack(const char* theModId)
+{
+	auto aMod = gModManager->getModInformation(theModId);
+	return aMod && aMod->mDataOnly;
+}
+
+int FudimoIModInformation::getTypeCount(ModType theKind)
+{
+	return (int)ModTypeManager::GetTypes(theKind).size();
+}
+
+int FudimoIModInformation::getTypeAt(ModType theKind, int theIndex)
+{
+	const auto& aTypes = ModTypeManager::GetTypes(theKind);
+	return (size_t)theIndex < aTypes.size() ? aTypes[theIndex] : -1;
+}
+
+PlantDefinition* FudimoIModInformation::getPlantDefinition(int theType)
+{
+	if (!ModTypeManager::gDefinitionsReady || theType < 0 ||
+		(theType >= NUM_SEED_TYPES && theType <= SEED_ZOMBIE_IMP) ||
+		theType > SEED_ZOMBIE_IMP + (int)gModManager->getINewPlants().size()) return nullptr;
+	return &gPlantDefs[theType];
+}
+
+ProjectileDefinition* FudimoIModInformation::getProjectileDefinition(int theType)
+{
+	if (!ModTypeManager::gDefinitionsReady || theType < 0 ||
+		theType >= NUM_PROJECTILES + (int)gModManager->getINewProjectiles().size()) return nullptr;
+	return &gProjectileDefinition[theType];
+}
+
+ZombieDefinition* FudimoIModInformation::getZombieDefinition(int theType)
+{
+	if (!ModTypeManager::gDefinitionsReady || theType < 0 ||
+		theType >= NUM_ZOMBIE_TYPES + (int)gModManager->getINewZombies().size()) return nullptr;
+	return &GetZombieDefinition((ZombieType)theType);
+}
+
+int FudimoIModInformation::getModEntryCount(const char* theGroup)
+{
+	return ModEventManager::EntryCount(theGroup);
+}
+
+const char* FudimoIModInformation::getModEntryName(const char* theGroup, int theIndex)
+{
+	return ModEventManager::EntryName(theGroup, theIndex);
+}
+
+ModInterface* FudimoIModInformation::getModEntry(const char* theGroup, const char* theName, int theMinVersion)
+{
+	return ModEventManager::FindEntry(theGroup, theName, theMinVersion);
 }

@@ -1,11 +1,14 @@
 #include "SeedChooserScreenHook.h"
+#include "SeedBankPages.h"
 #include "../PVZ/PVZ.h"
 #include "../HookAsm/HookAsm.h"
 #include "ModManager.h"
 #include "ModUiStrings.h"
 #include "../PatchFunction.h"
 #include "SeedChooserPages.h"
+#include "../PVZ/SexyAppFramework/SexyCommon.h"
 #include <cstddef>
+#include <cstdio>
 
 namespace
 {
@@ -19,7 +22,13 @@ namespace
 	GameButton* gNextPageButton = nullptr;
 	GameButton* gPrevPageButton = nullptr;
 	int gSeedCount = 0;
+	void DrawBankButtons(SeedBank* theBank, Sexy::Graphics* g);
+}
 
+#include "SeedChooserBank.inl"
+
+namespace
+{
 	GameButton* MakePageButton(SeedChooserScreen* theScreen, int theId)
 	{
 		bool aNext = theId == SeedChooserScreen_NextPage;
@@ -67,8 +76,9 @@ namespace
 		// Mod 可以动态隐藏卡片。等飞行动画结束再重排，保留已选卡片的坐标和状态。
 		if (theScreen->mSeedsInFlight)
 			return;
-		if (!gPages.Refresh(gModManager->getINewPlants(), gModManager->getINewSpecialSeedCards()))
-			return;
+		bool aChanged = gPages.Refresh(gModManager->getINewPlants(), gModManager->getINewSpecialSeedCards());
+		SeedChooserBank::UpdateStart(theScreen);
+		if (!aChanged) return;
 
 		ChosenSeed* aSeeds = (ChosenSeed*)(theScreen + 1);
 		for (int i = SeedChooserPages::FIRST_MOD_SEED; i < gSeedCount; i++)
@@ -84,6 +94,57 @@ namespace
 		auto image = Sexy::IMAGE_ZEN_NEXTGARDEN;
 		Sexy::Rect src(0, 0, image->GetWidth(), image->GetHeight());
 		g->DrawImageMirror(image, theRect, src, thePrevious);
+	}
+
+
+	void DrawBankButtons(SeedBank* theBank, Sexy::Graphics* g)
+	{
+		auto font = Sexy::FONT_BRIANNETOD12;
+		if (!font && !Sexy::IMAGE_ZEN_NEXTGARDEN) return;
+		int page = SeedBankPages::First(theBank) / SEEDBANK_MAX + 1;
+		int pages = (theBank->mNumPackets - 1) / SEEDBANK_MAX + 1;
+		char buffer[32];
+		sprintf_s(buffer, "%d/%d", page, pages);
+		std_string_PVZ label(buffer);
+		auto mouse = theBank->mApp->mWidgetManager;
+		int hover = mouse ? SeedChooserBank::Direction(theBank, mouse->mLastMouseX, mouse->mLastMouseY) : 0;
+
+		g->PushState();
+		g->mTransX -= theBank->mX;
+		// 长页码独占一行，避免数字压到箭头上。
+		int width = font ? font->StringWidth(label) : 0;
+		int y = width > 48 ? 80 : 61;
+		g->SetColor(Sexy::Color(57, 29, 13, 205));
+		g->FillRect(683, 40, 114, 32);
+		g->SetColor(Sexy::Color(197, 127, 52));
+		g->FillRect(683, 40, 114, 1);
+		if (width > 48)
+		{
+			g->SetColor(Sexy::Color(57, 29, 13, 220));
+			g->FillRect(683, 68, 114, 16);
+		}
+		for (int direction : { -1, 1 })
+		{
+			auto r = SeedChooserBank::ButtonRect(direction > 0);
+			if (hover != direction)
+			{
+				r.mX += 2;
+				r.mY += 2;
+				r.mWidth -= 4;
+				r.mHeight -= 4;
+			}
+			if (Sexy::IMAGE_ZEN_NEXTGARDEN)
+				DrawPageArrow(g, r, direction < 0);
+			else
+				TodDrawString(g, std_string_PVZ(direction < 0 ? "<" : ">"), r.mX + r.mWidth / 2, 61,
+					font, Sexy::Color(255, 225, 110), DS_ALIGN_CENTER);
+		}
+		if (font)
+		{
+			TodDrawString(g, label, 741, y + 1, font, Sexy::Color(35, 15, 5), DS_ALIGN_CENTER);
+			TodDrawString(g, label, 740, y, font, Sexy::Color(255, 230, 140), DS_ALIGN_CENTER);
+		}
+		g->PopState();
 	}
 
 	void DrawPageNumber(Sexy::Graphics* g, int x, int y, int thePage, int theCount)
@@ -246,9 +307,14 @@ namespace
 
 		for (DWORD aSite : { 0x483DA7, 0x483E7A, 0x48499E, 0x484B31, 0x485ED6, 0x486344, 0x486C44 })
 			HookBegin((LPVOID)aSite, [](Register& reg) { reg.edx = AdjustSeedIndex(reg.edx); });
-		for (DWORD aSite : { 0x4841C0, 0x484882, 0x4850C2, 0x485DCD, 0x485E51 })
+		for (DWORD aSite : { 0x4841C0, 0x484882, 0x4850C2, 0x485DCD, 0x485E51, 0x486D5D })
 			HookBegin((LPVOID)aSite, [](Register& reg) { reg.ecx = AdjustSeedIndex(reg.ecx); });
 		HookBegin((LPVOID)0x485231, [](Register& reg) { reg.eax = AdjustSeedIndex(reg.eax); });
+
+		// 旧档或动态隐藏的卡片可能留下空槽，不能用 SEED_NONE 计算 ChosenSeed 地址。
+		HookBegin((LPVOID)0x486D50, [](Register& reg) {
+			if (reg.eax == SEED_NONE) reg.eip = 0x486E11;
+		});
 
 		// MouseDown 按指针顺序让飞行中的卡片落位，进入扩展数组时只跳一次。
 		HookBegin((LPVOID)0x4867B3, [](Register& reg) {
@@ -263,6 +329,11 @@ namespace
 	}
 }
 
+int SeedChooserScreenHook::GetSeedCount()
+{
+	return gSeedCount;
+}
+
 void SeedChooserScreenHook::InitHooks()
 {
 	ExpandChosenSeeds();
@@ -273,11 +344,21 @@ void SeedChooserScreenHook::InitHooks()
 	HookBegin((LPVOID)0x48531F, [](Register& reg) { UpdatePages((SeedChooserScreen*)reg.ebp); });
 	HookBegin((LPVOID)0x484BC9, [](Register& reg) { DrawPages((Sexy::Graphics*)reg.edi); });
 	HookBegin((LPVOID)0x485172, [](Register& reg) {
-		if (GetPageDirection())
+		auto screen = (SeedChooserScreen*)reg.esi;
+		if (GetPageDirection() || SeedChooserBank::Direction(screen->mBoard->mSeedBank, screen->mLastMouseX, screen->mLastMouseY))
+		{
+			reg.edx = Sexy::CURSOR_HAND;
 			reg.eip = 0x485181;
+		}
 	});
 	HookBegin((LPVOID)0x486A6B, [](Register& reg) {
-		if (ClickPageButton((SeedChooserScreen*)reg.esi))
+		auto screen = (SeedChooserScreen*)reg.esi;
+		if (SeedChooserBank::Click(screen->mBoard->mSeedBank, reg.ebp, reg.ebx, *(int*)(reg.esp + 0x28)))
+		{
+			screen->RemoveToolTip();
+			reg.eip = 0x486A56;
+		}
+		else if (ClickPageButton(screen))
 			reg.eip = 0x486A56;
 	});
 
@@ -290,12 +371,12 @@ void SeedChooserScreenHook::InitHooks()
 			reg.eip = 0x4848DD;
 	});
 	HookBegin((LPVOID)0x4849CA, [](Register& reg) {
-		if (!gPages.IsVisible(reg.esi, (ChosenSeedState)reg.eax))
+		if (!SeedChooserBank::Visible((SeedChooserScreen*)reg.ecx, *(ChosenSeed*)reg.ebx, reg.esi))
 			reg.eip = 0x484AD8;
 	});
 	HookBegin((LPVOID)0x485DDE, [](Register& reg) {
 		ChosenSeed* aSeed = (ChosenSeed*)reg.eax;
-		if (!gPages.IsVisible(reg.ebx, aSeed->mSeedState))
+		if (!SeedChooserBank::Visible((SeedChooserScreen*)reg.esi, *aSeed, reg.ebx))
 			reg.eip = 0x485DFD;
 	});
 }

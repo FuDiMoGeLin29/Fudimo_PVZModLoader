@@ -3,7 +3,7 @@
 //-1 使用标准小游戏规则。倒计时的单位是游戏更新次数。
 struct MiniGameSettings
 {
-	int mSeedSlots = -1;
+	int mSeedSlots = -1;         // 超过 10 槽时自动分页，选卡不足时选完所有可用卡即可开始
 	int mChooseSeeds = -1;
 	int mShowShovel = -1;
 	int mShowBowlingLine = -1;

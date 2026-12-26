@@ -66,7 +66,8 @@ private:
 	constexpr static const char* mModExtension = ".dll";
 	ModLoaderLogger& mLogger;
 	std::vector<ModInformation> mMods;
-	std::set<std::string> mHasInitModIds;
+	std::vector<ModInformation*> mInitOrder;
+	void InitMod(ModInformation& modInfo, IObjectRegistry* registry);
 
 	FudimoObjectRegistry* mObjectRegistry;
 	FudimoIModInformation* mIModInformation;
@@ -125,7 +126,6 @@ public:
 	~ModManager();
 	void ReadDisableMods(std::set<std::string>& OUT theDisableMods);
 	void LoadMods();
-	void InitModAndDependMod(ModInformation& modInfo, IObjectRegistry* registry, std::set<std::string>& alreadyModIds);
 	void InitModStartTypes(ModInformation& modInfo);
 	void ModAfterProcessing(ModInformation& modInfo);
 	std::vector<ModInformation>& getMods();

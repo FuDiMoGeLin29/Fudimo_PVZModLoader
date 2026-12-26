@@ -1,4 +1,5 @@
 #pragma once
+#include "../../ModInterface/Internal/PVZArray.h"
 #include "DSoundInstance.h"
 #include "../PVZForward.h"
 #include "SoundManager.h"
@@ -9,12 +10,12 @@ namespace Sexy
 class DSoundManager : public Sexy::SoundManager
 {
 public:
-	void* mSourceSounds[256];	// +0x4
-	std_string_PVZ mSourceFileNames[256];	// +0x404
+	PVZArray::List<PVZArray::Member::SourceSounds, void*, 256> mSourceSounds;	// +0x4
+	PVZArray::List<PVZArray::Member::SourceFileNames, std_string_PVZ, 256> mSourceFileNames;	// +0x404
 	void* mPrimaryBuffer;	// +0x2004
-	unsigned long mSourceDataSizes[256];	// +0x2008
-	double mBaseVolumes[256];	// +0x2408
-	int mBasePans[256];	// +0x2C08
+	PVZArray::List<PVZArray::Member::SourceDataSizes, unsigned long, 256> mSourceDataSizes;	// +0x2008
+	PVZArray::List<PVZArray::Member::BaseVolumes, double, 256> mBaseVolumes;	// +0x2408
+	PVZArray::List<PVZArray::Member::BasePans, int, 256> mBasePans;	// +0x2C08
 	Sexy::DSoundInstance* mPlayingSounds[32];	// +0x3008
 	double mMasterVolume;	// +0x3088
 	unsigned long mLastReleaseTick;	// +0x3090

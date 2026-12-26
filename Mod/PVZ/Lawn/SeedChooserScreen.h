@@ -1,4 +1,5 @@
 #pragma once
+#include "../../ModInterface/Internal/PVZArray.h"
 #include "../PVZForward.h"
 #ifndef __SEEDCHOOSERSCREEN_H__
 #define __SEEDCHOOSERSCREEN_H__
@@ -83,7 +84,7 @@ public:
 	GameButton*				mAlmanacButton;						//+0x98
 	GameButton*				mMenuButton;						//+0x9C
 	GameButton*				mImitaterButton;					//+0xA0
-	ChosenSeed				mChosenSeeds[NUM_SEED_TYPES];		//+0xA4
+	PVZArray::List<PVZArray::Member::ChosenSeeds, ChosenSeed, NUM_SEED_TYPES> mChosenSeeds;		//+0xA4
 	LawnApp*				mApp;								//+0xD10
 	Board*					mBoard;								//+0xD14
 	int						mNumSeedsToChoose;					//+0xD18

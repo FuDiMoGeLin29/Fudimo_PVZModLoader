@@ -128,7 +128,7 @@ class CritSect;
 }
 class CursorObject;
 class CursorPreview;
-enum CursorType;
+enum CursorType : int;
 namespace Sexy
 {
 class CursorWidget;

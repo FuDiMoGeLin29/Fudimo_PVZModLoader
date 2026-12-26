@@ -7,6 +7,8 @@
 #include "FudimoIExtraClass.h"
 #include "ExtraClassSyncFuncs.h"
 #include "NewZombieManager.h"
+#include "ModLoot.h"
+#include "ModLoaderLogger.h"
 
 static INewZombie* GetNewZombie(Zombie* theZombie)
 {
@@ -106,6 +108,12 @@ void ZombieHook::InitHooks()
 			});
 		if (aHandled) reg.eip = Asm_Ret(0);
 		});
+	// 普通掉落分支，原版已确认允许掉落并写入 mDroppedLoot。
+	// edi、eax 是由碰撞框算出的坐标，保留此前的击败记录、关卡奖励和博士固定奖励。
+	if (!ModEventManager::gLootModifiers.empty() && HookBegin((LPVOID)0x5302D2, [](Register& reg) {
+		if (ModLoot::Drop((Zombie*)reg.ebx, reg.edi, reg.eax)) reg.eip = 0x5302DD;
+		}) != ErrorOk)
+		ModLoaderLogger::GetInstance().Log(LogLevel::WARNING, "无法安装普通掉落修改接口");
 	HookBegin((LPVOID)0x5302F0, [](Register& reg) {
 		Zombie* aZombie = (Zombie*)reg.ecx;
 		ForEachZombieEvent(aZombie, [&](auto* theEvent) {

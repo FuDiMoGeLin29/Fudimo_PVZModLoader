@@ -1,6 +1,7 @@
 #include "FudimoIModResource.h"
 #include "ModManager.h"
 #include "ModSoundManager.h"
+#include "ModEventManager.h"
 #include "ModLoaderLogger.h"
 #include "../PVZ/PVZ.h"
 #include "../HookAsm/HookAsm.h"
@@ -24,6 +25,12 @@ namespace
 	{
 		ModLoaderLogger::GetInstance().Log(LogLevel::WARNING, "%s 音频加载失败：%s", theMod->mModId.c_str(), thePath.c_str());
 	}
+}
+
+int FudimoIModResource::GetFoleyCapacity(const TodFoley* theFoley) const
+{
+	if (!mApp || mApp->mSoundSystem != theFoley || !mOriginalFoley) return MAX_FOLEY_TYPES;
+	return (std::max)(MAX_FOLEY_TYPES, (int)mFoleyTable.size());
 }
 
 bool FudimoIModResource::ValidTune(int theTune)
@@ -219,12 +226,16 @@ void FudimoIModResource::LoadingCompleted(LawnApp* theApp)
 
 	// 以原版 LoadingCompleted 所在线程为准，加载器的初始化线程可能早已退出。
 	mAudioThread.store(GetCurrentThreadId());
+	mFonts.Load(theApp);
+	ModEventManager::LoadingCompleted(theApp);
 }
 
 void FudimoIModResource::Shutdown(LawnApp* theApp)
 {
 	if (!mApp || mApp != theApp) return;
+	ModEventManager::Shutdown(theApp);
 	mAudioThread.store(0);
+	mFonts.Release();
 	auto aMusic = mApp->mMusic;
 	if (aMusic && aMusic->mMusicInterface)
 	{
@@ -360,6 +371,7 @@ bool FudimoIModResource::Init()
 	using namespace HookAsm;
 	if (mCatalog.mClosed) return false;
 	mCatalog.mClosed = true;
+	mFonts.Close();
 	if (HookBegin((LPVOID)0x44F200, [](Register& r) { Audio()->Shutdown((LawnApp*)r.ecx); }) != ErrorOk)
 		return false;
 	if (HookBegin((LPVOID)0x452CB0, [](Register& r) { Audio()->LoadingCompleted((LawnApp*)r.ecx); }) != ErrorOk)

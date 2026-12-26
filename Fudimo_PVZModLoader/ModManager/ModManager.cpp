@@ -7,11 +7,16 @@
 #include <memory>
 #include <type_traits>
 #include "ModLoadChecks.h"
+#include "ModDependencies.h"
+#include "ModTypeManager.h"
+#include "ModDataManager.h"
+#include "ModConfigManager.h"
 #include "../PVZ/PVZ.h"
 #include "../HookAsm/HookAsm.h"
 #include "ModManager.h"
 #include "ExtraClassManager.h"
 #include "FudimoObjectRegistry.h"
+#include "NewCursorManager.h"
 #include "FudimoIModInformation.h"
 #include "FudimoIExtraClass.h"
 #include "FudimoIModResource.h"
@@ -111,7 +116,7 @@ void ModManager::LoadMods()
 	}
 	std::set<std::string> disableMods;
 	ReadDisableMods(disableMods);
-	std::string modsDir = std::string(currentDir) + "\\mods\\";
+	std::string modsDir = std::string(currentDir) + "\\mods";
 	std::vector<std::string> directories;
 	if (!ListDirectories(modsDir, directories))
 	{
@@ -127,6 +132,20 @@ void ModManager::LoadMods()
 		{
 			continue;
 		}
+		modInfo.mDllDirectory = directory;
+		modInfo.mGameDirectory = currentDir;
+		// 纯数据目录即使带有同名 DLL 或清单已损坏，也不走 DLL 分支。
+		auto aPack = ModDataManager::ReadManifest(modInfo);
+		if (aPack != ModIni::Result::Missing)
+		{
+			if (aPack != ModIni::Result::Ok || getModInformation(modInfo.mModId.c_str()))
+			{
+				mLogger.Log(LogLevel::ERROR, "%s 的数据包清单无效或 ModId 重复，已跳过", aModFileName.c_str());
+				continue;
+			}
+			mMods.push_back(std::move(modInfo));
+			continue;
+		}
 		HMODULE hModule = LoadLibraryA((directory + "\\" + aModFileName + mModExtension).c_str());
 		if (!hModule)
 		{
@@ -136,8 +155,6 @@ void ModManager::LoadMods()
 		// 只有校验通过的模块才由框架持有，跳过的 DLL 要释放本次加载引用。
 		std::unique_ptr<std::remove_pointer_t<HMODULE>, decltype(&FreeLibrary)> module(hModule, FreeLibrary);
 		modInfo.mDllName = aModFileName + mModExtension;
-		modInfo.mDllDirectory = directory;
-		modInfo.mGameDirectory = currentDir;
 		modInfo.mModuleHandle = hModule;
 		ModIdFunc ModId = (ModIdFunc)GetProcAddress(hModule, "ModId");
 		if (!ModId)
@@ -176,9 +193,9 @@ void ModManager::LoadMods()
 			continue;
 		}
 		const char* id = ModId();
-		if (!id || !*id || getModInformation(id))
+		if (!id || !*id || !strcmp(id, FUDIMO_MOD_API_ID) || getModInformation(id))
 		{
-			mLogger.Log(LogLevel::ERROR, "%s 的 ModId 为空或重复，已跳过", aModFileName.c_str());
+			mLogger.Log(LogLevel::ERROR, "%s 的 ModId 为空、保留名或重复，已跳过", aModFileName.c_str());
 			continue;
 		}
 		modInfo.mModId = id;
@@ -198,12 +215,15 @@ void ModManager::LoadMods()
 		mMods.push_back(std::move(modInfo));
 		module.release();
 	}
-	mIsInitializing = true;
-	for (size_t i = 0; i < mMods.size(); i++)
+	std::string aDependencyError;
+	if (!ModDependencies::Resolve(mMods, mInitOrder, aDependencyError))
 	{
-		std::set<std::string> aAlreadyModIds;
-		InitModAndDependMod(mMods[i], mObjectRegistry, aAlreadyModIds);
+		mLogger.Log(LogLevel::ERROR, "%s", aDependencyError.c_str());
+		MessageBoxA(nullptr, aDependencyError.c_str(), "Mod 依赖检查失败", MB_OK | MB_ICONERROR);
+		exit(1);
 	}
+	mIsInitializing = true;
+	for (auto aMod : mInitOrder) InitMod(*aMod, mObjectRegistry);
 	//Mod后处理
 	for (size_t i = 0; i < mMods.size(); i++)
 	{
@@ -212,40 +232,19 @@ void ModManager::LoadMods()
 	mIsInitializing = false;
 	mInitialized = true;
 	mCurrentInitMod = nullptr;
+
+	// 特殊卡的起始编号也已回填，跨 Mod 引用从这里起不再依赖目录枚举顺序。
+	ModTypeManager::Init();
+	ModConfigManager::Init();
+	ModDataManager::Load(mInitOrder);
+	ModEventManager::AfterRegistration(mIModInformation);
 }
 
-
-
-void ModManager::InitModAndDependMod(ModInformation& modInfo, IObjectRegistry* registry,
-	std::set<std::string>& alreadyModIds)
+void ModManager::InitMod(ModInformation& modInfo, IObjectRegistry* registry)
 {
-	// 1. 防重复初始化
-	if (mHasInitModIds.find(modInfo.mModId) != mHasInitModIds.end()) {
-		return;
-	}
-
-	// 2. 循环检测
-	if (alreadyModIds.find(modInfo.mModId) != alreadyModIds.end()) {
-		mLogger.Log(LogLevel::ERROR, "找到循环引用的Mod：%s", modInfo.mModId.c_str());
-		MessageBoxA(NULL, "找到循环引用的Mod，若需得知是哪个Mod请查阅日志", "错误", MB_OK | MB_ICONERROR);
-		exit(1);
-	}
-	alreadyModIds.insert(modInfo.mModId);
-
-	// 3. 递归初始化依赖
-	for (size_t i = 0; i < modInfo.mDependModIds.size(); i++) {
-		// 建议添加依赖存在性检查
-		ModInformation* aCurrentDependMod = getModInformation(modInfo.mDependModIds[i].c_str());
-		if (aCurrentDependMod == nullptr) {
-			mLogger.Log(LogLevel::ERROR, "依赖Mod不存在：%s", modInfo.mDependModIds[i].c_str());
-			MessageBoxA(NULL, "依赖Mod不存在，若需得知是什么Mod请查阅日志", "错误", MB_OK | MB_ICONERROR);
-			exit(1);
-		}
-		InitModAndDependMod(*aCurrentDependMod, registry, alreadyModIds);
-	}
-
-	ModInitFunc ModInit = (ModInitFunc)GetProcAddress(modInfo.mModuleHandle, "ModInit");
-	if (!ModInit)
+	InitModStartTypes(modInfo);
+	ModInitFunc ModInit = modInfo.mDataOnly ? nullptr : (ModInitFunc)GetProcAddress(modInfo.mModuleHandle, "ModInit");
+	if (!modInfo.mDataOnly && !ModInit)
 	{
 		mLogger.Log(LogLevel::ERROR, "无法获取 %s 的 ModInit函数", modInfo.mModId.c_str());
 		MessageBoxA(NULL, "存在一个Mod不存在ModInit函数，若需得知是哪个Mod请查阅日志", "错误", MB_OK | MB_ICONERROR);
@@ -253,12 +252,9 @@ void ModManager::InitModAndDependMod(ModInformation& modInfo, IObjectRegistry* r
 		return;
 	}
 
-	// 4.初始化当前Mod的信息
-	InitModStartTypes(modInfo);
-
-	// 5. 初始化自身
 	mCurrentInitMod = &modInfo;
-	bool isSuccess = ModInit(registry);
+	bool isSuccess = modInfo.mDataOnly || ModInit(registry);
+	if (isSuccess) ModDataManager::ReadObjects(modInfo).Register(registry);
 	mCurrentInitMod = nullptr;
 	if (!isSuccess) {
 		mLogger.Log(LogLevel::ERROR, "Mod %s 初始化失败！", modInfo.mModId.c_str());
@@ -275,8 +271,6 @@ void ModManager::InitModAndDependMod(ModInformation& modInfo, IObjectRegistry* r
 	modInfo.mNewPlantCount = (int)mNewPlants.size() + (SEED_ZOMBIE_IMP + 1) - modInfo.mNewPlantStartType;
 	modInfo.mNewReanimationCount = (int)mNewReanimations.size() + NUM_REANIMS - modInfo.mNewReanimationStartType;
 	modInfo.mNewProjectileCount = (int)mNewProjectiles.size() + NUM_PROJECTILES - modInfo.mNewProjectileStartType;
-	mHasInitModIds.insert(modInfo.mModId);
-	alreadyModIds.erase(modInfo.mModId);   //保持严格栈语义
 }
 
 void ModManager::InitModStartTypes(ModInformation& modInfo)
@@ -291,6 +285,7 @@ void ModManager::InitModStartTypes(ModInformation& modInfo)
 	modInfo.mNewLawnMowerStartType = mNewLawnMowers.size() + NUM_MOWER_TYPES;
 	modInfo.mNewCoinStartType = mNewCoins.size() + (COIN_PRESENT_SURVIVAL_MODE + 1);
 	modInfo.mNewBackgroundStartType = (int)mNewBackgrounds.size() + NUM_BACKGROUND_TYPES;
+	modInfo.mNewCursorStartType = (int)NewCursorManager::GetRegistrations().size() + NUM_CURSOR_TYPES;
 	modInfo.mNewGridItemStartType = mNewGridItems.size() + (GRIDITEM_IZOMBIE_BRAIN + 1);
 	modInfo.mNewSpecialSeedCardStartType = mNewSpecialSeedCards.size();
 }

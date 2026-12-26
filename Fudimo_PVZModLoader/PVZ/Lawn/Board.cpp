@@ -7,6 +7,7 @@
 #include "SaveGame.h"
 #include "../SexyAppFramework/SexyCommon.h"
 #include <stdint.h>
+#include <vector>
 
 Coin* Board::AddCoin(int theX, int theY, CoinType theCoinType, CoinMotion theCoinMotion)
 {
@@ -2351,8 +2352,35 @@ bool Board::LoadGame(const std_string_PVZ& theFileName)
 	return result;
 }
 
+#ifndef MODLOADOR_EXPORTS
+// 1051 modifies the two leading counters. The expanded tables stay in place between calls.
+namespace
+{
+	class ZombiePickerCall
+	{
+		ZombiePicker* mLocal;
+		ZombiePicker* mGame;
+
+	public:
+		explicit ZombiePickerCall(ZombiePicker*& picker) : mLocal(picker), mGame(PVZArray::PrepareZombiePicker(picker))
+		{
+			picker = mGame;
+		}
+		~ZombiePickerCall()
+		{
+			if (mLocal == mGame) return;
+			mLocal->mZombieCount = mGame->mZombieCount;
+			mLocal->mZombiePoints = mGame->mZombiePoints;
+		}
+	};
+}
+#endif
+
 void Board::PutZombieInWave(ZombieType theZombieType, int theWaveNumber, ZombiePicker* theZombiePicker)
 {
+#ifndef MODLOADOR_EXPORTS
+	ZombiePickerCall aCall(theZombiePicker);
+#endif
 	uintptr_t func = 0x409240;
 	_asm
 	{
@@ -2366,6 +2394,9 @@ void Board::PutZombieInWave(ZombieType theZombieType, int theWaveNumber, ZombieP
 
 void Board::PutInMissingZombies(int theWaveNumber, ZombiePicker* theZombiePicker)
 {
+#ifndef MODLOADOR_EXPORTS
+	ZombiePickerCall aCall(theZombiePicker);
+#endif
 	uintptr_t func = 0x409290;
 	_asm
 	{
@@ -2490,6 +2521,9 @@ ZombieType Board::PickGraveRisingZombieType()
 
 ZombieType Board::PickZombieType(int theZombiePoints, int theWaveIndex, ZombiePicker* theZombiePicker)
 {
+#ifndef MODLOADOR_EXPORTS
+	ZombiePickerCall aCall(theZombiePicker);
+#endif
 	uintptr_t func = 0x40D8A0;
 	ZombieType result;
 	_asm
@@ -2761,18 +2795,19 @@ bool Board::IsZombieWaveDistributionOk()
 	if (mNumWaves < 0 || mNumWaves > MAX_ZOMBIE_WAVES)
 		return false;
 
-	bool aSpawned[NUM_ZOMBIE_TYPES]{};
+	const int aTypeCount = PVZArray::GetZombieTypeCount();
+	std::vector<unsigned char> aSpawned(aTypeCount);
 	for (int aWave = 0; aWave < mNumWaves; ++aWave)
 	{
 		for (ZombieType aType : mZombiesInWave[aWave])
 		{
 			if (aType == ZombieType::ZOMBIE_INVALID)
 				break;
-			if ((unsigned int)aType < NUM_ZOMBIE_TYPES)
+			if ((unsigned int)aType < aSpawned.size())
 				aSpawned[aType] = true;
 		}
 	}
-	for (int i = 0; i < NUM_ZOMBIE_TYPES; ++i)
+	for (int i = 0; i < aTypeCount; ++i)
 	{
 		if (i != ZombieType::ZOMBIE_YETI && !aSpawned[i] && CanZombieSpawnOnLevel((ZombieType)i, mLevel))
 			return false;

@@ -1,6 +1,7 @@
 #include "NewZombieManager.h"
 #include <malloc.h>
 #include <map>
+#include <algorithm>
 #include "ModManager.h"
 #include "../PatchFunction.h"
 #include "../HookAsm/HookAsm.h"
@@ -19,6 +20,91 @@ static std::vector<std::string> gZombieNames;
 static std::vector<unsigned char> gZombieDefeated;
 static std::vector<ZombieType> gAlmanacZombies;
 static std::map<Board*, std::vector<unsigned char>> gExtraZombieAllowed;
+
+// 1051 的两组计数在内存里首尾相接。Mod 局部变量的大小不能随注册数量变化。
+// 只登记正常构造的 Mod 对象，游戏自己在 PickZombieWaves 中扩过栈的参数仍直接使用。
+static_assert(offsetof(ZombiePicker, mZombieTypeCount) == 8 && sizeof(ZombiePicker) == 0x110);
+static std::map<const ZombiePicker*, std::vector<int>> gModPickers;
+
+static int* PickerBuffer(const ZombiePicker* picker)
+{
+	auto it = gModPickers.find(picker);
+	auto original = reinterpret_cast<int*>(const_cast<ZombiePicker*>(picker));
+	if (it == gModPickers.end() || gZombieTypeCount == NUM_ZOMBIE_TYPES) return original;
+	auto& data = it->second;
+	if (data.empty())
+	{
+		// 也允许 Mod 在注册阶段先构造，所有僵尸注册完毕后再使用。
+		data.resize(2 + 2 * gZombieTypeCount);
+		std::copy_n(picker->mZombieTypeCount, NUM_ZOMBIE_TYPES, data.data() + 2);
+		std::copy_n(picker->mAllWavesZombieTypeCount, NUM_ZOMBIE_TYPES, data.data() + 2 + gZombieTypeCount);
+	}
+	return data.data();
+}
+
+namespace PVZArray
+{
+	extern "C" MODLOADOR_API int GetZombieTypeCount()
+	{
+		return gZombieTypeCount;
+	}
+
+	extern "C" MODLOADOR_API void InitModZombiePicker(ZombiePicker* picker, const ZombiePicker* other)
+	{
+		// 只登记由 SDK 构造的对象。赋值的目标可能是游戏已经扩容的栈内对象。
+		if (!other)
+		{
+			gModPickers.try_emplace(picker);
+			*picker = {};
+			return;
+		}
+		if (picker == other) return;
+		picker->mZombieCount = other->mZombieCount;
+		picker->mZombiePoints = other->mZombiePoints;
+		std::copy_n(PickerBuffer(other) + 2, 2 * gZombieTypeCount, PickerBuffer(picker) + 2);
+	}
+
+	extern "C" MODLOADOR_API void FreeModZombiePicker(ZombiePicker* picker)
+	{
+		gModPickers.erase(picker);
+	}
+
+	extern "C" MODLOADOR_API ZombiePicker* PrepareZombiePicker(ZombiePicker* picker)
+	{
+		int* data = PickerBuffer(picker);
+		if (data && data != (int*)picker)
+		{
+			data[0] = picker->mZombieCount;
+			data[1] = picker->mZombiePoints;
+		}
+		return reinterpret_cast<ZombiePicker*>(data);
+	}
+}
+
+// 与 Board::CanZombieSpawnOnLevel 的两处读取使用同一张表。
+ZombieAllowedLevels* NewZombieManager::GetAllowedLevels(int type)
+{
+	if ((unsigned)type >= (unsigned)gZombieTypeCount) return nullptr;
+	if (!gNewZombieAllowedLevels.empty()) return &gNewZombieAllowedLevels[type];
+	return reinterpret_cast<ZombieAllowedLevels*>(0x6A35B0) + type;
+}
+
+int* NewZombieManager::GetPickerCount(const ZombiePicker* picker, int type, bool allWaves)
+{
+	if ((unsigned)type >= (unsigned)gZombieTypeCount) return nullptr;
+	return PickerBuffer(picker) + 2 + (allWaves ? gZombieTypeCount : 0) + type;
+}
+
+static void ResetPickerWave(ZombiePicker* picker)
+{
+	std::fill_n(PickerBuffer(picker), 2 + gZombieTypeCount, 0);
+	picker->mZombieCount = picker->mZombiePoints = 0;
+}
+
+static void ResetPickerTotals(ZombiePicker* picker)
+{
+	std::fill_n(PickerBuffer(picker) + 2 + gZombieTypeCount, gZombieTypeCount, 0);
+}
 
 std::vector<unsigned char>& NewZombieManager::GetExtraZombieAllowed(Board* theBoard)
 {
@@ -172,12 +258,12 @@ static void InitZombiePicker()
 	}
 	WriteMemoryType(0x40DA31, 0x10C + aSize);
 	CheckZombieHook(HookBegin((LPVOID)0x4090F0, [](Register& reg) {
-		memset((void*)reg.eax, 0, (2 + gZombieTypeCount) * sizeof(int));
+		ResetPickerWave((ZombiePicker*)reg.eax);
 		reg.ecx = 0;
 		reg.eip = Asm_Ret(0);
 		}));
 	CheckZombieHook(HookBegin((LPVOID)0x409175, [](Register& reg) {
-		memset((int*)reg.eax + 2 + gZombieTypeCount, 0, gZombieTypeCount * sizeof(int));
+		ResetPickerTotals((ZombiePicker*)reg.eax);
 		reg.eip = Asm_Ret(0);
 		}));
 
@@ -228,12 +314,70 @@ static void InitZombiePicker()
 	InitZombieTypeCount();
 }
 
+// 1051 中除了按类型寻址的指令，还有直接引用旗帜、蹦极、扶梯、小丑等固定表项的波次。
+// 下表记录操作数所在地址。整体平移时保留每条指令使用的类型下标和成员偏移。
+static constexpr uintptr_t ORIGINAL_ZOMBIE_DEFS = 0x69DA80;
+static constexpr DWORD gZombieDefinitionRefs[] = {
+	// 图鉴
+	0x4030FE, 0x4032B9, 0x403460, 0x40349E, 0x403A37, 0x403A87, 0x403B51, 0x403B6E,
+	// PutZombieInWave 和 PickZombieWaves
+	0x409274, 0x4095A1, 0x4095D6, 0x40960B, 0x409640, 0x409678, 0x4097D6, 0x40981A,
+	0x409A04, 0x409A6A, 0x409B32, 0x409B67, 0x409B9C, 0x409BD1, 0x409C06, 0x409C3B,
+	0x409C70, 0x409CA5, 0x409CDA, 0x409D12, 0x409D6E, 0x409DA3, 0x409DD8, 0x409E0D,
+	0x409E42, 0x409E77, 0x409EAC, 0x409EE1, 0x409F16, 0x409F4E, 0x409FA8, 0x409FD5,
+	0x40A002, 0x40A02F, 0x40A05F, 0x40A0CF,
+	// 允许出怪、墓碑、提示、预览和挑战
+	0x40D66F, 0x40D698, 0x40D70F, 0x40D72F, 0x40D777, 0x40D77D, 0x40D7A6, 0x40D7E5,
+	0x40D8CB, 0x40F059, 0x40F060, 0x412A5E, 0x412CC1, 0x412DAC, 0x425D3A,
+	// 资源预载。两处以 mStartingLevel 起止指针遍历原版 33 项，终点也要平移。
+	0x439B29, 0x439B58, 0x439B8A, 0x439BBC, 0x439C00, 0x439C32, 0x439C64, 0x439F4A,
+	0x439F8A, 0x439FBC, 0x439FEE, 0x4556C9, 0x45570C, 0x455879, 0x4558FC,
+	0x46F91F, 0x5227B1, 0x530209, 0x5369EF, 0x536A62
+};
+
+static bool ZombieDefinitionOffset(DWORD theAddress, uintptr_t thePointer, uintptr_t& theOffset)
+{
+	theOffset = thePointer - ORIGINAL_ZOMBIE_DEFS;
+	constexpr uintptr_t aSize = sizeof(ZombieDefinition) * NUM_ZOMBIE_TYPES;
+	if (theAddress == 0x45570C || theAddress == 0x4558FC)
+		return theOffset == aSize + offsetof(ZombieDefinition, mStartingLevel);
+	return theOffset < aSize && theOffset % sizeof(int) == 0;
+}
+
+static void InitEmptyZombieChoice()
+{
+	// 两条原版路径都直接调用 Rand(权重总和)，总和为零时 0x5A9A47 的 div 会异常。
+	// 使用原函数自己的收尾，兼容按实际僵尸数量扩过的栈帧。
+	CheckZombieHook(HookBegin((LPVOID)0x40DABB, [](Register& reg) {
+		if (reg.eax <= 0)
+		{
+			reg.eax = ZOMBIE_NORMAL;
+			reg.eip = 0x40DAE5;
+		}
+		}));
+	CheckZombieHook(HookBegin((LPVOID)0x40D84B, [](Register& reg) {
+		if (reg.eax <= 0)
+		{
+			reg.eax = ZOMBIE_NORMAL;
+			reg.eip = 0x40D86D;
+		}
+		}));
+}
+
 void NewZombieManager::InitNewZombie()
 {
+	if (!gModManager->getMods().empty()) InitEmptyZombieChoice();
 	auto& aNewZombies = gModManager->getINewZombies();
 	if (aNewZombies.empty())
 	{
 		return;
+	}
+	uintptr_t aOffsets[sizeof(gZombieDefinitionRefs) / sizeof(DWORD)];
+	for (size_t i = 0; i < _countof(gZombieDefinitionRefs); ++i)
+	{
+		DWORD aRef = gZombieDefinitionRefs[i];
+		if (!ZombieDefinitionOffset(aRef, ReadMemoryType<uintptr_t>(aRef), aOffsets[i]))
+			CheckZombieHook(ErrorBadParameter);
 	}
 	//下面的栈偏移对应 1.0.0.1051，原函数已被改动时不能只扩展部分数组。
 	if (ReadMemoryType<int>(0x4092F4) != 0x128 || ReadMemoryType<int>(0x40D8A2) != 0x114 ||
@@ -295,19 +439,8 @@ void NewZombieManager::InitNewZombie()
 		}
 	}
 
-	for (DWORD aAddress : { 0x403460, 0x403A37, 0x403B51, 0x40D66F, 0x40D72F, 0x40D7E5,
-		0x40D8CB, 0x40F060, 0x412DAC, 0x46F91F, 0x5227B1, 0x5369EF })
-	{
-		WriteMemoryType(aAddress, (uintptr_t)gNewZombieDefinition.data());
-	}
-	for (DWORD aAddress : { 0x439B29, 0x439F4A, 0x536A62 })
-	{
-		WriteMemoryType(aAddress, (uintptr_t)&gNewZombieDefinition[0].mReanimationType);
-	}
-	for (DWORD aAddress : { 0x409274, 0x4097D6, 0x409A04, 0x40A0CF, 0x412A5E, 0x412CC1, 0x530209 })
-	{
-		WriteMemoryType(aAddress, (uintptr_t)&gNewZombieDefinition[0].mZombieValue);
-	}
+	for (size_t i = 0; i < _countof(gZombieDefinitionRefs); ++i)
+		WriteMemoryType(gZombieDefinitionRefs[i], (uintptr_t)gNewZombieDefinition.data() + aOffsets[i]);
 	WriteMemoryType(0x40D6BF, (uintptr_t)&gNewZombieAllowedLevels[0].mAllowedOnLevel[0]);
 	WriteMemoryType(0x40D6D9, (uintptr_t)&gNewZombieAllowedLevels[0].mAllowedOnLevel[0]);
 	for (DWORD aAddress : { 0x403B12, 0x403B9B, 0x530198 })

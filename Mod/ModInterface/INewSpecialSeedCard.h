@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include "Internal/ModInterface.h"
 #include "Internal/NewSpecialSeedCardDefinition.h"
 

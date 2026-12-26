@@ -21,5 +21,12 @@
     <Exec WorkingDirectory="$(Work)" Command='$(Compile) "$(MSBuildThisFileDirectory)PVZMemberTests.cpp"' />
     <Exec WorkingDirectory="$(Work)" Command='link.exe /nologo /LTCG /OPT:REF /LIBPATH:"$(Mod)" /OUT:PVZMemberTests.exe PVZMemberTests.obj @(MemberSource->&apos;obj\%(Filename).obj&apos;, &apos; &apos;) user32.lib gdi32.lib' />
     <Exec WorkingDirectory="$(Work)" Command="PVZMemberTests.exe" />
+
+    <!-- Exercise the Mod and loader views across a real DLL boundary, without starting 1051. -->
+    <Exec WorkingDirectory="$(Work)" Command='cl.exe /nologo /EHsc /MT /Gy /O2 /std:c++20 /LD /DPVZ_TEST_ARRAY_DLL /DWIN32 /D_WINDOWS /D_UNICODE /DUNICODE /DASMJIT_STATIC /DZYDIS_STATIC_BUILD /DASMTK_STATIC /I"$(MSBuildThisFileDirectory).." /I"$(MSBuildThisFileDirectory)..\HookAsm" "$(MSBuildThisFileDirectory)MiniGameTests.cpp" /FoArrayHost.obj /FeArrayHost.dll /link /IMPLIB:ArrayHost.lib /OPT:REF user32.lib' />
+    <Exec WorkingDirectory="$(Work)" Command='cl.exe /nologo /EHsc /MT /Gy /O2 /std:c++14 /I"$(Mod)" "$(MSBuildThisFileDirectory)ModArrayTests.cpp" ArrayHost.lib /link /OPT:REF' />
+    <Exec WorkingDirectory="$(Work)" Command="ModArrayTests.exe" />
+    <Exec WorkingDirectory="$(Work)" Command='cl.exe /nologo /EHsc /MT /Gy /O2 /std:c++20 /I"$(Mod)" "$(MSBuildThisFileDirectory)PlantBindingTests.cpp" ArrayHost.lib /link /OPT:REF' />
+    <Exec WorkingDirectory="$(Work)" Command="PlantBindingTests.exe" />
   </Target>
 </Project>

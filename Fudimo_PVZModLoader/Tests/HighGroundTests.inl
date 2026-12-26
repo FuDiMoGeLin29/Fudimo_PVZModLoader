@@ -66,8 +66,15 @@ static void TestModResourceFiles()
 }
 
 static int highGroundPlants, highGroundZombies;
+static int layoutSeed = -1, placedSeeds = 0;
 Plant* Board::AddPlant(int col, int row, SeedType type, SeedType)
 {
+	if (layoutSeed >= 0)
+	{
+		CHECK(col == 1 && row == 2 && type == layoutSeed);
+		++placedSeeds;
+		return nullptr;
+	}
 	CHECK(type == SEED_PEASHOOTER);
 	CHECK((row == 1 && col == 1) || (row == 2 && col == 5) || (row == 4 && col == 1));
 	highGroundPlants |= 1 << row;

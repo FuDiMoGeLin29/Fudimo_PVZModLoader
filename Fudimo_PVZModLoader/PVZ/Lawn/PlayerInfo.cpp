@@ -41,7 +41,9 @@ void PlayerInfo::SetLevel(int theLevel)
 
 void PlayerInfo::ResetChallengeRecord(GameMode theGameMode)
 {
-	// Custom game modes have their own records outside this fixed array.
-	if (theGameMode >= GAMEMODE_SURVIVAL_NORMAL_STAGE_1 && theGameMode < NUM_GAME_MODES)
-		mChallengeRecords[theGameMode - GAMEMODE_SURVIVAL_NORMAL_STAGE_1] = 0;
+	if (theGameMode < GAMEMODE_SURVIVAL_NORMAL_STAGE_1) return;
+#ifdef MODLOADOR_EXPORTS
+	if (theGameMode >= NUM_GAME_MODES) return;
+#endif
+	mChallengeRecords[theGameMode - GAMEMODE_SURVIVAL_NORMAL_STAGE_1] = 0;
 }

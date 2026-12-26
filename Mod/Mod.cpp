@@ -12,10 +12,14 @@
 #include "HighGround.inl"
 #include "TerraceTerrain.inl"
 #include "UIAudio.inl"
+#include "MusicTest.inl"
 #include "PtrAPI.h"
 #include <Windows.h>
 #pragma comment(lib, "user32.lib")
 #include <algorithm>
+#include "CursorExample.inl"
+#include "ExampleEvents.inl"
+#include "PeashooterExample.inl"
 #include <cmath>
 #include <corecrt_math_defines.h>
 //// 这是导出变量的一个示例
@@ -102,6 +106,9 @@ public:
 	void Update(Projectile* theProjectile, IExtraClass* theIExtraClass) override
 	{
 		Board* board = theProjectile->mBoard;
+		if (!board || !board->mProjectiles.CanAlloc() || !board->mProjectiles.Reserve(board->mProjectiles.mSize + 1))
+			return;
+
 		Projectile* aAddedProjectile = board->AddProjectile(theProjectile->mX, theProjectile->mY, theProjectile->mRenderOrder, theProjectile->mRow, PROJECTILE_PEA);
 		aAddedProjectile->mMotionType = MOTION_STAR;
 		aAddedProjectile->mDamageRangeFlags = 0xB;
@@ -149,15 +156,22 @@ public:
 		if (aData != nullptr)
 		{
 			aData->mDrawMoneyAngle += 0.1f;
+			// 火炬树桩把冰豌豆变成普通豌豆时会保留弹道。散射出的子弹不能再次分裂，读档后也一样。
+			if (theProjectile->mMotionType == MOTION_STAR) return;
+
 			Board* board = theProjectile->mBoard;
-			for (int i = 0; i < 3; i++)
+			constexpr int aCount = 3;
+			if (!board || !board->mProjectiles.CanAlloc() || !board->mProjectiles.Reserve(board->mProjectiles.mSize + aCount))
+				return;
+
+			for (int i = 0; i < aCount; i++)
 			{
 				Projectile* aProjectile = board->AddProjectile(theProjectile->mX, theProjectile->mY, theProjectile->mRenderOrder, theProjectile->mRow, PROJECTILE_SNOWPEA);
 				aProjectile->mDamageRangeFlags = 0xB;
 				aProjectile->mMotionType = MOTION_STAR;
 				float speed = 5.0f;
-				aProjectile->mVelX = cos(aData->mDrawMoneyAngle + i * 120.f * M_PI / 180.f) * speed;
-				aProjectile->mVelY = sin(aData->mDrawMoneyAngle + i * 120.f * M_PI / 180.f) * speed;
+				aProjectile->mVelX = cos(aData->mDrawMoneyAngle + i * 2 * M_PI / aCount) * speed;
+				aProjectile->mVelY = sin(aData->mDrawMoneyAngle + i * 2 * M_PI / aCount) * speed;
 			}
 		}
 	}
@@ -626,6 +640,11 @@ public:
 
 	bool KeyDown(Board* theBoard, int theKey) override
 	{
+		if (mMap && !theBoard->mPaused && theKey == Sexy::KEYCODE_F6)
+		{
+			bool holding = theBoard->mCursorObject->mCursorType == CursorExample::gRuler;
+			return gObjectRegistry->SetCursorType(theBoard, holding ? CURSOR_TYPE_NORMAL : CursorExample::gRuler);
+		}
 		// 方向键由本关处理，其余按键继续交给游戏。
 		return mMap && !theBoard->mPaused && theKey >= Sexy::KEYCODE_LEFT && theKey <= Sexy::KEYCODE_DOWN;
 	}
@@ -980,11 +999,13 @@ namespace ExampleHooks
 MOD_API bool ModInit(IObjectRegistry* registry)
 {
 	//MessageBoxA(nullptr, "ModInit", "ModInit", MB_OK);
-	if (!registry || registry->GetVTableVersion() < 7 || registry->getIModInformation()->GetVTableVersion() < 2)
+	if (!registry || registry->GetVTableVersion() < 8) return false;
+	auto aModInfo = registry->getIModInformation();
+	if (!aModInfo || aModInfo->GetVTableVersion() < 3 || !aModInfo->hasModExtensions())
 	{
 		return false;
 	}
-	if (!UIAudio::Register(registry)) return false;
+	if (!UIAudio::Register(registry) || !CursorExample::Register(registry)) return false;
 	gObjectRegistry = registry;
 	gIModInformation = registry->getIModInformation();
 	// 每次加载都重新获取本 Mod 的起始类型。只注册一种时，起始类型就是该对象的类型。
@@ -997,6 +1018,7 @@ MOD_API bool ModInit(IObjectRegistry* registry)
 	registry->RegisterNewImage("IMAGE_XIAOHUI", IMAGE_XIAOHUI);
 	registry->RegisterReanimation(new MyReanimation());
 	registry->RegisterPlant(new MyPlant());
+	if (PeashooterExample::Enable && !PeashooterExample::Register(registry)) return false;
 	registry->RegisterPlantEvent(new MyPlantEvent());
 	//static_assert(TEST_ZOMBIE_COUNT > 0);
 	for (int i = 1; i <= TEST_ZOMBIE_COUNT; i++)
@@ -1031,5 +1053,10 @@ MOD_API bool ModInit(IObjectRegistry* registry)
 	{
 		return false;
 	}
-	return ExampleHooks::Register(registry);
+	// 在现有关卡后追加，保持前面各关在选关页的位置。
+	if (!ExampleHooks::Register(registry)) return false;
+	auto aResource = aModInfo->getIModResource();
+	if (!aResource || aResource->GetVTableVersion() < 2) return false;
+	if (registry->RegisterNewMiniGame(new MusicTestGame(aResource, UIAudio::gTune)) < 0) return false;
+	return ExampleEvents::Register(registry);
 }

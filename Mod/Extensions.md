@@ -1,0 +1,206 @@
+﻿# 让不同 Mod 一起工作
+
+沿用原来的 C++ 写法。在 `ModInit` 中用 [IObjectRegistry](ModInterface/IObjectRegistry.h) 注册长期有效的对象，在回调中用 [IModInformation](ModInterface/IModInformation.h) 查询。完整代码见 [ExampleEvents.inl](ExampleEvents.inl)，两份独立 DLL 的协作例子见 [ModProbe.cpp](../Fudimo_PVZModLoader/Tests/ModProbe.cpp)。只改数值、关卡或出怪，可以直接用[数据包](../Examples/README.md)。
+
+这里借鉴了 Forge 的[注册表](https://docs.minecraftforge.net/en/latest/concepts/registries/)、[事件](https://docs.minecraftforge.net/en/latest/concepts/events/)、[标签](https://docs.minecraftforge.net/en/latest/resources/server/tags/)和[对象能力](https://docs.minecraftforge.net/en/latest/datastorage/capabilities/)。接口仍使用 1051 的 `Board*`、`SeedType` 等类型，所有功能都由本项目的 C++ 加载器提供。
+
+## 先跑一个例子
+
+1. 用同一套源码编译 Win32 加载器和模板，安装到测试游戏副本。本测试版保留原有的 `IObjectRegistry` 第 8 版与 `IModInformation` 第 3 版，扩展方法追加在末尾。模板在元信息里声明 `pvz:ModAPI>=1`，并用 `hasModExtensions()` 确认当前加载器支持这些方法。
+2. 任选一关，种一株豌豆射手，按 F7，观察射击次数和累计阳光。按 F7 启用过面板后中途退出再读档，可检查本局统计。可一同启用 [PeaWorkshop](../Examples/PeaWorkshop)，它的晶豆仙人掌也加入了 `shared:peas`。
+3. 在 Launcher 的「模组配置与键位」将 `BonusEvery` 改为 3，保存后在局内按 F8。之后每三次符合条件的普通掉落追加一个加号。点击后飞到阳光槽，到达才结算。设为 0 关闭。开启 `TrackPlayerShots` 会按玩家累计，不影响其他玩家。
+4. 在已启用的 [LawnPatrol](../Examples/LawnPatrol/data/Fudimo.ini) 中解除末尾数值示例的注释，按 F9。再注释掉并按 F9，检查恢复原值。关卡、类型、标签和地图结构需要重启。按键全都来自模板，其他 Mod 可以另行注册。
+
+## 生命周期
+
+| 阶段 | 适合做的事 |
+| --- | --- |
+| `ModInit` | 注册类型、回调、存档、配置、按键、共享接口和数据段。必需依赖会先注册。可用 `isModLoaded("Other>=1.2")` 和 `isDataPack("Other")` 判断可选联动。 |
+| `IModDataReader::ReadData` | 解析本 Mod 定义的自有段。内置类型、关卡和标签已经生成。 |
+| `IModEvent::AfterRegistration` | 查询所有 Mod 的类型、标签和配置，查找对方接口，发送启动消息。 |
+| `OnMessage` | 所有 `AfterRegistration` 完成后，按发送顺序投递至接收方。 |
+| `AfterDefinitions` | 访问本次运行的植物、子弹、僵尸定义表。此时数据包的数值已经应用。 |
+| `LoadingCompleted` | 使用注册的图片、音频和字体，建立自己的缓存。 |
+| `OnConfigReloaded`、`OnDataReloaded` | 各自重载全部成功后才通知。此时按新值刷新派生状态。 |
+| `Shutdown` | 在资源释放前按注册逆序通知。解除引用并释放自己拥有的对象。 |
+
+注册器不接管事件对象、配置变量、字符串缓存、共享接口的所有权。用全局对象或函数内的 `static`，不要把 `ModInit` 栈上的对象地址传入。注册功能只在 `ModInit` 中使用。对跨 DLL 接口应共用同一份头文件，避免跨模块释放内存或传递 STL 容器。
+
+## 用名称查询，用标签分组
+
+~~~cpp
+class MyEvents : public IModEvent
+{
+public:
+    int mCoin = -1;
+    void AfterRegistration(IModInformation* info) override
+    {
+        mCoin = info->getType(ModType::Coin, "PeaWorkshop:Spark");
+    }
+};
+
+bool RegisterFeatures(IObjectRegistry* registry)
+{
+    if (!registry || registry->GetVTableVersion() < 8) return false;
+    auto info = registry->getIModInformation();
+    if (!info || info->GetVTableVersion() < 3 || !info->hasModExtensions()) return false;
+    static MyEvents events;
+    return registry->RegisterModEvent(&events) &&
+        registry->RegisterTag(ModType::Plant, "shared:peas", "pvz:SEED_PEASHOOTER") &&
+        registry->RegisterTag(ModType::Plant, "shared:peas", "?PeaWorkshop:CrystalPea");
+}
+~~~
+
+- 加载器内置的 `pvz:ModAPI` 表示扩展能力等级，不是可安装的 Mod。它不占用 Mod 下标。调用新增虚函数前先用非虚的 `hasModExtensions()` 查询。这个方法只访问旧槽位，兼容没有扩展的加载器。
+- 在 `ModInit` 里调用 `RegisterFeatures`。查询失败返回 -1 或空指针，使用前要检查。`getTypeName` 反查名称，`getTypeCount` 和 `getTypeAt` 按索引取本次分配的真实编号，枚举结果不含别名。[原版名称表](../Fudimo_PVZModLoader/ModManager/NativeTypeNames.inl) 采用 `pvz:枚举名称`。
+- [ModType](ModInterface/Internal/ModType.h) 区分植物、特殊卡牌、子弹、僵尸、动画、小推车、掉落物、场地物品、背景、光标和关卡。新内容用 `ModId:稳定标识`，在 `GetTypeId`、`GetReanimationId` 或 `GetLevelId` 中提供。旧对象的 `@序号` 只适用于注册顺序不变的情况。
+- 同类型同名标签合并，顺序去重。传入 `#MyMod:other` 可引用其他标签，用 `?` 标注可选成员或 `?#` 标注可选子标签。缺少必需成员、循环引用或嵌套超过 64 层的标签会被拒绝。用 `isInTag` 判断成员，或以 `getTagCount`、`getTagType` 遍历。
+- 重命名本 Mod 的植物时调用 `RegisterTypeAlias(ModType::Plant, "OldPea", "NewPea")`。旧名和新名都写本地名，新名必须真实存在。不能串联别名、覆盖现有类型或修改其他 Mod 的名称。小游戏应保持原来的 `GetLevelId`。
+- `getPlantDefinition`、`getProjectileDefinition`、`getZombieDefinition` 只能在定义表就绪后使用。不要修改类型编号、替换表、释放指针或将运行时编号作为永久标识。
+
+## 关卡、优先级与掉落
+
+~~~cpp
+class MyBoardEvent : public IBoardEvent
+{
+public:
+    bool CanPlantAt(Board*, int x, int y, SeedType type) override
+    {
+        return !(x == 0 && y == 2 && type == SEED_POTATOMINE);
+    }
+
+    void AddSunMoney(Board*, int& amount) override
+    {
+        if (amount == 25) amount = 30;
+    }
+};
+
+// 写在 ModInit 中
+// static MyBoardEvent event;
+// if (!registry->RegisterBoardEvent(&event, EventPriority::High)) return false;
+~~~
+
+这是全局示例，会影响原版关卡及新增小游戏。只改一关时优先使用 `INewMiniGame`，或先比较当前关卡标识。
+
+- [IBoardEvent](ModInterface/IBoardEvent.h) 包含初始化、排波、开始、读档、波次开始、更新、绘制、结束、种植、阳光、小推车和键鼠事件。C++ 波次和格子坐标从 0 开始，数据文件的 `Wave.1` 对应第一波。开局布阵放在 `StartLevel`，续关由 `OnLoaded` 恢复，避免重复生成。
+- `CanPlantAt` 返回 false 额外禁止种植，true 继续原来的检查。`ChooseLawnMower` 可替换原版挑选的初始车和备用车，传入注册过的新类型。直接创建的小推车保留指定类型。`AddSunMoney` 修改本次阳光收入，调到 0 可取消。
+- 顺序为 `Highest`、`High`、`Normal`、`Low`、`Lowest`。同级按注册顺序。已有的植物、子弹、僵尸、动画、小推车、掉落物、场地物品事件注册后可用 `SetEventPriority` 调整。同一对象自身的回调保持原有语义。
+- 局内可操作时，按键绑定先于全局 `KeyDown`。按键、鼠标按下或松开返回 true 表示已处理。绘制前后自动保存和恢复图形状态，资源仍由各自的所有者管理。
+- [ILootModifier](ModInterface/ILootModifier.h) 在原版确认普通掉落资格后接收 `ZombieLoot&`。`Add(type, count)` 可累计追加至多 50 个。检查返回值，超额时此次追加会失败。`Clear()` 清除已追加的内容，`mSkipOriginal` 跳过后续随机掉落，关卡奖励和击败记录仍由原流程处理。
+
+## 多页卡槽
+
+在 `INewMiniGame::GetLevelSettings` 中指定总槽数。以下示例给自由选卡关卡开放 12 个卡槽。
+
+```cpp
+void GetLevelSettings(MiniGameSettings& theSettings) override
+{
+    theSettings.mChooseSeeds = 1;
+    theSettings.mSeedSlots = 12;
+}
+```
+
+- 上方卡槽每页 10 张。超过 10 槽时菜单下方显示左右箭头和页码，在选卡和对战中都能循环翻页。选入新卡时自动显示目标页，下方植物列表保留原页。选满或选完全部可用卡后可以开始。
+- 固定卡组用 `MiniGameDefinition::mSeedTypes` 和 `mSeedCount`，按列表长度分页。传送带的列表决定发卡顺序，默认保留 10 槽，使用 `mSeedSlots` 增加容量。示例见 [SeedBankPages](../Examples/SeedBankPages/data/Fudimo.ini)。
+- 额外卡片按需分配，受 32 位进程可用内存和整数寻址范围限制。翻页不移动卡片，未显示的卡仍更新冷却。中途存档会记录页码和扩展槽的状态。
+
+用新版头文件重新编译 Mod，保留 `[]` 写法。第 11 槽的下标是 10，`mIndex` 在所有页使用同一套下标。先检查总槽数，空槽的 `mPacketType` 为 `SEED_NONE`。
+
+```cpp
+SeedBank* bank = theBoard->mSeedBank;
+if (bank && bank->mNumPackets > 10 && bank->mSeedPackets.Contains(10))
+{
+    SeedPacket& packet = bank->mSeedPackets[10];
+    if (packet.mPacketType != SEED_NONE)
+        packet.mRefreshCounter = 0;
+}
+```
+
+前 10 槽仍在原版对象内。不要用 `&bank->mSeedPackets[0] + i`、`sizeof` 或整块复制访问后续页。旧版 Mod 二进制中的原生数组寻址需要重新编译才能识别扩展槽。
+
+## 卡槽、费用和冷却
+
+用 [ISeedPacketEvent](ModInterface/ISeedPacketEvent.h) 处理原版和新增卡片。这个例子让向日葵及其模仿者的冷却减半。
+
+~~~cpp
+class FastSunflower : public ISeedPacketEvent
+{
+public:
+    void GetRefreshTime(SeedType type, SeedType target, int& time) override
+    {
+        if ((type == SEED_IMITATER ? target : type) == SEED_SUNFLOWER)
+            time /= 2;
+    }
+};
+
+// 放在 ModInit 内
+// static FastSunflower event;
+// if (!registry->RegisterSeedPacketEvent(&event)) return false;
+~~~
+
+- `GetPlantCost` 接收当前关卡的基础费用。原版仍会计算生存无尽的升级植物附加费用。直接读 `Plant::GetCost` 得到原始价格，局内显示和付款使用 `Board::GetCurrentPlantCost`。
+- `GetRefreshTime` 会在查询、种下后及生存模式重新选卡时生效。僵尸卡沿用原版零冷却。这两个数值回调可能被频繁查询，请勿在其中付款或消耗次数。嵌套查询同一类型会跳过该数值的事件，建议直接修改传入的值以保留前面 Mod 的调整。
+- `CanPickUp` 返回 false 时，查询和直接点击都会被拦截。`MouseDown`、`Draw` 和 `FlashIfReady` 返回 true 表示已接管本次操作。`Update` 在原更新前运行。`WasPlanted` 在成功使用后、原版计算冷却或移除传送带卡片前运行。
+- 在 `Draw` 里调用 `thePacket->Draw(g)` 可以先画原卡面，再画自己的角标。此时返回 true，避免再次绘制。同一卡槽的同一种事件不会递归分发，其他卡槽和其他事件仍可触发。`Update`、`WasPlanted` 是通知，请勿在其中再次调用对应的原版函数。
+- 特殊卡在 [INewSpecialSeedCard](ModInterface/INewSpecialSeedCard.h) 中定义。名称和说明可直接用 `Plant::GetNameString` 和 `Plant::GetToolTip` 查询。卡槽中的特殊卡先检查场景、关卡与全局种植限制。付款后调用 `OnPlanting`，返回 false 会退回本次扣款，Mod 自己生成的对象仍需自己处理。传送带不扣费。
+- 卡槽会被复用。用 `CapabilityTarget::SeedPacket` 附加接口时，同时核对当前卡片类型，不能把卡槽指针当成永久的卡片编号。
+
+[模板](ExampleEvents.inl) 里把 `PeaDiscount` 从 0 改成 25、`PeaRefreshPercent` 从 100 改成 50，再按 F8。费用 100、冷却 750 的豌豆射手变为 75 和 375。其他 Mod 加入 `shared:peas` 的植物和它们的模仿者也生效。已开始的冷却不会中途跳变。
+
+## Mod 之间交换信息
+
+| 需求 | 怎么写 |
+| --- | --- |
+| 让其他 Mod 查询服务 | 提供方调用 `RegisterModInterface("Stats", &stats)`。使用方调用 `info->getModInterface("ExampleMod:Stats", 1)`，成功后才按双方约定的 `IStats*` 使用。 |
+| 给现有对象附加一个接口 | `RegisterCapability(CapabilityTarget::Board, "Stats", &provider)` 配合 `getCapability(CapabilityTarget::Board, board, "ExampleMod:Stats")`。提供方先检查对象，无对应能力时返回空指针。 |
+| 多个 Mod 增加同类条目 | `RegisterModEntry("Core:Rewards", "Bonus", &bonus)`。条目名自动加上提供者的 ModId。查询方依次用 `getModEntryCount`、`getModEntryName` 和 `getModEntry`。 |
+| 启动阶段发一次消息 | `unsigned char show = 1;` 后调用 `registry->SendModMessage("ExampleMod", "ShowStats", &show, sizeof(show))`。发送期仅限 `ModInit`、`AfterRegistration`。消息会复制，单条最多 64 KiB，队列最多 4096 条、4 MiB。 |
+| 局内同步事件 | `RegisterCustomEvent("Core:Hit", &listener, 1, EventPriority::High)` 订阅，发布方在游戏主线程调用 `PostCustomEvent("Core:Hit", &hit)`。最低版本针对双方约定的数据接口。 |
+| 让其他数据包添加内容 | 在 Core 注册 `RegisterDataSection("Rewards", &reader)`。任意数据文件的 `[Core:Rewards]` 会交给它处理。每个文件的同名段合并，保留行号、键值和来源 ModId。 |
+
+服务、条目和对象能力都有最低版本检查。对象能力支持 `Board`、`Plant`、`Zombie`、`Projectile`、`Reanimation`、`LawnMower`、`Coin`、`GridItem` 和 `Player`。不要跨对象销毁、关卡切换或读档保留其指针。
+
+自定义事件中，`OnEvent` 返回 true 时结束分发，发布者收到 `ModEventResult::Cancelled` 后应自行取消操作。没有监听者或无人取消时为 `Continue`。无效调用、在处理期间再次发布同名事件或嵌套超过 16 层时为 `Invalid`。消息、事件数据和 INI 段视图只在回调期间有效，需长期使用的内容请自行复制。
+
+## 配置和重载
+
+~~~cpp
+static int bonusEvery = 0;
+static float opacity = 0.8f;
+static bool visible = false;
+static char title[32] = "Pea shots";
+// 在 ModInit 中逐项检查返回值
+// registry->RegisterConfigInt("BonusEvery", bonusEvery, 0, 10000, "奖励间隔");
+// registry->RegisterConfigFloat("PanelOpacity", opacity, 0.1f, 1.0f);
+// registry->RegisterConfigBool("ShowStats", visible);
+// registry->RegisterConfigString("PanelTitle", title, sizeof(title));
+~~~
+
+初值即默认值。变量和缓冲区必须长期有效。配置名使用 1～128 个英文字母、数字、点、短横线或下划线。说明可省略，最长 512 字节且不能换行。注册按键时使用 `RegisterKeyBinding` 和 [IKeyBinding](ModInterface/IKeyBinding.h)。`getKeyBinding("ExampleMod:ToggleStats")` 返回实际键值，0 代表解除绑定，-1 代表查不到。
+
+首次创建的 `FudimoConfig.ini` 使用 UTF-8，最大 64 KiB。已有文件不会被启动过程重写。缺项用初值，已注册的项重复或越界会记录日志。局内主线程调用 `ReloadModConfig()` 会先校验所有配置，再一起应用。失败时保留全部原值。`ReloadModData()` 对启动时已读取的数据文件做独立的检查，支持的动态字段见[数据包说明](../Examples/README.md)。
+
+## 选择数据的保存位置
+
+| 保存的内容 | 注册接口和时机 |
+| --- | --- |
+| 一个游戏对象自己的状态 | 沿用对应的 `IObjectSave<T>` 派生接口，跟随对象读写。 |
+| 一个自定义小游戏特有的状态 | 沿用 [INewMiniGame](ModInterface/INewMiniGame.h) 的关卡存档接口。 |
+| 适用于所有关卡的本局状态 | `RegisterBoardSave("Stats", 1, &save)`，继承 [IBoardSave](ModInterface/IBoardSave.h)。续关成功并恢复地图后再执行 `ReadingData`，随后通知 `OnLoaded`。 |
+| 同一玩家跨关卡的进度 | `RegisterPlayerSave("Shots", 1, &save)`，继承 [IPlayerSave](ModInterface/IPlayerSave.h)。按 `PlayerInfo::mId` 区分玩家，改名不换档。 |
+
+本局和玩家存档都使用 ModId、项名及正整数版本。每项最多 4 MiB，每种存档各有 16 MiB 总限制。只写自己的字节数据，不写指针、对象地址和临时类型编号。`SavingDataFree` 与分配方式配对，读取时检查长度和值域。没有本局数据时可用 `ShouldSave` 跳过。读取旧关卡没有对应项时，沿用初始化值。
+
+玩家文件位于 `%LOCALAPPDATA%\Fudimo_PVZModLoader\Player<编号>.dat`。不同游戏副本使用同一个 Windows 用户目录，测试时请备份。原版玩家写入成功后才保存扩展项。`ShouldSave` 返回 false 会保留上次该项内容。实现 `ResetData` 重置对应玩家，版本升级可在 `ReadOldVersion` 中导入旧数据。暂时停用的 Mod 的数据保留。
+
+遇到不兼容的本局数据时，选择「否」保留原档并返回。玩家数据不兼容时选择「否」保护旧项，不参与覆盖。新建玩家碰到同编号旧文件时，选择「否」会尝试将旧文件保留为独立备份，失败则阻止本次进程误读或覆盖。选择「是」才清理冲突数据。
+
+## 自己绑定豌豆射手的头部和卡面
+
+[PeashooterExample.inl](PeashooterExample.inl) 默认 `Enable = false`。需要时启用并重新编译 Mod。它只给 `BoundPea` 注册绑定流程。
+
+1. 在 `INewPlant::Initialize` 中取回原版已创建的身体，确认没有现存头部，再检查身体绑定轨和 `anim_head_idle`。
+2. 以身体动画的类型创建头部，设置循环、速率及图层，保留 `mHeadReanimID`，调用 `AttachToAnotherReanimation` 挂接。缺少所需轨道时直接返回。
+3. 在 `AfterRegistration` 查询本植物的真实类型，在 `LoadingCompleted` 用 `MakeCachedPlantFrame` 生成独立卡面。不要让两个缓存槽共用同一个待释放的图片指针。
+
+框架不根据动画外观替 Mod 决定头部、卡面或攻击行为。需要不同的动作、弹道或图案时，在自己的植物实现中处理。

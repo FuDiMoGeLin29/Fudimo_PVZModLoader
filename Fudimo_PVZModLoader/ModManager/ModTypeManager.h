@@ -1,0 +1,34 @@
+﻿#pragma once
+#include "../ModInterface/Internal/ModType.h"
+#include "ModInformation.h"
+#include <map>
+#include <string>
+#include <vector>
+
+// 运行时仍使用原版编号。名称索引只用于注册、查找和读档。
+namespace ModTypeManager
+{
+	using TypeName = std::pair<ModType, std::string>;
+	bool ValidName(const char* theName);
+	bool LocalName(const char* theName);
+	bool RegisterTag(ModType theKind, const char* theTag, const char* theEntry);
+	bool RegisterAlias(ModInformation* theMod, ModType theKind, const char* theOldId, const char* theNewId);
+	void Init();
+	const std::vector<int>& GetTypes(ModType theKind);
+	inline bool gDefinitionsReady = false;
+	void FinishTags(bool theGameModes);
+	void AddGame(const std::string& theMod, const std::string& theId, int theType);
+	int Find(ModType theKind, const char* theName);
+	const char* GetName(ModType theKind, int theType);
+	const std::vector<int>* GetTag(ModType theKind, const char* theName);
+
+	// 只接受同一 Mod 已明确声明并完成解析的旧名。存档仍写当前名称。
+	inline std::map<TypeName, std::string> gAliases;
+
+	inline const std::string* GetAlias(ModType theKind, const std::string& theModId, const std::string& theId)
+	{
+		if (gAliases.empty() || theModId.find(':') != std::string::npos) return nullptr;
+		auto it = gAliases.find({ theKind, theModId + ":" + theId });
+		return it == gAliases.end() ? nullptr : &it->second;
+	}
+}

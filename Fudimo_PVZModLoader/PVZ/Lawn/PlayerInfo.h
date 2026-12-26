@@ -1,4 +1,5 @@
 #pragma once
+#include "../../ModInterface/Internal/PVZArray.h"
 #include "../PVZForward.h"
 #ifndef __PLAYERINFO_H__
 #define __PLAYERINFO_H__
@@ -80,7 +81,7 @@ public:
 	int					mLevel;								//+0x24
 	int					mCoins;								//+0x28
 	int					mFinishedAdventure;					//+0x2C
-	int					mChallengeRecords[100];				//+0x30
+	PVZArray::List<PVZArray::Member::ChallengeRecords, int, 100> mChallengeRecords;				//+0x30
 	int					mPurchases[MAX_PURCHASES];			//+0x1C0
 	int					mPlayTimeActivePlayer;				//+0x300
 	int					mPlayTimeInactivePlayer;			//+0x304

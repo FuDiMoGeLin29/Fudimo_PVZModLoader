@@ -1,0 +1,295 @@
+// Link the loader's Win32 objects, excluding DllMain, startup and game allocation.
+// This test does not install hooks, start PVZ or load any user DLL.
+#include "PVZ/PVZ.h"
+#include "ModInterface/ModInterfaceIncludes.h"
+#include "ModManager/ModManager.h"
+#include "ModManager/FudimoIExtraClass.h"
+#include "ModManager/FudimoIModInformation.h"
+#include "ModManager/FudimoIModResource.h"
+#include "ModManager/ModEventManager.h"
+#include "ModManager/ModResourceManager.h"
+#include "ModManager/ModResourceFiles.h"
+#include "ModManager/ModConfigManager.h"
+#include "ModManager/ModLoaderLogger.h"
+#include "ModManager/BoardEvents.h"
+#include "ModManager/ModIni.h"
+#include <cstdio>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+
+namespace fs = std::filesystem;
+#define CHECK(c) do { if (!(c)) { std::fprintf(stderr, "FAIL: %d %s\n", __LINE__, #c); std::exit(2); } } while (0)
+
+static void Text(const fs::path& path, const char* text)
+{
+	std::ofstream stream(path, std::ios::binary);
+	CHECK(stream && (stream << text));
+}
+
+static void CopyPack(const fs::path& source, const fs::path& dest)
+{
+	fs::create_directories(dest / "data");
+	fs::copy_file(source / "FudimoPack.ini", dest / "FudimoPack.ini");
+	fs::copy_file(source / "data" / "Fudimo.ini", dest / "data" / "Fudimo.ini");
+}
+
+// The probe process owns this directory and only loads the DLLs built by the test target.
+static void Finish(const fs::path& here, const fs::path& root)
+{
+	fs::current_path(here);
+	ModLoaderLogger::GetInstance().SetOutputFile("NUL");
+	CHECK(fs::equivalent(root.parent_path(), fs::temp_directory_path()) && root.filename().string().starts_with("ModTest_"));
+	fs::remove_all(root);
+}
+
+// 1051 changes a snow pea's type at a torch without resetting its motion
+// or calling Initialize again. A thawed satellite must never spawn a new burst.
+static void TestPeaBurst(ModManager& manager, Board* board)
+{
+	auto& shots = board->mProjectiles;
+	shots.mBlock = (DataArray<Projectile>::DataArrayItem*)std::calloc(4, sizeof(*shots.mBlock));
+	CHECK(shots.mBlock);
+	shots.mMaxSize = 4;
+	shots.mSize = shots.mMaxUsedCount = shots.mFreeListHead = 1;
+	shots.mBlock->mID = DATA_ARRAY_KEY_FIRST << DATA_ARRAY_KEY_SHIFT;
+	auto& pea = shots.mBlock->mItem;
+	pea.mBoard = board;
+	pea.mProjectileType = PROJECTILE_PEA;
+	pea.mMotionType = MOTION_STAR;
+	pea.mHitTorchwoodGridX = 3;
+
+	auto& extra = manager.getProjectileExtraClass();
+	extra.Alloc(shots);
+	auto api = manager.getIExtraClass();
+	auto angle = (float*)api->getProjectileExtraClassPointer(&pea, "ExampleMod");
+	CHECK(angle && *angle == 0.0f);
+	auto update = [&]() {
+		float before = *angle;
+		for (auto event : manager.getIProjectileEvents())
+			if (event->getProjectileType() == PROJECTILE_PEA)
+				event->Update(&pea, api);
+		CHECK(*angle > before && shots.mSize == 1 && shots.mMaxUsedCount == 1);
+	};
+	CHECK(shots.CanAlloc() && shots.Reserve(4));
+	update();
+	update();
+
+	// A fixed pool with only two slots left cannot take a three-shot burst.
+	pea.mMotionType = MOTION_STRAIGHT;
+	pea.mHitTorchwoodGridX = -1;
+	shots.mMaxSize = 3;
+	CHECK(shots.CanAlloc() && !shots.Reserve(4));
+	update();
+	shots.mMaxSize = 1;
+	CHECK(!shots.CanAlloc());
+	update();
+
+	extra.Free(shots);
+	std::free(shots.mBlock);
+	shots.mBlock = nullptr;
+	shots.mSize = shots.mMaxSize = shots.mMaxUsedCount = shots.mFreeListHead = 0;
+	puts("PASS: thawed peas keep their motion without recursive bursts, partial and full projectile pools");
+}
+
+static void Template(const fs::path& here, const fs::path& examples, bool expectPea)
+{
+	fs::create_directories("mods/ModTemplete/music");
+	fs::copy_file(here / "music/fudimo_marimba.ogg", "mods/ModTemplete/music/fudimo_marimba.ogg");
+	fs::copy_file(here / "TestTemplate.dll", "mods/ModTemplete/ModTemplete.dll");
+	for (auto name : { "LawnPatrol", "PeaWorkshop", "SeedBankPages" })
+		CopyPack(examples / name, fs::path("mods") / name);
+	Text("Fudimo_PVZModLoader_DisableMods.txt", "");
+	ModManager manager;
+	gModManager = &manager;
+	manager.LoadMods();
+	IModInformation* info = manager.getIModInformation();
+	auto mod = manager.getModInformation("ExampleMod");
+	CHECK(mod && mod->mModuleHandle && info->getModCount() == 4 && info->hasModExtensions());
+	CHECK(info->getType(ModType::Plant, "ExampleMod:TestPlant") == mod->mNewPlantStartType);
+	int boundPea = info->getType(ModType::Plant, "ExampleMod:BoundPea");
+	if (expectPea)
+	{
+		CHECK(boundPea == mod->mNewPlantStartType + 1 && boundPea < mod->mNewSpecialSeedCardStartType);
+		CHECK(info->isInTag(ModType::Plant, "shared:peas", boundPea));
+	}
+	else CHECK(boundPea == -1);
+	CHECK(info->getType(ModType::SpecialSeedCard, "ExampleMod:TestSpecialCard") == mod->mNewSpecialSeedCardStartType);
+	CHECK(info->getType(ModType::Coin, "ExampleMod:TestCoin") == mod->mNewCoinStartType);
+	CHECK(info->getType(ModType::GameMode, "ExampleMod:TerraceHeights") >= NUM_GAME_MODES);
+	CHECK(ModResourceManager::GetMiniGames().size() == 15);
+	auto level = [&](const char* id) -> const ModMiniGameInfo& {
+		auto game = ModResourceManager::GetMiniGame(info->getType(ModType::GameMode, id));
+		CHECK(game);
+		return *game;
+	};
+	const auto& music = level("ExampleMod:MusicTest");
+	const auto& left = level("ExampleMod:LeftThree");
+	CHECK(music.mMiniGame && music.mGameMode != left.mGameMode && music.mSettings.mMusicTune == left.mSettings.mMusicTune);
+	CHECK(music.mSave && music.mSave == music.mMiniGame->GetMiniGameSave() && music.mSaveVersion == 1);
+	CHECK(music.mSettings.mChooseSeeds == 0 && music.mSettings.mSeedSlots == 0 && music.mSettings.mShowShovel == 0);
+	CHECK(music.mFlags == (MINIGAME_MANUAL_SPAWN | MINIGAME_NO_SUN | MINIGAME_NO_MOWERS));
+	auto& catalog = manager.getIModResource()->GetCatalog();
+	auto song = catalog.FindTune(music.mSettings.mMusicTune);
+	CHECK(song && song->mMod == mod && song->mLoop && song->mOffset == 0 && catalog.mSongs.size() == 1);
+	CHECK(fs::equivalent(song->mPath, "mods/ModTemplete/music/fudimo_marimba.ogg"));
+	char header[4]{};
+	CHECK(std::ifstream(song->mPath, std::ios::binary).read(header, sizeof(header)) && !memcmp(header, "OggS", 4));
+	const auto& choose = level("SeedBankPages:Choose");
+	CHECK(choose.mSettings.mSeedSlots == 12 && choose.mSettings.mChooseSeeds == 1 && choose.mSeedTypes.empty());
+	CHECK(level("SeedBankPages:All").mSettings.mSeedSlots == 64);
+	const auto& deck = level("SeedBankPages:Fixed");
+	CHECK(deck.mSeedTypes.size() == 23 && deck.mSeedTypes[10] == SEED_SPIKEWEED &&
+		deck.mSeedTypes[20] == SEED_CHOMPER && deck.mSeedTypes.back() == SEED_MARIGOLD);
+	const auto& belt = level("SeedBankPages:Belt");
+	CHECK(belt.mConveyorBelt == 1 && belt.mSettings.mSeedSlots == 12 && belt.mSeedTypes == deck.mSeedTypes);
+	int supply = info->getType(ModType::SpecialSeedCard, "PeaWorkshop:Supply");
+	CHECK(supply > SEED_ZOMBIE_IMP && supply != mod->mNewSpecialSeedCardStartType);
+	int trial = info->getType(ModType::GameMode, "PeaWorkshop:Trial");
+	CHECK(trial >= NUM_GAME_MODES && (size_t)(trial - NUM_GAME_MODES) < ModResourceManager::GetMiniGames().size());
+	auto& seeds = ModResourceManager::GetMiniGames()[trial - NUM_GAME_MODES].mSeedTypes;
+	CHECK(seeds.size() == 6 && seeds.back() == supply);
+	int shot = info->getType(ModType::Plant, "PeaWorkshop:CrystalPea");
+	CHECK(shot > SEED_ZOMBIE_IMP && info->isInTag(ModType::Plant, "shared:peas", shot));
+	CHECK(info->getTagCount(ModType::Plant, "shared:peas") == (expectPea ? 8 : 7));
+	CHECK(info->getKeyBinding("ExampleMod:ToggleStats") == VK_F7);
+	CHECK(info->getKeyBinding("ExampleMod:ReloadConfig") == VK_F8);
+	CHECK(info->getKeyBinding("ExampleMod:ReloadData") == VK_F9);
+	std::vector<ModIni::Entry> entries;
+	const char* config = "mods\\ModTemplete\\FudimoConfig.ini";
+	CHECK(ModIni::Read(config, entries) == ModIni::Result::Ok && entries.size() == 10);
+	ModEventManager::AfterDefinitions(info);
+	ModEventManager::LoadingCompleted(nullptr);
+	auto board = (Board*)std::calloc(1, sizeof(Board));
+	CHECK(board);
+	TestPeaBurst(manager, board);
+	BoardEvents::Begin(board);
+	BoardEvents::Dispatch(board, [=](IBoardEvent* e) { e->Initialize(board); });
+	auto stats = info->getModInterface("ExampleMod:Stats");
+	CHECK(stats && info->getCapability(CapabilityTarget::Board, board, "ExampleMod:Stats") == stats);
+	CHECK(ModConfigManager::KeyDown(board, VK_F7));
+	auto values = [&](SeedType type, SeedType target, int cost, int time) {
+		int price = 100, refresh = 750;
+		ModEventManager::ForEach(ModEventManager::gSeedPacketEvents, [&](ISeedPacketEvent* e) {
+			e->GetPlantCost(board, type, target, price);
+			e->GetRefreshTime(type, target, refresh);
+			});
+		CHECK(price == cost && refresh == time);
+		};
+	values(SEED_PEASHOOTER, SEED_NONE, 100, 750);
+	Text(config, "[Config]\nBonusEvery=3\nPeaDiscount=25\nPeaRefreshPercent=50\n[Keys]\nToggleStats=121\n");
+	CHECK(ModConfigManager::KeyDown(board, VK_F8) && info->getKeyBinding("ExampleMod:ToggleStats") == VK_F10);
+	values(SEED_PEASHOOTER, SEED_NONE, 75, 375);
+	values(SEED_IMITATER, (SeedType)shot, 75, 375);
+	values(SEED_SUNFLOWER, SEED_NONE, 100, 750);
+	if (expectPea) values((SeedType)boundPea, SEED_NONE, 75, 375);
+	CHECK(!ModConfigManager::KeyDown(board, VK_F7) && ModConfigManager::KeyDown(board, VK_F10));
+	CHECK(ModConfigManager::KeyDown(board, VK_F9));
+	BoardEvents::End(board);
+	CHECK(!info->getCapability(CapabilityTarget::Board, board, "ExampleMod:Stats"));
+	std::free(board);
+	ModEventManager::Shutdown(nullptr);
+	gModManager = nullptr;
+	CHECK(FreeLibrary(mod->mModuleHandle));
+	puts("PASS: ModTemplete registration, three data packs, 15 levels, shared music registration and packaged Ogg, paged decks, named card, tag, card costs, cooldown, capabilities and real F7/F8/F9 bindings");
+}
+
+int main(int argc, char** argv)
+{
+	SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX);
+	bool expectPea = argc == 3 && !strcmp(argv[2], "--template-pea");
+	CHECK(argc == 2 || (argc == 3 && !strcmp(argv[2], "--template")) || expectPea);
+	auto here = fs::current_path();
+	auto examples = fs::absolute(argv[1]);
+	auto root = fs::temp_directory_path() / ("ModTest_" + std::to_string(GetCurrentProcessId()) + "_" + std::to_string(GetTickCount64()));
+	CHECK(fs::create_directory(root));
+	fs::current_path(root);
+	CHECK(SetEnvironmentVariableW(L"LOCALAPPDATA", root.c_str()));
+	if (argc == 3)
+	{
+		Template(here, examples, expectPea);
+		if (expectPea) puts("PASS: optional BoundPea registration, shared:peas and independent card IDs");
+		Finish(here, root);
+		return 0;
+	}
+	SetEnvironmentVariableA("FUDIMO_TEST_UNEXPECTED_DLL", nullptr);
+	for (auto name : { "ACustomer", "ZProvider", "Disabled", "Invalid", "LawnPatrol", "PeaWorkshop", "BadFolder" })
+	{
+		auto dir = fs::path("mods") / name;
+		fs::create_directories(dir);
+		auto dll = std::string(name) + ".dll";
+		if (name == std::string("ACustomer") || name == std::string("ZProvider"))
+			fs::copy_file(here / dll, dir / dll);
+		else fs::copy_file(here / "ShouldNotLoad.dll", dir / dll);
+	}
+	Text("Fudimo_PVZModLoader_DisableMods.txt", "disabled\n");
+	Text("mods/Invalid/FudimoPack.ini", "ModId=bad:id\n");
+	fs::create_directory("mods/BadFolder/FudimoPack.ini");
+	CopyPack(examples / "LawnPatrol", "mods/LawnPatrol");
+	CopyPack(examples / "PeaWorkshop", "mods/PeaWorkshop");
+	fs::create_directory("mods/ACustomer/data");
+	Text("mods/ACustomer/data/Fudimo.ini",
+		"[NewBackground.Meadow]\nImage=images\\test.jpg\nTerrain=pvz:BACKGROUND_1_DAY\nMap.Rows=5\n"
+		"[NewPlant.Nut]\nBase=pvz:SEED_WALLNUT\nHealth=4321\n"
+		"[NewSpecialSeedCard.Seal]\nName=Seal\nImage=icons\\seal.png\nGridItem=PeaWorkshop:Seal\n"
+		"[NewSpecialSeedCard.Bad]\nName=No\nCoin=pvz:COIN_SUN\nGridItem=PeaWorkshop:Seal\n"
+		"[NewProjectile.Lime]\nImage=images/fruit/lime.png\n"
+		"[NewProjectile.Bad]\nImage=../escape.png\n"
+		"[Provider:Rewards]\nMode=LawnPatrol:Patrol\n"
+		"[Tag.Plant]\ncommon:plants=Provider:First,Customer:Nut,PeaWorkshop:Shell\n");
+	{
+		ModManager manager;
+		gModManager = &manager;
+		manager.LoadMods();
+		char buf[16] = {};
+		CHECK(!GetEnvironmentVariableA("FUDIMO_TEST_UNEXPECTED_DLL", buf, sizeof(buf)));
+		CHECK(manager.getMods().size() == 4 && manager.Initialized());
+		IModInformation* info = manager.getIModInformation();
+		CHECK(info->getModCount() == 4 && info->isDataPack("PeaWorkshop") && info->isDataPack("LawnPatrol"));
+		CHECK(info->isModLoaded("Provider>=1.1") && info->isModLoaded("Customer") && !info->isModLoaded("Disabled"));
+		auto a = manager.getModInformation("Provider");
+		auto b = manager.getModInformation("Customer");
+		CHECK(a && b && a->mModuleHandle && b->mModuleHandle && a->mNewPlantCount == 1 && b->mNewPlantCount == 1);
+		CHECK(a->mNewPlantStartType < b->mNewPlantStartType);
+		CHECK(!strcmp(ModResourceFiles::Folder(*b), "ACustomer"));
+		CHECK(info->getType(ModType::Plant, "Provider:First") == a->mNewPlantStartType);
+		CHECK(info->getType(ModType::Plant, "Customer:Nut") == b->mNewPlantStartType);
+		CHECK(b->mNewBackgroundCount == 1 && info->getType(ModType::Background, "Customer:Meadow") == b->mNewBackgroundStartType);
+		CHECK(b->mNewSpecialSeedCardCount == 1 && b->mNewProjectileCount == 1);
+		CHECK(info->getType(ModType::SpecialSeedCard, "Customer:Seal") == b->mNewSpecialSeedCardStartType);
+		CHECK(info->getType(ModType::SpecialSeedCard, "Customer:Bad") < 0 && info->getType(ModType::Projectile, "Customer:Bad") < 0);
+		CHECK(manager.getNewImages().size() == 3);
+		for (auto& image : manager.getNewImages())
+		{
+			CHECK(image.mModId == "Customer" && image.mIsUseFilename && image.mReturnNewImage);
+			if (image.mImageIdOrFilename == "icons\\seal.png") *image.mReturnNewImage = (Sexy::Image*)0x1111;
+			else if (image.mImageIdOrFilename == "images/fruit/lime.png") *image.mReturnNewImage = (Sexy::Image*)0x2222;
+			else CHECK(image.mImageIdOrFilename == "images\\test.jpg");
+		}
+		int index = b->mNewSpecialSeedCardStartType - SEED_ZOMBIE_IMP - 1 - (int)manager.getINewPlants().size();
+		auto card = manager.getNewSpecialSeedCard(index);
+		auto projectile = manager.getNewProjectile(b->mNewProjectileStartType - NUM_PROJECTILES);
+		CHECK(card && card->GetCardDef().mImage == (Sexy::Image*)0x1111);
+		CHECK(projectile && projectile->GetProjectileImage(nullptr, nullptr) == (Sexy::Image*)0x2222);
+		CHECK(info->getTagCount(ModType::Plant, "common:plants") == 3);
+		CHECK(info->getModEntryCount("Provider:Entries") == 2);
+		CHECK(!strcmp(info->getModEntryName("Provider:Entries", 0), "Provider:Item"));
+		CHECK(!strcmp(info->getModEntryName("Provider:Entries", 1), "Customer:Item"));
+		CHECK(ModResourceManager::GetMiniGames().size() == 2);
+		CHECK(!manager.getModInformation("LawnPatrol")->mModuleHandle);
+		CHECK(!manager.getModInformation("PeaWorkshop")->mModuleHandle);
+		CHECK(fs::exists("mods/ZProvider/FudimoConfig.ini"));
+		ModEventManager::AfterDefinitions(info);
+		ModEventManager::LoadingCompleted(nullptr);
+		ModEventManager::Shutdown(nullptr);
+		for (auto mod : { a, b })
+		{
+			auto ok = (bool(*)())GetProcAddress(mod->mModuleHandle, "ProbeOk");
+			CHECK(ok && ok());
+		}
+		gModManager = nullptr;
+		CHECK(FreeLibrary(b->mModuleHandle) && FreeLibrary(a->mModuleHandle));
+	}
+	Finish(here, root);
+	puts("PASS: production loader with SDK DLLs, dependencies, data-only folders, registration, IMC, runtime events and shutdown");
+}

@@ -1,0 +1,37 @@
+<Project DefaultTargets="Test">
+  <!-- Run with Win32 tools. Reuse the loader's Release objects but keep the game entry point and allocator out of the host. -->
+  <PropertyGroup>
+    <Work>$(TEMP)\FudimoModLoadingTests</Work>
+    <Obj>$(Work)\obj</Obj>
+    <TemplateOption>--template</TemplateOption>
+    <TemplateOption Condition="'$(ExpectBoundPea)' == 'true'">--template-pea</TemplateOption>
+    <Loader>$(MSBuildThisFileDirectory)..</Loader>
+    <Mod>$(Loader)\..\Mod</Mod>
+    <ModWork>$(Work)\template</ModWork>
+    <Compile>cl.exe /nologo /EHsc /MT /Gy /O2 /std:c++20</Compile>
+    <Probe>$(Compile) /LD /I"$(Mod)" "$(MSBuildThisFileDirectory)ModProbe.cpp"</Probe>
+  </PropertyGroup>
+  <Target Name="Test">
+    <MSBuild Projects="$(Loader)\Fudimo_PVZModLoader.vcxproj" Targets="Build"
+             Properties="Configuration=Release;Platform=Win32;OutDir=$(Work)\out\;IntDir=$(Obj)\" />
+    <MSBuild Projects="$(Mod)\Mod.vcxproj" Targets="Build"
+             Properties="Configuration=Release;Platform=Win32;OutDir=$(ModWork)\out\;IntDir=$(ModWork)\obj\" />
+    <ItemGroup>
+      <SdkObject Include="$(ModWork)\obj\*.obj" Exclude="$(ModWork)\obj\GameNewOperator.obj" />
+      <LoaderObject Include="$(Obj)\*.obj"
+                    Exclude="$(Obj)\dllmain.obj;$(Obj)\main.obj;$(Obj)\GameNewOperator.obj" />
+    </ItemGroup>
+    <WriteLinesToFile File="$(Work)\template.rsp" Lines="@(SdkObject->'&quot;%(FullPath)&quot;')" Overwrite="true" Encoding="Unicode" />
+    <WriteLinesToFile File="$(Work)\objects.rsp" Lines="@(LoaderObject->'&quot;%(FullPath)&quot;')" Overwrite="true" Encoding="Unicode" />
+    <Exec WorkingDirectory="$(Work)" Command='$(Probe) /DTEST_PROVIDER /FoZProvider.obj /FeZProvider.dll /link /OPT:REF' />
+    <Exec WorkingDirectory="$(Work)" Command='$(Probe) /FoACustomer.obj /FeACustomer.dll /link /OPT:REF' />
+    <Exec WorkingDirectory="$(Work)" Command='$(Probe) /DTEST_BLOCKED /FoShouldNotLoad.obj /FeShouldNotLoad.dll /link /OPT:REF' />
+    <Exec WorkingDirectory="$(Work)" Command='$(Compile) /c /DMODLOADOR_EXPORTS /DWIN32 /D_WINDOWS /D_UNICODE /DUNICODE /DASMJIT_STATIC /DZYDIS_STATIC_BUILD /DASMTK_STATIC /I"$(Loader)" /I"$(Loader)\HookAsm" "$(MSBuildThisFileDirectory)ModLoadingTests.cpp"' />
+    <Exec WorkingDirectory="$(Work)" Command="link.exe /nologo ModLoadingTests.obj @objects.rsp /OPT:REF /OPT:ICF /LTCG /SAFESEH:NO /SUBSYSTEM:CONSOLE /MACHINE:X86 kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib" />
+    <!-- Use the template's compiled ModInit and PVZ members, with the test host's import library and CRT allocation. -->
+    <Exec WorkingDirectory="$(Work)" Command="link.exe /nologo /DLL /OUT:TestTemplate.dll @template.rsp /LTCG /OPT:REF /MACHINE:X86 /SAFESEH:NO /NODEFAULTLIB:Fudimo_PVZModLoader.lib ModLoadingTests.lib user32.lib gdi32.lib" />
+    <Copy SourceFiles="$(ModWork)\out\music\fudimo_marimba.ogg" DestinationFolder="$(Work)\music" />
+    <Exec WorkingDirectory="$(Work)" Command='ModLoadingTests.exe "$(Loader)\..\Examples" $(TemplateOption)' Timeout="60000" />
+    <Exec WorkingDirectory="$(Work)" Command='ModLoadingTests.exe "$(Loader)\..\Examples"' Timeout="60000" />
+  </Target>
+</Project>

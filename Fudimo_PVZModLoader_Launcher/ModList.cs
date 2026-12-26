@@ -32,16 +32,13 @@ internal sealed partial class ModCatalog
         }
     }
 
-    /// <summary>
-    /// 一条依赖声明。加载器本身只按 ModId 精确匹配；这里额外兼容
-    /// "ModId>=1.2.0" / "ModId@1.2.0" 这类带版本约束的写法用于界面提示，
-    /// 普通 "ModId" 不受影响。
-    /// </summary>
+    // 先按完整 ID 查找，随后解析可选标记和版本约束。
     internal sealed class DependencyRef
     {
         public string Raw;
         public string ModId;
         public string Operator;
+        public bool Optional;
         public string Version;
 
         public DependencyRef()
@@ -57,6 +54,9 @@ internal sealed partial class ModCatalog
     {
         public string FolderName;
         public string DllPath;
+        public bool IsPack;
+        public string Kind => IsPack ? "数据包" : "DLL 模组";
+        public string DisplayId => IsPack ? "数据包 · " + Id : Id;
         public string ModId;
         public string ModName;
         public string ModVersion;
@@ -112,19 +112,33 @@ internal sealed partial class ModCatalog
     {
         ModInfo info = new ModInfo();
         info.FolderName = folderName;
-        info.DllPath = Path.Combine(Path.Combine(modsDirectory, folderName), folderName + ".dll");
-
-        if (!File.Exists(info.DllPath))
-        {
-            MarkLoadFailed(info,
-                "未找到 Mod DLL：" + info.DllPath +
-                "\r\nMod 目录结构应为：mods\\<文件夹>\\<文件夹>.dll");
-            return info;
-        }
-
+        string directory = Path.Combine(modsDirectory, folderName);
+        string pack = Path.Combine(directory, ModMetadata.PackName);
+        info.DllPath = pack;
         try
         {
-            ModMetadata metadata = ModMetadata.Read(info.DllPath, sAnsiEncoding);
+            ModMetadata metadata;
+            try
+            {
+                File.GetAttributes(pack);
+                info.IsPack = true;
+            }
+            catch (FileNotFoundException) { }
+
+            if (info.IsPack)
+                metadata = ModMetadata.ReadPack(pack, sAnsiEncoding);
+            else
+            {
+                info.DllPath = Path.Combine(directory, folderName + ".dll");
+                if (!File.Exists(info.DllPath))
+                {
+                    MarkLoadFailed(info, $"请在模组目录放入 {folderName}.dll 或 {ModMetadata.PackName}。");
+                    return info;
+                }
+                metadata = ModMetadata.Read(info.DllPath, sAnsiEncoding);
+            }
+            if (metadata.Id == ApiId)
+                throw new InvalidDataException("pvz:ModAPI 为加载器保留标识。");
             info.ModId = metadata.Id;
             info.ModName = metadata.Name;
             info.ModDescription = metadata.Description;
@@ -150,7 +164,7 @@ internal sealed partial class ModCatalog
     {
         info.LoadFailed = true;
         info.ErrorMessage = message;
-        info.ModDescription = "读取失败：" + message + Environment.NewLine + "DLL：" + info.DllPath;
+        info.ModDescription = "读取失败：" + message + Environment.NewLine + "路径：" + info.DllPath;
     }
 
     internal List<ModInfo> Visible(string keyword, bool onlyProblems)
@@ -218,7 +232,7 @@ internal sealed partial class ModCatalog
 
     private static bool MatchesKeyword(ModInfo info, string keyword)
     {
-        if (ContainsText(info.DisplayName, keyword) ||
+        if (ContainsText(info.DisplayName, keyword) || ContainsText(info.Kind, keyword) ||
             ContainsText(info.ModId, keyword) ||
             ContainsText(info.ModAuthor, keyword) ||
             ContainsText(info.FolderName, keyword) ||
@@ -332,6 +346,7 @@ internal sealed partial class ModCatalog
         builder.Append("（文件夹：");
         builder.Append(info.FolderName);
         builder.AppendLine("）");
+        builder.AppendLine(info.Kind);
         builder.AppendLine(info.Enabled ? "状态：已启用" : "状态：已禁用");
 
         if (info.LoadFailed)

@@ -34,21 +34,7 @@ namespace ModAudio
 		std::vector<int*> mOutputs;
 	};
 
-	inline std::string ResourcePath(const ModInformation& theMod, const char* theName, bool theSound)
-	{
-		if (!ModResourceFiles::IsRelative(theName))
-			return {};
-		auto aPath = ModResourceFiles::Normalize(theName);
-		auto aPrefix = ModResourceFiles::FolderPrefixLength(theMod, aPath, 0);
-		if (aPrefix) aPath.erase(0, aPrefix);
-		if (theSound) ModResourceFiles::StripSoundExtension(aPath);
-		if (!ModResourceFiles::IsRelative(aPath.c_str()) || aPath.back() == '\\' ||
-			aPath == ".." || aPath.starts_with("..\\") || aPath.find("\\..\\") != std::string::npos ||
-			aPath.ends_with("\\.."))
-			return {};
-
-		return ModResourceFiles::Qualify(theMod, aPath.c_str());
-	}
+	using ModResourceFiles::ResourcePath;
 
 	class Catalog
 	{

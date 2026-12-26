@@ -1,4 +1,7 @@
 #include "BoardTypeSave.h"
+#include "SeedBankPages.h"
+#include "ModTypeManager.h"
+#include "NewCursorManager.h"
 #include "ExtraClassSyncFuncs.h"
 #include "../PVZ/CursorObject.h"
 #include "../ModInterface/INewPlant.h"
@@ -26,7 +29,7 @@ namespace BoardTypeSave
 
 	static constexpr int FIRST_TYPE[NumGroups] = {
 		SEED_ZOMBIE_IMP + 1, NUM_PROJECTILES, NUM_ZOMBIE_TYPES, NUM_MOWER_TYPES,
-		COIN_PRESENT_SURVIVAL_MODE + 1, GRIDITEM_IZOMBIE_BRAIN + 1, NUM_BACKGROUND_TYPES
+		COIN_PRESENT_SURVIVAL_MODE + 1, GRIDITEM_IZOMBIE_BRAIN + 1, NUM_BACKGROUND_TYPES, NUM_CURSOR_TYPES
 	};
 
 	using TypeKey = std::pair<std::string, std::string>;
@@ -115,6 +118,17 @@ namespace BoardTypeSave
 			if (aType != -1) return;
 			aType = aPair.first;
 		}
+		for (const auto& aPair : ModTypeManager::gAliases)
+		{
+			if (aPair.first.first != ModType::Plant) continue;
+			const std::string& aName = aPair.first.second;
+			auto aSep = aName.find(':');
+			auto aModId = aName.substr(0, aSep);
+			if (GardenKey({ aModId, "id:" + aName.substr(aSep + 1) }) != aKey) continue;
+			auto aFound = aPlants.mTypes.find({ aModId, "id:" + aPair.second });
+			if (aFound == aPlants.mTypes.end() || aType != -1) return;
+			aType = aFound->second;
+		}
 		//暂时缺少 Mod 时保留标识，恢复 Mod 后再读取仍能认出原植物。
 		if (aType >= FIRST_TYPE[Seeds])
 		{
@@ -148,6 +162,14 @@ namespace BoardTypeSave
 				return false;
 			}
 		}
+		int type = NUM_CURSOR_TYPES;
+		for (const auto& cursor : NewCursorManager::GetRegistrations())
+		{
+			TypeKey key(cursor.mMod->mModId, cursor.mId);
+			theTables[Cursors].mKeys.emplace(type, key);
+			if (!theTables[Cursors].mTypes.emplace(key, type).second) return false;
+			++type;
+		}
 		return true;
 	}
 
@@ -157,10 +179,10 @@ namespace BoardTypeSave
 		SeedBank* aBank = theBoard->mSeedBank;
 		if (aBank)
 		{
-			if (aBank->mNumPackets < 0 || aBank->mNumPackets > SEEDBANK_MAX) return false;
+			if (!SeedBankPages::Valid(aBank)) return false;
 			for (int i = 0; i < aBank->mNumPackets; i++)
 			{
-				auto& aPacket = aBank->mSeedPackets[i];
+				auto& aPacket = *SeedBankPages::Packet(aBank, i);
 				theFunc(aPacket.mPacketType);
 				theFunc(aPacket.mImitaterType);
 				theFunc(aPacket.mSlotMachiningNextSeed);
@@ -183,6 +205,7 @@ namespace BoardTypeSave
 		// 运行中才传入的临时图片没有稳定标识，续关时沿用关卡定义。
 		if (theBoard->mBackground < NUM_BACKGROUND_TYPES + (int)gModManager->getINewBackgrounds().size())
 			Add(Backgrounds, theBoard->mBackground);
+		if (theBoard->mCursorObject) Add(Cursors, theBoard->mCursorObject->mCursorType);
 		if (!ForEachCard(theBoard, [&](SeedType aType) { Add(Seeds, aType); })) return false;
 		Plant* aPlant = nullptr;
 		while (theBoard->mPlants.IterateNext(aPlant))
@@ -262,18 +285,27 @@ namespace BoardTypeSave
 			if (!CollectTypes(theBoard, aTables)) return false;
 			for (const auto& aTable : aTables) aWrite |= !aTable.mUsed.empty();
 		}
-		// 只有用到新增背景才写 TID2。TID1 仍只有原来的六组，不能多读一项。
-		gHasBackgroundId = SyncOptionalHeader(theSave, 0x32444954, !aTables[Backgrounds].mUsed.empty());
+		// 仅持有新增工具时写 TID3。TID2 的背景组必有一项，TID1 仍然只有前六组。
+		const bool hasCursor = SyncOptionalHeader(theSave, 0x33444954, !aTables[Cursors].mUsed.empty());
 		if (theSave->mFailed) return false;
-		if (!gHasBackgroundId && !SyncOptionalHeader(theSave, 0x31444954, aWrite)) return !theSave->mFailed;
+		gHasBackgroundId = !hasCursor && SyncOptionalHeader(theSave, 0x32444954, !aTables[Backgrounds].mUsed.empty());
+		if (theSave->mFailed) return false;
+		if (!hasCursor && !gHasBackgroundId && !SyncOptionalHeader(theSave, 0x31444954, aWrite))
+			return !theSave->mFailed;
 		if (!GetTypes(aTables)) return false;
-		int aGroups = gHasBackgroundId ? NumGroups : Backgrounds;
+		int aGroups = hasCursor ? NumGroups : gHasBackgroundId ? Cursors : Backgrounds;
 		for (int i = 0; i < aGroups; i++)
 		{
 			auto& aTable = aTables[i];
 			int aCount = (int)aTable.mUsed.size();
 			theSave->SyncInt(aCount);
-			if (aCount < 0 || aCount > DATA_ARRAY_MAX_SIZE * 4 || (i == Backgrounds && aCount != 1)) return false;
+			if (aCount < 0 || aCount > DATA_ARRAY_MAX_SIZE * 4) return false;
+			if (i == Cursors && aCount != 1) return false;
+			if (i == Backgrounds)
+			{
+				if (aCount > 1 || (!hasCursor && aCount != 1)) return false;
+				gHasBackgroundId = aCount == 1;
+			}
 			auto aNext = aTable.mUsed.begin();
 			int aPrevious = FIRST_TYPE[i] - 1;
 			for (int j = 0; j < aCount; j++)
@@ -295,6 +327,21 @@ namespace BoardTypeSave
 				if (aOld <= aPrevious || (aRequired != 1 && (i != Zombies || aRequired != 0)) ||
 					!SyncName(theSave, aKey.first) || !SyncName(theSave, aKey.second)) return false;
 				aPrevious = aOld;
+				if (theSave->mReading && !ModTypeManager::gAliases.empty())
+				{
+					static constexpr ModType aKinds[NumGroups] = {
+						ModType::Plant, ModType::Projectile, ModType::Zombie, ModType::LawnMower,
+						ModType::Coin, ModType::GridItem, ModType::Background, ModType::Cursor
+					};
+					bool aCard = i == Seeds && aKey.second.compare(0, 8, "card:id:") == 0;
+					size_t aPrefix = i == Cursors ? 0 : aCard ? 8 : 3;
+					if (aCard || i == Cursors || aKey.second.compare(0, 3, "id:") == 0)
+					{
+						ModType aKind = aCard ? ModType::SpecialSeedCard : aKinds[i];
+						auto anId = ModTypeManager::GetAlias(aKind, aKey.first, aKey.second.substr(aPrefix));
+						if (anId) aKey.second = aKey.second.substr(0, aPrefix) + *anId;
+					}
+				}
 				auto aFound = aTable.mTypes.find(aKey);
 				// Mod 仍在但新版本移除了某个类型时，也能按旧编号清理该类型及其引用。
 				if (aFound == aTable.mTypes.end() && theSave->mReading && aRequired)
@@ -530,17 +577,38 @@ namespace BoardTypeSave
 	{
 		if (!theSave->mReading || theSave->mFailed) return;
 		auto* bank = theBoard->mSeedBank;
-		if (bank && bank->mNumPackets >= 0 && bank->mNumPackets <= SEEDBANK_MAX)
+		if (!SeedBankPages::Valid(bank))
+		{
+			// 原版卡槽块与扩展块不一致。失败回退期间也不能让原版拿异常数量遍历内嵌数组。
+			if (bank) bank->mNumPackets = 0;
+			SeedBankPages::Clear(theBoard);
+			theSave->mFailed = true;
+			return;
+		}
+		if (bank)
 		{
 			for (int i = 0; i < bank->mNumPackets; i++)
 			{
-				auto& packet = bank->mSeedPackets[i];
+				auto& packet = *SeedBankPages::Packet(bank, i);
 				if (!IsMissing(Seeds, packet.mPacketType) && !IsMissing(Seeds, packet.mImitaterType)) continue;
 				packet.mPacketType = packet.mImitaterType = SEED_NONE;
 				packet.mRefreshing = packet.mActive = false;
 			}
 		}
 		auto* cursor = theBoard->mCursorObject;
+		if (cursor && cursor->mCursorType >= NUM_CURSOR_TYPES)
+		{
+			int type = Resolve(Cursors, cursor->mCursorType);
+			if (type < NUM_CURSOR_TYPES)
+			{
+				if (!IsMissing(Cursors, cursor->mCursorType)) theSave->mFailed = true;
+				cursor->mCursorType = CURSOR_TYPE_NORMAL;
+				cursor->mType = cursor->mImitaterType = SEED_NONE;
+				cursor->mSeedBankIndex = -1;
+			}
+			else cursor->mCursorType = (CursorType)type;
+			if (theBoard->mCursorPreview) theBoard->mCursorPreview->mVisible = false;
+		}
 		if (cursor && (IsMissing(Seeds, cursor->mType) || IsMissing(Seeds, cursor->mImitaterType)))
 		{
 			cursor->mCursorType = CURSOR_TYPE_NORMAL;
@@ -560,5 +628,7 @@ namespace BoardTypeSave
 		});
 		if (!aValid) theSave->mFailed = true;
 		if (!theSave->mFailed && HasWarning::Cleaning()) ClearRemovedReferences(theBoard);
+		if (!theSave->mFailed && cursor && cursor->mCursorType >= NUM_CURSOR_TYPES)
+			NewCursorManager::MarkRestored(cursor);
 	}
 }

@@ -1,4 +1,5 @@
 #pragma once
+#include "../../ModInterface/Internal/PVZArray.h"
 #include "../SexyAppFramework/DSoundInstance.h"
 #include "../PVZForward.h"
 
@@ -57,7 +58,7 @@ public:
 class TodFoley
 {
 public:
-	FoleyTypeData				mFoleyTypeData[MAX_FOLEY_TYPES];
+	PVZArray::List<PVZArray::Member::FoleyTypeData, FoleyTypeData, MAX_FOLEY_TYPES> mFoleyTypeData;
 
 public:
 	//void						PlayFoley(FoleyType theFoleyType);

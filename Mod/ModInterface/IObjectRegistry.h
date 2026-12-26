@@ -1,5 +1,7 @@
 #pragma once
 #include "Internal/ModInterface.h"
+#include "Internal/ModType.h"
+#include "Internal/SysFontSettings.h"
 #include "Internal/IHookAsm.h"
 #include "IProjectileSave.h"
 #include "IReanimationSave.h"
@@ -10,8 +12,21 @@
 #include "IZombieSave.h"
 #include <Windows.h>
 
+class IModEvent;
+class ICustomEvent;
+class IModDataReader;
+class IBoardEvent;
+class ISeedPacketEvent;
+class IBoardSave;
+class IPlayerSave;
+class ILootModifier;
+class ICapabilityProvider;
+class IKeyBinding;
 class IModInformation;
 class IUIExtension;
+class INewCursor;
+class INewFont;
+enum CursorType : int;
 enum class UIScreen : int;
 class FoleyParams;
 enum FoleyType : int;
@@ -38,6 +53,7 @@ class ICoinEvent;
 namespace Sexy
 {
 	class Image;
+	class Font;
 }
 
 // 在 ModInit 中注册类型。创建实例时，用本次加载的起始类型加上本 Mod 内同类对象的注册序号（从 0 开始）。
@@ -46,7 +62,7 @@ class IObjectRegistry : public ModInterface
 {
 private:
 	//请不要随便修改此值！！！
-	constexpr static int VTableVersion = 7;
+	constexpr static int VTableVersion = 8;
 public:
 	virtual int GetVTableVersion() override { return VTableVersion; }
 public:
@@ -256,4 +272,58 @@ public:
 	// 复制原版 FoleyParams，自动分配 mFoleyType。mSfxID 使用长期有效的音效编号地址。
 	// 失败返回 FOLEY_NONE。播放、变调、停止和查询直接使用 LawnApp 和 TodFoley 的成员函数。
 	virtual FoleyType RegisterNewFoley(const FoleyParams& theParams) = 0;
+
+	// 战场光标从 NUM_CURSOR_TYPES 起分配。仅限 ModInit 注册，失败返回 CURSOR_TYPE_INVALID。
+	virtual CursorType RegisterNewCursor(INewCursor* theCursor) = 0;
+	// 在主线程拿起已注册的工具，传 CURSOR_TYPE_NORMAL 放下。会先归还当前拿着的卡片。
+	virtual bool SetCursorType(Board* theBoard, CursorType theType) = 0;
+
+	// 字体在 ModInit 中登记，游戏资源加载完成后回填，失败和释放后为 nullptr。
+	// 接收指针和工厂必须长期有效。字体由资源管理器或框架持有，Mod 不要 delete。
+	virtual bool RegisterNewFont(const char* theFontId, Sexy::Font*& theFont) = 0;
+	// theFilename 为 1051 ImageFont 的描述文件，所引用的图片按描述文件的相对目录加载。
+	virtual bool RegisterNewFontFromFilename(const char* theFilename, Sexy::Font*& theFont) = 0;
+	virtual bool RegisterNewSysFont(const char* theFace, Sexy::Font*& theFont, const SysFontSettings& theSettings = {}) = 0;
+	virtual bool RegisterCustomFont(INewFont* theFactory, Sexy::Font*& theFont) = 0;
+
+	// ModInit 中登记。全局关卡事件同样适用于冒险、生存、解谜和原版小游戏。
+	virtual bool RegisterModEvent(IModEvent* theEvent) = 0;
+	virtual bool RegisterBoardEvent(IBoardEvent* theEvent, EventPriority thePriority = EventPriority::Normal) = 0;
+	virtual bool RegisterLootModifier(ILootModifier* theModifier, EventPriority thePriority = EventPriority::Normal) = 0;
+	// 对已经登记的七类对象事件设置顺序，不改变对象自身的回调。
+	virtual bool SetEventPriority(ModInterface* theEvent, EventPriority thePriority) = 0;
+	virtual bool RegisterBoardSave(const char* theName, int theVersion, IBoardSave* theSave) = 0;
+
+	// theOldId 和 theNewId 都是当前 Mod 内的标识。标签和成员使用完整的 ModId:名称。
+	virtual bool RegisterTypeAlias(ModType theKind, const char* theOldId, const char* theNewId) = 0;
+	virtual bool RegisterTag(ModType theKind, const char* theTag, const char* theEntry) = 0;
+	virtual bool RegisterModInterface(const char* theName, ModInterface* theInterface) = 0;
+	virtual bool RegisterCapability(CapabilityTarget theTarget, const char* theName, ICapabilityProvider* theProvider) = 0;
+	// ModInit 和 AfterRegistration 期间发送，所有 Mod 完成 AfterRegistration 后按发送顺序投递。
+	virtual bool SendModMessage(const char* theModId, const char* theKey, const void* theData, int theSize) = 0;
+
+	// 初值为默认值，变量及缓冲区须一直有效。配置位于当前 Mod 的 FudimoConfig.ini。
+	// theDescription 可选，单行说明随默认值写入新配置，供启动器展示。已存在的文件不改写。
+	virtual bool RegisterConfigBool(const char* theName, bool& theValue, const char* theDescription = nullptr) = 0;
+	virtual bool RegisterConfigInt(const char* theName, int& theValue, int theMin, int theMax, const char* theDescription = nullptr) = 0;
+	virtual bool RegisterConfigFloat(const char* theName, float& theValue, float theMin, float theMax, const char* theDescription = nullptr) = 0;
+	virtual bool RegisterConfigString(const char* theName, char* theBuffer, int theCapacity, const char* theDescription = nullptr) = 0;
+	virtual bool RegisterKeyBinding(const char* theName, int theDefaultKey, IKeyBinding* theBinding, EventPriority thePriority = EventPriority::Normal, const char* theDescription = nullptr) = 0;
+	// 仅限游戏主线程。全部配置校验通过才一起应用，失败保留原值。
+	virtual bool ReloadModConfig() = 0;
+
+	// 使用玩家 ID 独立保存跨关卡进度。theName 在同一 Mod 内唯一，theVersion 从 1 开始。
+	virtual bool RegisterPlayerSave(const char* theName, int theVersion, IPlayerSave* theSave) = 0;
+
+	// 扩展注册表。theGroup 使用完整名称，theName 只写本地名，注册后由框架补上本 Mod 的 ID。
+	virtual bool RegisterModEntry(const char* theGroup, const char* theName, ModInterface* theEntry) = 0;
+	// 自定义事件只在游戏主线程同步分发。事件名写成 ModId:名称。
+	virtual bool RegisterCustomEvent(const char* theName, ICustomEvent* theEvent, int theMinVersion = 1, EventPriority thePriority = EventPriority::Normal) = 0;
+	virtual ModEventResult PostCustomEvent(const char* theName, ModInterface* theData) = 0;
+	// 注册本 Mod 的 INI 段读取器。其他 Mod 可以在 data\Fudimo.ini 使用 [ModId:段名]。
+	virtual bool RegisterDataSection(const char* theName, IModDataReader* theReader) = 0;
+	// 主线程重读已加载的 data\Fudimo.ini。仅定义表数值和掉落支持重载，任一文件出错时全部保留原值。
+	virtual bool ReloadModData() = 0;
+	// 卡片事件同时支持原版、新增植物和特殊卡。
+	virtual bool RegisterSeedPacketEvent(ISeedPacketEvent* theEvent, EventPriority thePriority = EventPriority::Normal) = 0;
 };

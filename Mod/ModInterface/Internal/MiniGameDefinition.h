@@ -23,7 +23,7 @@ struct MiniGameDefinition
 	int mBackground = -1;	//填写原版 BackgroundType 或 RegisterBackground 的返回值，-1 使用默认背景
 	int mStartingSun = -1;	//-1 使用原版初始阳光
 	int mConveyorBelt = -1; //-1 沿用标准小游戏规则，0 普通卡槽，1 传送带
-	const int* mSeedTypes = nullptr;
+	const int* mSeedTypes = nullptr; //普通卡组按数量分页。传送带按此列表循环发卡，容量由 mSeedSlots 决定
 	int mSeedCount = 0;
 	const int* mZombieTypes = nullptr;
 	int mZombieTypeCount = 0;

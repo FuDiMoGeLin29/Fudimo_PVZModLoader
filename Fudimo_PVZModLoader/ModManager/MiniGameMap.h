@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cmath>
 #include <vector>
+#include <random>
 
 // 地图定义在注册时复制。每次进关另建一份，镜头和运行中修改的格子不会污染下一局。
 class MiniGameMap : public IMiniGameMap
@@ -15,7 +16,7 @@ class MiniGameMap : public IMiniGameMap
 	int mCameraX = 0, mCameraY = 0;
 	float mZoom = 1;
 	int mWaterTiles = 0;
-	bool mHasWaterRow = false;
+	int mWaterRows = 0, mLanes = 0;
 	Board* mBoard = nullptr;
 	bool mRelief = false;
 	int mOriginY = 0;	//最高格对齐世界坐标 0
@@ -62,21 +63,83 @@ class MiniGameMap : public IMiniGameMap
 		return (int)(std::upper_bound(theAxis.begin(), theAxis.end(), x) - theAxis.begin()) - 1;
 	}
 
+	// 1051 的 UpdateIce 以倒计时为基址，分别在 -0x18 和 +0x18 访问左端坐标与粒子 ID。
+	// 扩展行也按六行一组分配，切换行指针即可继续原版的粒子创建、移动与销毁流程。
+	struct IceBlock
+	{
+		int mMinX[MAX_GRID_SIZE_Y];
+		int mTimer[MAX_GRID_SIZE_Y];
+		ParticleSystemID mParticle[MAX_GRID_SIZE_Y];
+	};
+	static_assert(offsetof(IceBlock, mTimer) == 0x18 && offsetof(IceBlock, mParticle) == 0x30);
+	std::vector<IceBlock> mExtraIce;
+	IceBlock& ExtraIce(int y) { return mExtraIce[y / MAX_GRID_SIZE_Y - 1]; }
+
 public:
 	std::vector<PlantRowType> mRows;
-	std::vector<int> mIceTimer, mIceMinX, mMowered;
+	std::vector<int> mMowered;
 	std::vector<ReanimationID> mFwoosh;
 	int mViewX = LAWN_XMIN, mViewY = LAWN_YMIN, mViewWidth = 720, mViewHeight = 500;
 	int mVersion = 0, mScrollStep = 0;
-	struct RowPick
+	// 与 1051 的 mRowPickingArray 共享元素布局，扩展行也使用同一份出怪历史。
+	std::vector<TodSmoothArray> mPicks;
+	struct GridVisual
 	{
-		int mLastPicked = 0, mSecondLastPicked = 0;
-		float mWeight = 0;
+		int mLook = 0;
+		int mOffset[2] = {};
+		int mFog = 0;
 	};
-	std::vector<RowPick> mPicks;
+	std::vector<GridVisual> mVisuals;
+	bool mHasRowFields = false;
+
+	// 原生范围仍由 Board 保存。扩展区域仅在访问时分配，雾另有底边的一行。
+	GridVisual& Visual(int x, int y)
+	{
+		if (mVisuals.empty())
+		{
+			mVisuals.resize(GetColumns() * (GetRows() + 1));
+			// 对应 Board 构造时的 Rand(20) 和 Rand(10) - 5，不消耗游戏的随机数序列。
+			std::minstd_rand random(1051);
+			for (auto& cell : mVisuals)
+			{
+				cell.mLook = (int)(random() % 20);
+				for (int& offset : cell.mOffset) offset = (int)(random() % 10) - 5;
+			}
+		}
+		return mVisuals[y * GetColumns() + x];
+	}
+
+	int& Look(Board* board, int x, int y)
+	{
+		return x < MAX_GRID_SIZE_X && y < MAX_GRID_SIZE_Y ? board->mGridCelLook[x][y] : Visual(x, y).mLook;
+	}
+
+	auto& Offset(Board* board, int x, int y)
+	{
+		return x < MAX_GRID_SIZE_X && y < MAX_GRID_SIZE_Y ? board->mGridCelOffset[x][y] : Visual(x, y).mOffset;
+	}
+
+	int& Fog(Board* board, int x, int y)
+	{
+		return x < MAX_GRID_SIZE_X && y <= MAX_GRID_SIZE_Y ? board->mGridCelFog[x][y] : Visual(x, y).mFog;
+	}
+
+	bool SetRow(int y, PlantRowType row, bool restoring = false)
+	{
+		if ((unsigned)y >= mRows.size() || row < PLANTROW_DIRT || row > PLANTROW_HIGH_GROUND) return false;
+		// 和 Build 一样，至少留一条可出怪的行。读档时整批恢复后再检查。
+		int lanes = mLanes + (row != PLANTROW_DIRT) - (mRows[y] != PLANTROW_DIRT);
+		if (!restoring && !lanes) return false;
+		mLanes = lanes;
+		mWaterRows += (row == PLANTROW_POOL) - (mRows[y] == PLANTROW_POOL);
+		mRows[y] = row;
+		if (mBoard && y < MAX_GRID_SIZE_Y) mBoard->mPlantRow[y] = row;
+		return true;
+	}
 
 	bool Enabled() const { return mVersion > 0; }
-	bool HasPool() const { return mHasWaterRow || mWaterTiles > 0; }
+	bool HasLane() const { return mLanes > 0; }
+	bool HasPool() const { return mWaterRows || mWaterTiles > 0; }
 	// 1051 以 [Board + index * 4] 取格子。用无符号 32 位差值保留向低地址寻址的情况。
 	int GroundIndex(Board* b, int x, int y) const
 	{
@@ -151,6 +214,21 @@ public:
 			t.mSlopeHeight >= -65536 && t.mSlopeHeight <= 65536;
 	}
 
+	static PlantRowType RowForMap(const LawnMapDefinition& d, int theBackground, int y)
+	{
+		if (d.mPlantRows) return d.mPlantRows[y];
+		bool aPool = theBackground == BACKGROUND_3_POOL || theBackground == BACKGROUND_4_FOG;
+		return aPool && (y == 2 || y == 3) ? PLANTROW_POOL : PLANTROW_NORMAL;
+	}
+
+	static GridSquareType GroundForRow(PlantRowType theRow)
+	{
+		if (theRow == PLANTROW_POOL) return GRIDSQUARE_POOL;
+		if (theRow == PLANTROW_DIRT) return GRIDSQUARE_DIRT;
+		if (theRow == PLANTROW_HIGH_GROUND) return GRIDSQUARE_HIGH_GROUND;
+		return GRIDSQUARE_GRASS;
+	}
+
 	bool Build(const LawnMapDefinition& d, int theBackground)
 	{
 		if (d.mVersion < 1 || d.mColumns < 1 || d.mRows < 1 || d.mRows > 65536 / d.mColumns ||
@@ -173,6 +251,8 @@ public:
 		for (int& h : mSlope) h = aPeak - h;
 		mRows.resize(d.mRows);
 		mPicks.assign(d.mRows, {});
+		mHasRowFields = false;
+		mVisuals.clear();
 		mTiles.assign(d.mRows * d.mColumns, {});
 		mBoard = nullptr;
 		mRelief = false;
@@ -180,28 +260,28 @@ public:
 		mLaunchHeights.clear();
 		mScreenParticles.clear();
 		mWaterTiles = 0;
-		mHasWaterRow = false;
-		bool aLane = false;
+		mWaterRows = 0;
+		mLanes = 0;
 		for (int y = 0; y < d.mRows; y++)
 		{
-			auto aRow = d.mPlantRows ? d.mPlantRows[y] : (aPool && (y == 2 || y == 3) ? PLANTROW_POOL : PLANTROW_NORMAL);
+			auto aRow = RowForMap(d, theBackground, y);
 			if (aRow < PLANTROW_DIRT || aRow > PLANTROW_HIGH_GROUND) return false;
 			mRows[y] = aRow;
-			if (aRow == PLANTROW_POOL) mHasWaterRow = true;
-			if (aRow != PLANTROW_DIRT) aLane = true;
+			mPicks[y].mItem = y;
+			if (aRow == PLANTROW_POOL) ++mWaterRows;
+			if (aRow != PLANTROW_DIRT) ++mLanes;
 			for (int x = 0; x < d.mColumns; x++)
 			{
 				int i = y * d.mColumns + x;
 				auto& t = mTiles[i];
 				if (d.mTiles) t = d.mTiles[i];
-				else t.mGround = aRow == PLANTROW_POOL ? GRIDSQUARE_POOL : aRow == PLANTROW_DIRT ? GRIDSQUARE_DIRT :
-					aRow == PLANTROW_HIGH_GROUND ? GRIDSQUARE_HIGH_GROUND : GRIDSQUARE_GRASS;
+				else t.mGround = GroundForRow(aRow);
 				if (!Valid(t)) return false;
 				if (t.mGroundHeight || t.mSlopeHeight) mRelief = true;
 				if (t.mGround == GRIDSQUARE_POOL) ++mWaterTiles;
 			}
 		}
-		if (!aLane) return false;
+		if (!HasLane()) return false;
 		if (mRelief) MeasureTerrain();
 		mVersion = d.mVersion;
 		mViewX = d.mViewX;
@@ -211,21 +291,35 @@ public:
 		mScrollStep = d.mScrollStep;
 		mZoom = 1;
 		SetCamera(d.mCameraX, d.mCameraY);
-		mIceMinX.assign(d.mRows, RightEdge());
-		mIceTimer.assign(d.mRows, 0);
+		mExtraIce.assign((d.mRows - 1) / MAX_GRID_SIZE_Y, {});
+		for (int y = MAX_GRID_SIZE_Y; y < d.mRows; ++y) IceMinX(y) = RightEdge();
 		mMowered.assign(d.mRows, -100);
 		mFwoosh.assign(d.mRows * 12, REANIMATIONID_NULL);
 		return true;
 	}
 
-	// 前六行由 Board 负责更新和存档。调用方须先检查行号。
-	int& IceTimer(int row) { return row < MAX_GRID_SIZE_Y ? mBoard->mIceTimer[row] : mIceTimer[row]; }
-	int& IceMinX(int row) { return row < MAX_GRID_SIZE_Y ? mBoard->mIceMinX[row] : mIceMinX[row]; }
-
-	void UpdateIce()
+	// 前六行由 Board 持有。访问额外行不依赖 mBoard，读档时可以先填入，再 Bind。
+	int& IceTimer(int y)
 	{
-		for (int y = MAX_GRID_SIZE_Y; y < GetRows(); y++)
-			if (mIceTimer[y] > 0 && --mIceTimer[y] == 0) mIceMinX[y] = RightEdge();
+		return y < MAX_GRID_SIZE_Y ? mBoard->mIceTimer[y] : ExtraIce(y).mTimer[y % MAX_GRID_SIZE_Y];
+	}
+
+	int& IceMinX(int y)
+	{
+		return y < MAX_GRID_SIZE_Y ? mBoard->mIceMinX[y] : ExtraIce(y).mMinX[y % MAX_GRID_SIZE_Y];
+	}
+
+	ParticleSystemID& IceParticle(int y)
+	{
+		return y < MAX_GRID_SIZE_Y ? mBoard->mIceParticleID[y] : ExtraIce(y).mParticle[y % MAX_GRID_SIZE_Y];
+	}
+
+	bool HasIceParticles() const
+	{
+		for (const auto& block : mExtraIce)
+			for (auto id : block.mParticle)
+				if (id != PARTICLESYSTEMID_NULL) return true;
+		return false;
 	}
 
 	void Bind(Board* b)
