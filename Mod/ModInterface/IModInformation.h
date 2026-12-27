@@ -14,7 +14,7 @@ class IModInformation : public ModInterface
 {
 private:
 	//请不要随便修改此值！！！
-	constexpr static int VTableVersion = 3;
+	constexpr static int VTableVersion = 4;
 public:
 	virtual int GetVTableVersion() override { return VTableVersion; }
 public:
@@ -218,4 +218,43 @@ public:
 	virtual int getModEntryCount(const char* theGroup) = 0;
 	virtual const char* getModEntryName(const char* theGroup, int theIndex) = 0;
 	virtual ModInterface* getModEntry(const char* theGroup, const char* theName, int theMinVersion = 1) = 0;
+
+	bool hasStateExtensions()
+	{
+		return GetVTableVersion() >= 4 && isModLoaded("pvz:ModAPI>=3");
+	}
+
+	// v4。稳定名称查询可传当前 Mod 内的 TypeId，或明确传入 ModId、TypeId。
+	// 类型尚未分配、标识重复或查找失败时返回 -1。旧版虚表前缀保持不变。
+private:
+	virtual int QueryNewType(ModType kind, const char* modId, const char* typeId, bool start) = 0;
+public:
+	int getNewStartType(ModType kind, const char* modId = nullptr)
+	{
+		return GetVTableVersion() >= 4 ? QueryNewType(kind, modId, nullptr, true) : -1;
+	}
+	int getNewType(ModType kind, const char* typeId)
+	{
+		return typeId && GetVTableVersion() >= 4 ? QueryNewType(kind, nullptr, typeId, false) : -1;
+	}
+	int getNewType(ModType kind, const char* modId, const char* typeId)
+	{
+		return modId && typeId && GetVTableVersion() >= 4 ? QueryNewType(kind, modId, typeId, false) : -1;
+	}
+
+#define FUDIMO_EXISTING_START(Name, Kind) \
+	int getNew##Name##Type(const char* typeId) { return getNewType(ModType::Kind, typeId); } \
+	int getNew##Name##Type(const char* modId, const char* typeId) { return getNewType(ModType::Kind, modId, typeId); }
+#define FUDIMO_TYPE_QUERY(Name, Kind) \
+	int getNew##Name##StartType() { return getNewStartType(ModType::Kind); } \
+	int getNew##Name##StartType(const char* modId) { return modId ? getNewStartType(ModType::Kind, modId) : -1; } \
+	FUDIMO_EXISTING_START(Name, Kind)
+#define FUDIMO_CURSOR_QUERY(Name, Kind) \
+	CursorType getNewCursorType(const char* typeId) { return (CursorType)getNewType(ModType::Cursor, typeId); }
+#define FUDIMO_TYPE_ALIASES
+#include "Internal/ModTypeQueries.inl"
+#undef FUDIMO_TYPE_ALIASES
+#undef FUDIMO_CURSOR_QUERY
+#undef FUDIMO_TYPE_QUERY
+#undef FUDIMO_EXISTING_START
 };

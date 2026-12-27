@@ -73,4 +73,8 @@ public:
 	virtual int getModEntryCount(const char* theGroup) override;
 	virtual const char* getModEntryName(const char* theGroup, int theIndex) override;
 	virtual ModInterface* getModEntry(const char* theGroup, const char* theName, int theMinVersion) override;
+
+	using IModInformation::getNewCursorType;
+	using IModInformation::getNewSpecialSeedCardStartType;
+	int QueryNewType(ModType kind, const char* modId, const char* typeId, bool start) override;
 };

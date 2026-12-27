@@ -7,13 +7,14 @@
 namespace Sexy
 {
 	class Graphics;
+	class Image;
 }
 
 class INewLawnMower : public ModInterface
 {
 private:
 	//请不要随便修改此值！！！
-	constexpr static int VTableVersion = 3;
+	constexpr static int VTableVersion = 4;
 public:
 	virtual int GetVTableVersion() override { return VTableVersion; }
 public:
@@ -26,4 +27,8 @@ public:
 	virtual const char* GetTypeId() { return nullptr; }
 	// 类型参数，返回的轨道名应在 Mod 运行期间保持有效。
 	virtual LawnMowerDefinition GetLawnMowerDefinition() { return {}; }
+
+	// v4：首次生成缓存帧时调用。小推车，默认画布 90x100。
+	// 返回的图片由 Mod 或资源管理器持有，加载器复制一帧放入游戏缓存。nullptr 使用默认绘制。
+	virtual Sexy::Image* GetCachedImage(LawnMowerType theType) { return nullptr; }
 };

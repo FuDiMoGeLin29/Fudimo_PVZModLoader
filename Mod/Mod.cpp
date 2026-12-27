@@ -234,9 +234,10 @@ public:
 	{
 		//只有最后一种参与原版出怪，其余用于测试图鉴和出怪表扩容。
 		bool aCanSpawn = mNumber == TEST_ZOMBIE_COUNT;
-		ZombieType aTypes[] = { ZOMBIE_NORMAL, ZOMBIE_TRAFFIC_CONE, ZOMBIE_PAIL };
-		ZombieType aType = aCanSpawn ? ZOMBIE_NORMAL : aTypes[(mNumber - 1) % 3];
-		ZombieDefinition aDef = ::GetZombieDefinition(aType);
+		const ReanimationType animations[] = { REANIM_ZOMBIE, REANIM_ZOMBIE_NEWSPAPER, REANIM_ZOMBIE_FOOTBALL };
+		ZombieDefinition aDef = {};
+		aDef.mReanimationType = aCanSpawn ? REANIM_ZOMBIE : animations[(mNumber - 1) % 3];
+		aDef.mZombieValue = 1;
 		aDef.mStartingLevel = aCanSpawn ? 1 : 999;
 		aDef.mFirstAllowedWave = 1;
 		aDef.mPickWeight = aCanSpawn ? 1000 : 0;
@@ -1000,9 +1001,9 @@ namespace ExampleHooks
 MOD_API bool ModInit(IObjectRegistry* registry)
 {
 	//MessageBoxA(nullptr, "ModInit", "ModInit", MB_OK);
-	if (!registry || registry->GetVTableVersion() < 8) return false;
+	if (!registry || registry->GetVTableVersion() < 9) return false;
 	auto aModInfo = registry->getIModInformation();
-	if (!aModInfo || aModInfo->GetVTableVersion() < 3 || !aModInfo->hasObjectExtensions())
+	if (!aModInfo || !aModInfo->hasStateExtensions())
 	{
 		return false;
 	}
@@ -1044,8 +1045,9 @@ MOD_API bool ModInit(IObjectRegistry* registry)
 	//	TodParticleSystem* aParticle = aApp->AddTodParticle(projectile->mX, projectile->mY, projectile->mRenderOrder, ParticleEffect::PARTICLE_BUTTER_SPLAT);
 	//	aParticle->OverrideImage(nullptr, IMAGE_XIAOHUI);
 	//	});
-	// 注册序号从 0 开始，这里取上面循环中最后注册的僵尸。
-	int aZombieType = gIModInformation->getNewZombieStartType() + TEST_ZOMBIE_COUNT - 1;
+	// 按稳定标识查找本次运行的实际编号，调整注册顺序也能找到出怪用的僵尸。
+	int aZombieType = gIModInformation->getNewZombieType("WaveZombie");
+	if (aZombieType < NUM_ZOMBIE_TYPES) return false;
 	registry->RegisterZombieEvent(new MyZombieEvent(aZombieType));
 	if (registry->RegisterNewMiniGame(new MyMiniGame(aZombieType)) < 0 ||
 		registry->RegisterNewMiniGame(new MyConveyorGame()) < 0 ||

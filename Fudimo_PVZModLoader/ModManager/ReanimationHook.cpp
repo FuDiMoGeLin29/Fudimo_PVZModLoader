@@ -1,3 +1,4 @@
+#include "ExtendedState.h"
 #include "ReanimationHook.h"
 #include "NewEffectManager.h"
 #include "SeedBankPages.h"
@@ -217,7 +218,9 @@ void ReanimationHook::InitHooks()
 		auto* aBoard = (Board*)reg.ebp;
 		auto& aAnimations = aBoard->mApp->mEffectSystem->mReanimationHolder->mReanimations;
 		if (HasWarning::Cancelled()) aSave->mFailed = true;
+		if (!aSave->mFailed) ExtendedState::Restore(aBoard, ExtendedState::Phase::Effects);
 		ReanimationSave::FinishRead(aSave, aAnimations, gPendingAnimationReads);
+		if (aSave->mFailed) ExtendedState::Begin(nullptr);
 		if (!aSave->mFailed) NewAttachmentManager::AfterLoad(aBoard->mApp->mEffectSystem);
 		if (!aSave->mFailed) NewEffectManager::AfterLoad(aBoard->mApp->mEffectSystem);
 		});

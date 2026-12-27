@@ -99,14 +99,14 @@ namespace ExtensionTest
 		mods[2].mModId = "C";
 		mods[3].mModId = "D";
 		mods[2].mModVersion = "1.10";
-		mods[0].mDependModIds = { "C>=1.2", "?Missing", "B", "pvz:ModAPI>=1", "?pvz:ModAPI>=3" };
+		mods[0].mDependModIds = { "C>=1.2", "?Missing", "B", "pvz:ModAPI>=1", "?pvz:ModAPI>=4" };
 		std::vector<ModInformation*> order;
 		std::string error;
 		CHECK(ModDependencies::Resolve(mods, order, error));
 		CHECK((order == std::vector<ModInformation*>{ &mods[2], &mods[1], &mods[0], &mods[3] }));
 		CHECK(ModDependencies::Find(mods, "C@1.10.0") == &mods[2]);
-		CHECK(ModDependencies::Find(mods, "pvz:ModAPI=2") && !ModDependencies::Find(mods, "pvz:ModAPI>=3"));
-		mods[0].mDependModIds.push_back("pvz:ModAPI>=3");
+		CHECK(ModDependencies::Find(mods, "pvz:ModAPI=3") && !ModDependencies::Find(mods, "pvz:ModAPI>=4"));
+		mods[0].mDependModIds.push_back("pvz:ModAPI>=4");
 		CHECK(!ModDependencies::Resolve(mods, order, error) && order.empty());
 		mods[0].mDependModIds.pop_back();
 		CHECK(!ModDependencies::Find(mods, "c") && !ModDependencies::Find(mods, "C>1.10"));
@@ -724,7 +724,9 @@ namespace ExtensionTest
 		auto zombie = (Zombie*)calloc(1, sizeof(Zombie));
 		zombies.back()->Initialize(zombie, nullptr);
 		CHECK(zombie->mBodyMaxHealth == 333 && zombie->mHelmHealth == 800);
-		CHECK(zombies.back()->GetZombieDefinition().mZombieType == ZOMBIE_PAIL);
+		CHECK(ModDataManager::GetZombieHelm(NUM_ZOMBIE_TYPES) == HELMTYPE_PAIL);
+		CHECK(ModDataManager::GetZombieHelm(ZOMBIE_PAIL) == HELMTYPE_NONE);
+		CHECK(ModDataManager::GetZombieHelm(NUM_ZOMBIE_TYPES + 1) == HELMTYPE_NONE);
 		free(zombie);
 		auto shot = shots.back();
 		testShots[NUM_PROJECTILES] = shot->GetProjectileDef();
@@ -842,7 +844,7 @@ namespace ExtensionTest
 		FudimoIModInformation info;
 		CHECK(info.isDataPack("B") && !info.isDataPack("A") && info.isModLoaded("A>=2"));
 		CHECK(!info.isModLoaded("A>=3") && !info.getModName(2) && !info.getModId(-1));
-		CHECK(info.hasModExtensions() && info.isModLoaded("pvz:ModAPI>=1") && info.hasObjectExtensions() && !info.isModLoaded("pvz:ModAPI>2"));
+		CHECK(info.hasModExtensions() && info.isModLoaded("pvz:ModAPI>=1") && info.hasObjectExtensions() && info.hasStateExtensions() && !info.isModLoaded("pvz:ModAPI>3"));
 		CHECK(info.getModCount() == 2 && !info.isDataPack("pvz:ModAPI"));
 		CHECK(!info.getPlantDefinition(0) && !info.getZombieDefinition(0) && !info.getProjectileDefinition(0));
 		bool feature = true;
@@ -899,6 +901,8 @@ namespace ExtensionTest
 		CHECK(stored.mSeedType == first && !stored.mFutureAttribute[0]);
 		CHECK(info.getType(ModType::Plant, "A:Old") == first && info.getType(ModType::Plant, "A:Gone") == -1);
 		CHECK(!strcmp(info.getTypeName(ModType::Plant, first), "A:Rose"));
+		CHECK(info.getNewPlantType("A", "Old") == first && info.getNewPlantType("A:Rose") == first);
+		CHECK(info.getNewPlantType("A", "A:Old") == -1 && info.getNewPlantType("missing", "Rose") == -1);
 		CHECK(ModTypeManager::RegisterTag(ModType::Plant, "shared:all", "#shared:peas"));
 		CHECK(ModTypeManager::RegisterTag(ModType::Plant, "shared:all", "?Optional:Absent"));
 		CHECK(ModTypeManager::RegisterTag(ModType::Plant, "shared:all", "A:Old"));

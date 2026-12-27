@@ -29,6 +29,7 @@
 #include "ModManager/ModEventManager.h"
 #include "ModManager/ModDataManager.h"
 #include "ModManager/PlayerSave.h"
+#include "ModManager/ExtendedState.h"
 #include "ModManager/FudimoIModInformation.h"
 #include "ModManager/GridItemHook.h"
 #include "ModManager/LawnMowerHook.h"
@@ -214,6 +215,8 @@ __declspec(dllexport) void _stdcall ModLoaderInit(HMODULE hModule)
 		gModManager->getLogger().Log(LogLevel::WARNING, "水面效果和过场初始化失败，请检查游戏版本或 Hook 冲突");
 	if (!NewStoreManager::Init())
 		gModManager->getLogger().Log(LogLevel::WARNING, "商店扩展初始化失败，请检查游戏版本或 Hook 冲突");
+	if (!ExtendedState::InitHooks())
+		gModManager->getLogger().Log(LogLevel::WARNING, "额外数据的槽位移动处理初始化失败，请检查游戏版本或 Hook 冲突");
 	if (!PlayerSave::Init())
 		gModManager->getLogger().Log(LogLevel::WARNING, "玩家扩展存档初始化失败，本次不读写扩展存档");
 	ModEventManager::AfterDefinitions(gModManager->getIModInformation());
@@ -254,6 +257,7 @@ __declspec(dllexport) void _stdcall ModLoaderInit(HMODULE hModule)
 	// 清单使用各 Mod 的完整路径。解析时只登记相对资源名，实际取图可在之后的任意资源组发生。
 	HookBegin((LPVOID)0x00451A0D, [](Register& reg) {
 		auto app = (LawnApp*)reg.ebp;
+		ExtendedState::AttachApp(app);
 		for (const auto& mod : gModManager->getMods())
 		{
 			auto path = mod.mDllDirectory + "\\properties\\resources.xml";

@@ -222,6 +222,7 @@ void ModManager::LoadMods()
 		MessageBoxA(nullptr, aDependencyError.c_str(), "Mod 依赖检查失败", MB_OK | MB_ICONERROR);
 		exit(1);
 	}
+	ModTypeManager::BeginRegistration();
 	mIsInitializing = true;
 	for (auto aMod : mInitOrder) InitMod(*aMod, mObjectRegistry);
 	//Mod后处理
@@ -234,7 +235,7 @@ void ModManager::LoadMods()
 	mCurrentInitMod = nullptr;
 
 	// 特殊卡的起始编号也已回填，跨 Mod 引用从这里起不再依赖目录枚举顺序。
-	ModTypeManager::Init();
+	ModTypeManager::FinishRegistration();
 	ModConfigManager::Init();
 	ModDataManager::Load(mInitOrder);
 	ModEventManager::AfterRegistration(mIModInformation);

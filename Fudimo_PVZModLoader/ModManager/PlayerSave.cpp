@@ -1,4 +1,5 @@
-﻿#include "PlayerSave.h"
+﻿#include "ExtendedState.h"
+#include "PlayerSave.h"
 #include "../PVZ/PVZ.h"
 #include "../HookAsm/HookAsm.h"
 #include "../ModInterface/IPlayerSave.h"
@@ -20,6 +21,7 @@ namespace PlayerSave
 		ModInformation* mMod;
 		int mVersion;
 		IPlayerSave* mSave;
+		Stage mStage = nullptr;
 	};
 	struct Record
 	{
@@ -39,7 +41,7 @@ namespace PlayerSave
 	static bool gActive = false;
 	static bool gBusy = false;
 
-	bool Register(ModInformation* theMod, const char* theName, int theVersion, IPlayerSave* theSave)
+	bool Register(ModInformation* theMod, const char* theName, int theVersion, IPlayerSave* theSave, Stage stage)
 	{
 		if (!theMod || theMod->mModId.empty() || theMod->mModId.size() > MAX_SYNCED_MOD_ID_SIZE ||
 			!ModTypeManager::LocalName(theName) || theVersion < 1 || !theSave ||
@@ -47,7 +49,7 @@ namespace PlayerSave
 		Key aKey(theMod->mModId, theName);
 		for (const auto& h : gHandlers)
 			if (h.mKey == aKey) return false;
-		gHandlers.push_back({ aKey, theMod, theVersion, theSave });
+		gHandlers.push_back({ aKey, theMod, theVersion, theSave, stage });
 		return true;
 	}
 
@@ -187,6 +189,7 @@ namespace PlayerSave
 
 	static bool Create(PlayerInfo* thePlayer)
 	{
+		ExtendedState::PlayerScope active(thePlayer);
 		Reset(thePlayer);
 		auto anId = thePlayer->mId;
 		gConflicts.insert(anId);
@@ -225,6 +228,7 @@ namespace PlayerSave
 
 	static bool Load(PlayerInfo* thePlayer)
 	{
+		ExtendedState::PlayerScope active(thePlayer);
 		Reset(thePlayer);
 		auto anId = thePlayer->mId;
 		if (gConflicts.count(anId)) return false;
@@ -242,10 +246,21 @@ namespace PlayerSave
 			aRecords.clear();
 		}
 		auto& aBlocked = gLoaded[anId];
+		// Resolve every extra block before any user callback runs.
+		for (auto& h : gHandlers)
+		{
+			if (!h.mStage) continue;
+			auto it = aRecords.find(h.mKey);
+			if (it == aRecords.end()) continue;
+			auto& d = it->second;
+			if (d.mVersion == h.mVersion && h.mStage(h.mSave, thePlayer, d.mBytes.data(), (int)d.mBytes.size())) continue;
+			h.mSave->ResetData(thePlayer, extra);
+			aBlocked.insert(h.mKey);
+		}
 		for (auto& h : gHandlers)
 		{
 			auto it = aRecords.find(h.mKey);
-			if (it == aRecords.end()) continue;
+			if (it == aRecords.end() || aBlocked.count(h.mKey)) continue;
 			ModResourceFiles::Scope scope(*h.mMod);
 			auto& d = it->second;
 			// IObjectSave 的参数可写。一个 Mod 修改读缓冲不能影响随后清理其他项时的写回。
@@ -274,6 +289,7 @@ namespace PlayerSave
 
 	static bool Save(PlayerInfo* thePlayer)
 	{
+		ExtendedState::PlayerScope active(thePlayer);
 		auto it = gLoaded.find(thePlayer->mId);
 		if (it == gLoaded.end()) return true;
 		auto aPath = Path(thePlayer->mId);
@@ -315,6 +331,7 @@ namespace PlayerSave
 
 	static bool Remove(PlayerInfo* thePlayer)
 	{
+		ExtendedState::PlayerScope active(thePlayer);
 		Reset(thePlayer);
 		if (gConflicts.count(thePlayer->mId)) return false;
 		auto aPath = Path(thePlayer->mId);

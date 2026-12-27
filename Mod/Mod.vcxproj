@@ -190,6 +190,10 @@
     <ClInclude Include="ModInterface\Internal\ModGameObject.h" />
     <ClInclude Include="ModInterface\Internal\SceneEffectTypes.h" />
     <ClInclude Include="ModInterface\Internal\ModType.h" />
+    <ClInclude Include="ModInterface\IExtendedSave.h" />
+    <ClInclude Include="ModInterface\Internal\ExtraClassKey.h" />
+    <ClInclude Include="ModInterface\Internal\ExtraClassTargets.inl" />
+    <ClInclude Include="ModInterface\Internal\ModTypeQueries.inl" />
     <ClInclude Include="ModInterface\Internal\ZombieLoot.h" />
     <ClInclude Include="ModInterface\Internal\LawnMowerDefinition.h" />
     <ClInclude Include="ModInterface\Internal\CoinDefinition.h" />
@@ -550,6 +554,7 @@
   </ImportGroup>
   <ItemGroup>
     <None Include="ModMetadata.xml" />
+    <None Include="TypeAndState.md" />
     <None Include="ModMetadata.targets" />
   </ItemGroup>
 </Project>

@@ -139,9 +139,13 @@ msbuild Fudimo_PVZModLoader\Fudimo_PVZModLoader.vcxproj /t:Build /p:Configuratio
 | 新僵尸（定义表、击败表、关卡表与原版栈数组扩容） | `ModManager/NewZombieManager.*` + `INewZombie.h`；注册入口 `IObjectRegistry::RegisterZombie`，起始类型 `IModInformation::getNewZombieStartType` | `IObjectRegistry`/`IModInformation` 末尾追加（IObjectRegistry 第 2 版） |
 | Mod 管理界面 | [Fudimo_PVZModLoader_Launcher](Fudimo_PVZModLoader_Launcher/README.md)（Avalonia、x86 NativeAOT 单文件） | — |
 
+[类型查询和扩展存档](Mod/TypeAndState.md) 使用 `ModInterface/Internal/ModTypeQueries.inl` 和 `ExtraClassTargets.inl` 维护公开接口。`ModTypeManager` 在注册期间查询已分配的类型，注册结束后按正式表与别名查找。`Sound` 查询音频目录的当前槽号。`ReanimatorCacheHook` 按实际注册数扩展植物、小推车和僵尸的缓存，原版撑杆姿势与新增僵尸的同号槽位分开处理。
+
+`ExtendedState` 把新增目标绑定到场地或玩家。`ExtendedStateSave.inl` 通过 `BoardSave` 和 `PlayerSave` 接入 BRD1 和 PSV1。读取时先验证记录，再按效果、独立对象、场地的可用时机恢复。每个阶段先恢复 ExtraClass，再分发相应的 Save 回调。数组对象核对代次，按类型的记录用完整名称重新绑定。
+
 Mod 在 ModInit 中通过 IObjectRegistry 注册对象、事件、额外数据、存档回调、图片、背景和小游戏。通过 getIModInformation() 获取 Mod 信息，再调用 getIExtraClass() 或 getIModResource()。本次移除了独立导出，使用旧接口的 Mod 需要更新源码并重新编译。
 
-每种对象由 ModManager 持有一份 ExtraClassManager，按对象槽位和 Mod 分配空间。植物、子弹和动画沿用原格式。场地物品、小推车和掉落物沿用 OBJ1，未注册数据或存档回调时不写入该块。
+植物、子弹、动画、僵尸、场地物品、小推车和掉落物各自使用一份 ExtraClassManager，按对象槽位和 Mod 分配空间。植物、子弹和动画沿用原格式。场地物品、小推车和掉落物沿用 OBJ1，未注册数据或存档回调时不写入该块。
 
 ### 6.1 小游戏页面的数据约定
 
@@ -319,7 +323,8 @@ MouseUp  : if (mButton->mIsDown && mButton->mIsOver) ButtonDepress(mButton->mId)
 ## 9. 待办与已知限制
 
 - 小游戏选关沿用原版卡片网格。底栏第 0～3 页为原版组，Mod 页从第 4 页起每 7 页一组。左右箭头循环切换底栏页码组，点击具体页码才切换关卡列表。当前页码在可见时以黄色高亮。
-- 新僵尸：`INewZombie` + `IObjectRegistry::RegisterZombie` + `IModInformation::getNewZombieStartType`；`gZombieDefs`/`gZombieDefeated` 和关卡表统一扩容。原版 PickZombieWaves、PickZombieType 和 PlaceStreetZombies 的栈数组按原版 33 种加全部 Mod 注册数量分配。总数超过 127 时使用完整整数比较。Board 内的前 100 项出怪许可保留原布局，超出的部分按场地保存，长度由存档 TYP1 区间决定。图鉴第 2 页起每页容纳 25 个可见条目。原版 DrawZombies 使用模板类型绘制缓存头像，ZombieHitTest 返回实际注册类型供 SetupZombie 预览。自定义 reanim 肖像因 cached-zombie 枚举冲突暂未接入。
+- 新僵尸：`INewZombie` + `IObjectRegistry::RegisterZombie` + `IModInformation::getNewZombieStartType`；`gZombieDefs`/`gZombieDefeated` 和关卡表统一扩容。原版 PickZombieWaves、PickZombieType 和 PlaceStreetZombies 的栈数组按原版 33 种加全部 Mod 注册数量分配。总数超过 127 时使用完整整数比较。Board 内的前 100 项出怪许可保留原布局，超出的部分按场地保存，长度由存档 TYP1 区间决定。图鉴第 2 页起每页容纳 25 个可见条目。绘制、命中和预览使用同一注册编号。僵尸注册编号 34 与原版带杆姿态分开存放。
+- `ReanimatorCacheHook` 为每个游戏缓存按实际注册数量扩展植物、小推车、僵尸图像列表，保留原版结构和植物变体链表。三类 INew 接口从第 4 版起可用 `GetCachedImage` 提供源图。原图由提供者管理，每个缓存帧有自己的副本，图鉴、选卡、种植预览等通过同一缓存读取。
 - GridItem、LawnMower、Coin 和 Zombie 通过 IObjectRegistry 注册和创建。类型区间和额外类在原版对象数组之后分别使用可选 TYP1、OBJ1 块。绘制事件已接入，详见 Mod/API_NOTES.md。
 - 类还原进度：GridItem（18）、LawnMower（9）、Coin（25）、SeedPacket（8）、SeedBank（10）、CursorObject（3）、AlmanacDialog（17）已按函数表补全；`Zombie.h`/`LawnApp.h` 等 GBK 头文件受编码限制暂时不能直接用 UTF-8 工具编辑（需要 cp936 写回或另建 ASCII 头）。
 - `ModLoaderLogger` 日志文件为空未核实（源码里其实有 `std::endl` + `flush()`，需实机确认）。

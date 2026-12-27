@@ -452,7 +452,6 @@ public:
     ZombieDefinition GetZombieDefinition() override
     {
         ZombieDefinition d = {}; // 直接使用 PVZ/Zombie.h 的原始类型
-        d.mZombieType = ZOMBIE_NORMAL; // 行为模板（原版僵尸类型）
         d.mReanimationType = myReanimType; // 新动画类型（INewReanimation 注册，或原版类型）
         d.mZombieValue = 1;
         d.mStartingLevel = 1;
@@ -473,11 +472,34 @@ int otherType = registry->getIModInformation()->getNewZombieStartType("OtherMod"
 
 - **注册方式**：必须走 `IObjectRegistry::RegisterZombie`（和 `RegisterPlant` 相同的路径），**不要**再新开 `INewZombieManager`/`FudimoGetNewZombie` 之类的独立类或导出。类型号通过 `IModInformation::getNewZombieStartType()` 查询（当前 Mod / 指定 ModId 两个重载），与 `getNewPlantStartType()` 一致。
 - 新僵尸类型从 33 开始。所有启用的 Mod 完成 ModInit 后，加载器用原版 33 种加上各 Mod 的注册数量，统一分配定义表、击败表、关卡表和出怪数组。图鉴隐藏的类型也计入总数。
-- 冒险模式沿用模板的关卡表。原版按 mStartingLevel、mFirstAllowedWave、mZombieValue 和 mPickWeight 选取。原版首次介绍、旗帜波补齐等特殊规则仍生效。选怪、波次计数和街道预览按实际类型总数分配栈空间，每波最多 50 只。小游戏和生存模式各自决定允许哪些类型。
+- 新增僵尸的冒险关卡许可默认开启。原版按 mStartingLevel、mFirstAllowedWave、mZombieValue 和 mPickWeight 选取。原版首次介绍、旗帜波补齐等特殊规则仍生效。选怪、波次计数和街道预览按实际类型总数分配栈空间，每波最多 50 只。小游戏和生存模式各自决定允许哪些类型。
 - Board::mZombieAllowed 仍只有 100 项，Mod 请勿用 100 及以上的类型号直接访问。加载器按场地管理超出部分，随僵尸类型区间存读档。类型总数超过 100 的存档需要支持动态扩容的加载器。极大数量仍受游戏线程可用栈空间限制。
-- mZombieType 指定初始化模板，实际对象保留分配的类型号。其他原版逻辑中写死的特殊僵尸判断不会自动继承。可用 Initialize、Update、Draw、Die 补充行为，或注册 IZombieEvent、僵尸额外类和 IZombieSave。
-- 僵尸图鉴第 1 页保留原版布局，第 2 页起按注册顺序显示可见的新僵尸，每页 5×5。IsShownInAlmanac() 返回 false 的类型不占格子。头像使用模板的原版缓存，右侧预览使用实际新增类型。缺少翻译时直接显示 mZombieName，缺失的介绍留空。
+- `mZombieType` 只记录注册编号，由加载器填写。可用 Initialize、Update、Draw、Die 补充行为，或注册 IZombieEvent、僵尸额外类和 IZombieSave。
+- 僵尸图鉴第 1 页保留原版布局，第 2 页起按注册顺序显示可见的新僵尸，每页 5×5。IsShownInAlmanac() 返回 false 的类型不占格子。头像、悬停和右侧预览使用同一个注册类型。缺少翻译时直接显示 mZombieName，缺失的介绍留空。
 - **类型定义规则**：必须直接使用 `PVZ/Zombie.h` 的 `ZombieDefinition`，不要另建同布局结构（加载器内部也一样，见 ARCHITECTURE §8.4）。
+
+#### 自定义缓存图
+
+`INewPlant`、`INewZombie`、`INewLawnMower` 第 4 版末尾各有一个可选方法。下面三个方法分别写在对应的派生类中。用 `RegisterNewImage` 或 `RegisterNewImageFromFilename` 注册源图即可。
+
+~~~cpp
+// INewPlant。可以为模仿者另配图片，或返回 nullptr 让游戏生成该外观。
+Sexy::Image* GetCachedImage(SeedType type, DrawVariation variation) override
+{
+    return variation == VARIATION_NORMAL ? myPlantImage : nullptr;
+}
+
+// INewZombie
+Sexy::Image* GetCachedImage(ZombieType type) override { return myZombieImage; }
+
+// INewLawnMower
+Sexy::Image* GetCachedImage(LawnMowerType type) override { return myMowerImage; }
+~~~
+
+- 参数是实际注册编号。植物图鉴、选卡、种植预览等共用缓存图。只提供植物本体，种子包边框、文字仍由游戏画。默认植物画布 120 × 120，左上相对种植位置偏移 (-20, -20)。僵尸画布 200 × 210，小推车画布 90 × 100。自定义图按原始像素复制，沿用游戏的偏移、缩放和裁剪。
+- 每个 `ReanimatorCache` 按注册数量扩展 `mPlantImages`、`mZombieImages`、`mLawnMowers`，访问时使用真实编号。首次需要某帧时创建，后续绘制复用。植物非普通外观以类型和 `DrawVariation` 配对保存在 `mImageVariationList`。缓存重建后重新取图。
+- 源图由 Mod 或资源管理器持有。加载器直接复制 1051 原生 MemoryImage 与 DDImage 可读的像素，其他图片使用绘制方式复制。游戏清理缓存时只释放缓存副本。不要每次返回无人管理的新图片，也不要在取图方法里再请求同一缓存帧。
+- 不重写、返回 `nullptr` 和旧版接口均保留默认绘制。纯静态植物继续使用原图的分帧规则。直接调用 `MakeCached...Frame` 是创建独立图片，调用方负责释放。动画对象的实时绘制继续独立运行。
 
 ### 2.8 注册和创建新小推车、掉落物、场地物品
 
@@ -552,6 +574,8 @@ TakeDamage 的伤害和标记按引用传递。新增的 bool 回调返回 true 
 
 ### 2.10 新增类型的稳定标识
 
+[按名称查实际编号与注册扩展存档](TypeAndState.md) 列出 47 类查询、时机、附加数据目标和代码示例。使用这些接口时声明 `pvz:ModAPI>=3`，并一起更新 `ModInterface/Internal` 中的 `.inl` 文件。
+
 使用第 4 版 IObjectRegistry 和配套头文件。INewPlant、INewProjectile、INewZombie 第 3 版，以及 INewLawnMower、INewCoin、INewGridItem、INewSpecialSeedCard 第 2 版，都在末尾增加了一个可选方法。
 
 ~~~cpp
@@ -568,7 +592,6 @@ const char* GetTypeId() override { return "IcePea"; }
 
 ## 3. 已知限制
 
-- 僵尸图鉴暂时使用模板僵尸的肖像。
 - 自定义关卡可在游戏中途保存。模板自身的特殊玩法和资源依赖仍有效。
 - 新增音乐使用原版播放器，每首曲目对应一个文件。原版草地音乐的多层分轨混音仅适用于原版曲目。
 - 选卡翻页依赖扩展 `SeedChooserScreen` 的 `mChosenSeeds`（对象尾部追加，`this+0xD40`）；mod 新植物数量不要超过 ~50（`cmp imm8` 上限 127）。
@@ -579,7 +602,7 @@ const char* GetTypeId() override { return "IcePea"; }
 
 ### 注册和使用光标
 
-`IModInformation` 第 3 版提供 `getNewCursorStartType()` 和 `getNewCursorStartType(modId)`。跨 Mod 使用工具时，优先调用 `getNewCursorType(modId, typeId)`，它按稳定标识查找已经注册的工具，找不到时返回 `CURSOR_TYPE_INVALID`。在 `ModInit` 里查询其他 Mod 的工具时，先声明依赖，确保对方完成注册。
+`getNewCursorStartType()` 和 `getNewCursorStartType(modId)` 提供分配起点。`getNewCursorType("GridRuler")` 查当前 Mod 的光标，`getNewCursorType("OtherMod", "GridRuler")` 查另一 Mod 的光标。注册结束后可用旧名，查不到时返回 `CURSOR_TYPE_INVALID`。在 `ModInit` 里查询其他 Mod 的工具时，先声明依赖。
 
 `INewCursor` 对应战场上拿在手里的工具。注册对象由 Mod 保管，生命周期覆盖整局游戏。让 `GetTypeId()` 返回本 Mod 内唯一且不随版本变化的字符串。在 `ModInit` 中调用 `RegisterNewCursor`，成功时返回从 `NUM_CURSOR_TYPES` 开始分配的 `CursorType`，失败返回 `CURSOR_TYPE_INVALID`。
 
@@ -743,7 +766,7 @@ void ChangeCell(Board* board, int col, int row)
 
 ### 对象扩展与迁移
 
-使用本版 [IObjectRegistry](ModInterface/IObjectRegistry.h) 末尾新增的接口时，在 `ModMetadata.xml` 声明 `<DependModId>pvz:ModAPI&gt;=2</DependModId>`，编译后把新生成的 `FudimoMod.ini` 与 DLL 一同更新。注册对象的实例要在 Mod 的整个使用期内存活。若需要自行判断加载器能力，在调用新接口前检查 `registry->getIModInformation()->hasObjectExtensions()`。各入口的失败返回值见头文件，部分枚举的空值为 0。
+使用本节的第 2 级对象扩展时，在 `ModMetadata.xml` 声明 `<DependModId>pvz:ModAPI&gt;=2</DependModId>`，编译后把新生成的 `FudimoMod.ini` 与 DLL 一同更新。注册对象的实例要在 Mod 的整个使用期内存活。若需要自行判断加载器能力，在调用新接口前检查 `registry->getIModInformation()->hasObjectExtensions()`。各入口的失败返回值见头文件，部分枚举的空值为 0。
 
 #### 可交互的独立场上对象
 

@@ -270,6 +270,8 @@
     <ClInclude Include="ModManager\ModConfigManager.h" />
     <ClInclude Include="ModManager\ModIni.h" />
     <ClInclude Include="ModManager\BoardSave.h" />
+    <ClInclude Include="ModManager\ExtendedState.h" />
+    <ClInclude Include="ModManager\ExtendedStateSave.inl" />
     <ClInclude Include="ModManager\PlayerSave.h" />
     <ClInclude Include="ModManager\BoardEvents.h" />
     <ClInclude Include="ModManager\ModLoot.h" />
@@ -399,6 +401,10 @@
     <ClInclude Include="ModInterface\Internal\ModGameObject.h" />
     <ClInclude Include="ModInterface\Internal\SceneEffectTypes.h" />
     <ClInclude Include="ModInterface\Internal\ModType.h" />
+    <ClInclude Include="ModInterface\IExtendedSave.h" />
+    <ClInclude Include="ModInterface\Internal\ExtraClassKey.h" />
+    <ClInclude Include="ModInterface\Internal\ExtraClassTargets.inl" />
+    <ClInclude Include="ModInterface\Internal\ModTypeQueries.inl" />
     <ClInclude Include="ModInterface\Internal\ZombieLoot.h" />
     <ClInclude Include="ModInterface\Internal\PVZArray.h" />
     <ClInclude Include="ModManager\ModInformation.h" />
@@ -617,6 +623,7 @@
     <ClCompile Include="ModManager\ModConfigManager.cpp" />
     <ClCompile Include="ModManager\ModIni.cpp" />
     <ClCompile Include="ModManager\BoardSave.cpp" />
+    <ClCompile Include="ModManager\ExtendedState.cpp" />
     <ClCompile Include="ModManager\PlayerSave.cpp" />
     <ClCompile Include="ModManager\ModDataManager.cpp" />
     <ClCompile Include="ModManager\ModDependencies.cpp" />

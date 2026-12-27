@@ -1,4 +1,5 @@
-﻿#include "../PVZ/PVZ.h"
+﻿#include "ExtendedState.h"
+#include "../PVZ/PVZ.h"
 #include "NewGameObjectManager.h"
 #include "ExtraClassSyncFuncs.h"
 #include "TypeSave.h"
@@ -59,8 +60,10 @@ namespace NewGameObjectManager
 			if (auto e = gTypes.Find(obj.mType))
 			{
 				ModResourceFiles::Scope scope(*e->mMod);
+				ExtendedState::DisposalScope disposing(&obj);
 				e->mObject->Dispose(&obj);
 			}
+			ExtendedState::ReleaseObject(mBoard, obj.mID);
 		}
 
 		void Collect()
@@ -358,6 +361,7 @@ namespace NewGameObjectManager
 			obj->mState = v.mState;
 			obj->mCounter = v.mCounter;
 		}
+		ExtendedState::Restore(board, ExtendedState::Phase::Objects);
 		for (auto& v : pending)
 		{
 			if (pool != gPool) return;

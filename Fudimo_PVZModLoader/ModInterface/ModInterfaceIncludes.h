@@ -96,3 +96,4 @@
 #include "INewCutScene.h"
 #include "INewGameScene.h"
 #include "INewRenderItem.h"
+#include "IExtendedSave.h"

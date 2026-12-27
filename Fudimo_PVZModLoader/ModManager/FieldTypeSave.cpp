@@ -1,4 +1,5 @@
-﻿#include "../PVZ/PVZ.h"
+﻿#include "ExtendedState.h"
+#include "../PVZ/PVZ.h"
 #include "FieldTypeSave.h"
 #include "NewMessageManager.h"
 #include "NewGardenManager.h"
@@ -87,7 +88,12 @@ namespace FieldTypeSave
 				for (int i = 0; i < attachment->mNumEffects; ++i)
 				{
 					auto& effect = attachment->mEffectArray[i];
-					if (!translate(9, effect.mEffectType, EFFECT_OTHER)) continue;
+					if (!translate(9, effect.mEffectType, EFFECT_OTHER))
+					{
+						ExtendedState::Shift(ExtraClassTarget::AttachEffect, attachment->mEffectArray + kept,
+							attachment->mNumEffects - i - 1);
+						continue;
+					}
 					if (kept != i) attachment->mEffectArray[kept] = effect;
 					++kept;
 				}

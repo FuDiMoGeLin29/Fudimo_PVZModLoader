@@ -55,7 +55,8 @@ std::vector<ModInformation>& ModManager::getMods()
 }
 FudimoIExtraClass* ModManager::getIExtraClass()
 {
-	return mIExtraClass;
+	static FudimoIExtraClass fallback;
+	return mIExtraClass ? mIExtraClass : &fallback;
 }
 ModInformation* ModManager::getModInformation(const char* id)
 {
@@ -224,6 +225,7 @@ namespace TestGameCalls
 #include "ModManager/HasWarning.cpp"
 #undef MessageBoxA
 #include "ModManager/SeedBankPages.cpp"
+#include "ModManager/ExtendedState.cpp"
 #include "ModManager/MiniGameManager.cpp"
 #undef GameCalls
 #include "ModManager/ReanimationSave.h"
@@ -398,9 +400,10 @@ ModInformation* ModManager::getCurrentMod(LPVOID)
 {
 	return getModInformation("ExampleMod");
 }
+static bool testRegistering;
 bool ModManager::IsInitializing()
 {
-	return false;
+	return testRegistering;
 }
 bool ModManager::IsMainThread()
 {
@@ -1687,6 +1690,8 @@ static void TestLoadFailureChoices()
 
 
 #include "ModExtensionsTests.inl"
+#include "TypeQueryTests.inl"
+#include "ExtendedStateTests.inl"
 #include "SeedPacketTests.inl"
 #include "SeedBankTests.inl"
 #include "ExtensionObjectTests.inl"
@@ -1695,6 +1700,8 @@ int main()
 {
 	TestSeedPackets();
 	TestSeedBankPages();
+	TestTypeQueries();
+	StateTests::Run();
 	ExtensionTest::Run();
 	TestDynamicDataArray();
 	TestRenderQueue();

@@ -7,6 +7,7 @@ class IModDataReader;
 class INewPlant;
 class INewProjectile;
 class INewZombie;
+enum HelmType;
 class INewCoin;
 class INewLawnMower;
 class INewGridItem;
@@ -33,6 +34,7 @@ namespace ModDataManager
 	};
 	bool RegisterReader(ModInformation* theMod, const char* theName, IModDataReader* theReader);
 	Objects ReadObjects(ModInformation& theMod);
+	HelmType GetZombieHelm(int theType);
 	void Load(const std::vector<ModInformation*>& theOrder);
 	void ApplyDefinitions();
 	bool Reload();

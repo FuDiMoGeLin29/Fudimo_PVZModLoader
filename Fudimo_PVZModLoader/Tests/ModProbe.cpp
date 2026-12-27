@@ -8,7 +8,9 @@ BOOL WINAPI DllMain(HINSTANCE, DWORD reason, LPVOID)
 }
 #else
 #include "ModInterface/ModInterfaceIncludes.h"
+#include "PVZ/Lawn/Music.h"
 #include <cstring>
+#include <cstdio>
 #define API extern "C" __declspec(dllexport)
 #ifdef TEST_PROVIDER
 constexpr bool provider = true;
@@ -30,6 +32,7 @@ API void DependModIds(const char*** ids, int* count)
 
 static IObjectRegistry* registry;
 static bool ok = true;
+#define PROBE(expr) do { if (!(expr)) { ok = false; std::fprintf(stderr, "FAIL %s:%d %s\n", ModId(), __LINE__, #expr); } } while (0)
 static int stage = 0;
 static int messages = 0;
 static int configs = 2;
@@ -52,6 +55,66 @@ public:
 	PlantDefinition GetPlantDef() override { return {}; }
 };
 
+class Ruler : public INewCursor
+{
+public:
+	const char* GetTypeId() override { return "Ruler"; }
+	void Draw(const CursorContext&, Sexy::Graphics*) override {}
+};
+
+template<class T>
+class ProbeSave : public IObjectSave<T>
+{
+public:
+	void SavingData(uint8_t*& data, int& size, T*, IExtraClass*) override { data = nullptr; size = 0; }
+	void SavingDataFree(uint8_t*) override {}
+	void ReadingData(uint8_t*, int, T*, IExtraClass*) override {}
+};
+
+// Exercise the public SDK wrappers against the loader's real registry and layout.
+static void RegisterStates(IObjectRegistry* r)
+{
+	auto extra = r->getIModInformation()->getIExtraClass();
+	PROBE(r->RegisterBoardExtraClass(4) && extra->getModBoardExtraClassSize() == 4);
+	PROBE(r->RegisterPlayerExtraClass(4) && extra->getModPlayerExtraClassSize() == 4);
+#define FUDIMO_INSTANCE_STATE(Name, T, Scope) do { \
+	static ProbeSave<T> save; \
+	auto before = extra->getMod##Name##ExtraClassSize(); \
+	PROBE(r->Register##Name##ExtraClass(1)); \
+	PROBE(extra->getMod##Name##ExtraClassSize() == before + 1); \
+	PROBE(r->Register##Name##Save(&save, 1, #Name)); \
+} while (0);
+#define FUDIMO_TYPE_STATE(Name, Kind, Scope) FUDIMO_INSTANCE_STATE(Name, ModTypeState, Scope)
+#define FUDIMO_NAMED_STATE(Name) do { \
+	static ProbeSave<ModTypeState> save; \
+	PROBE(r->Register##Name##ExtraClass("SDK", 4)); \
+	PROBE(extra->getMod##Name##ExtraClassSize("SDK") == 4); \
+	PROBE(r->Register##Name##Save("SDK", &save, 1, #Name)); \
+} while (0);
+	FUDIMO_INSTANCE_STATE(GridSquare, ModGridSquareState, Board)
+	FUDIMO_INSTANCE_STATE(PlantRow, ModPlantRowState, Board)
+	FUDIMO_INSTANCE_STATE(Emitter, TodParticleEmitter, Board)
+	FUDIMO_TYPE_STATE(MiniGame, GameMode, Board)
+#include "ModInterface/Internal/ExtraClassTargets.inl"
+#undef FUDIMO_NAMED_STATE
+#undef FUDIMO_TYPE_STATE
+#undef FUDIMO_INSTANCE_STATE
+	PROBE(extra->getModGameModeExtraClassSize() == extra->getModMiniGameExtraClassSize());
+	PROBE(extra->getModParticleEmitterExtraClassSize() == extra->getModEmitterExtraClassSize());
+	PROBE(extra->getModZenGardenExtraClassSize() == extra->getModGardenExtraClassSize());
+	PROBE(extra->getModAwardScreenExtraClassSize() == extra->getModAwardExtraClassSize());
+	static ProbeSave<ModTypeState> generic;
+	for (int i = 0; i < (int)ModType::Count; ++i)
+	{
+		auto kind = (ModType)i;
+		PROBE(r->RegisterTypeExtraClass(kind, 3, ExtraClassScope::Player));
+		PROBE(r->RegisterTypeSave(kind, &generic, 1, "Generic", ExtraClassScope::Player));
+		PROBE(extra->getModTypeExtraClassSize(kind, nullptr, ExtraClassScope::Player) >= 3);
+	}
+}
+
+static int cursor = -1, tune = -1, sound = -1, foley = -1;
+
 class Reader : public IModDataReader
 {
 public:
@@ -71,7 +134,7 @@ public:
 	{
 		++events;
 		auto value = static_cast<Item*>(data);
-		ok &= !strcmp(name, "Provider:Hit") && value->IsProvider();
+		PROBE(!strcmp(name, "Provider:Hit") && value->IsProvider());
 		value->value = value->value * 10 + (provider ? 1 : 2);
 		return false;
 	}
@@ -82,28 +145,46 @@ class Events : public IModEvent
 public:
 	void AfterRegistration(IModInformation* info) override
 	{
-		ok &= ++stage == 1 && provider == readData;
+		PROBE(++stage == 1 && provider == readData);
+		// Calls originate in two separately compiled Mod DLLs with identical local IDs.
+		PROBE(info->getNewPlantType(provider ? "First" : "Nut") == info->getNewPlantStartType());
+		PROBE(info->getNewPlantType("Provider:First") == info->getNewPlantStartType("Provider"));
+		PROBE(info->getNewPlantType("Customer", "Nut") == info->getNewPlantStartType("Customer"));
+		PROBE(info->getNewPlantType(provider ? "Nut" : "First") == -1);
+		PROBE(info->getNewSpecialSeedCardType("Customer:Seal") == info->getNewSpecialSeedCardStartType("Customer"));
+		PROBE(info->getNewBackgroundType("Customer", "Meadow") == info->getNewBackgroundStartType("Customer"));
+		PROBE(info->getNewCursorStartType() == cursor && info->getNewCursorType("Ruler") == cursor);
+		PROBE(info->getNewCursorType("OldRuler") == cursor && info->getNewCursorType(ModId(), "OldRuler") == cursor);
+		PROBE(info->getNewCursorType("Provider:Ruler") != info->getNewCursorType("Customer:Ruler"));
+		PROBE(info->getNewMusicStartType() == tune && info->getNewMusicType("Song") == tune);
+		PROBE(info->getNewFoleyStartType() == foley && info->getNewFoleyType("Click") == foley);
+		PROBE(info->getNewSoundType("Sample") == -1 && info->getNewSoundStartType() == -1);
+		auto extra = info->getIExtraClass();
+		PROBE(extra->GetVTableVersion() >= 2 && extra->getModTrailExtraClassSize() == (provider ? 5 : 9));
+		PROBE(extra->getModTrailExtraClassSize("Provider") == 5 && extra->getModTrailExtraClassSize("Customer") == 9);
+		PROBE(extra->getModBackgroundExtraClassSize() == 13 && extra->getModImageExtraClassSize("Small") == 16);
+		PROBE(extra->getModTrailExtraClassSize("Unknown") == 0);
 		auto other = static_cast<Item*>(info->getModEntry("Provider:Entries", provider ? "Customer:Item" : "Provider:Item"));
-		ok &= other && other->IsProvider() != provider;
+		PROBE(other && other->IsProvider() != provider);
 		int payload = provider ? 63 : 57;
-		ok &= registry->SendModMessage(provider ? "Customer" : "Provider", "Hello", &payload, sizeof(payload));
+		PROBE(registry->SendModMessage(provider ? "Customer" : "Provider", "Hello", &payload, sizeof(payload)));
 	}
 	void OnMessage(const ModMessage& message) override
 	{
 		int payload = 0;
 		if (message.mData && message.mSize == sizeof(int)) memcpy(&payload, message.mData, sizeof(int));
-		ok &= stage == 1 && !strcmp(message.mSender, provider ? "Customer" : "Provider") && !strcmp(message.mKey, "Hello");
-		ok &= payload == (provider ? 57 : 63);
+		PROBE(stage == 1 && !strcmp(message.mSender, provider ? "Customer" : "Provider") && !strcmp(message.mKey, "Hello"));
+		PROBE(payload == (provider ? 57 : 63));
 		++messages;
 	}
-	void AfterDefinitions(IModInformation*) override { ok &= ++stage == 2 && messages == 1; }
+	void AfterDefinitions(IModInformation*) override { PROBE(++stage == 2 && messages == 1); }
 	void LoadingCompleted(LawnApp*) override
 	{
-		ok &= ++stage == 3;
+		PROBE(++stage == 3);
 		if (provider)
-			ok &= registry->PostCustomEvent("Provider:Hit", &item) == ModEventResult::Continue && item.value == 521;
+			PROBE(registry->PostCustomEvent("Provider:Hit", &item) == ModEventResult::Continue && item.value == 521);
 	}
-	void Shutdown(LawnApp*) override { ok &= ++stage == 4; }
+	void Shutdown(LawnApp*) override { PROBE(++stage == 4); }
 };
 
 API bool ModInit(IObjectRegistry* r)
@@ -113,17 +194,46 @@ API bool ModInit(IObjectRegistry* r)
 	static Reader reader;
 	static Handler handler;
 	static First plant;
-	ok &= r->GetVTableVersion() >= 8 && r->getIModInformation()->GetVTableVersion() >= 3 &&
-		r->getIModInformation()->hasModExtensions();
+	auto info = r->getIModInformation();
+	PROBE(r->GetVTableVersion() >= 9 && info->GetVTableVersion() >= 4 &&
+		info->hasModExtensions() && info->hasStateExtensions());
+	PROBE(info->getNewPlantType("pvz:SEED_PEASHOOTER") == SEED_PEASHOOTER);
+	PROBE(info->getNewCursorType("pvz", "CURSOR_TYPE_NORMAL") == CURSOR_TYPE_NORMAL);
+	PROBE(info->getNewMusicType("pvz:MUSIC_TUNE_DAY_GRASSWALK") == MUSIC_TUNE_DAY_GRASSWALK);
+	PROBE(info->getNewFoleyType("pvz", "FOLEY_SUN") == FOLEY_SUN);
+	static Ruler ruler;
+	static ProbeSave<Trail> trailSave;
+	static ProbeSave<ModTypeState> typeSave;
+	// Preserve the additive registration semantics of ExtraClassManager.
+	PROBE(r->RegisterTrailExtraClass(provider ? 3 : 7) && r->RegisterTrailExtraClass(1));
+	PROBE(!r->RegisterTrailExtraClass(0) && !r->RegisterTrailExtraClass(SIZE_MAX));
+	PROBE(r->RegisterTrailSave(&trailSave, 1, "TrailState"));
+	PROBE(r->RegisterBackgroundExtraClass(12) && r->RegisterTypeSave(ModType::Background, &typeSave));
+	PROBE(r->RegisterImageExtraClass("Small", 16));
+	RegisterStates(r);
+	cursor = r->RegisterNewCursor(&ruler);
+	PROBE(cursor >= NUM_CURSOR_TYPES && cursor == info->getNewCursorStartType() &&
+		info->getNewCursorType("Ruler") == cursor);
+	PROBE(r->RegisterTypeAlias(ModType::Cursor, "OldRuler", "Ruler"));
+	tune = r->RegisterNamedMusic("Song", "song.ogg");
+	PROBE(tune >= NUM_MUSIC_TUNES && info->getNewMusicType("Song") == tune);
+	PROBE(r->RegisterNamedMusic("Song", "two.ogg") == MUSIC_TUNE_NONE);
+	PROBE(r->RegisterNamedSound("Sample", "sample.wav", sound) && sound == -1);
+	FoleyParams params = {};
+	params.mSfxID[0] = &sound;
+	foley = r->RegisterNamedFoley("Click", params);
+	PROBE(foley >= NUM_FOLEY && info->getNewFoleyType("Click") == foley);
+	PROBE(info->getNewSpecialSeedCardStartType() == -1);
 	if (provider)
 	{
 		r->RegisterPlant(&plant);
-		ok &= r->RegisterDataSection("Rewards", &reader);
-		ok &= r->RegisterConfigInt("Count", configs, 1, 4);
+		PROBE(info->getNewPlantType("First") == info->getNewPlantStartType());
+		PROBE(r->RegisterDataSection("Rewards", &reader));
+		PROBE(r->RegisterConfigInt("Count", configs, 1, 4));
 	}
-	ok &= r->RegisterModEvent(&callbacks);
-	ok &= r->RegisterModEntry("Provider:Entries", "Item", &item);
-	ok &= r->RegisterCustomEvent("Provider:Hit", &handler, 1, provider ? EventPriority::Normal : EventPriority::High);
+	PROBE(r->RegisterModEvent(&callbacks));
+	PROBE(r->RegisterModEntry("Provider:Entries", "Item", &item));
+	PROBE(r->RegisterCustomEvent("Provider:Hit", &handler, 1, provider ? EventPriority::Normal : EventPriority::High));
 	return true;
 }
 API bool ProbeOk() { return ok && stage == 4 && events == 1 && messages == 1; }

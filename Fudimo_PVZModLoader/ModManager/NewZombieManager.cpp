@@ -15,7 +15,6 @@ static_assert(sizeof(ZombieAllowedLevels) == 51 * sizeof(int));
 static int gZombieTypeCount = NUM_ZOMBIE_TYPES;
 static std::vector<ZombieDefinition> gNewZombieDefinition;
 static std::vector<ZombieAllowedLevels> gNewZombieAllowedLevels;
-static std::vector<ZombieType> gBaseZombieType;
 static std::vector<std::string> gZombieNames;
 static std::vector<unsigned char> gZombieDefeated;
 static std::vector<ZombieType> gAlmanacZombies;
@@ -364,6 +363,19 @@ static void InitEmptyZombieChoice()
 		}));
 }
 
+// 建表时写入注册编号。动画、出怪参数和各关许可互相独立。
+static void PrepareZombieDefinition(ZombieType type, ZombieDefinition& def,
+	ZombieAllowedLevels& levels, int animationCount)
+{
+	def.mZombieType = type;
+	if (def.mZombieValue <= 0) def.mZombieValue = 1;
+	if (def.mPickWeight < 0) def.mPickWeight = 0;
+	if (def.mReanimationType < REANIM_NONE || def.mReanimationType >= animationCount)
+		def.mReanimationType = REANIM_ZOMBIE;
+	levels.mZombieType = type;
+	std::fill_n(levels.mAllowedOnLevel, NUM_LEVELS, 1);
+}
+
 void NewZombieManager::InitNewZombie()
 {
 	if (!gModManager->getMods().empty()) InitEmptyZombieChoice();
@@ -398,7 +410,6 @@ void NewZombieManager::InitNewZombie()
 	gZombieTypeCount = NUM_ZOMBIE_TYPES + (int)aNewZombies.size();
 	gNewZombieDefinition.resize(gZombieTypeCount);
 	gNewZombieAllowedLevels.resize(gZombieTypeCount);
-	gBaseZombieType.resize(gZombieTypeCount);
 	gZombieNames.resize(gZombieTypeCount);
 	gZombieDefeated.resize(gZombieTypeCount);
 	memcpy(gNewZombieDefinition.data(), (void*)0x69DA80, sizeof(ZombieDefinition) * NUM_ZOMBIE_TYPES);
@@ -409,30 +420,10 @@ void NewZombieManager::InitNewZombie()
 		ZombieType aType = (ZombieType)(NUM_ZOMBIE_TYPES + i);
 		ZombieDefinition& aDef = gNewZombieDefinition[aType];
 		aDef = aNewZombies[i]->GetZombieDefinition();
-		ZombieType aBase = aDef.mZombieType;
-		if (aBase < 0 || aBase >= NUM_ZOMBIE_TYPES)
-		{
-			aBase = ZOMBIE_NORMAL;
-		}
-		gBaseZombieType[aType] = aBase;
-		aDef.mZombieType = aType;
-		if (aDef.mZombieValue <= 0)
-		{
-			aDef.mZombieValue = 1;
-		}
-		if (aDef.mPickWeight < 0)
-		{
-			aDef.mPickWeight = 0;
-		}
-		if (aDef.mReanimationType < REANIM_NONE ||
-			aDef.mReanimationType >= NUM_REANIMS + (int)gModManager->getINewReanimations().size())
-		{
-			aDef.mReanimationType = gNewZombieDefinition[aBase].mReanimationType;
-		}
+		PrepareZombieDefinition(aType, aDef, gNewZombieAllowedLevels[aType],
+			NUM_REANIMS + (int)gModManager->getINewReanimations().size());
 		gZombieNames[aType] = aDef.mZombieName ? aDef.mZombieName : "New Zombie";
 		aDef.mZombieName = gZombieNames[aType].data();
-		gNewZombieAllowedLevels[aType] = gNewZombieAllowedLevels[aBase];
-		gNewZombieAllowedLevels[aType].mZombieType = aType;
 		if (aNewZombies[i]->IsShownInAlmanac())
 		{
 			gAlmanacZombies.push_back(aType);
@@ -453,11 +444,6 @@ void NewZombieManager::InitNewZombie()
 	InitZombiePicker();
 }
 
-ZombieType NewZombieManager::GetBaseType(ZombieType theType)
-{
-	return theType >= NUM_ZOMBIE_TYPES && theType < gZombieTypeCount ? gBaseZombieType[theType] : theType;
-}
-
 int NewZombieManager::GetRegisteredCount()
 {
 	return (int)gAlmanacZombies.size();
@@ -466,9 +452,4 @@ int NewZombieManager::GetRegisteredCount()
 int NewZombieManager::GetRegisteredType(int theIndex)
 {
 	return (size_t)theIndex < gAlmanacZombies.size() ? gAlmanacZombies[theIndex] : ZOMBIE_INVALID;
-}
-
-int NewZombieManager::GetRegisteredBaseType(int theIndex)
-{
-	return GetBaseType((ZombieType)GetRegisteredType(theIndex));
 }

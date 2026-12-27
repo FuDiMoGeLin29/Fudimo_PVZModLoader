@@ -18,7 +18,7 @@
    - 原版第 0 页完全不动；新增页 1..N，每页 48 个新植物（8×6，同原版坐标）。
    - 擦除用同一张 `IMAGE_ALMANAC_PLANTBACK` 的同区域重绘；翻页按钮用 `IMAGE_ZEN_NEXTGARDEN`（底栏 380,556）。
    - 替换 4 个虚表项（+0x54/+0x58/+0x68/+0xE0），`SeedHitTest` 在子页>0 时重定向到 `__stdcall` 实现。
-   - 未做：僵尸图鉴分页（需要先有 `INewZombie`，当前加载器没有新增僵尸能力）。
+   - 新增僵尸图鉴分页已接入。
 4. **遗留问题**：`FudimoIExtraClass.cpp` 不再调用缺返回值的 `getCurrentMod`。
 
 4. **BGM / 音效 / 场景背景 API（已实现并编译通过）**：新增独立接口 `ModInterface/IModResource.h` + 导出函数 `FudimoGetModResource()`（避免改 GBK 的 `IObjectRegistry.h`）：
@@ -73,9 +73,9 @@
 - **新僵尸第一阶段**：新增 `ModInterface/INewZombie.h`（直接返回 `PVZ/Zombie.h` 的 `ZombieDefinition`、`INewZombieManager`，导出 `FudimoGetNewZombie()`）与 `ModManager/NewZombieManager.*`。首次注册时把 `gZombieDefs`(0x69DA80, stride 0x1C, 33 条) / `gZombieDefeated`(0x6A7178) 扩容为 33+64 条，拷贝原版条目，并把 **22 处 gZombieDefs 引用 + 12 处 gZombieDefeated 引用**（含清零例程 0x44A60F..0x44A637）按原 delta 重定向；没有 Mod 注册时不改任何字节。
   - **出怪**：`Board::StartLevel` 里 `Board::InitZombieWaves` 之后（0x40AD99）把每个新类型写入 `Board::mZombiesInWave` 的空槽（每波 50 个）并置 `mZombieAllowed[type]=true`；`mZombieAllowed` 本身是 `bool[100]`，33+64 个新类型都在范围内。`ZombiePicker`（33 个的临时权重结构）不扩容，新类型绕过权重直接进入最终出怪列表。
   - **注册接口**：按 `RegisterPlant` 的方式挂在 `IObjectRegistry::RegisterNewZombie`，不再有 `INewZombieManager`/`FudimoGetNewZombie` 独立导出；起始类型通过 `IModInformation::getNewZombieStartType()`（当前 Mod / 按 ModId）查询。`IObjectRegistry.h`/`IModInformation.h`/`FudimoObjectRegistry.h` 原本只有中文注释、无 ANSI 中文字符串，已重写为 ASCII（保留原 virtual 顺序，末尾追加新虚函数）。
-  - **图鉴分页（僵尸）**：`AlmanacDialog` 僵尸页新增第 2 页起（每页 35 个，5×7 与原版同格）；分页时保留原版 `DrawZombies` 的 panel/格子，只把每格的原版僵尸用 `ZombieIsShown` 临时隐藏，再按原版格位画新僵尸的**基础类型 cached frame**；点击格子调用原版 `SetupZombie` 选中；页标签/左右箭头与植物页同一套样式。新僵尸的**自定义 reanim 肖像**暂未接入（cached zombie 枚举在 33/34 与原版缓存项冲突），当前显示基础类型外观。
+  - **图鉴分页（僵尸）** 第 2 页起每页最多 25 个可见新类型，绘制、悬停和选中都使用注册编号。植物、僵尸和小推车通过 `GetCachedImage` 自定义游戏缓存帧。
   - 调试：`FUDIMO_DEBUG_NEWZOMBIE=1` 注册 Debug Zombie；`FUDIMO_DEBUG_NOMUSIC=1` 跳过 `Music::PlayFromOffset`。
-  - 待做：图鉴新类型分页绘制/选中（`DrawZombies`/`ZombieHitTest`/`MouseUp`/`ZombieIsShown`）。
+
   - 实测：`FUDIMO_DEBUG_NEWZOMBIE=1` 注册一个 Debug Zombie 后，图鉴僵尸页 33 个原版僵尸显示/详情/动画正常、18 秒无崩溃，证明重定向后的读写路径正确。
   - 待做：新类型的图鉴分页绘制、`ZombieHitTest`/`MouseUp` 选中、`SpawnZombie` 接入。
 - **Coin / SeedPacket / SeedBank / CursorObject 类还原**：
@@ -93,7 +93,7 @@
 - **小游戏页签细节修复**：`DrawPageTabs` 只重绘标签文字区域（`aX+3, 574, 64x22`）；页签的**鼠标命中/手型判定**缩小到文字条 `TAB_HIT_Y=566, TAB_HIT_HEIGHT=34`，上方卡片区域不再触发页签；`ChallengeScreen::Update` 的 `UpdatePageCursor` 悬停页签/箭头时 `SetCursor(CURSOR_HAND)`，离开恢复 `CURSOR_POINTER`。
 - **MiniGameDefinition 对齐 ChallengeDefinition**：新增 `mUseCustomPlacement`/`mPage`/`mRow`/`mCol`，支持按原版挑战定义的页/行/列放置卡片；默认（0）仍按注册顺序自动排，旧 Mod 的 `{}` 初始化不受影响。`ChallengeHook` 增加 placement 表：先放显式行列，再放“只指定页”的条目，最后按原顺序自动填充空格。
 - **新增按钮手型光标**：图鉴上一页/下一页、选卡下一页这类 `GameButton` 不是 `Widget`，没有 `mDoFinger`；已在 `AlmanacUpdateHook` / 选卡 `Update` Hook 里用 `GameButton::IsMouseOver()` + `LawnApp::SetCursor(CURSOR_HAND/CURSOR_POINTER)` 手动切换。
-- **图鉴翻页保留选中**：`TurnAlmanacPage` 不再调用 `SelectFirstPlantOnPage`，翻页只改 `gAlmanacPlantPage`/`gAlmanacZombiePage`，右侧预览继续显示翻页前选中的植物/僵尸，直到用户点击新卡片。实测：第 1 页选中三线射手，翻到第 2 页后预览仍是三线射手。
+- **图鉴翻页** 植物翻页保留已选植物。僵尸翻页选中新页面的第一项。
 - 构建：Release 1,122,816 B / Debug 5,751,296 B / 旧版启动器 76,800 B。
 - 说明：测试机无音频设备，启动关卡会在 `Music::PlayFromOffset` 崩溃，因此“真正进关卡”无法在本机验证；选卡/图鉴/页签/管理器均已验证。
 
@@ -108,11 +108,7 @@
 
 ## 待办（按优先级）
 
-1. **僵尸图鉴分页（第二阶段）**：定义表/击败表扩容已完成（见上）。还需：
-   - `AlmanacDialog::DrawZombies`(0x402C00) 对 page>0 接管绘制，用 `ReanimatorCache::DrawCachedZombie`(0x470170) 画新类型/后续页；
-   - `ZombieHitTest`(0x403BB0) 与 `MouseUp`(0x403C60) 处理新页命中/选中；`ZombieIsShown`(0x403A10) 放行新类型；
-   - 页签/箭头沿用植物图鉴样式（第2页起），页数 = ceil((33 + 新僵尸数)/每页数)；
-   - `SpawnZombie` 接入新类型（当前只能通过 Mod 自己的 Hook 生成）。
+1. **~~僵尸图鉴分页~~（已完成）**
 2. **~~新增小游戏关卡 + 选关翻页~~（已完成，见第 8/9 轮）**
    - 模板 GameMode + 原版卡片网格 + 第0..3页/第4页起页签；箭头只滚页签、点页签翻页。
    - 仍待补：`mSeedTypes`/`mZombieTypes`/`mWaveCount`/`mConveyorBelt` 的数据套用（当前只套用 `mBackground`/`mStartingSun`）。

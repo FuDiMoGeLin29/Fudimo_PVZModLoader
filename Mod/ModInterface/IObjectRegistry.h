@@ -10,6 +10,7 @@
 #include "ILawnMowerSave.h"
 #include "ICoinSave.h"
 #include "IZombieSave.h"
+#include "IExtendedSave.h"
 #include <Windows.h>
 
 class IModEvent;
@@ -131,7 +132,7 @@ class IObjectRegistry : public ModInterface
 {
 private:
 	//请不要随便修改此值！！！
-	constexpr static int VTableVersion = 8;
+	constexpr static int VTableVersion = 9;
 public:
 	virtual int GetVTableVersion() override { return VTableVersion; }
 public:
@@ -477,4 +478,60 @@ public:
 
 	// 绘制队列中的额外图层。注册失败返回 -1。
 	virtual RenderObjectType RegisterRenderItem(INewRenderItem* theItem) = 0;
+
+	// v9：音频提供稳定 TypeId。普通音效继续在音频系统就绪时回填实际编号。
+	virtual MusicTune RegisterNamedMusic(const char* typeId, const char* filename, bool loop = true, int offset = 0) = 0;
+	virtual FoleyType RegisterNamedFoley(const char* typeId, const FoleyParams& params) = 0;
+	virtual bool RegisterNamedSound(const char* typeId, const char* filename, int& soundId) = 0;
+
+private:
+	// v9. Keep the existing virtual slots, pass only checked, typed handlers below.
+	virtual bool RegisterExtendedState(const ExtraClassKey& key, size_t size, ModInterface* handler,
+		int version, const char* saveName) = 0;
+	bool RegisterExtra(const ExtraClassKey& key, size_t size)
+	{ return size && GetVTableVersion() >= 9 && RegisterExtendedState(key, size, nullptr, 0, nullptr); }
+	bool RegisterSave(const ExtraClassKey& key, ModInterface* handler, int version, const char* name)
+	{ return handler && version > 0 && GetVTableVersion() >= 9 && RegisterExtendedState(key, 0, handler, version, name); }
+public:
+	// Board and Player already have named RegisterBoardSave / RegisterPlayerSave.
+	bool RegisterBoardExtraClass(size_t size)
+	{ return RegisterExtra(ExtraClassKey::Object(ExtraClassTarget::Board), size); }
+	bool RegisterPlayerExtraClass(size_t size)
+	{ return RegisterExtra(ExtraClassKey::Object(ExtraClassTarget::Player, ExtraClassScope::Player), size); }
+	bool RegisterTypeExtraClass(ModType kind, size_t size, ExtraClassScope scope = ExtraClassScope::Board)
+	{ return RegisterExtra(ExtraClassKey::Type(kind, scope), size); }
+	bool RegisterTypeSave(ModType kind, ITypeSave* handler, int version = 1, const char* saveName = nullptr,
+		ExtraClassScope scope = ExtraClassScope::Board)
+	{ return RegisterSave(ExtraClassKey::Type(kind, scope), handler, version, saveName); }
+
+#define FUDIMO_INSTANCE_STATE(Name, T, Scope) \
+	bool Register##Name##ExtraClass(size_t size) \
+	{ return RegisterExtra(ExtraClassKey::Object(ExtraClassTarget::Name, ExtraClassScope::Scope), size); } \
+	bool Register##Name##Save(I##Name##Save* handler, int version = 1, const char* saveName = nullptr) \
+	{ return RegisterSave(ExtraClassKey::Object(ExtraClassTarget::Name, ExtraClassScope::Scope), handler, version, saveName); }
+#define FUDIMO_TYPE_STATE(Name, Kind, Scope) \
+	bool Register##Name##ExtraClass(size_t size) \
+	{ return RegisterTypeExtraClass(ModType::Kind, size, ExtraClassScope::Scope); } \
+	bool Register##Name##Save(I##Name##Save* handler, int version = 1, const char* saveName = nullptr) \
+	{ return RegisterTypeSave(ModType::Kind, handler, version, saveName, ExtraClassScope::Scope); }
+#define FUDIMO_NAMED_STATE(Name) \
+	bool Register##Name##ExtraClass(const char* name, size_t size, ExtraClassScope scope = ExtraClassScope::Player) \
+	{ return RegisterExtra(ExtraClassKey::Named(ExtraClassTarget::Name, name, scope), size); } \
+	bool Register##Name##Save(const char* name, I##Name##Save* handler, int version = 1, const char* saveName = nullptr, \
+		ExtraClassScope scope = ExtraClassScope::Player) \
+	{ return RegisterSave(ExtraClassKey::Named(ExtraClassTarget::Name, name, scope), handler, version, saveName); }
+	FUDIMO_INSTANCE_STATE(GridSquare, ModGridSquareState, Board)
+	FUDIMO_INSTANCE_STATE(PlantRow, ModPlantRowState, Board)
+#include "Internal/ExtraClassTargets.inl"
+#undef FUDIMO_NAMED_STATE
+#undef FUDIMO_TYPE_STATE
+#undef FUDIMO_INSTANCE_STATE
+
+	// 每个游戏模式的共享数据。当前场地的 IMiniGameSave 仍由 INewMiniGame 提供。
+	bool RegisterMiniGameExtraClass(size_t size) { return RegisterGameModeExtraClass(size); }
+	bool RegisterMiniGameSave(IGameModeSave* handler, int version = 1, const char* saveName = nullptr)
+	{ return RegisterGameModeSave(handler, version, saveName); }
+	bool RegisterEmitterExtraClass(size_t size) { return RegisterParticleEmitterExtraClass(size); }
+	bool RegisterEmitterSave(IEmitterSave* handler, int version = 1, const char* saveName = nullptr)
+	{ return RegisterParticleEmitterSave(handler, version, saveName); }
 };

@@ -17,9 +17,42 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <map>
 
 namespace fs = std::filesystem;
 #define CHECK(c) do { if (!(c)) { std::fprintf(stderr, "FAIL: %d %s\n", __LINE__, #c); std::exit(2); } } while (0)
+
+static void CheckTypeQueries(IModInformation* info)
+{
+	int native = 0, registered = 0, tables = 0;
+	for (int k = 0; k < (int)ModType::Count; ++k)
+	{
+		std::map<std::string, int> first;
+		auto kind = (ModType)k;
+		for (int i = 0, n = info->getTypeCount(kind); i < n; ++i)
+		{
+			auto type = info->getTypeAt(kind, i);
+			auto text = info->getTypeName(kind, type);
+			CHECK(type >= 0 && text && info->getType(kind, text) == type);
+			std::string name(text);
+			auto split = name.find(':');
+			CHECK(split != std::string::npos);
+			auto owner = name.substr(0, split);
+			auto local = name.substr(split + 1);
+			CHECK(info->getNewType(kind, text) == type);
+			CHECK(info->getNewType(kind, owner.c_str(), local.c_str()) == type);
+			if (owner == "pvz") { ++native; continue; }
+			++registered;
+			if (!first.count(owner) || type < first[owner]) first[owner] = type;
+		}
+		for (auto& entry : first)
+			CHECK(info->getNewStartType(kind, entry.first.c_str()) == entry.second);
+		if (!first.empty()) ++tables;
+	}
+	CHECK(registered && native && tables);
+	std::printf("PASS: type lookup round-trip for %d native and %d registered IDs in %d extension tables\n",
+		native, registered, tables);
+}
 
 static void Text(const fs::path& path, const char* text)
 {
@@ -106,6 +139,7 @@ static void Template(const fs::path& here, const fs::path& examples, bool expect
 	IModInformation* info = manager.getIModInformation();
 	auto mod = manager.getModInformation("ExampleMod");
 	CHECK(mod && mod->mModuleHandle && info->getModCount() == 4 && info->hasModExtensions());
+	CheckTypeQueries(info);
 	CHECK(info->getType(ModType::Plant, "ExampleMod:TestPlant") == mod->mNewPlantStartType);
 	int boundPea = info->getType(ModType::Plant, "ExampleMod:BoundPea");
 	if (expectPea)
@@ -124,6 +158,12 @@ static void Template(const fs::path& here, const fs::path& examples, bool expect
 		return *game;
 	};
 	CHECK(info->hasObjectExtensions() && info->isModLoaded("pvz:ModAPI>=2"));
+	CHECK(info->hasStateExtensions() && info->isModLoaded("pvz:ModAPI>=3"));
+	CHECK(info->getNewCursorType("ExampleMod", "GridRuler") == info->getNewCursorStartType("ExampleMod"));
+	CHECK(info->getNewZombieType("ExampleMod:WaveZombie") >= NUM_ZOMBIE_TYPES);
+	CHECK(info->getNewPlantType("ExampleMod", "TestPlant") == mod->mNewPlantStartType);
+	CHECK(info->getNewSpecialSeedCardType("ExampleMod", "TestSpecialCard") == mod->mNewSpecialSeedCardStartType);
+	CHECK(info->getNewMiniGameType("ExampleMod:TerraceHeights") == info->getType(ModType::GameMode, "ExampleMod:TerraceHeights"));
 	const auto& fireflies = level("ExampleMod:FireflyLawn");
 	CHECK(fireflies.mRegisteredPage && fireflies.mPage == info->getType(ModType::ChallengePage, "ExampleMod:Objects"));
 	CHECK(fireflies.mSettings.mSeedSlots == 6 && fireflies.mSeedTypes.size() == 6);
@@ -258,6 +298,7 @@ int main(int argc, char** argv)
 		CHECK(!GetEnvironmentVariableA("FUDIMO_TEST_UNEXPECTED_DLL", buf, sizeof(buf)));
 		CHECK(manager.getMods().size() == 4 && manager.Initialized());
 		IModInformation* info = manager.getIModInformation();
+		CheckTypeQueries(info);
 		CHECK(info->getModCount() == 4 && info->isDataPack("PeaWorkshop") && info->isDataPack("LawnPatrol"));
 		CHECK(info->isModLoaded("Provider>=1.1") && info->isModLoaded("Customer") && !info->isModLoaded("Disabled"));
 		auto a = manager.getModInformation("Provider");
@@ -271,6 +312,21 @@ int main(int argc, char** argv)
 		CHECK(b->mNewSpecialSeedCardCount == 1 && b->mNewProjectileCount == 1);
 		CHECK(info->getType(ModType::SpecialSeedCard, "Customer:Seal") == b->mNewSpecialSeedCardStartType);
 		CHECK(info->getType(ModType::SpecialSeedCard, "Customer:Bad") < 0 && info->getType(ModType::Projectile, "Customer:Bad") < 0);
+		CHECK(info->getNewPlantType("Provider", "First") == a->mNewPlantStartType);
+		CHECK(info->getNewSpecialSeedCardType("Customer", "Seal") == b->mNewSpecialSeedCardStartType);
+		CHECK(info->getNewBackgroundType("Customer:Meadow") == b->mNewBackgroundStartType);
+		CHECK(info->getNewCursorType("Customer", "OldRuler") == b->mNewCursorStartType);
+		CHECK(info->getNewCursorType(nullptr, "Ruler") == CURSOR_TYPE_INVALID);
+		CHECK(info->getNewCursorType("Provider", nullptr) == CURSOR_TYPE_INVALID);
+		auto& catalog = manager.getIModResource()->GetCatalog();
+		CHECK(catalog.mSongs.size() == 2 && catalog.mFoley.size() == 2 && catalog.mSounds.size() == 2);
+		auto& sample = catalog.mSounds.front();
+		CHECK(info->getNewSoundType("Provider:Sample") == -1);
+		sample.mId = 107;
+		CHECK(info->getNewSoundType("Provider:Sample") == 107 && info->getNewSoundStartType("Provider") == 107);
+		CHECK(!strcmp(info->getTypeName(ModType::Sound, 107), "Provider:Sample"));
+		sample.mId = -1;
+		CHECK(info->getNewSoundType("Provider:Sample") == -1 && !info->getTypeName(ModType::Sound, 107));
 		CHECK(manager.getNewImages().size() == 3);
 		for (auto& image : manager.getNewImages())
 		{

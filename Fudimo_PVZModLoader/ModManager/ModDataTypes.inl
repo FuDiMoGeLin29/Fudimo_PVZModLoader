@@ -102,6 +102,19 @@ namespace ModDataManager
 		ProjectileType GetFireProjectileType(Plant*, IExtraClass*) override { return mProjectile; }
 	};
 
+	// Only equipment explicitly configured by data packs belongs here.
+	static std::map<const INewZombie*, HelmType> gPackHelms;
+
+	HelmType GetZombieHelm(int type)
+	{
+		if (type < NUM_ZOMBIE_TYPES || gPackHelms.empty()) return HELMTYPE_NONE;
+		const auto& zombies = gModManager->getINewZombies();
+		size_t index = type - NUM_ZOMBIE_TYPES;
+		if (index >= zombies.size()) return HELMTYPE_NONE;
+		auto it = gPackHelms.find(zombies[index]);
+		return it == gPackHelms.end() ? HELMTYPE_NONE : it->second;
+	}
+
 	class DataZombie : public INewZombie
 	{
 		std::string mId;
@@ -144,10 +157,15 @@ namespace ModDataManager
 			return false;
 		}
 		bool Valid() const { return mBase != ZOMBIE_NORMAL || !mHelmHealth; }
+		HelmType Helm() const
+		{
+			if (mBase == ZOMBIE_TRAFFIC_CONE) return HELMTYPE_TRAFFIC_CONE;
+			if (mBase == ZOMBIE_PAIL) return HELMTYPE_PAIL;
+			return HELMTYPE_NONE;
+		}
 		ZombieDefinition GetZombieDefinition() override
 		{
 			auto d = ::GetZombieDefinition(mBase);
-			d.mZombieType = mBase;
 			d.mZombieName = mName.empty() ? mId.c_str() : mName.c_str();
 			d.mStartingLevel = mLevel;
 			d.mFirstAllowedWave = mWave;
@@ -304,8 +322,13 @@ namespace ModDataManager
 					aResult.mImages.push_back(&gCards.back().mImage);
 			}
 			else if (aSection.starts_with("NewZombie."))
+			{
+				auto n = gZombies.size();
 				ReadType(theMod, aName, aGroup, gZombies, aResult.mZombies, gModManager->getINewZombies(),
 					theMod.mNewZombieStartType - NUM_ZOMBIE_TYPES);
+				if (gZombies.size() > n && gZombies.back().Helm() != HELMTYPE_NONE)
+					gPackHelms.emplace(&gZombies.back(), gZombies.back().Helm());
+			}
 			else if (aSection.starts_with("NewLawnMower."))
 				ReadType(theMod, aName, aGroup, gLawnMowers, aResult.mLawnMowers, gModManager->getINewLawnMowers(),
 					theMod.mNewLawnMowerStartType - NUM_MOWER_TYPES);

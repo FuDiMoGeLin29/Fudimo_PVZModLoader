@@ -22,6 +22,7 @@ enum class ModType : int
 	PoolEffect, CutScene,
 	GameScene,
 	RenderItem,
+	Music, Foley, Sound,
 	Count
 };
 

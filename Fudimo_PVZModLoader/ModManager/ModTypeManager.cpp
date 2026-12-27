@@ -20,6 +20,11 @@ namespace ModTypeManager
 #undef PVZ_NAME
 
 	static std::map<TypeName, int> gTypes;
+	static std::map<TypeName, int> gFirst;
+	// The audio catalogue owns these stable deque elements. A released source becomes -1.
+	static std::map<std::string, const int*> gSoundIds;
+	static std::vector<SoundKey> gSoundKeys;
+	static std::map<const int*, int> gSoundIndex;
 	static std::map<ModType, std::vector<int>> gTypeList;
 	static std::map<std::pair<ModType, int>, std::string> gNames;
 	static std::map<TypeName, std::string> gOldNames;
@@ -52,6 +57,9 @@ namespace ModTypeManager
 
 	static void Add(ModType theKind, const std::string& theName, int theType)
 	{
+		auto owner = theName.substr(0, theName.find(':'));
+		auto first = gFirst.try_emplace({ theKind, owner }, theType).first;
+		if (theType < first->second) first->second = theType;
 		auto aResult = gTypes.emplace(TypeName(theKind, theName), theType);
 		if (!aResult.second && aResult.first->second != theType)
 		{
@@ -70,9 +78,9 @@ namespace ModTypeManager
 		for (const auto& aType : theNames) Add(theKind, aType.mName, aType.mType);
 	}
 
-	template<typename T>
-	static void AddTypes(const ModInformation& theMod, ModType theKind, int theStart, int theCount, int theFirst,
-		const std::vector<T*>& theObjects, int theVersion)
+	template<typename T, class Visitor>
+	static void VisitTypes(const ModInformation& theMod, ModType theKind, int theStart, int theCount, int theFirst,
+		const std::vector<T*>& theObjects, int theVersion, Visitor visit)
 	{
 		for (int i = 0; i < theCount; ++i)
 		{
@@ -88,8 +96,37 @@ namespace ModTypeManager
 			}
 			// 老接口没有提供稳定标识时只能使用本 Mod 内的注册顺序。
 			std::string aName = anId && *anId ? anId : "@" + std::to_string(i);
-			if (LocalName(aName.c_str())) Add(theKind, theMod.mModId + ":" + aName, aType);
+			if (LocalName(aName.c_str())) visit(theKind, theMod.mModId + ":" + aName, aType);
 		}
+	}
+
+	template<class Visitor>
+	static void VisitMod(const ModInformation& m, ModType kind, bool initializing, Visitor visit)
+	{
+		bool current = initializing && gModManager->getCurrentMod(nullptr) == &m;
+		auto each = [&](ModType table, int start, int count, int first, const auto& objects, int version) {
+			if ((kind != ModType::Count && kind != table) || start < first) return;
+			if (current) count = (int)objects.size() - (start - first);
+			VisitTypes(m, table, start, count, first, objects, version, visit);
+		};
+		auto& aPlants = gModManager->getINewPlants();
+		each(ModType::Plant, m.mNewPlantStartType, m.mNewPlantCount, SEED_ZOMBIE_IMP + 1, aPlants, 3);
+		if (!initializing) each(ModType::SpecialSeedCard, m.mNewSpecialSeedCardStartType, m.mNewSpecialSeedCardCount,
+			SEED_ZOMBIE_IMP + 1 + (int)aPlants.size(), gModManager->getINewSpecialSeedCards(), 2);
+		each(ModType::Projectile, m.mNewProjectileStartType, m.mNewProjectileCount,
+			NUM_PROJECTILES, gModManager->getINewProjectiles(), 3);
+		each(ModType::Zombie, m.mNewZombieStartType, m.mNewZombieCount,
+			NUM_ZOMBIE_TYPES, gModManager->getINewZombies(), 3);
+		each(ModType::Reanimation, m.mNewReanimationStartType, m.mNewReanimationCount,
+			NUM_REANIMS, gModManager->getINewReanimations(), 2);
+		each(ModType::LawnMower, m.mNewLawnMowerStartType, m.mNewLawnMowerCount,
+			NUM_MOWER_TYPES, gModManager->getINewLawnMowers(), 2);
+		each(ModType::Coin, m.mNewCoinStartType, m.mNewCoinCount,
+			COIN_PRESENT_SURVIVAL_MODE + 1, gModManager->getINewCoins(), 2);
+		each(ModType::GridItem, m.mNewGridItemStartType, m.mNewGridItemCount,
+			GRIDITEM_IZOMBIE_BRAIN + 1, gModManager->getINewGridItems(), 2);
+		each(ModType::Background, m.mNewBackgroundStartType, m.mNewBackgroundCount,
+			NUM_BACKGROUND_TYPES, gModManager->getINewBackgrounds(), 1);
 	}
 
 	void AddGame(const std::string& theMod, const std::string& theId, int theType)
@@ -100,18 +137,19 @@ namespace ModTypeManager
 
 	bool RegisterAlias(ModInformation* theMod, ModType theKind, const char* theOldId, const char* theNewId)
 	{
-		if (!theMod || !ValidKind(theKind) || theKind == ModType::GameMode ||
+		if (!theMod || !ValidKind(theKind) || theKind == ModType::GameMode || theKind == ModType::Sound ||
 			!LocalName(theOldId) || !LocalName(theNewId) || !strcmp(theOldId, theNewId) ||
 			!LocalName(theMod->mModId.c_str()) || theMod->mModId == "pvz") return false;
 		return gOldNames.emplace(TypeName(theKind, theMod->mModId + ":" + theOldId), theNewId).second;
 	}
 
-	void Init()
+	void BeginRegistration()
 	{
 		gTypes.clear();
+		gFirst.clear();
 		gNames.clear();
 		gAliases.clear();
-		for (const auto& [key, type] : gRegisteredTypes) Add(key.first, key.second, type);
+		gTypeList.clear();
 		AddNative(ModType::Plant, gPlantNames);
 		AddNative(ModType::Projectile, gProjectileNames);
 		AddNative(ModType::Zombie, gZombieNames);
@@ -155,28 +193,23 @@ namespace ModTypeManager
 		AddNative(ModType::GridSquare, gGridSquareNames);
 		AddNative(ModType::Trail, gTrailNames);
 		AddNative(ModType::Particle, gParticleNames);
+		AddNative(ModType::Music, gMusicNames);
+		AddNative(ModType::Foley, gFoleyNames);
+	}
 
-		auto& aPlants = gModManager->getINewPlants();
+	void FinishRegistration()
+	{
+		gSoundKeys.clear();
+		gSoundIndex.clear();
+		for (const auto& [name, liveId] : gSoundIds)
+			if (gSoundIndex.emplace(liveId, (int)gSoundKeys.size()).second)
+				gSoundKeys.push_back({ name.c_str(), liveId });
+		for (const auto& [key, type] : gRegisteredTypes) Add(key.first, key.second, type);
+
 		for (const auto& m : gModManager->getMods())
 		{
 			if (!LocalName(m.mModId.c_str()) || m.mModId == "pvz") continue;
-			AddTypes(m, ModType::Plant, m.mNewPlantStartType, m.mNewPlantCount, SEED_ZOMBIE_IMP + 1, aPlants, 3);
-			AddTypes(m, ModType::SpecialSeedCard, m.mNewSpecialSeedCardStartType, m.mNewSpecialSeedCardCount,
-				SEED_ZOMBIE_IMP + 1 + (int)aPlants.size(), gModManager->getINewSpecialSeedCards(), 2);
-			AddTypes(m, ModType::Projectile, m.mNewProjectileStartType, m.mNewProjectileCount,
-				NUM_PROJECTILES, gModManager->getINewProjectiles(), 3);
-			AddTypes(m, ModType::Zombie, m.mNewZombieStartType, m.mNewZombieCount,
-				NUM_ZOMBIE_TYPES, gModManager->getINewZombies(), 3);
-			AddTypes(m, ModType::Reanimation, m.mNewReanimationStartType, m.mNewReanimationCount,
-				NUM_REANIMS, gModManager->getINewReanimations(), 2);
-			AddTypes(m, ModType::LawnMower, m.mNewLawnMowerStartType, m.mNewLawnMowerCount,
-				NUM_MOWER_TYPES, gModManager->getINewLawnMowers(), 2);
-			AddTypes(m, ModType::Coin, m.mNewCoinStartType, m.mNewCoinCount,
-				COIN_PRESENT_SURVIVAL_MODE + 1, gModManager->getINewCoins(), 2);
-			AddTypes(m, ModType::GridItem, m.mNewGridItemStartType, m.mNewGridItemCount,
-				GRIDITEM_IZOMBIE_BRAIN + 1, gModManager->getINewGridItems(), 2);
-			AddTypes(m, ModType::Background, m.mNewBackgroundStartType, m.mNewBackgroundCount,
-				NUM_BACKGROUND_TYPES, gModManager->getINewBackgrounds(), 1);
+			VisitMod(m, ModType::Count, false, Add);
 		}
 		int aType = NUM_CURSOR_TYPES;
 		for (const auto& aCursor : NewCursorManager::GetRegistrations())
@@ -208,15 +241,133 @@ namespace ModTypeManager
 		}
 	}
 
+	std::string AudioName(ModType kind, const ModInformation* mod, const char* id)
+	{
+		if (!mod || !LocalName(mod->mModId.c_str()) || mod->mModId == "pvz" ||
+			(id && !LocalName(id))) return {};
+		auto prefix = mod->mModId + ":";
+		auto taken = [&](const std::string& s) {
+			return kind == ModType::Sound ? gSoundIds.count(s) : gRegisteredTypes.count({ kind, s });
+		};
+		if (id) return taken(prefix + id) ? std::string{} : prefix + id;
+		std::string name;
+		int index = 0;
+		do name = prefix + "@" + std::to_string(index++); while (taken(name));
+		return name;
+	}
+
+	void AddSound(const std::string& name, const int* liveId)
+	{
+		if (!name.empty() && liveId) gSoundIds.emplace(name, liveId);
+	}
+
+	const std::vector<SoundKey>& SoundKeys() { return gSoundKeys; }
+
+	int FindSoundKey(const char* name)
+	{
+		if (!name) return -1;
+		auto it = gSoundIds.find(name);
+		if (it == gSoundIds.end()) return -1;
+		auto entry = gSoundIndex.find(it->second);
+		return entry == gSoundIndex.end() ? -1 : entry->second;
+	}
+
 	int Find(ModType theKind, const char* theName)
 	{
 		if (!theName) return -1;
+		if (theKind == ModType::Sound)
+		{
+			auto i = gSoundIds.find(theName);
+			return i == gSoundIds.end() ? -1 : *i->second;
+		}
 		auto it = gTypes.find({ theKind, theName });
 		return it == gTypes.end() ? -1 : it->second;
 	}
 
+	int Query(ModType kind, const ModInformation* mod, const char* typeId, bool start)
+	{
+		if (!mod || !ValidKind(kind)) return -1;
+		// Old cursor IDs have fewer restrictions than names in the shared type table.
+		// Keep exact matches and resolve aliases through the same table as other types.
+		if (kind == ModType::Cursor)
+		{
+			if (start) return mod->mNewCursorStartType;
+			auto type = NewCursorManager::GetType(mod, typeId);
+			if (type != CURSOR_TYPE_INVALID) return type;
+		}
+		if (!LocalName(mod->mModId.c_str()) || (!start && !LocalName(typeId))) return -1;
+		const auto& owner = mod->mModId;
+		auto prefix = owner + ":";
+		if (kind == ModType::Sound)
+		{
+			if (!start) return Find(kind, (prefix + typeId).c_str());
+			int first = -1;
+			for (const auto& [name, id] : gSoundIds)
+				if (name.starts_with(prefix) && *id >= 0 && (first < 0 || *id < first)) first = *id;
+			return first;
+		}
+		const bool initializing = gModManager->IsInitializing();
+		if (kind == ModType::SpecialSeedCard && initializing) return -1;
+		if (start)
+		{
+			switch (kind)
+			{
+#define FUDIMO_EXISTING_START(Name, Kind) case ModType::Kind: return mod->mNew##Name##StartType;
+#define FUDIMO_CURSOR_QUERY FUDIMO_EXISTING_START
+#define FUDIMO_TYPE_QUERY(Name, Kind)
+#include "../ModInterface/Internal/ModTypeQueries.inl"
+#undef FUDIMO_TYPE_QUERY
+#undef FUDIMO_CURSOR_QUERY
+#undef FUDIMO_EXISTING_START
+			case ModType::SpecialSeedCard: return mod->mNewSpecialSeedCardStartType;
+			default: break;
+			}
+			if (!initializing)
+			{
+				auto first = gFirst.find({ kind, owner });
+				return first == gFirst.end() ? -1 : first->second;
+			}
+		}
+		else if (!initializing) return Find(kind, (prefix + typeId).c_str());
+
+		// Registration is still open. Only consult the objects already allocated,
+		// never predict a future ID from an unfinished table.
+		int result = -1;
+		bool duplicate = false;
+		auto name = start ? prefix : prefix + typeId;
+		auto check = [&](ModType table, const std::string& full, int type) {
+			if (table != kind || (start ? !full.starts_with(prefix) : full != name)) return;
+			if (!start && result >= 0 && type != result) duplicate = true;
+			if (result < 0 || type < result) result = type;
+		};
+		if (kind == ModType::GameMode)
+		{
+			for (const auto& game : ModResourceManager::GetMiniGames())
+				if (game.mModId == owner) check(kind, prefix + game.mLevelId, game.mGameMode);
+		}
+		else if (kind < ModType::Cursor) VisitMod(*mod, kind, true, check);
+		else if (!start)
+		{
+			auto i = gRegisteredTypes.find({ kind, name });
+			if (i != gRegisteredTypes.end()) return i->second;
+		}
+		else
+		{
+			for (auto i = gRegisteredTypes.lower_bound({ kind, prefix }); i != gRegisteredTypes.end() &&
+				i->first.first == kind && i->first.second.starts_with(prefix); ++i)
+				check(kind, i->first.second, i->second);
+		}
+		return duplicate ? -1 : result;
+	}
+
 	const char* GetName(ModType theKind, int theType)
 	{
+		if (theKind == ModType::Sound)
+		{
+			if (theType >= 0) for (const auto& [name, id] : gSoundIds)
+				if (*id == theType) return name.c_str();
+			return nullptr;
+		}
 		auto it = gNames.find({ theKind, theType });
 		return it == gNames.end() ? nullptr : it->second.c_str();
 	}
@@ -275,6 +426,15 @@ namespace ModTypeManager
 
 	const std::vector<int>& GetTypes(ModType theKind)
 	{
+		if (theKind == ModType::Sound)
+		{
+			static thread_local std::vector<int> ids;
+			ids.clear();
+			for (const auto& [name, id] : gSoundIds) if (*id >= 0) ids.push_back(*id);
+			std::sort(ids.begin(), ids.end());
+			ids.erase(std::unique(ids.begin(), ids.end()), ids.end());
+			return ids;
+		}
 		static const std::vector<int> aNone;
 		auto it = gTypeList.find(theKind);
 		return it == gTypeList.end() ? aNone : it->second;

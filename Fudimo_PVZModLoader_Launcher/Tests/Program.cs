@@ -98,8 +98,8 @@ try
           current.ModVersion == legacy.ModVersion && current.Dependencies.Count == legacy.Dependencies.Count,
           "生成的清单与常量导出不一致");
     foreach (var template in new[] { current, legacy })
-        Check(template.Dependencies.Any(d => d.ModId == "pvz:ModAPI" && d.Operator == ">=" && d.Version == "2"),
-              "新版模板的对象扩展依赖");
+        Check(template.Dependencies.Any(d => d.ModId == "pvz:ModAPI" && d.Operator == ">=" && d.Version == "3"),
+              "新版模板的类型查询依赖");
     Check(byFolder["EnabledProbe"].Enabled && !byFolder["Broken"].Enabled, "探针启用状态");
     foreach (var name in new[] { "EnabledProbe", "Broken", "InvalidManifest", "Truncated" })
         Check(byFolder[name].LoadFailed, $"异常文件未被识别 {name}");
@@ -152,10 +152,13 @@ try
     Check(Environment.GetEnvironmentVariable(marker) == null, "数据包扫描执行了 DLL");
     File.WriteAllText(manifest, "ModId=Sprout\nDependModId=pvz:ModAPI>=1\nDependModId=?pvz:ModAPI>=999\n");
     await catalog.ScanAsync(root.FullName);
-    Check(!Pack().HasProblem && Pack().DependencyLines[0].Contains("加载器 API 2"), "兼容 API 1 的依赖");
+    Check(!Pack().HasProblem && Pack().DependencyLines[0].Contains("加载器 API 3"), "兼容 API 1 的依赖");
     File.WriteAllText(manifest, "ModId=Sprout\nDependModId=pvz:ModAPI>=2\n");
     await catalog.ScanAsync(root.FullName);
-    Check(!Pack().HasProblem && Pack().DependencyLines[0].Contains("加载器 API 2"), "对象扩展依赖");
+    Check(!Pack().HasProblem && Pack().DependencyLines[0].Contains("加载器 API 3"), "对象扩展依赖");
+    File.WriteAllText(manifest, "ModId=Sprout\nDependModId=pvz:ModAPI>=3\n");
+    await catalog.ScanAsync(root.FullName);
+    Check(!Pack().HasProblem && Pack().DependencyLines[0].Contains("加载器 API 3"), "类型查询与存档扩展依赖");
     File.WriteAllText(manifest, "ModId=Sprout\nDependModId=pvz:ModAPI>=999\n");
     await catalog.ScanAsync(root.FullName);
     Check(Pack().Issues.Any(x => x.Kind == ModCatalog.IssueKind.VersionMismatch), "未来 API");

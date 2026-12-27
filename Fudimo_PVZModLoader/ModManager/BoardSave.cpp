@@ -1,4 +1,5 @@
-﻿#include "BoardSave.h"
+﻿#include "ExtendedState.h"
+#include "BoardSave.h"
 #include "ExtraClassSyncFuncs.h"
 #include "ModResourceFiles.h"
 #include "ModTypeManager.h"
@@ -13,6 +14,7 @@ namespace BoardSave
 		ModInformation* mMod;
 		int mVersion;
 		IBoardSave* mSave;
+		Stage mStage = nullptr;
 	};
 	static constexpr int HEADER = 0x31445242; // BRD1
 	static std::map<Key, Registration> gSaves;
@@ -20,13 +22,13 @@ namespace BoardSave
 	static Board* gBoard = nullptr;
 	static std::map<Key, std::vector<uint8_t>> gPending;
 
-	bool Register(ModInformation* theMod, const char* theName, int theVersion, IBoardSave* theSave)
+	bool Register(ModInformation* theMod, const char* theName, int theVersion, IBoardSave* theSave, Stage stage)
 	{
 		if (!theMod || theMod->mModId.empty() || theMod->mModId.size() > MAX_SYNCED_MOD_ID_SIZE ||
 			!ModTypeManager::LocalName(theName) || theVersion < 1 || !theSave ||
 			theSave->GetVTableVersion() != 1 || gSaves.size() >= MAX_SYNCED_MOD_COUNT) return false;
 		Key aKey(theMod->mModId, theName);
-		if (!gSaves.emplace(aKey, Registration{ theMod, theVersion, theSave }).second) return false;
+		if (!gSaves.emplace(aKey, Registration{ theMod, theVersion, theSave, stage }).second) return false;
 		gOrder.push_back(aKey);
 		return true;
 	}
@@ -119,6 +121,11 @@ namespace BoardSave
 			else aPending.emplace(aKey, std::move(aData));
 		}
 		if (aMissing && !HasWarning::ConfirmCleanup()) return false;
+		for (auto& [key, data] : aPending)
+		{
+			auto& entry = gSaves.at(key);
+			if (entry.mStage && !entry.mStage(entry.mSave, theBoard, data.data(), (int)data.size())) return false;
+		}
 		gPending.swap(aPending);
 		gBoard = gPending.empty() ? nullptr : theBoard;
 		return true;
@@ -126,17 +133,25 @@ namespace BoardSave
 
 	bool Sync(SaveGameContext* theSave, Board* theBoard)
 	{
-		if (theSave->mReading) Clear();
+		if (theSave->mReading)
+		{
+			Clear();
+			ExtendedState::Begin(theBoard);
+		}
 		if (theSave->mFailed || !theBoard) return false;
 		if (theSave->mReading && !SyncOptionalHeader(theSave, HEADER, false)) return !theSave->mFailed;
 		constexpr int MAX_TOTAL = 16 << 20;
-		return theSave->mReading ? Read(theSave, theBoard, MAX_TOTAL) : Write(theSave, theBoard, MAX_TOTAL);
+		if (!theSave->mReading) return Write(theSave, theBoard, MAX_TOTAL);
+		if (Read(theSave, theBoard, MAX_TOTAL)) return true;
+		ExtendedState::Begin(nullptr);
+		return false;
 	}
 
 	// 成功恢复原版对象和地图之后，按本次的依赖顺序回调，不按旧存档中的顺序回调。
 	void Restore(Board* theBoard)
 	{
 		if (!theBoard || gBoard != theBoard) return;
+		ExtendedState::Restore(theBoard, ExtendedState::Phase::All);
 		decltype(gPending) aPending;
 		aPending.swap(gPending);
 		gBoard = nullptr;
@@ -145,6 +160,7 @@ namespace BoardSave
 			auto it = aPending.find(aKey);
 			if (it == aPending.end()) continue;
 			const auto& aRegistration = gSaves.at(aKey);
+			if (aRegistration.mStage) continue;
 			ModResourceFiles::Scope aScope(*aRegistration.mMod);
 			auto& aData = it->second;
 			aRegistration.mSave->ReadingData(aData.empty() ? nullptr : aData.data(), (int)aData.size(),

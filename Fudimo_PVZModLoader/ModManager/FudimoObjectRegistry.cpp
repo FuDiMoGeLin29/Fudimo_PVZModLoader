@@ -1,3 +1,4 @@
+#include "ExtendedState.h"
 #include "FudimoObjectRegistry.h"
 #include "ModManager.h"
 #include "NewStoreManager.h"
@@ -484,25 +485,57 @@ bool FudimoObjectRegistry::RegisterUI(UIScreen theScreen, IUIExtension* theExten
 	return ModUIManager::Register(theScreen, theExtension, gModManager->getCurrentMod(nullptr));
 }
 
-MusicTune FudimoObjectRegistry::RegisterNewMusic(const char* theFilename, bool theLoop, int theOffset)
+MusicTune FudimoObjectRegistry::RegisterNewMusic(const char* filename, bool loop, int offset)
 {
-	auto aMod = gModManager->getCurrentMod(nullptr);
-	auto& aCatalog = gModManager->getIModResource()->GetCatalog();
-	auto aSong = aCatalog.AddMusic(aMod, theFilename, theLoop, theOffset, false);
-	return aSong ? aSong->mTune : MUSIC_TUNE_NONE;
+	return RegisterNamedMusic(nullptr, filename, loop, offset);
 }
 
-bool FudimoObjectRegistry::RegisterNewSound(const char* theFilename, int& theSoundId)
+MusicTune FudimoObjectRegistry::RegisterNamedMusic(const char* typeId, const char* filename, bool loop, int offset)
 {
-	auto aMod = gModManager->getCurrentMod(nullptr);
-	auto& aCatalog = gModManager->getIModResource()->GetCatalog();
-	return aCatalog.AddSound(aMod, theFilename, &theSoundId) != nullptr;
+	auto mod = gModManager->getCurrentMod(nullptr);
+	auto name = ModTypeManager::AudioName(ModType::Music, mod, typeId);
+	if (!mod || (typeId && name.empty())) return MUSIC_TUNE_NONE;
+	auto& catalog = gModManager->getIModResource()->GetCatalog();
+	auto count = catalog.mSongs.size();
+	auto song = catalog.AddMusic(mod, filename, loop, offset, false);
+	if (!song) return MUSIC_TUNE_NONE;
+	if (!name.empty() && (typeId || catalog.mSongs.size() != count))
+		ModTypeManager::gRegisteredTypes.emplace(ModTypeManager::TypeName(ModType::Music, name), song->mTune);
+	return song->mTune;
 }
 
-FoleyType FudimoObjectRegistry::RegisterNewFoley(const FoleyParams& theParams)
+bool FudimoObjectRegistry::RegisterNewSound(const char* filename, int& soundId)
 {
-	if (!gModManager->getCurrentMod(nullptr)) return FOLEY_NONE;
-	return gModManager->getIModResource()->GetCatalog().AddFoley(theParams);
+	return RegisterNamedSound(nullptr, filename, soundId);
+}
+
+bool FudimoObjectRegistry::RegisterNamedSound(const char* typeId, const char* filename, int& soundId)
+{
+	auto mod = gModManager->getCurrentMod(nullptr);
+	auto name = ModTypeManager::AudioName(ModType::Sound, mod, typeId);
+	if (!mod || (typeId && name.empty())) return false;
+	auto& catalog = gModManager->getIModResource()->GetCatalog();
+	auto count = catalog.mSounds.size();
+	auto sound = catalog.AddSound(mod, filename, &soundId);
+	if (!sound) return false;
+	if (typeId || catalog.mSounds.size() != count) ModTypeManager::AddSound(name, &sound->mId);
+	return true;
+}
+
+FoleyType FudimoObjectRegistry::RegisterNewFoley(const FoleyParams& params)
+{
+	return RegisterNamedFoley(nullptr, params);
+}
+
+FoleyType FudimoObjectRegistry::RegisterNamedFoley(const char* typeId, const FoleyParams& params)
+{
+	auto mod = gModManager->getCurrentMod(nullptr);
+	auto name = ModTypeManager::AudioName(ModType::Foley, mod, typeId);
+	if (!mod || (typeId && name.empty())) return FOLEY_NONE;
+	auto type = gModManager->getIModResource()->GetCatalog().AddFoley(params);
+	if (type != FOLEY_NONE && !name.empty())
+		ModTypeManager::gRegisteredTypes.emplace(ModTypeManager::TypeName(ModType::Foley, name), type);
+	return type;
 }
 
 CursorType FudimoObjectRegistry::RegisterNewCursor(INewCursor* theCursor)
@@ -832,4 +865,11 @@ GameScenes FudimoObjectRegistry::RegisterGameScene(INewGameScene* theScene)
 RenderObjectType FudimoObjectRegistry::RegisterRenderItem(INewRenderItem* theItem)
 {
 	return NewRenderManager::Register(theItem, gModManager->getCurrentMod(nullptr));
+}
+
+bool FudimoObjectRegistry::RegisterExtendedState(const ExtraClassKey& key, size_t size,
+	ModInterface* handler, int version, const char* saveName)
+{
+	if (!gModManager->IsMainThread() || !gModManager->IsInitializing()) return false;
+	return ExtendedState::Register(gModManager->getCurrentMod(nullptr), key, size, handler, version, saveName);
 }

@@ -1,4 +1,5 @@
 ﻿#pragma once
+#include "ExtendedState.h"
 #include "ModConfigManager.h"
 #include "BoardSave.h"
 #include "NewGameObjectManager.h"
@@ -14,17 +15,20 @@ namespace BoardEvents
 	inline bool gStarted = false;
 	inline bool gWon = false;
 
-	inline void Begin(Board* theBoard)
+	inline void ResetBoard(Board* theBoard, bool resetData)
 	{
 		BoardSave::Clear();
 		NewTypingCheckManager::Reset();
 		NewSceneManager::Begin(theBoard);
 		NewGameObjectManager::Begin(theBoard);
+		if (resetData) ExtendedState::Begin(theBoard);
 		NewMessageManager::Begin(theBoard);
 		gBoard = theBoard;
 		gStarted = false;
 		gWon = false;
 	}
+
+	inline void Begin(Board* b) { ResetBoard(b, true); }
 
 	inline bool Playing(Board* b)
 	{
@@ -84,8 +88,11 @@ namespace BoardEvents
 	{
 		if (!b || b != gBoard) return;
 		bool aWon = gWon;
-		Begin(nullptr);
+		// Stop dispatch before EndLevel. Keep the outgoing board's counters
+		// available to listeners, and do not clear a new board started by one.
+		ResetBoard(nullptr, false);
 		ModEventManager::ForEach(ModEventManager::gBoardEvents, [=](IBoardEvent* e) { e->EndLevel(b, aWon); });
+		if (!gBoard) ExtendedState::Begin(nullptr);
 	}
 
 	inline void Draw(Board* b, Sexy::Graphics* g)

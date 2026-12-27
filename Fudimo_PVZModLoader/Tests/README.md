@@ -2,6 +2,9 @@
 
 在 Win32 的 VS 开发人员命令提示符中进入加载器工程目录。测试代码独立编译，无须装入游戏。
 
+- `MiniGameTests` 包含 [TypeQueryTests](TypeQueryTests.inl) 和 [ExtendedStateTests](ExtendedStateTests.inl)。覆盖 47 张表和 5 组同义名、本 Mod 和跨 Mod 查询、特殊卡待回填、按名称恢复类型、玩家隔离、实例槽位重用、附件移动和存档校验。
+- [PVZArrayTests](PVZArrayTests.inl) 检查植物、僵尸、小推车各 70,003 个扩展槽，包含旧接口、撑杆姿势、普通预览和外观参数。`ModLoadingTests` 单独编译两个使用相同本地 ID 的 Mod，核对起点、光标别名、音效加载和释放、按 Mod 隔离的 ExtraClass 与 Save 注册。
+
 ~~~bat
 cl /nologo /EHsc /MT /std:c++20 /I. Tests\ModLoadChecks.cpp /Fo"%TEMP%\ModLoadChecks.obj" /Fe"%TEMP%\ModLoadChecks.exe"
 "%TEMP%\ModLoadChecks.exe"

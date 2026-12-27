@@ -2,6 +2,8 @@
 #include "ModManager.h"
 #include "../PVZ/PVZ.h"
 #include "ExtraClassManager.h"
+#include "ExtendedState.h"
+#include "ModResourceFiles.h"
 
 static const char* GetModId(const char* theModId, LPVOID theReturnAddress)
 {
@@ -9,7 +11,8 @@ static const char* GetModId(const char* theModId, LPVOID theReturnAddress)
 	{
 		return theModId;
 	}
-	ModInformation* aMod = gModManager->getCurrentMod(theReturnAddress);
+	const ModInformation* aMod = gModManager->getCurrentMod(theReturnAddress);
+	if (!aMod) aMod = ModResourceFiles::gOwner;
 	return aMod != nullptr ? aMod->mModId.c_str() : nullptr;
 }
 
@@ -419,4 +422,15 @@ void FudimoIExtraClass::setZombieExtraClassData(Zombie* theZombie, const void* t
 	auto& aExtraClass = gModManager->getZombieExtraClass();
 	int theZombieIndex = aExtraClass.GetObjectIndex(theZombie->mBoard->mZombies, theZombie);
 	aExtraClass.setData(theZombieIndex, theData, theSize, theModId);
+}
+
+void* FudimoIExtraClass::ExtendedPointer(const ExtraClassKey& key, const void* object, unsigned index,
+	unsigned second, const char* modId)
+{
+	return ExtendedState::Pointer(key, object, index, second, GetModId(modId, _ReturnAddress()));
+}
+
+size_t FudimoIExtraClass::ExtendedSize(const ExtraClassKey& key, const char* modId)
+{
+	return ExtendedState::Size(key, GetModId(modId, _ReturnAddress()));
 }

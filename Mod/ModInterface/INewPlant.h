@@ -10,11 +10,13 @@
 #include "../PVZ/Zombie.h"
 #include "IExtraClass.h"
 
+namespace Sexy { class Image; }
+
 class INewPlant : public ModInterface
 {
 private:
 	//请不要随便修改此值！！！
-	constexpr static int VTableVersion = 3;
+	constexpr static int VTableVersion = 4;
 public:
 	virtual int GetVTableVersion() override { return VTableVersion; }
 public:
@@ -42,4 +44,8 @@ public:
 	virtual void UpdateShooting(Plant* thePlant, IExtraClass* theIExtraClass) {}
 	//同一个 Mod 的同类对象内保持唯一。未指定时沿用该类在 Mod 内的注册顺序。
 	virtual const char* GetTypeId() { return nullptr; }
+
+	// v4：首次生成缓存帧时调用。植物，按类型和外观分别缓存，默认画布 120x120，左上偏移 (-20,-20)。
+	// 返回的图片由 Mod 或资源管理器持有，加载器复制一帧放入游戏缓存。nullptr 使用默认绘制。
+	virtual Sexy::Image* GetCachedImage(SeedType theType, DrawVariation theVariation) { return nullptr; }
 };

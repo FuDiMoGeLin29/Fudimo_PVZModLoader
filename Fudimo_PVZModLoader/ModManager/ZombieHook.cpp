@@ -7,7 +7,7 @@
 #include "NewEquipmentManager.h"
 #include "FudimoIExtraClass.h"
 #include "ExtraClassSyncFuncs.h"
-#include "NewZombieManager.h"
+#include "ModDataManager.h"
 #include "ModLoot.h"
 #include "ModLoaderLogger.h"
 
@@ -121,12 +121,16 @@ void ZombieHook::InitHooks()
 			theEvent->DieWithLoot(aZombie, gModManager->getIExtraClass());
 			});
 		});
-	//动画已经按新类型的定义创建，接下来用原版类型选择初始化分支。
+	// 仅共用基础动画的僵尸需要设置普通身体图层。保留实际类型及调用参数。
 	HookBegin((LPVOID)0x5227E2, [](Register& reg) {
-		Zombie* aZombie = (Zombie*)reg.edi;
-		if (aZombie->mZombieType >= NUM_ZOMBIE_TYPES && GetNewZombie(aZombie) != nullptr)
+		auto type = ((Zombie*)reg.edi)->mZombieType;
+		if (type < NUM_ZOMBIE_TYPES || type >= PVZArray::GetZombieTypeCount() ||
+			GetZombieDefinition(type).mReanimationType != REANIM_ZOMBIE) return;
+		switch (ModDataManager::GetZombieHelm(type))
 		{
-			*(ZombieType*)(reg.ebp + 0xC) = NewZombieManager::GetBaseType(aZombie->mZombieType);
+		case HELMTYPE_TRAFFIC_CONE: reg.eip = 0x52280B; break;
+		case HELMTYPE_PAIL: reg.eip = 0x5228A4; break;
+		default: reg.eip = 0x5227E9; break;
 		}
 		});
 	HookBegin((LPVOID)0x524035, [](Register& reg) {

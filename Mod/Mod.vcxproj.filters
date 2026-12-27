@@ -359,6 +359,15 @@
     <ClInclude Include="ModInterface\Internal\ModType.h">
       <Filter>ModInterface\Internal</Filter>
     </ClInclude>
+    <ClInclude Include="ModInterface\Internal\ExtraClassKey.h">
+      <Filter>ModInterface\Internal</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\Internal\ExtraClassTargets.inl">
+      <Filter>ModInterface\Internal</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\Internal\ModTypeQueries.inl">
+      <Filter>ModInterface\Internal</Filter>
+    </ClInclude>
     <ClInclude Include="ModInterface\Internal\ZombieLoot.h">
       <Filter>ModInterface\Internal</Filter>
     </ClInclude>
@@ -375,6 +384,9 @@
       <Filter>ModInterface\Internal</Filter>
     </ClInclude>
     <ClInclude Include="ModInterface\IObjectRegistry.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\IExtendedSave.h">
       <Filter>ModInterface</Filter>
     </ClInclude>
     <ClInclude Include="ModInterface\IObjectSave.h">
@@ -923,6 +935,7 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="ModMetadata.xml" />
+    <None Include="TypeAndState.md" />
     <None Include="ModMetadata.targets" />
   </ItemGroup>
   <ItemGroup>

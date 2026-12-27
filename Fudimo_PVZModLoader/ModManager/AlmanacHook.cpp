@@ -6,6 +6,8 @@
 #include "../PVZ/PVZ.h"
 #include "ModManager.h"
 #include "NewZombieManager.h"
+#include "HookInstaller.h"
+#include "ReanimatorCacheHook.h"
 #include "../ModInterface/INewPlant.h"
 #include "../PatchFunction.h"
 #include <stdint.h>
@@ -64,6 +66,7 @@ namespace
 
 	int gAlmanacPlantPage = 0;
 	int gAlmanacZombiePage = 0;
+	bool gZombieGridReady = false;
 	GameButton* gAlmanacNextPageButton = nullptr;
 	GameButton* gAlmanacPrevPageButton = nullptr;
 
@@ -84,6 +87,7 @@ namespace
 
 	int GetZombiePageCount()
 	{
+		if (!gZombieGridReady) return 1;
 		int aCount = NewZombieManager::GetRegisteredCount();
 		if (aCount <= 0)
 		{
@@ -443,7 +447,7 @@ void AlmanacDialog::ShowZombie(ZombieType theZombieType)
 		return;
 
 	const int anIndex = theZombieType < NUM_ZOMBIE_TYPES ? -1 : FindRegisteredZombie(theZombieType);
-	if (theZombieType >= NUM_ZOMBIE_TYPES && anIndex < 0)
+	if (theZombieType >= NUM_ZOMBIE_TYPES && (!gZombieGridReady || anIndex < 0))
 		return;
 
 	gAlmanacZombiePage = anIndex < 0 ? 0 : 1 + anIndex / ZOMBIE_SLOTS;
@@ -508,7 +512,8 @@ void AlmanacHook::InitHooks()
 
 	// ZombieHitTest is shared by Update, DrawZombies and MouseDown. Keep the
 	// original mouse visibility and page checks. Empty cells must return -1.
-	HookBegin((LPVOID)0x403BB0, [](Register& reg) {
+	DataArrayHooks::Installer grid;
+	grid.Add(0x403BB0, [](Register& reg) {
 		AlmanacDialog* aDialog = *(AlmanacDialog**)(reg.esp + 4);
 		if (gAlmanacZombiePage > 0 && aDialog->mOpenPage == ALMANAC_PAGE_ZOMBIES)
 		{
@@ -518,35 +523,37 @@ void AlmanacHook::InitHooks()
 		}
 		});
 
-	// DrawZombies has already positioned the cell. The loop counter stays
-	// at [esp+18h]. Only the portrait renderer needs the vanilla base type.
-	HookBegin((LPVOID)0x402DA3, [](Register& reg) {
+	// The loop counter is saved at [esp+18h]. Use the same registered type
+	// for both hover passes, the portrait, and ZombieHitTest.
+	grid.Add(0x402DA3, [](Register& reg) {
 		if (gAlmanacZombiePage == 0)
 		{
 			return;
 		}
 		int aSlot = reg.ebp;
-		int aType = aSlot < ZOMBIE_SLOTS ? NewZombieManager::GetRegisteredType(GetZombieIndex(aSlot)) : ZOMBIE_INVALID;
+		int aType = (unsigned)aSlot < ZOMBIE_SLOTS ? NewZombieManager::GetRegisteredType(GetZombieIndex(aSlot)) : ZOMBIE_INVALID;
 		if (aType == ZOMBIE_INVALID)
 		{
 			reg.eip = 0x403248; // next cell, including the unused boss slot
 			return;
 		}
-		reg.ebp = NewZombieManager::GetBaseType((ZombieType)aType);
-		// Both hover passes compare EBP to this local. Translate the hit only
-		// in its own cell, then clear it so duplicate templates never light up.
-		int& aHover = *(int*)(reg.esp + 0x14);
-		if (aHover == aType)
-		{
-			aHover = reg.ebp;
-		}
-		else if (aHover < NUM_ZOMBIE_TYPES)
-		{
-			aHover = ZOMBIE_INVALID;
-		}
+		reg.ebp = aType;
 		reg.eax = 1;
 		reg.eip = 0x402DB2; // visible, skip ZombieIsShown
 		});
+
+	// 1051 inlines the cache lookup here. Never index its fixed array with
+	// a mod ID. Reuse the cell's clipped graphics and keep the original border.
+	grid.Add(0x403165, [](Register& reg) {
+		if (gAlmanacZombiePage <= 0 || reg.ebp < NUM_ZOMBIE_TYPES) return;
+		auto cache = (ReanimatorCache*)reg.esi;
+		auto graphics = (Sexy::Graphics*)(reg.esp + 0x34);
+		auto type = (ZombieType)reg.ebp;
+		if (ReanimatorCacheHook::GetImage(cache, PVZArray::Member::ZombieImages, type, false))
+			cache->DrawCachedZombie(graphics, 0.f, 0.f, type);
+		reg.eip = 0x4031AC;
+		});
+	gZombieGridReady = grid.Finish();
 
 	// Both StrFormat calls write the translation key to [esp+A0h].
 	HookBegin((LPVOID)0x4034F0, [](Register& reg) {

@@ -62,4 +62,8 @@ public:
 	virtual size_t getModZombieExtraClassSize(const char* theModId) override;
 	virtual void setZombieExtraClassData(int theZombieIndex, const void* theData, size_t theSize, const char* theModId) override;
 	virtual void setZombieExtraClassData(Zombie* theZombie, const void* theData, size_t theSize, const char* theModId) override;
+private:
+	void* ExtendedPointer(const ExtraClassKey& key, const void* object, unsigned index,
+		unsigned second, const char* modId) override;
+	size_t ExtendedSize(const ExtraClassKey& key, const char* modId) override;
 };

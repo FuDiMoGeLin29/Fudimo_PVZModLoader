@@ -1304,6 +1304,15 @@
     <ClInclude Include="ModInterface\Internal\ModType.h">
       <Filter>ModInterface\Internal</Filter>
     </ClInclude>
+    <ClInclude Include="ModInterface\Internal\ExtraClassKey.h">
+      <Filter>ModInterface\Internal</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\Internal\ExtraClassTargets.inl">
+      <Filter>ModInterface\Internal</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\Internal\ModTypeQueries.inl">
+      <Filter>ModInterface\Internal</Filter>
+    </ClInclude>
     <ClInclude Include="ModInterface\Internal\ZombieLoot.h">
       <Filter>ModInterface\Internal</Filter>
     </ClInclude>
@@ -1320,6 +1329,9 @@
       <Filter>ModManager</Filter>
     </ClInclude>
     <ClInclude Include="ModInterface\IObjectRegistry.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\IExtendedSave.h">
       <Filter>ModInterface</Filter>
     </ClInclude>
     <ClInclude Include="ModManager\NewImageSaveHook.h">
@@ -1700,6 +1712,9 @@
     <ClCompile Include="ModManager\ModTypeManager.cpp">
       <Filter>ModManager</Filter>
     </ClCompile>
+    <ClCompile Include="ModManager\ExtendedState.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
     <ClCompile Include="ModManager\ModEventManager.cpp">
       <Filter>ModManager</Filter>
     </ClCompile>
@@ -1821,6 +1836,12 @@
       <Filter>ModManager</Filter>
     </ClInclude>
     <ClInclude Include="ModManager\ModTypeManager.h">
+      <Filter>ModManager</Filter>
+    </ClInclude>
+    <ClInclude Include="ModManager\ExtendedState.h">
+      <Filter>ModManager</Filter>
+    </ClInclude>
+    <ClInclude Include="ModManager\ExtendedStateSave.inl">
       <Filter>ModManager</Filter>
     </ClInclude>
     <ClInclude Include="ModManager\ModEventManager.h">

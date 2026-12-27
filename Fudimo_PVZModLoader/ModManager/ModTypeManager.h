@@ -15,12 +15,22 @@ namespace ModTypeManager
 	bool RegisterAlias(ModInformation* theMod, ModType theKind, const char* theOldId, const char* theNewId);
 	// 带原版编号的新增对象在注册阶段保留名字，所有 Mod 完成注册后统一合并。
 	inline std::map<TypeName, int> gRegisteredTypes;
-	void Init();
+	// Native IDs are available during ModInit. Only merge extension IDs once the counts are final.
+	void BeginRegistration();
+	void FinishRegistration();
+	inline void Init() { BeginRegistration(); FinishRegistration(); }
 	const std::vector<int>& GetTypes(ModType theKind);
 	inline bool gDefinitionsReady = false;
 	void FinishTags(bool theGameModes);
 	void AddGame(const std::string& theMod, const std::string& theId, int theType);
 	int Find(ModType theKind, const char* theName);
+	int Query(ModType kind, const ModInformation* mod, const char* typeId, bool start);
+	std::string AudioName(ModType kind, const ModInformation* mod, const char* id);
+	void AddSound(const std::string& name, const int* liveId);
+	// Save-state keys identify registered samples, even before a device assigns a slot.
+	struct SoundKey { const char* name; const int* liveId; };
+	const std::vector<SoundKey>& SoundKeys();
+	int FindSoundKey(const char* name);
 	const char* GetName(ModType theKind, int theType);
 	const std::vector<int>* GetTag(ModType theKind, const char* theName);
 

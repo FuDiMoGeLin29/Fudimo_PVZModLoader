@@ -24,6 +24,128 @@ void* ModSoundManager::GetSourcePage(Sexy::DSoundManager* manager, int i)
 namespace ArrayTest
 {
 	using PVZArray::Member;
+
+	static void TestSharedFrames(ReanimatorCache* cache)
+	{
+		using Cache = ReanimatorCacheHook;
+		struct PlantArt : INewPlant
+		{
+			int calls = 0;
+			PlantDefinition GetPlantDef() override { return {}; }
+			Sexy::Image* GetCachedImage(SeedType type, DrawVariation variation) override
+			{
+				++calls;
+				CHECK(type == SEED_ZOMBIE_IMP + 1);
+				return variation == VARIATION_NORMAL ? (Sexy::Image*)111 : nullptr;
+			}
+		} plant;
+		struct ZombieArt : INewZombie
+		{
+			int calls = 0, version = 4;
+			ZombieDefinition GetZombieDefinition() override { return {}; }
+			int GetVTableVersion() override { return version; }
+			Sexy::Image* GetCachedImage(ZombieType type) override
+			{
+				++calls;
+				return type == 34 ? (Sexy::Image*)222 : nullptr;
+			}
+		} art, legacy;
+		struct MowerArt : INewLawnMower
+		{
+			int calls = 0;
+			Sexy::Image* GetCachedImage(LawnMowerType type) override
+			{
+				++calls;
+				CHECK(type == NUM_MOWER_TYPES);
+				return (Sexy::Image*)333;
+			}
+		} mower;
+		legacy.version = 3;
+		std::vector<INewPlant*> plants{ &plant };
+		std::vector<INewZombie*> zombies{ &legacy, &art, &art };
+		std::vector<INewLawnMower*> mowers{ &mower };
+		auto type = (SeedType)(SEED_ZOMBIE_IMP + 1);
+		for (int i = 0; i < 3; ++i)
+		{
+			auto p = Cache::Resolve(Cache::GetImage(cache, Member::PlantImages, type), [&] {
+				CHECK(Cache::CustomImage(plants, SEED_ZOMBIE_IMP + 1, type, VARIATION_NORMAL) == (Sexy::Image*)111);
+				return (Sexy::MemoryImage*)112;
+			});
+			auto m = Cache::Resolve(Cache::GetImage(cache, Member::LawnMowerImages, NUM_MOWER_TYPES), [&] {
+				CHECK(Cache::CustomImage(mowers, NUM_MOWER_TYPES, NUM_MOWER_TYPES) == (Sexy::Image*)333);
+				return (Sexy::MemoryImage*)334;
+			});
+			CHECK(p == (Sexy::MemoryImage*)112 && m == (Sexy::MemoryImage*)334);
+		}
+		CHECK(plant.calls == 1 && mower.calls == 1);
+		struct NestedArt : INewPlant
+		{
+			std::vector<INewPlant*> providers;
+			int calls = 0;
+			PlantDefinition GetPlantDef() override { return {}; }
+			Sexy::Image* GetCachedImage(SeedType id, DrawVariation variation) override
+			{
+				CHECK(++calls <= 2 && Cache::IsRequested(id, variation));
+				CHECK(!Cache::CustomImage(providers, SEED_ZOMBIE_IMP + 1, id, VARIATION_NORMAL));
+				CHECK(!Cache::IsRequested((ZombieType)id));
+				if (variation == VARIATION_NORMAL)
+					return Cache::CustomImage(providers, SEED_ZOMBIE_IMP + 1, id, VARIATION_IMITATER);
+				return (Sexy::Image*)555;
+			}
+		} nested;
+		nested.providers.push_back(&nested);
+		CHECK(Cache::CustomImage(nested.providers, SEED_ZOMBIE_IMP + 1, type, VARIATION_NORMAL) == (Sexy::Image*)555);
+		CHECK(nested.calls == 2 && !Cache::IsRequested(type) && !Cache::IsRequested(type, VARIATION_IMITATER));
+		CHECK(!Cache::CustomImage(plants, SEED_ZOMBIE_IMP + 1, type, VARIATION_IMITATER) && plant.calls == 2);
+		CHECK(Cache::IsPolePose(34, 36, 0x403176) && !Cache::IsPolePose(34, 36, 0));
+		CHECK(Cache::IsPolePose(34, 34, 0) && !Cache::IsPolePose(33, 36, 0x403176));
+		auto get = [&](int id) { return Cache::CustomImage(zombies, NUM_ZOMBIE_TYPES, (ZombieType)id); };
+		CHECK(!get(32) && !get(33) && !get(35) && !get(36));
+		CHECK(!legacy.calls && art.calls == 1);
+		auto other = (ReanimatorCache*)calloc(1, sizeof(ReanimatorCache));
+		CHECK(!Cache::GetImage(other, Member::ZombieImages, 34, false));
+		constexpr int count = 70003;
+		Cache::mFrames[other].Resize(count, count, count);
+		CHECK(Cache::GetImage(other, Member::PlantImages, SEED_ZOMBIE_IMP + count));
+		CHECK(Cache::GetImage(other, Member::LawnMowerImages, NUM_MOWER_TYPES + count - 1));
+		CHECK(Cache::GetImage(other, Member::ZombieImages, NUM_ZOMBIE_TYPES + count - 1));
+		CHECK(!Cache::GetImage(other, Member::ZombieImages, NUM_ZOMBIE_TYPES + count));
+		for (int i = 0; i < 2; ++i)
+			CHECK(Cache::Resolve(Cache::GetImage(other, Member::ZombieImages, 34, false), [&] {
+				CHECK(get(34) == (Sexy::Image*)222);
+				return (Sexy::MemoryImage*)223;
+			}) == (Sexy::MemoryImage*)223);
+		CHECK(art.calls == 2 && !other->mZombieImages[34]);
+		Cache::mFrames.erase(other);
+		free(other);
+
+		for (int initial : { -1, 0, 4, 34, 12345 })
+		{
+			ZombieDefinition def{};
+			ZombieAllowedLevels levels{};
+			def.mZombieType = (ZombieType)initial;
+			def.mReanimationType = (ReanimationType)NUM_REANIMS;
+			def.mPickWeight = 73;
+			PrepareZombieDefinition((ZombieType)34, def, levels, NUM_REANIMS + 1);
+			CHECK(def.mZombieType == 34 && levels.mZombieType == 34 && def.mPickWeight == 73);
+			CHECK(def.mReanimationType == NUM_REANIMS && def.mZombieValue == 1);
+			for (auto allowed : levels.mAllowedOnLevel) CHECK(allowed == 1);
+			PrepareZombieDefinition((ZombieType)34, def, levels, NUM_REANIMS);
+			CHECK(def.mReanimationType == REANIM_ZOMBIE);
+			def.mReanimationType = REANIM_NONE;
+			PrepareZombieDefinition((ZombieType)34, def, levels, NUM_REANIMS);
+			CHECK(def.mReanimationType == REANIM_NONE);
+		}
+		auto saved = std::move(gAlmanacZombies);
+		gAlmanacZombies.clear();
+		for (int i = 0; i < 100; ++i)
+			if (i != 1) gAlmanacZombies.push_back((ZombieType)(NUM_ZOMBIE_TYPES + i));
+		CHECK(NewZombieManager::GetRegisteredCount() == 99);
+		CHECK(NewZombieManager::GetRegisteredType(0) == 33 && NewZombieManager::GetRegisteredType(25) == 59);
+		CHECK(NewZombieManager::GetRegisteredType(98) == 132 && NewZombieManager::GetRegisteredType(99) == ZOMBIE_INVALID);
+		gAlmanacZombies = std::move(saved);
+	}
+
 	template<Member M, class T, int N>
 	static auto& List(T (&items)[N])
 	{
@@ -304,6 +426,8 @@ namespace ArrayTest
 		CHECK(frames.mZombies[1] == (Sexy::MemoryImage*)456 && !zombies.Contains(NUM_ZOMBIE_TYPES + 50));
 		CHECK(cache->mZombieImages[ZOMBIE_CACHED_POLEVAULTER_WITH_POLE] == (Sexy::MemoryImage*)345);
 		CHECK(zombies.Contains(NUM_ZOMBIE_TYPES + 49) && !zombies.Contains(-1));
+		TestSharedFrames(cache);
+		CHECK(frames.mZombies[1] == (Sexy::MemoryImage*)456 && cache->mZombieImages[34] == (Sexy::MemoryImage*)345);
 		ReanimatorCacheHook::mFrames.erase(cache);
 		CHECK(!images.Contains(SEED_ZOMBIE_IMP + 1) && !mowers.Contains(NUM_MOWER_TYPES));
 		CHECK(zombies[ZOMBIE_CACHED_POLEVAULTER_WITH_POLE] == (Sexy::MemoryImage*)345);

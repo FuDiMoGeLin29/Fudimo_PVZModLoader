@@ -1312,6 +1312,7 @@ bool MiniGameManager::InitHooks()
 		NewTerrainManager::RestoreNative(aBoard);
 		if (!gLoad.mInfo || gLoad.mBoard != aBoard)
 		{
+			ExtendedState::Restore(aBoard, ExtendedState::Phase::Board);
 			NewSceneManager::Restore(aBoard);
 			NewGameObjectManager::Restore(aBoard);
 			BoardEvents::Loaded(aBoard);
@@ -1328,6 +1329,7 @@ bool MiniGameManager::InitHooks()
 		if (ModResourceManager::GetBackground(aBackground)) aBoard->mBackground = (BackgroundType)aBackground;
 		const auto* aInfo = gGame.mInfo;
 		BindMap(aBoard, true);
+		ExtendedState::Restore(aBoard, ExtendedState::Phase::Board);
 		NewSceneManager::Restore(aBoard);
 		NewGameObjectManager::Restore(aBoard);
 		if (aInfo->mSave)

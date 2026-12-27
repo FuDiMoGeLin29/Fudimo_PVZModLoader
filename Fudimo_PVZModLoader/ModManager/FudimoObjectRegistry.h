@@ -254,4 +254,11 @@ public:
 	virtual CutSceneType RegisterCutScene(INewCutScene* theScene) override;
 	virtual GameScenes RegisterGameScene(INewGameScene* theScene) override;
 	virtual RenderObjectType RegisterRenderItem(INewRenderItem* theItem) override;
+
+	MusicTune RegisterNamedMusic(const char* typeId, const char* filename, bool loop, int offset) override;
+	FoleyType RegisterNamedFoley(const char* typeId, const FoleyParams& params) override;
+	bool RegisterNamedSound(const char* typeId, const char* filename, int& soundId) override;
+private:
+	bool RegisterExtendedState(const ExtraClassKey& key, size_t size, ModInterface* handler,
+		int version, const char* saveName) override;
 };
