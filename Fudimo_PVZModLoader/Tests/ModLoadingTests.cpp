@@ -159,6 +159,7 @@ static void Template(const fs::path& here, const fs::path& examples, bool expect
 	};
 	CHECK(info->hasObjectExtensions() && info->isModLoaded("pvz:ModAPI>=2"));
 	CHECK(info->hasStateExtensions() && info->isModLoaded("pvz:ModAPI>=3"));
+	CHECK(info->hasShadowExtensions() && info->isModLoaded("pvz:ModAPI>=4"));
 	CHECK(info->getNewCursorType("ExampleMod", "GridRuler") == info->getNewCursorStartType("ExampleMod"));
 	CHECK(info->getNewZombieType("ExampleMod:WaveZombie") >= NUM_ZOMBIE_TYPES);
 	CHECK(info->getNewPlantType("ExampleMod", "TestPlant") == mod->mNewPlantStartType);

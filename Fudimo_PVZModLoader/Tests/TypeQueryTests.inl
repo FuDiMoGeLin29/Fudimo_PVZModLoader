@@ -1,3 +1,5 @@
+#include "ModInterface/Internal/ModTypeQueries.inl"
+
 // Verify both SDK overloads for every kind and every registration spelling.
 static void TestTypeQueries()
 {
@@ -65,11 +67,9 @@ static void TestTypeQueries()
 #define FUDIMO_EXISTING_START(Name, Kind) \
 	self.mNew##Name##StartType = id(ModType::Kind); \
 	other.mNew##Name##StartType = id(ModType::Kind) + 3;
-#define FUDIMO_CURSOR_QUERY(Name, Kind)
-#define FUDIMO_TYPE_QUERY(Name, Kind)
-#include "ModInterface/Internal/ModTypeQueries.inl"
-#undef FUDIMO_TYPE_QUERY
-#undef FUDIMO_CURSOR_QUERY
+#define FUDIMO_SKIP_TYPE(Name, Kind)
+	FUDIMO_FOR_EACH_MOD_TYPE(FUDIMO_EXISTING_START, FUDIMO_SKIP_TYPE, FUDIMO_SKIP_TYPE)
+#undef FUDIMO_SKIP_TYPE
 #undef FUDIMO_EXISTING_START
 	self.mNewSpecialSeedCardStartType = id(ModType::SpecialSeedCard);
 	other.mNewSpecialSeedCardStartType = id(ModType::SpecialSeedCard) + 3;
@@ -91,13 +91,10 @@ static void TestTypeQueries()
 	CHECK(info.getNew##Name##StartType("ExampleMod2") == id(ModType::Kind) + 3); \
 	CHECK(info.getNew##Name##Type("ExampleMod2:item") == id(ModType::Kind) + 3); \
 	CHECK(info.getNew##Name##Type("unknown") == -1); ++checked;
-#define FUDIMO_EXISTING_START FUDIMO_TYPE_QUERY
-#define FUDIMO_TYPE_ALIASES
-#include "ModInterface/Internal/ModTypeQueries.inl"
-#undef FUDIMO_TYPE_ALIASES
+	FUDIMO_FOR_EACH_MOD_TYPE(FUDIMO_TYPE_QUERY, FUDIMO_CURSOR_QUERY, FUDIMO_TYPE_QUERY)
+	FUDIMO_FOR_EACH_MOD_TYPE_ALIAS(FUDIMO_TYPE_QUERY)
 #undef FUDIMO_TYPE_QUERY
 #undef FUDIMO_CURSOR_QUERY
-#undef FUDIMO_EXISTING_START
 	CHECK(checked == (int)ModType::Count + 5);
 	CHECK(info.getNewPlantType("pvz:SEED_PEASHOOTER") == SEED_PEASHOOTER);
 	CHECK(info.getNewPlantType("pvz", "SEED_PEASHOOTER") == SEED_PEASHOOTER);

@@ -1,59 +1,58 @@
-// Shared public spellings and storage lifetimes. Included with the selected macros.
-#ifdef FUDIMO_INSTANCE_STATE
-FUDIMO_INSTANCE_STATE(SeedPacket, SeedPacket, Board)
-FUDIMO_INSTANCE_STATE(ParticleSystem, TodParticleSystem, Board)
-FUDIMO_INSTANCE_STATE(ParticleEmitter, TodParticleEmitter, Board)
-FUDIMO_INSTANCE_STATE(Particle, TodParticle, Board)
-FUDIMO_INSTANCE_STATE(Trail, Trail, Board)
-FUDIMO_INSTANCE_STATE(Attachment, Attachment, Board)
-FUDIMO_INSTANCE_STATE(AttachEffect, AttachEffect, Board)
-FUDIMO_INSTANCE_STATE(GameObject, ModGameObject, Board)
-FUDIMO_INSTANCE_STATE(MagnetItem, MagnetItem, Board)
-FUDIMO_INSTANCE_STATE(Helm, Zombie, Board)
-FUDIMO_INSTANCE_STATE(Shield, Zombie, Board)
-FUDIMO_INSTANCE_STATE(ProjectileMotion, Projectile, Board)
-FUDIMO_INSTANCE_STATE(CoinMotion, Coin, Board)
-FUDIMO_INSTANCE_STATE(ScaryPot, GridItem, Board)
-FUDIMO_INSTANCE_STATE(ZenTool, GridItem, Board)
-FUDIMO_INSTANCE_STATE(PottedPlant, PottedPlant, Player)
-#endif
+#pragma once
 
-#ifdef FUDIMO_TYPE_STATE
-FUDIMO_TYPE_STATE(SpecialSeedCard, SpecialSeedCard, Board)
-FUDIMO_TYPE_STATE(Background, Background, Board)
-FUDIMO_TYPE_STATE(Cursor, Cursor, Board)
-FUDIMO_TYPE_STATE(GameMode, GameMode, Board)
-FUDIMO_TYPE_STATE(StorePage, StorePage, Player)
-FUDIMO_TYPE_STATE(StoreItem, StoreItem, Player)
-FUDIMO_TYPE_STATE(ZenGarden, Garden, Player)
-FUDIMO_TYPE_STATE(MessageStyle, MessageStyle, Board)
-FUDIMO_TYPE_STATE(Advice, Advice, Player)
-FUDIMO_TYPE_STATE(FilterEffect, FilterEffect, Player)
-FUDIMO_TYPE_STATE(DrawVariation, DrawVariation, Player)
-FUDIMO_TYPE_STATE(PottedPlantNeed, PottedPlantNeed, Player)
-FUDIMO_TYPE_STATE(AlmanacPage, AlmanacPage, Player)
-FUDIMO_TYPE_STATE(AwardScreen, Award, Player)
-FUDIMO_TYPE_STATE(Dialog, Dialog, Player)
-FUDIMO_TYPE_STATE(ChallengePage, ChallengePage, Player)
-FUDIMO_TYPE_STATE(ParticleField, ParticleField, Board)
-FUDIMO_TYPE_STATE(Curve, Curve, Board)
-FUDIMO_TYPE_STATE(PlantingReason, PlantingReason, Board)
-FUDIMO_TYPE_STATE(PoolEffect, PoolEffect, Board)
-FUDIMO_TYPE_STATE(CutScene, CutScene, Board)
-FUDIMO_TYPE_STATE(GameScene, GameScene, Player)
-FUDIMO_TYPE_STATE(RenderItem, RenderItem, Board)
-FUDIMO_TYPE_STATE(Music, Music, Player)
-FUDIMO_TYPE_STATE(Foley, Foley, Player)
-FUDIMO_TYPE_STATE(Sound, Sound, Player)
-// Also expose the ModType spellings. Both names use the same binding.
-FUDIMO_TYPE_STATE(Garden, Garden, Player)
-FUDIMO_TYPE_STATE(Award, Award, Player)
-#endif
+// Expand in the owning enum, class or function. Keep instance and named ID order stable.
+// The Garden and Award spellings share their state with ZenGarden and AwardScreen.
+#define FUDIMO_FOR_EACH_INSTANCE_STATE(Emit) \
+	Emit(SeedPacket, SeedPacket, Board) \
+	Emit(ParticleSystem, TodParticleSystem, Board) \
+	Emit(ParticleEmitter, TodParticleEmitter, Board) \
+	Emit(Particle, TodParticle, Board) \
+	Emit(Trail, Trail, Board) \
+	Emit(Attachment, Attachment, Board) \
+	Emit(AttachEffect, AttachEffect, Board) \
+	Emit(GameObject, ModGameObject, Board) \
+	Emit(MagnetItem, MagnetItem, Board) \
+	Emit(Helm, Zombie, Board) \
+	Emit(Shield, Zombie, Board) \
+	Emit(ProjectileMotion, Projectile, Board) \
+	Emit(CoinMotion, Coin, Board) \
+	Emit(ScaryPot, GridItem, Board) \
+	Emit(ZenTool, GridItem, Board) \
+	Emit(PottedPlant, PottedPlant, Player)
 
-#ifdef FUDIMO_NAMED_STATE
-FUDIMO_NAMED_STATE(Named)
-FUDIMO_NAMED_STATE(Font)
-FUDIMO_NAMED_STATE(Image)
-FUDIMO_NAMED_STATE(TypingCheck)
-FUDIMO_NAMED_STATE(UI)
-#endif
+#define FUDIMO_FOR_EACH_TYPE_STATE(Emit) \
+	Emit(SpecialSeedCard, SpecialSeedCard, Board) \
+	Emit(Background, Background, Board) \
+	Emit(Cursor, Cursor, Board) \
+	Emit(GameMode, GameMode, Board) \
+	Emit(StorePage, StorePage, Player) \
+	Emit(StoreItem, StoreItem, Player) \
+	Emit(ZenGarden, Garden, Player) \
+	Emit(MessageStyle, MessageStyle, Board) \
+	Emit(Advice, Advice, Player) \
+	Emit(FilterEffect, FilterEffect, Player) \
+	Emit(DrawVariation, DrawVariation, Player) \
+	Emit(PottedPlantNeed, PottedPlantNeed, Player) \
+	Emit(AlmanacPage, AlmanacPage, Player) \
+	Emit(AwardScreen, Award, Player) \
+	Emit(Dialog, Dialog, Player) \
+	Emit(ChallengePage, ChallengePage, Player) \
+	Emit(ParticleField, ParticleField, Board) \
+	Emit(Curve, Curve, Board) \
+	Emit(PlantingReason, PlantingReason, Board) \
+	Emit(PoolEffect, PoolEffect, Board) \
+	Emit(CutScene, CutScene, Board) \
+	Emit(GameScene, GameScene, Player) \
+	Emit(RenderItem, RenderItem, Board) \
+	Emit(Music, Music, Player) \
+	Emit(Foley, Foley, Player) \
+	Emit(Sound, Sound, Player) \
+	Emit(Garden, Garden, Player) \
+	Emit(Award, Award, Player)
+
+#define FUDIMO_FOR_EACH_NAMED_STATE(Emit) \
+	Emit(Named) \
+	Emit(Font) \
+	Emit(Image) \
+	Emit(TypingCheck) \
+	Emit(UI)

@@ -302,6 +302,7 @@
     <ClInclude Include="ModManager\NewAttachmentManager.h" />
     <ClInclude Include="ModManager\NewVariationManager.h" />
     <ClInclude Include="ModManager\NewPotManager.h" />
+    <ClInclude Include="ModManager\ShadowHooks.h" />
     <ClInclude Include="ModManager\NewPlantNeedManager.h" />
     <ClInclude Include="ModManager\NewScreenManager.h" />
     <ClInclude Include="ModManager\NewChallengePageManager.h" />
@@ -638,6 +639,7 @@
     <ClCompile Include="ModManager\NewAttachmentManager.cpp" />
     <ClCompile Include="ModManager\NewVariationManager.cpp" />
     <ClCompile Include="ModManager\NewPotManager.cpp" />
+    <ClCompile Include="ModManager\ShadowHooks.cpp" />
     <ClCompile Include="ModManager\NewPlantNeedManager.cpp" />
     <ClCompile Include="ModManager\NewScreenManager.cpp" />
     <ClCompile Include="ModManager\NewChallengePageManager.cpp" />

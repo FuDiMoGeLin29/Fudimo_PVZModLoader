@@ -1769,6 +1769,9 @@
     <ClCompile Include="ModManager\NewPotManager.cpp">
       <Filter>ModManager</Filter>
     </ClCompile>
+    <ClCompile Include="ModManager\ShadowHooks.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
     <ClCompile Include="ModManager\NewPlantNeedManager.cpp">
       <Filter>ModManager</Filter>
     </ClCompile>
@@ -1942,6 +1945,9 @@
       <Filter>ModManager</Filter>
     </ClInclude>
     <ClInclude Include="ModManager\NewPotManager.h">
+      <Filter>ModManager</Filter>
+    </ClInclude>
+    <ClInclude Include="ModManager\ShadowHooks.h">
       <Filter>ModManager</Filter>
     </ClInclude>
     <ClInclude Include="ModManager\NewPlantNeedManager.h">

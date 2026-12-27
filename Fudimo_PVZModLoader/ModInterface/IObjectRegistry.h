@@ -1,4 +1,5 @@
 #pragma once
+#include "Internal/ExtraClassTargets.inl"
 #include "Internal/ModInterface.h"
 #include "Internal/ModType.h"
 #include "Internal/SysFontSettings.h"
@@ -522,7 +523,9 @@ public:
 	{ return RegisterSave(ExtraClassKey::Named(ExtraClassTarget::Name, name, scope), handler, version, saveName); }
 	FUDIMO_INSTANCE_STATE(GridSquare, ModGridSquareState, Board)
 	FUDIMO_INSTANCE_STATE(PlantRow, ModPlantRowState, Board)
-#include "Internal/ExtraClassTargets.inl"
+	FUDIMO_FOR_EACH_INSTANCE_STATE(FUDIMO_INSTANCE_STATE)
+	FUDIMO_FOR_EACH_TYPE_STATE(FUDIMO_TYPE_STATE)
+	FUDIMO_FOR_EACH_NAMED_STATE(FUDIMO_NAMED_STATE)
 #undef FUDIMO_NAMED_STATE
 #undef FUDIMO_TYPE_STATE
 #undef FUDIMO_INSTANCE_STATE

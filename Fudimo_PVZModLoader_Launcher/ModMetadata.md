@@ -43,6 +43,7 @@ DependModId=Other
 
 - 先尝试匹配完整 ID。常规依赖写 `Core` 或 `Core>=1.2`，支持 `>`、`>=`、`<`、`<=`、`=`、`==` 和 `@`，后三个都表示相等。XML 中的小于号写为 `&lt;`。只写一个版本条件。
 - 版本按分隔符拆为字母数字段，双方都是数字的段按数值比较，否则忽略大小写比较，短版本补零。避免依赖预发布后缀的特殊排序。
+- 使用[对象影子回调](../Mod/API_NOTES.md#shadows)时，在 `ModMetadata.xml` 写 `<DependModId>pvz:ModAPI&gt;=4</DependModId>`，INI 中写 `DependModId=pvz:ModAPI>=4`。原有子弹回调不需要提高依赖版本。
 - 使用[按 ID 查类型、缓存图或扩展存档](../Mod/TypeAndState.md)时，在 `ModMetadata.xml` 写 `<DependModId>pvz:ModAPI&gt;=3</DependModId>`，INI 中写 `DependModId=pvz:ModAPI>=3`。启动器通过加载器 DLL 的版本资源检查依赖。
 - 只使用第 2 级对象扩展时，在 `ModMetadata.xml` 写 `<DependModId>pvz:ModAPI&gt;=2</DependModId>`，INI 中写 `DependModId=pvz:ModAPI>=2`。只使用第一版扩展的 Mod 可继续要求 `pvz:ModAPI>=1`。它是加载器内置能力。Launcher 只读取加载器 DLL 中的版本资源，旧版缺少该资源时会提示升级。
 - 可选依赖如 `?SkinPack>=2` 在缺失或版本不符时跳过。满足时尽量先加载对方。必需依赖缺失、冲突或成环会阻止注册。

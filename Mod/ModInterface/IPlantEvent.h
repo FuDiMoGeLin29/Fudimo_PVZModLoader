@@ -12,7 +12,7 @@ class IPlantEvent : public ModInterface
 {
 private:
 	//请不要随便修改此值！！！
-	constexpr static int VTableVersion = 2;
+	constexpr static int VTableVersion = 3;
 public:
 	virtual int GetVTableVersion() override { return VTableVersion; }
 public:
@@ -26,7 +26,10 @@ public:
 	virtual ProjectileType GetFireProjectileType(Plant* thePlant, IExtraClass* theIExtraClass) { return (ProjectileType)-1; };
 	virtual void OverrideColor(Plant* thePlant, IExtraClass* theIExtraClass, ColorOverrider& theColorOverride) {};
 	virtual void OverrideReanimMatrix(Plant* thePlant, IExtraClass* theIExtraClass, Sexy::SexyTransform2D& theMatrix) {};
-	virtual void OverrideShadowScale(Plant* thePlant, IExtraClass* theIExtraClass, Sexy::SexyVector2& theScale) {};
+private:
+	// 保留旧 DLL 的虚表位置，加载器不调用这个槽。
+	virtual void ReservedPlantSlot(Plant*, IExtraClass*, Sexy::SexyVector2&) {}
+public:
 	virtual void GetPlantAttackRect(Plant* thePlant, IExtraClass* theIExtraClass, PlantWeapon thePlantWeapon, _Out_ Sexy::Rect& theAttackRect) {};
 
 	//版本 2。以下返回 bool 的事件返回 true 时跳过该次原版操作。
@@ -38,4 +41,8 @@ public:
 	virtual void SetSleeping(Plant* thePlant, IExtraClass* theIExtraClass, bool theIsAsleep) {}
 	virtual void UpdateProductionPlant(Plant* thePlant, IExtraClass* theIExtraClass) {}
 	virtual void UpdateShooting(Plant* thePlant, IExtraClass* theIExtraClass) {}
+
+	// v3。阴影偏移相对植物绘制起点。宽度乘 theScale * theStretch，高度乘 theScale。
+	virtual void OverrideShadowOffsetAndScaleAndStretch(Plant* thePlant, IExtraClass* theIExtraClass,
+		float& theOffsetX, float& theOffsetY, float& theScale, float& theStretch) {}
 };

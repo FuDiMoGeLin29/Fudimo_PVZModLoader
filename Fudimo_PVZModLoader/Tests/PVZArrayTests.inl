@@ -389,8 +389,8 @@ namespace ArrayTest
 		records[last] = 0;
 		gRecords.clear();
 		CHECK(!records[last] && records[first] == 4);
-		CHECK(DeleteFileA(GetRecordFile().c_str()));
-		CHECK(RemoveDirectoryA(dir.c_str()) && RemoveDirectoryA(root.c_str()));
+		CHECK(RemoveTestPath(DeleteFileA, GetRecordFile().c_str()));
+		CHECK(RemoveTestPath(RemoveDirectoryA, dir.c_str()) && RemoveTestPath(RemoveDirectoryA, root.c_str()));
 		puts("PASS: per-player and per-level custom records, native indexes, score update, INI reload and reset");
 	}
 

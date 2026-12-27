@@ -45,6 +45,7 @@
 #include "ModManager/NewScreenManager.h"
 #include "ModManager/NewPlantNeedManager.h"
 #include "ModManager/NewPotManager.h"
+#include "ModManager/ShadowHooks.h"
 #include "ModManager/NewVariationManager.h"
 #include "ModManager/NewAttachmentManager.h"
 #include "ModManager/NewMotionManager.h"
@@ -186,6 +187,8 @@ __declspec(dllexport) void _stdcall ModLoaderInit(HMODULE hModule)
 	CoinHook::InitHooks();
 	NewZombieManager::InitNewZombie();
 	ZombieHook::InitHooks();
+	if (!ShadowHooks::Init())
+		gModManager->getLogger().Log(LogLevel::WARNING, "阴影绘制接口初始化失败，请检查游戏版本或 Hook 冲突");
 	ModDataManager::ApplyDefinitions();
 	if (!NewGardenManager::Init())
 		gModManager->getLogger().Log(LogLevel::WARNING, "花园扩展初始化失败，请检查游戏版本或 Hook 冲突");

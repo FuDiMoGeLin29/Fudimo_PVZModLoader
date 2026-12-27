@@ -99,14 +99,14 @@ namespace ExtensionTest
 		mods[2].mModId = "C";
 		mods[3].mModId = "D";
 		mods[2].mModVersion = "1.10";
-		mods[0].mDependModIds = { "C>=1.2", "?Missing", "B", "pvz:ModAPI>=1", "?pvz:ModAPI>=4" };
+		mods[0].mDependModIds = { "C>=1.2", "?Missing", "B", "pvz:ModAPI>=1", "?pvz:ModAPI>=5" };
 		std::vector<ModInformation*> order;
 		std::string error;
 		CHECK(ModDependencies::Resolve(mods, order, error));
 		CHECK((order == std::vector<ModInformation*>{ &mods[2], &mods[1], &mods[0], &mods[3] }));
 		CHECK(ModDependencies::Find(mods, "C@1.10.0") == &mods[2]);
-		CHECK(ModDependencies::Find(mods, "pvz:ModAPI=3") && !ModDependencies::Find(mods, "pvz:ModAPI>=4"));
-		mods[0].mDependModIds.push_back("pvz:ModAPI>=4");
+		CHECK(ModDependencies::Find(mods, "pvz:ModAPI=4") && !ModDependencies::Find(mods, "pvz:ModAPI>=5"));
+		mods[0].mDependModIds.push_back("pvz:ModAPI>=5");
 		CHECK(!ModDependencies::Resolve(mods, order, error) && order.empty());
 		mods[0].mDependModIds.pop_back();
 		CHECK(!ModDependencies::Find(mods, "c") && !ModDependencies::Find(mods, "C>1.10"));
@@ -844,7 +844,7 @@ namespace ExtensionTest
 		FudimoIModInformation info;
 		CHECK(info.isDataPack("B") && !info.isDataPack("A") && info.isModLoaded("A>=2"));
 		CHECK(!info.isModLoaded("A>=3") && !info.getModName(2) && !info.getModId(-1));
-		CHECK(info.hasModExtensions() && info.isModLoaded("pvz:ModAPI>=1") && info.hasObjectExtensions() && info.hasStateExtensions() && !info.isModLoaded("pvz:ModAPI>3"));
+		CHECK(info.hasModExtensions() && info.isModLoaded("pvz:ModAPI>=1") && info.hasObjectExtensions() && info.hasStateExtensions() && info.hasShadowExtensions() && !info.isModLoaded("pvz:ModAPI>4"));
 		CHECK(info.getModCount() == 2 && !info.isDataPack("pvz:ModAPI"));
 		CHECK(!info.getPlantDefinition(0) && !info.getZombieDefinition(0) && !info.getProjectileDefinition(0));
 		bool feature = true;
@@ -873,7 +873,7 @@ namespace ExtensionTest
 		std::vector<ModIni::Entry> values;
 		auto largeFile = large.mDllDirectory + "\\FudimoConfig.ini";
 		CHECK(ModIni::Read(largeFile, values) == ModIni::Result::Ok && values.size() == 1 && values[0].mValue == text);
-		CHECK(DeleteFileA(largeFile.c_str()));
+		CHECK(RemoveTestPath(DeleteFileA, largeFile.c_str()));
 		ModConfigManager::gSettings.erase(&large);
 		auto cfgA = a.mDllDirectory + "\\FudimoConfig.ini", cfgB = b.mDllDirectory + "\\FudimoConfig.ini";
 		CHECK(!ModConfigManager::Reload() && info.getKeyBinding("A:Help") == VK_F8 && info.getKeyBinding("B:Help") == -1);
@@ -1072,7 +1072,7 @@ namespace ExtensionTest
 			CHECK(!ModDataManager::Reload() && cost() == 75 && damageValue() == 32);
 			CHECK(modA.reloaded == 0 && modB.reloaded == 0);
 		}
-		CHECK(DeleteFileA(file.c_str()) && !ModDataManager::Reload());
+		CHECK(RemoveTestPath(DeleteFileA, file.c_str()) && !ModDataManager::Reload());
 		expectDrops({ COIN_SILVER, COIN_SILVER, COIN_GOLD });
 		SaveFile(file, "; comment\n" + fixed + changes);
 		bool threadOK = true;
@@ -1094,7 +1094,7 @@ namespace ExtensionTest
 		CHECK(ModDataManager::Reload() && info.getZombieDefinition(ZOMBIE_FLAG)->mZombieValue == before);
 		CHECK(modA.reloaded == 4 && modB.reloaded == 4 && reader.calls == 1 && gMiniGames.size() == 1);
 		expectDrops({ COIN_GOLD });
-		CHECK(DeleteFileA(fileA.c_str()) && RemoveDirectoryA(dataA.c_str()));
+		CHECK(RemoveTestPath(DeleteFileA, fileA.c_str()) && RemoveTestPath(RemoveDirectoryA, dataA.c_str()));
 		puts("PASS: transactional data reload across two packs, rollback, conflict, original fields, loot, restart and thread checks");
 		ModEventManager::Shutdown(nullptr);
 		CHECK(!ModDataManager::Reload());
@@ -1108,8 +1108,8 @@ namespace ExtensionTest
 		PackObjects(mgr, file);
 		PackMaps(mgr, file);
 
-		for (const auto& p : { cfgA, cfgB, file, manifest }) CHECK(DeleteFileA(p.c_str()));
-		for (const auto& p : { data, a.mDllDirectory, b.mDllDirectory, root }) CHECK(RemoveDirectoryA(p.c_str()));
+		for (const auto& p : { cfgA, cfgB, file, manifest }) CHECK(RemoveTestPath(DeleteFileA, p.c_str()));
+		for (const auto& p : { data, a.mDllDirectory, b.mDllDirectory, root }) CHECK(RemoveTestPath(RemoveDirectoryA, p.c_str()));
 		gMiniGames.clear();
 		ModDataManager::gGames.clear();
 		ModDataManager::gOverrides.clear();

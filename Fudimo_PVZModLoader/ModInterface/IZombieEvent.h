@@ -14,7 +14,7 @@ class IZombieEvent : public ModInterface
 {
 private:
 	//请不要随便修改此值！！！
-	constexpr static int VTableVersion = 2;
+	constexpr static int VTableVersion = 3;
 public:
 	virtual int GetVTableVersion() override { return VTableVersion; }
 public:
@@ -37,4 +37,8 @@ public:
 	virtual void RemoveColdEffects(Zombie* theZombie, IExtraClass* theIExtraClass) {}
 	virtual bool DropLoot(Zombie* theZombie, IExtraClass* theIExtraClass) { return false; }
 	virtual void DieWithLoot(Zombie* theZombie, IExtraClass* theIExtraClass) {}
+
+	// v3。阴影偏移相对僵尸绘制起点，包含陆地或水面高度。宽度乘 theScale * theStretch，高度乘 theScale。
+	virtual void OverrideShadowOffsetAndScaleAndStretch(Zombie* theZombie, IExtraClass* theIExtraClass,
+		float& theOffsetX, float& theOffsetY, float& theScale, float& theStretch) {}
 };

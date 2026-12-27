@@ -411,7 +411,7 @@ namespace StateTests
 		CHECK(PlayerSave::Remove(player) && PlayerSave::Remove(second));
 		free(player); free(second);
 		CHECK(SetEnvironmentVariableW(L"LOCALAPPDATA", count ? previous : nullptr));
-		CHECK(RemoveDirectoryW((temp + L"\\Fudimo_PVZModLoader").c_str()) && RemoveDirectoryW(temp.c_str()));
+		CHECK(RemoveTestPath(RemoveDirectoryW, (temp + L"\\Fudimo_PVZModLoader").c_str()) && RemoveTestPath(RemoveDirectoryW, temp.c_str()));
 		Reset();
 		puts("PASS: extended profile isolation, named resources, potted plants, version protection and restoration");
 	}

@@ -4,12 +4,20 @@
 
 namespace NewPotManager
 {
-	static NewTypeTable<INewScaryPot, ModType::ScaryPot, SCARYPOT_SUN + 1> gPots;
+	static NewTypeTable<INewScaryPot, ModType::ScaryPot, SCARYPOT_SUN + 1, 2> gPots;
 
 	ScaryPotType Register(INewScaryPot* pot, ModInformation* mod)
 	{
 		int type = gPots.Register(mod, pot);
 		return type < 0 ? SCARYPOT_NONE : (ScaryPotType)type;
+	}
+
+	void OverrideShadow(GridItem* pot, IExtraClass* extra, float& x, float& y, float& scale, float& stretch)
+	{
+		const auto* entry = gPots.Find(pot->mScaryPotType);
+		if (!entry || entry->mObject->GetVTableVersion() < 2) return;
+		ModResourceFiles::Scope scope(*entry->mMod);
+		entry->mObject->OverrideShadowOffsetAndScaleAndStretch(pot, extra, x, y, scale, stretch);
 	}
 
 	bool Init()

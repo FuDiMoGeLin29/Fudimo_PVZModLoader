@@ -12,7 +12,7 @@ class INewZombie : public ModInterface
 {
 private:
 	//请不要随便修改此值！！！
-	constexpr static int VTableVersion = 4;
+	constexpr static int VTableVersion = 5;
 public:
 	virtual int GetVTableVersion() override { return VTableVersion; }
 public:
@@ -44,4 +44,8 @@ public:
 	// v4：首次生成缓存帧时调用。僵尸，默认画布 200x210。
 	// 返回的图片由 Mod 或资源管理器持有，加载器复制一帧放入游戏缓存。nullptr 使用默认绘制。
 	virtual Sexy::Image* GetCachedImage(ZombieType theType) { return nullptr; }
+
+	// v5。阴影偏移相对僵尸绘制起点，包含陆地或水面高度。宽度乘 theScale * theStretch，高度乘 theScale。
+	virtual void OverrideShadowOffsetAndScaleAndStretch(Zombie* theZombie, IExtraClass* theIExtraClass,
+		float& theOffsetX, float& theOffsetY, float& theScale, float& theStretch) {}
 };

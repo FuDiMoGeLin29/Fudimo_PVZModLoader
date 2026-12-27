@@ -1,6 +1,7 @@
 #pragma once
 #include "Internal/ModInterface.h"
 #include "Internal/ModType.h"
+#include "Internal/ModTypeQueries.inl"
 #include <Windows.h>
 
 class IExtraClass;
@@ -219,6 +220,11 @@ public:
 	virtual const char* getModEntryName(const char* theGroup, int theIndex) = 0;
 	virtual ModInterface* getModEntry(const char* theGroup, const char* theName, int theMinVersion = 1) = 0;
 
+	bool hasShadowExtensions()
+	{
+		return hasModExtensions() && isModLoaded("pvz:ModAPI>=4");
+	}
+
 	bool hasStateExtensions()
 	{
 		return GetVTableVersion() >= 4 && isModLoaded("pvz:ModAPI>=3");
@@ -251,9 +257,8 @@ public:
 	FUDIMO_EXISTING_START(Name, Kind)
 #define FUDIMO_CURSOR_QUERY(Name, Kind) \
 	CursorType getNewCursorType(const char* typeId) { return (CursorType)getNewType(ModType::Cursor, typeId); }
-#define FUDIMO_TYPE_ALIASES
-#include "Internal/ModTypeQueries.inl"
-#undef FUDIMO_TYPE_ALIASES
+	FUDIMO_FOR_EACH_MOD_TYPE(FUDIMO_EXISTING_START, FUDIMO_CURSOR_QUERY, FUDIMO_TYPE_QUERY)
+	FUDIMO_FOR_EACH_MOD_TYPE_ALIAS(FUDIMO_TYPE_QUERY)
 #undef FUDIMO_CURSOR_QUERY
 #undef FUDIMO_TYPE_QUERY
 #undef FUDIMO_EXISTING_START

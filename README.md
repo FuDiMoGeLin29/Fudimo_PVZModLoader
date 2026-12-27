@@ -122,7 +122,7 @@ dotnet publish .\Fudimo_PVZModLoader_Launcher\Fudimo_PVZModLoader_Launcher.cspro
 
 修改 C++ 源文件时请保留原有编码。`ModMetadata.xml` 使用 UTF-8，其中要导出给游戏的文字须能用 GBK（代码页 936）表示。
 
-本版模板依赖 `pvz:ModAPI>=3`，加载器也支持第 1、2 版依赖。[事件示例](Mod/ExampleEvents.inl) 默认用 F7 切换统计面板，F8 重载配置，F9 重新读取数值与掉落。首次运行后可在 Launcher 中选择「模组配置与键位」。[豌豆射手头部和卡面示例](Mod/PeashooterExample.inl) 默认关闭，设置 `Enable = true` 并重新编译后才会注册。
+本版加载器提供 `pvz:ModAPI` 第 4 版，支持第 1 至 3 版依赖。模板使用第 3 版功能。[事件示例](Mod/ExampleEvents.inl) 默认用 F7 切换统计面板，F8 重载配置，F9 重新读取数值与掉落。首次运行后可在 Launcher 中选择「模组配置与键位」。[豌豆射手头部和卡面示例](Mod/PeashooterExample.inl) 默认关闭，设置 `Enable = true` 并重新编译后才会注册。
 
 [格子标尺示例](Mod/CursorExample.inl) 演示原版光标和字体的扩展。在「起伏的草坪」「层峦草坪」或「月下山坡」中按 F6 拿起标尺，左键切换格子详情，右键或 Esc 放下。更新已有 Mod 时，请同步 SDK 头文件、PVZ 实现和导入库并重新编译，才能通过原成员下标访问扩展数据。
 
@@ -150,7 +150,7 @@ dotnet publish .\Fudimo_PVZModLoader_Launcher\Fudimo_PVZModLoader_Launcher.cspro
 | 选关页、图鉴页、奖励界面、对话框、独立全屏界面 | `RegisterChallengePage`、`RegisterAlmanacPage`、`RegisterAwardScreen`、`RegisterDialog`、`RegisterGameScene` |
 | 消息样式、关卡提示、文本、富文本、口令 | `RegisterMessageStyle`、`RegisterAdvice`、`RegisterLawnString`、`RegisterStringFormat`、`RegisterTypingCheck` |
 
-更新自己的 Mod 时，同步 `ModInterface`、`PVZ` 和导入库后重新编译。在 [ModMetadata.xml](Mod/ModMetadata.xml) 中声明 `<DependModId>pvz:ModAPI&gt;=3</DependModId>`。这个依赖由加载器提供。[类型查询与扩展存档](Mod/TypeAndState.md) 给出 `getNewCursorStartType()`、`getNewPlantType(typeId)` 等用法。[自定义缓存图](Mod/API_NOTES.md#自定义缓存图) 说明图鉴、选卡和种植预览如何共用 `GetCachedImage`。接口调用、存档规则、原版容量和函数改名见 [对象扩展与迁移](Mod/API_NOTES.md#object-types)。
+更新自己的 Mod 时，同步 `ModInterface`、`PVZ` 和导入库后重新编译。在 [ModMetadata.xml](Mod/ModMetadata.xml) 中按所需功能声明最低版本。使用[对象影子回调](Mod/API_NOTES.md#shadows)时写 `<DependModId>pvz:ModAPI&gt;=4</DependModId>`。类型查询、缓存图和扩展存档需要第 3 版。[类型查询与扩展存档](Mod/TypeAndState.md) 给出 `getNewCursorStartType()`、`getNewPlantType(typeId)` 等用法。[自定义缓存图](Mod/API_NOTES.md#自定义缓存图) 说明图鉴、选卡和种植预览如何共用 `GetCachedImage`。接口调用、存档规则、原版容量和函数改名见 [对象扩展与迁移](Mod/API_NOTES.md#object-types)。
 
 <a id="wrapped-text"></a>
 

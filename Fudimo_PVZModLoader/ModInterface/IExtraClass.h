@@ -1,4 +1,5 @@
 #pragma once
+#include "Internal/ExtraClassTargets.inl"
 #include "Internal/ModInterface.h"
 #include "Internal/ExtraClassKey.h"
 #include <cstring>
@@ -137,7 +138,9 @@ public:
 	FUDIMO_TYPE_STATE(MiniGame, GameMode, Board)
 	FUDIMO_POINTER_STATE(Board, Board, Board)
 	FUDIMO_POINTER_STATE(Player, PlayerInfo, Player)
-#include "Internal/ExtraClassTargets.inl"
+	FUDIMO_FOR_EACH_INSTANCE_STATE(FUDIMO_INSTANCE_STATE)
+	FUDIMO_FOR_EACH_TYPE_STATE(FUDIMO_TYPE_STATE)
+	FUDIMO_FOR_EACH_NAMED_STATE(FUDIMO_NAMED_STATE)
 #undef FUDIMO_NAMED_STATE
 #undef FUDIMO_TYPE_STATE
 #undef FUDIMO_INSTANCE_STATE

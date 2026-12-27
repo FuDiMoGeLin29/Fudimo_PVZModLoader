@@ -16,6 +16,26 @@
 			exit(1);                                                                                              \
 		}                                                                                                         \
 	} while (0)
+// On Windows a scanner may still have the last test file open, or its
+// parent may still contain a pending deletion. Keep the original failure
+// for missing files and for any lock that outlives this short grace period.
+template<class Char>
+static bool RemoveTestPath(BOOL(WINAPI* remove)(const Char*), const Char* path)
+{
+	for (int attempt = 0; ; ++attempt)
+	{
+		if (remove(path)) return true;
+		const auto error = GetLastError();
+		if (attempt == 20 || (error != ERROR_SHARING_VIOLATION &&
+			error != ERROR_LOCK_VIOLATION && error != ERROR_DIR_NOT_EMPTY))
+		{
+			printf("Test cleanup failed (Win32 %lu)\n", error);
+			return false;
+		}
+		Sleep(10);
+	}
+}
+
 ModManager* gModManager;
 void AttachmentDie(AttachmentID& id) { id = ATTACHMENTID_NULL; }
 bool IsFullOfAttachments(AttachmentID&) { return false; }
@@ -1695,9 +1715,11 @@ static void TestLoadFailureChoices()
 #include "SeedPacketTests.inl"
 #include "SeedBankTests.inl"
 #include "ExtensionObjectTests.inl"
+#include "ShadowTests.inl"
 
 int main()
 {
+	ShadowTests::Run();
 	TestSeedPackets();
 	TestSeedBankPages();
 	TestTypeQueries();

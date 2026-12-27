@@ -1,3 +1,16 @@
+#pragma once
+#include "../PVZ/PVZ.h"
+#include <iterator>
+
+namespace ModTypeManager
+{
+	struct NativeType
+	{
+		int mType;
+		const char* mName;
+	};
+#define PVZ_NAME(x) { (int)x, "pvz:" #x }
+
 // Keep the SDK enum names as the canonical pvz namespace, including the gaps in SeedType.
 
 static const NativeType gPlantNames[] = {
@@ -1129,3 +1142,6 @@ static const NativeType gFoleyNames[] = {
 	PVZ_NAME(FOLEY_CRAZY_DAVE_SCREAM_2),
 };
 static_assert(std::size(gFoleyNames) == NUM_FOLEY);
+
+#undef PVZ_NAME
+}

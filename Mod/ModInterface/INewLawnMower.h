@@ -14,7 +14,7 @@ class INewLawnMower : public ModInterface
 {
 private:
 	//请不要随便修改此值！！！
-	constexpr static int VTableVersion = 4;
+	constexpr static int VTableVersion = 5;
 public:
 	virtual int GetVTableVersion() override { return VTableVersion; }
 public:
@@ -31,4 +31,8 @@ public:
 	// v4：首次生成缓存帧时调用。小推车，默认画布 90x100。
 	// 返回的图片由 Mod 或资源管理器持有，加载器复制一帧放入游戏缓存。nullptr 使用默认绘制。
 	virtual Sexy::Image* GetCachedImage(LawnMowerType theType) { return nullptr; }
+
+	// v5。阴影偏移相对小推车的 mPosX、mPosY。宽度乘 theScale * theStretch，高度乘 theScale。
+	virtual void OverrideShadowOffsetAndScaleAndStretch(LawnMower* theLawnMower, IExtraClass* theIExtraClass,
+		float& theOffsetX, float& theOffsetY, float& theScale, float& theStretch) {}
 };

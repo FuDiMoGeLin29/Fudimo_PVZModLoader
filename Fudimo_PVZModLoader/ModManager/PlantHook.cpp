@@ -267,24 +267,6 @@ void PlantHook::InitHooks()
 			}
 		}
 		});
-	HookBegin((LPVOID)0x465A3E, [](Register& reg) {
-		Plant* aPlant = (Plant*)reg.ebx;
-		Sexy::SexyVector2& aVector = *(Sexy::SexyVector2*)(reg.esp + 0xC);
-		auto& aINewPlants = gModManager->getINewPlants();
-		if (aPlant->mSeedType >= (SEED_ZOMBIE_IMP + 1) &&
-			(size_t)(aPlant->mSeedType - (SEED_ZOMBIE_IMP + 1)) < aINewPlants.size())
-		{
-			aINewPlants[aPlant->mSeedType - (SEED_ZOMBIE_IMP + 1)]->OverrideShadowScale(aPlant, gModManager->getIExtraClass(), aVector);
-		}
-		auto& aIPlantEvents = gModManager->getIPlantEvents();
-		for (size_t i = 0; i < aIPlantEvents.size(); i++)
-		{
-			if (MatchesPlantEvent(aIPlantEvents[i], aPlant))
-			{
-				aIPlantEvents[i]->OverrideShadowScale(aPlant, gModManager->getIExtraClass(), aVector);
-			}
-		}
-		});
 	HookBegin((LPVOID)0x00468011, [](Register& reg) {
 		Plant* aPlant = (Plant*)reg.ecx;
 		PlantWeapon aPlantWeapon = *(PlantWeapon*)(reg.esp + 0xC);

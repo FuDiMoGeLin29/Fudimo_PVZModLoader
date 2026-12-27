@@ -1,57 +1,59 @@
-// Include with FUDIMO_EXISTING_START, FUDIMO_CURSOR_QUERY and FUDIMO_TYPE_QUERY defined.
-// Keep this order in sync with ModType. Aliases use the registration API spelling.
-FUDIMO_EXISTING_START(Plant, Plant)
-FUDIMO_TYPE_QUERY(SpecialSeedCard, SpecialSeedCard)
-FUDIMO_EXISTING_START(Projectile, Projectile)
-FUDIMO_EXISTING_START(Zombie, Zombie)
-FUDIMO_EXISTING_START(Reanimation, Reanimation)
-FUDIMO_EXISTING_START(LawnMower, LawnMower)
-FUDIMO_EXISTING_START(Coin, Coin)
-FUDIMO_EXISTING_START(GridItem, GridItem)
-FUDIMO_EXISTING_START(Background, Background)
-FUDIMO_CURSOR_QUERY(Cursor, Cursor)
-FUDIMO_TYPE_QUERY(GameMode, GameMode)
-FUDIMO_TYPE_QUERY(Particle, Particle)
-FUDIMO_TYPE_QUERY(Trail, Trail)
-FUDIMO_TYPE_QUERY(GridSquare, GridSquare)
-FUDIMO_TYPE_QUERY(PlantRow, PlantRow)
-FUDIMO_TYPE_QUERY(StorePage, StorePage)
-FUDIMO_TYPE_QUERY(StoreItem, StoreItem)
-FUDIMO_TYPE_QUERY(GameObject, GameObject)
-FUDIMO_TYPE_QUERY(Garden, Garden)
-FUDIMO_TYPE_QUERY(MessageStyle, MessageStyle)
-FUDIMO_TYPE_QUERY(Advice, Advice)
-FUDIMO_TYPE_QUERY(Helm, Helm)
-FUDIMO_TYPE_QUERY(Shield, Shield)
-FUDIMO_TYPE_QUERY(MagnetItem, MagnetItem)
-FUDIMO_TYPE_QUERY(ProjectileMotion, ProjectileMotion)
-FUDIMO_TYPE_QUERY(CoinMotion, CoinMotion)
-FUDIMO_TYPE_QUERY(AttachEffect, AttachEffect)
-FUDIMO_TYPE_QUERY(FilterEffect, FilterEffect)
-FUDIMO_TYPE_QUERY(DrawVariation, DrawVariation)
-FUDIMO_TYPE_QUERY(ScaryPot, ScaryPot)
-FUDIMO_TYPE_QUERY(PottedPlantNeed, PottedPlantNeed)
-FUDIMO_TYPE_QUERY(AlmanacPage, AlmanacPage)
-FUDIMO_TYPE_QUERY(Award, Award)
-FUDIMO_TYPE_QUERY(Dialog, Dialog)
-FUDIMO_TYPE_QUERY(ChallengePage, ChallengePage)
-FUDIMO_TYPE_QUERY(Emitter, Emitter)
-FUDIMO_TYPE_QUERY(ParticleField, ParticleField)
-FUDIMO_TYPE_QUERY(Curve, Curve)
-FUDIMO_TYPE_QUERY(ZenTool, ZenTool)
-FUDIMO_TYPE_QUERY(PlantingReason, PlantingReason)
-FUDIMO_TYPE_QUERY(PoolEffect, PoolEffect)
-FUDIMO_TYPE_QUERY(CutScene, CutScene)
-FUDIMO_TYPE_QUERY(GameScene, GameScene)
-FUDIMO_TYPE_QUERY(RenderItem, RenderItem)
-FUDIMO_TYPE_QUERY(Music, Music)
-FUDIMO_TYPE_QUERY(Foley, Foley)
-FUDIMO_TYPE_QUERY(Sound, Sound)
+#pragma once
 
-#ifdef FUDIMO_TYPE_ALIASES
-FUDIMO_TYPE_QUERY(MiniGame, GameMode)
-FUDIMO_TYPE_QUERY(ZenGarden, Garden)
-FUDIMO_TYPE_QUERY(AwardScreen, Award)
-FUDIMO_TYPE_QUERY(ParticleSystem, Particle)
-FUDIMO_TYPE_QUERY(ParticleEmitter, Emitter)
-#endif
+// Expand at the use site, where the enclosing class or switch is known to IntelliSense.
+// Keep this order in sync with ModType. Aliases use the registration API spelling.
+#define FUDIMO_FOR_EACH_MOD_TYPE(Existing, CursorQuery, Query) \
+	Existing(Plant, Plant) \
+	Query(SpecialSeedCard, SpecialSeedCard) \
+	Existing(Projectile, Projectile) \
+	Existing(Zombie, Zombie) \
+	Existing(Reanimation, Reanimation) \
+	Existing(LawnMower, LawnMower) \
+	Existing(Coin, Coin) \
+	Existing(GridItem, GridItem) \
+	Existing(Background, Background) \
+	CursorQuery(Cursor, Cursor) \
+	Query(GameMode, GameMode) \
+	Query(Particle, Particle) \
+	Query(Trail, Trail) \
+	Query(GridSquare, GridSquare) \
+	Query(PlantRow, PlantRow) \
+	Query(StorePage, StorePage) \
+	Query(StoreItem, StoreItem) \
+	Query(GameObject, GameObject) \
+	Query(Garden, Garden) \
+	Query(MessageStyle, MessageStyle) \
+	Query(Advice, Advice) \
+	Query(Helm, Helm) \
+	Query(Shield, Shield) \
+	Query(MagnetItem, MagnetItem) \
+	Query(ProjectileMotion, ProjectileMotion) \
+	Query(CoinMotion, CoinMotion) \
+	Query(AttachEffect, AttachEffect) \
+	Query(FilterEffect, FilterEffect) \
+	Query(DrawVariation, DrawVariation) \
+	Query(ScaryPot, ScaryPot) \
+	Query(PottedPlantNeed, PottedPlantNeed) \
+	Query(AlmanacPage, AlmanacPage) \
+	Query(Award, Award) \
+	Query(Dialog, Dialog) \
+	Query(ChallengePage, ChallengePage) \
+	Query(Emitter, Emitter) \
+	Query(ParticleField, ParticleField) \
+	Query(Curve, Curve) \
+	Query(ZenTool, ZenTool) \
+	Query(PlantingReason, PlantingReason) \
+	Query(PoolEffect, PoolEffect) \
+	Query(CutScene, CutScene) \
+	Query(GameScene, GameScene) \
+	Query(RenderItem, RenderItem) \
+	Query(Music, Music) \
+	Query(Foley, Foley) \
+	Query(Sound, Sound)
+
+#define FUDIMO_FOR_EACH_MOD_TYPE_ALIAS(Query) \
+	Query(MiniGame, GameMode) \
+	Query(ZenGarden, Garden) \
+	Query(AwardScreen, Award) \
+	Query(ParticleSystem, Particle) \
+	Query(ParticleEmitter, Emitter)

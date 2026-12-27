@@ -1,4 +1,6 @@
 #include "ExtendedState.h"
+#include "../ModInterface/Internal/ExtraClassTargets.inl"
+#include "../ModInterface/Internal/ModTypeQueries.inl"
 #include "../PVZ/PVZ.h"
 #include "../ModInterface/IExtendedSave.h"
 #include "../ModInterface/IBoardSave.h"
@@ -117,7 +119,7 @@ namespace ExtendedState
 		switch (target)
 		{
 #define FUDIMO_NAMED_STATE(Name) case Target::Name: return true;
-#include "../ModInterface/Internal/ExtraClassTargets.inl"
+		FUDIMO_FOR_EACH_NAMED_STATE(FUDIMO_NAMED_STATE)
 #undef FUDIMO_NAMED_STATE
 		default: return false;
 		}
@@ -295,7 +297,8 @@ namespace ExtendedState
 		case Target::Type: return "Type";
 #define FUDIMO_INSTANCE_STATE(Name, T, Scope) case Target::Name: return #Name;
 #define FUDIMO_NAMED_STATE(Name) case Target::Name: return #Name;
-#include "../ModInterface/Internal/ExtraClassTargets.inl"
+		FUDIMO_FOR_EACH_INSTANCE_STATE(FUDIMO_INSTANCE_STATE)
+		FUDIMO_FOR_EACH_NAMED_STATE(FUDIMO_NAMED_STATE)
 #undef FUDIMO_NAMED_STATE
 #undef FUDIMO_INSTANCE_STATE
 		default: return nullptr;
@@ -306,11 +309,7 @@ namespace ExtendedState
 		switch (kind)
 		{
 #define FUDIMO_TYPE_QUERY(Name, Kind) case ModType::Kind: return #Kind;
-#define FUDIMO_EXISTING_START FUDIMO_TYPE_QUERY
-#define FUDIMO_CURSOR_QUERY FUDIMO_TYPE_QUERY
-#include "../ModInterface/Internal/ModTypeQueries.inl"
-#undef FUDIMO_CURSOR_QUERY
-#undef FUDIMO_EXISTING_START
+			FUDIMO_FOR_EACH_MOD_TYPE(FUDIMO_TYPE_QUERY, FUDIMO_TYPE_QUERY, FUDIMO_TYPE_QUERY)
 #undef FUDIMO_TYPE_QUERY
 		default: return nullptr;
 		}
@@ -420,7 +419,7 @@ namespace ExtendedState
 		{
 #define FUDIMO_INSTANCE_STATE(Name, T, Scope) \
 		case Target::Name: call(static_cast<IObjectSave<T>*>(h.save), static_cast<T*>(obj.ptr)); return;
-#include "../ModInterface/Internal/ExtraClassTargets.inl"
+		FUDIMO_FOR_EACH_INSTANCE_STATE(FUDIMO_INSTANCE_STATE)
 #undef FUDIMO_INSTANCE_STATE
 		case Target::GridSquare:
 		{

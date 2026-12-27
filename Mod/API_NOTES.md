@@ -478,6 +478,47 @@ int otherType = registry->getIModInformation()->getNewZombieStartType("OtherMod"
 - 僵尸图鉴第 1 页保留原版布局，第 2 页起按注册顺序显示可见的新僵尸，每页 5×5。IsShownInAlmanac() 返回 false 的类型不占格子。头像、悬停和右侧预览使用同一个注册类型。缺少翻译时直接显示 mZombieName，缺失的介绍留空。
 - **类型定义规则**：必须直接使用 `PVZ/Zombie.h` 的 `ZombieDefinition`，不要另建同布局结构（加载器内部也一样，见 ARCHITECTURE §8.4）。
 
+<a id="shadows"></a>
+#### 影子偏移、缩放与横向拉伸
+
+使用新增的影子回调时，在 `ModMetadata.xml` 中声明 `<DependModId>pvz:ModAPI&gt;=4</DependModId>`。需要兼容旧加载器时，可用 `info->hasShadowExtensions()` 查询支持情况。原有子弹接口保持不变。
+
+| 对象 | 新增类型 | 事件 | 偏移起点 |
+| --- | --- | --- | --- |
+| 植物 | `INewPlant` | `IPlantEvent` | 传入 `DrawShadow` 的植物绘制位置 |
+| 僵尸 | `INewZombie` | `IZombieEvent` | 僵尸绘制原点，Y 已计入陆地或水面高度 |
+| 小推车 | `INewLawnMower` | `ILawnMowerEvent` | `mPosX`、`mPosY` |
+| 罐子 | `INewScaryPot` | `IGridItemEvent` | 罐子左上角，传入 `GridItem*`，事件类型为 `GRIDITEM_SCARY_POT` |
+| 自定义场地物品 | `INewGridItem` | `IGridItemEvent` | `mPosX`、`mPosY` |
+| 子弹 | `INewProjectile` | `IProjectileEvent` | 子弹绘制原点，Y 仍由游戏叠加投影高度 |
+
+回调先交给该类型的 New 接口，再依次传给匹配的 Event。四个 `float&` 保存当前值，包括前一个回调的修改。横向倍率为 `scale * stretch`，纵向倍率为 `scale`。例如希望影子向右 6 像素、向上 2 像素，宽度放大到当前的 1.5 倍而高度不变，可以注册以下事件。
+
+~~~cpp
+struct PeaShadow : IPlantEvent
+{
+    int getPlantType() override { return SEED_PEASHOOTER; }
+    void OverrideShadowOffsetAndScaleAndStretch(
+        Plant*, IExtraClass*, float& x, float& y, float& scale, float& stretch) override
+    {
+        x += 6.0f;
+        y -= 2.0f;
+        stretch *= 1.5f;
+    }
+};
+
+// 在 ModInit 中调用 RegisterShadow(registry)
+void RegisterShadow(IObjectRegistry* registry)
+{
+    static PeaShadow peaShadow;
+    registry->RegisterPlantEvent(&peaShadow);
+}
+~~~
+
+- 原版有影子时，回调收到游戏计算出的参数。屋顶小推车的两个倍率本来就不同，保留原值可以保持其外观。原版跳过阴影的情况仍然跳过，例如睡莲、已入水的泳池小推车和下方已有植物的咖啡豆。
+- 对新增的影子回调，将最终 `scale` 或 `stretch` 设为 0 只隐藏这次影子，不影响本体绘制。自定义场地物品初始参数为 `(-5, 72, 0, 1)`，给 `scale` 赋正值即可在 `Draw` 前画出影子。已销毁的物品不绘制。
+- 迁移旧植物代码时，删除原先接收二维向量的重写。如果旧值是横纵倍率 `sx`、`sy`，设置 `scale = sy`、`stretch = sy != 0 ? sx / sy : 1`。旧 DLL 的虚表位置保留，旧回调不再调用。自定义阴影需要改用新签名并重编。
+
 #### 自定义缓存图
 
 `INewPlant`、`INewZombie`、`INewLawnMower` 第 4 版末尾各有一个可选方法。下面三个方法分别写在对应的派生类中。用 `RegisterNewImage` 或 `RegisterNewImageFromFilename` 注册源图即可。

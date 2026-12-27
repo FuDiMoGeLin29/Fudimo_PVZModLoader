@@ -4,7 +4,7 @@
 #include <climits>
 
 // 每个类别独立编号。只在 ModInit 期间追加，发布后表和接口地址保持稳定。
-template<class T, ModType Kind, int FirstType>
+template<class T, ModType Kind, int FirstType, int MaxVersion = 1>
 class NewTypeTable
 {
 public:
@@ -18,7 +18,9 @@ public:
 
 	int Register(ModInformation* theMod, T* theObject, bool thePersistent = false)
 	{
-		if (!theMod || !theObject || theObject->GetVTableVersion() != 1 ||
+		if (!theMod || !theObject) return -1;
+		const int version = theObject->GetVTableVersion();
+		if (version < 1 || version > MaxVersion ||
 			!ModTypeManager::LocalName(theMod->mModId.c_str()) || theMod->mModId == "pvz" ||
 			mEntries.size() >= INT_MAX - FirstType) return -1;
 		ModResourceFiles::Scope scope(*theMod);

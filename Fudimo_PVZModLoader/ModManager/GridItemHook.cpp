@@ -1,4 +1,5 @@
 #include "GridItemHook.h"
+#include "ShadowHooks.h"
 #include "NewPlantNeedManager.h"
 #include "../HookAsm/HookAsm.h"
 #include "../PVZ/PVZ.h"
@@ -126,6 +127,7 @@ void GridItemHook::InitHooks()
 		aGraphics->PushState();
 		if (aNewGridItem != nullptr)
 		{
+			ShadowHooks::DrawNewGridItem(aGridItem, aGraphics);
 			aNewGridItem->Draw(aGridItem, gModManager->getIExtraClass(), aGraphics);
 		}
 		for (IGridItemEvent* aEvent : gModManager->getIGridItemEvents())

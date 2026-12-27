@@ -13,7 +13,7 @@ class INewGridItem : public ModInterface
 {
 private:
 	//请不要随便修改此值！！！
-	constexpr static int VTableVersion = 3;
+	constexpr static int VTableVersion = 4;
 public:
 	virtual int GetVTableVersion() override { return VTableVersion; }
 public:
@@ -25,4 +25,8 @@ public:
 	virtual const char* GetTypeId() { return nullptr; }
 	// 类型参数，返回的轨道名应在 Mod 运行期间保持有效。
 	virtual GridItemDefinition GetGridItemDefinition() { return {}; }
+
+	// v4。阴影偏移相对罐子左上角或新增物品的 mPosX、mPosY。新增物品默认缩放为 0。宽度乘 theScale * theStretch，高度乘 theScale。
+	virtual void OverrideShadowOffsetAndScaleAndStretch(GridItem* theGridItem, IExtraClass* theIExtraClass,
+		float& theOffsetX, float& theOffsetY, float& theScale, float& theStretch) {}
 };

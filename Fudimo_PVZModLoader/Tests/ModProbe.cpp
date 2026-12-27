@@ -1,5 +1,6 @@
 // Minimal native Mods for ModLoadingTests. No game address is used.
 #include <Windows.h>
+#include "ModInterface/Internal/ExtraClassTargets.inl"
 #ifdef TEST_BLOCKED
 BOOL WINAPI DllMain(HINSTANCE, DWORD reason, LPVOID)
 {
@@ -95,7 +96,9 @@ static void RegisterStates(IObjectRegistry* r)
 	FUDIMO_INSTANCE_STATE(PlantRow, ModPlantRowState, Board)
 	FUDIMO_INSTANCE_STATE(Emitter, TodParticleEmitter, Board)
 	FUDIMO_TYPE_STATE(MiniGame, GameMode, Board)
-#include "ModInterface/Internal/ExtraClassTargets.inl"
+	FUDIMO_FOR_EACH_INSTANCE_STATE(FUDIMO_INSTANCE_STATE)
+	FUDIMO_FOR_EACH_TYPE_STATE(FUDIMO_TYPE_STATE)
+	FUDIMO_FOR_EACH_NAMED_STATE(FUDIMO_NAMED_STATE)
 #undef FUDIMO_NAMED_STATE
 #undef FUDIMO_TYPE_STATE
 #undef FUDIMO_INSTANCE_STATE

@@ -1,4 +1,5 @@
 #pragma once
+#include "ExtraClassTargets.inl"
 #include "ModType.h"
 
 class Board;
@@ -33,7 +34,8 @@ enum class ExtraClassTarget : int
 	Board, Player, GridSquare, PlantRow, Type,
 #define FUDIMO_INSTANCE_STATE(Name, T, Scope) Name,
 #define FUDIMO_NAMED_STATE(Name) Name,
-#include "ExtraClassTargets.inl"
+	FUDIMO_FOR_EACH_INSTANCE_STATE(FUDIMO_INSTANCE_STATE)
+	FUDIMO_FOR_EACH_NAMED_STATE(FUDIMO_NAMED_STATE)
 #undef FUDIMO_NAMED_STATE
 #undef FUDIMO_INSTANCE_STATE
 	Count

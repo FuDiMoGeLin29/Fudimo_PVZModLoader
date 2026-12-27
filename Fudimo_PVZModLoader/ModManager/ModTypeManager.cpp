@@ -1,6 +1,8 @@
 ﻿#include "../PVZ/PVZ.h"
 #include "../ModInterface/ModInterfaceIncludes.h"
 #include "ModTypeManager.h"
+#include "../ModInterface/Internal/ModTypeQueries.inl"
+#include "NativeTypeNames.inl"
 #include "ModManager.h"
 #include "ModResourceManager.h"
 #include "NewCursorManager.h"
@@ -10,15 +12,6 @@
 
 namespace ModTypeManager
 {
-	struct NativeType
-	{
-		int mType;
-		const char* mName;
-	};
-#define PVZ_NAME(x) { (int)x, "pvz:" #x }
-#include "NativeTypeNames.inl"
-#undef PVZ_NAME
-
 	static std::map<TypeName, int> gTypes;
 	static std::map<TypeName, int> gFirst;
 	// The audio catalogue owns these stable deque elements. A released source becomes -1.
@@ -313,11 +306,9 @@ namespace ModTypeManager
 			switch (kind)
 			{
 #define FUDIMO_EXISTING_START(Name, Kind) case ModType::Kind: return mod->mNew##Name##StartType;
-#define FUDIMO_CURSOR_QUERY FUDIMO_EXISTING_START
-#define FUDIMO_TYPE_QUERY(Name, Kind)
-#include "../ModInterface/Internal/ModTypeQueries.inl"
-#undef FUDIMO_TYPE_QUERY
-#undef FUDIMO_CURSOR_QUERY
+#define FUDIMO_SKIP_TYPE(Name, Kind)
+				FUDIMO_FOR_EACH_MOD_TYPE(FUDIMO_EXISTING_START, FUDIMO_EXISTING_START, FUDIMO_SKIP_TYPE)
+#undef FUDIMO_SKIP_TYPE
 #undef FUDIMO_EXISTING_START
 			case ModType::SpecialSeedCard: return mod->mNewSpecialSeedCardStartType;
 			default: break;

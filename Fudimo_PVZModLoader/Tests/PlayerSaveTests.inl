@@ -172,7 +172,7 @@ namespace ExtensionTest
 		const auto& bytes = records.at({ a.mModId, "History" }).mBytes;
 		CHECK(bytes.size() == sizeof(int));
 		memcpy(&backupValue, bytes.data(), bytes.size());
-		CHECK(backupValue == 507 && DeleteFileW(bak.c_str()));
+		CHECK(backupValue == 507 && RemoveTestPath(DeleteFileW, bak.c_str()));
 		primary.values[123] = 13;
 		save();
 		load();
@@ -192,7 +192,7 @@ namespace ExtensionTest
 		CHECK(cleanupPrompts == 7 && !primary.values.count(123));
 		remove();
 		free(p);
-		CHECK(RemoveDirectoryA((root + "\\Fudimo_PVZModLoader").c_str()));
+		CHECK(RemoveTestPath(RemoveDirectoryA, (root + "\\Fudimo_PVZModLoader").c_str()));
 		CHECK(SetEnvironmentVariableW(L"LOCALAPPDATA", len ? path : nullptr));
 		PlayerSave::gHandlers.clear();
 		PlayerSave::gLoaded.clear();

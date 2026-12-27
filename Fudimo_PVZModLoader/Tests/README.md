@@ -215,6 +215,12 @@ cl /nologo /EHsc /MT /std:c++20 /Gy /I. Tests\Terraces\Cells.cpp /Fo"%TEMP%\Cell
 9. 在植物图鉴翻到新增植物页，确认左上角已解锁的模仿者完整显示，悬停图标底边仍高亮。点击后检查右侧详情，再点新增植物和空白格并翻回第一页。未解锁的档案应始终隐藏模仿者且不能点选。
 10. 默认构建不应新增 `BoundPea`。在独立副本启用 [绑定示例](../../Mod/PeashooterExample.inl) 并重编模板，检查额外一张豌豆射手卡面、种下后的头身挂接和读档后没有重复头部。关闭示例时请使用没有该植物的测试档。
 
+## 影子和接口检查
+
+`MiniGameTests.cpp` 包含 `ShadowTests.inl`，模拟 1051 绘制入口并执行加载器回调。检查类型过滤、旧虚表、New 与 Event 的修改顺序、咖啡豆预览的空棋盘分支、陆地与水面僵尸、屋顶小推车、罐子和自定义场地物品。实机验证时可以参考[影子示例](../../Mod/API_NOTES.md#shadows)，分别在白天和夜间检查偏移，再将缩放设为零确认本体仍然可见。
+
+在 VS 同时打开 `IModInformation.h`、`ModTypeQueries.inl`、`NativeTypeNames.inl`、`ExtraClassTargets.inl` 和 `ExtraClassKey.h`。清单的宏应当在类、枚举和函数内部展开。验证错误列表时同时检查加载器和 Mod 项目。
+
 ## 新增的 1051 接口检查
 
 从 `PVZ/PVZ.h` 包含整个接口，也可按 LawnProject 目录单独包含头文件，例如 `PVZ/Lawn/TitleScreen.h`。根目录保留旧头文件的转发入口。修改接口后需要同时重新编译加载器和 Mod。
