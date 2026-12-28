@@ -45,6 +45,9 @@ static void ApplyMowerDefinition(LawnMower* theMower, const LawnMowerDefinition&
 void LawnMower::LawnMowerInitialize(int theRow, LawnMowerType theType)
 {
 	LawnMowerInitialize(theRow);
+	// 显式指定的原版小推车也要使用相应的动画，不能保留由地形选出的另一种外观。
+	if (theType >= 0 && theType < NUM_MOWER_TYPES && mMowerType != theType)
+		ApplyMowerDefinition(this, GetLawnMowerDefinition(theType));
 	mMowerType = theType;
 	LawnMowerHook::Initialize(this);
 }

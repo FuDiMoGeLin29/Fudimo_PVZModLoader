@@ -7,6 +7,7 @@
 #include "../ModInterface/IProjectileSave.h"
 #include "ExtraClassSyncFuncs.h"
 #include "ProjectileHook.h"
+#include "ProjectileEffectPositions.inl"
 #include "ModManager.h"
 #include <tchar.h>
 #include "../PtrAPI.h"
@@ -80,6 +81,7 @@ static bool DrawProjectileLayers(Projectile* theProjectile, Sexy::Image* theImag
 
 void ProjectileHook::InitHooks()
 {
+	InitProjectileEffectPositions();
 	HookBegin((LPVOID)0x46EB20, [](Register& reg) {
 		Projectile* aProjectile = (Projectile*)reg.eax;
 		if (aProjectile->mDead) return;

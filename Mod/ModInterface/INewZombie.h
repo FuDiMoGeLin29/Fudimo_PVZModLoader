@@ -3,6 +3,7 @@
 #include "../PVZ/Zombie.h"
 
 #include "IExtraClass.h"
+#include "IAlmanacDemo.h"
 
 class Plant;
 
@@ -12,7 +13,7 @@ class INewZombie : public ModInterface
 {
 private:
 	//请不要随便修改此值！！！
-	constexpr static int VTableVersion = 5;
+	constexpr static int VTableVersion = 6;
 public:
 	virtual int GetVTableVersion() override { return VTableVersion; }
 public:
@@ -48,4 +49,7 @@ public:
 	// v5。阴影偏移相对僵尸绘制起点，包含陆地或水面高度。宽度乘 theScale * theStretch，高度乘 theScale。
 	virtual void OverrideShadowOffsetAndScaleAndStretch(Zombie* theZombie, IExtraClass* theIExtraClass,
 		float& theOffsetX, float& theOffsetY, float& theScale, float& theStretch) {}
+
+	// v6。选中图鉴条目时配置特性展示。不指定地图则不显示入口。
+	virtual void ConfigureAlmanacDemo(ZombieType theType, IAlmanacDemo* theDemo) {}
 };

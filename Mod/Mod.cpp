@@ -133,7 +133,7 @@ class MyProjectileEvent : public IProjectileEvent
 private:
 	static MyProjectileExtraClass* GetExtraClass(Projectile* theProjectile, IExtraClass* theIExtraClass)
 	{
-		return (MyProjectileExtraClass*)theIExtraClass->getProjectileExtraClassPointer(theProjectile, ModId());
+		return (MyProjectileExtraClass*)theIExtraClass->getProjectileExtraClassPointer(theProjectile);
 	}
 
 public:
@@ -168,11 +168,12 @@ public:
 			for (int i = 0; i < aCount; i++)
 			{
 				Projectile* aProjectile = board->AddProjectile(theProjectile->mX, theProjectile->mY, theProjectile->mRenderOrder, theProjectile->mRow, PROJECTILE_SNOWPEA);
+				if (!aProjectile) break;
 				aProjectile->mDamageRangeFlags = 0xB;
 				aProjectile->mMotionType = MOTION_STAR;
-				float speed = 5.0f;
-				aProjectile->mVelX = cos(aData->mDrawMoneyAngle + i * 2 * M_PI / aCount) * speed;
-				aProjectile->mVelY = sin(aData->mDrawMoneyAngle + i * 2 * M_PI / aCount) * speed;
+				double aAngle = aData->mDrawMoneyAngle + i * 2 * M_PI / aCount;
+				aProjectile->mVelX = (float)(cos(aAngle) * 5.0);
+				aProjectile->mVelY = (float)(sin(aAngle) * 5.0);
 			}
 		}
 	}
@@ -186,8 +187,9 @@ public:
 		}
 		for (size_t i = 0; i < 3; i++)
 		{
-			float aX = theProjectile->mWidth * 0.25f + cos(aData->mDrawMoneyAngle + i * 2 * M_PI / 3) * 30;
-			float aY = theProjectile->mHeight * 0.25f + -sin(aData->mDrawMoneyAngle + i * 2 * M_PI / 3) * 30;
+			double aAngle = aData->mDrawMoneyAngle + i * 2 * M_PI / 3;
+			float aX = (float)(theProjectile->mWidth * 0.25f + cos(aAngle) * 30);
+			float aY = (float)(theProjectile->mHeight * 0.25f - sin(aAngle) * 30);
 			TodDrawImageScaledF(g, *(Sexy::Image**)0x6A77E4, aX, aY, 0.1f, 0.1f);
 		}
 	}
@@ -208,6 +210,45 @@ class MyPlant : public INewPlant
 {
 public:
 	const char* GetTypeId() override { return "TestPlant"; }
+	void ConfigureAlmanacDemo(SeedType, IAlmanacDemo* demo) override
+	{
+		demo->SetStateCount(2);
+		demo->SelectState(0, "单排射击");
+		demo->SetMap(BACKGROUND_1_DAY, 2, 2, 900);
+		demo->AddZombie(ZOMBIE_TRAFFIC_CONE, 0, 360);
+
+		demo->SelectState(1, "夜间连射与三路目标");
+		demo->SetMap(BACKGROUND_2_NIGHT, 2, 2, 1100);
+		demo->SetPlantSetup([](Plant* p, IExtraClass*, int, int rate) {
+			p->mLaunchRate = rate;
+			p->mLaunchCounter = 10;
+		}, 70);
+		demo->AddZombie(ZOMBIE_NORMAL, -1, 340);
+		demo->AddZombie((ZombieType)gIModInformation->getNewZombieType("WaveZombie"), 0, 380);
+		demo->AddZombie(ZOMBIE_PAIL, 1, 430, 80);
+		demo->SetUpdate([](IAlmanacDemoFrame* frame, int) {
+			if (frame->GetFrame() == 0) frame->SetHint("夜间连射", "观察中间一行的目标");
+			auto target = frame->GetZombie(2);
+			frame->SetMeter(target ? target->mBodyHealth : 0, target ? target->mBodyMaxHealth : 0, "目标生命");
+		});
+
+		// 第 2 版可以把其他场上对象编入同一时间线。旧加载器仍保留前两项演示。
+		if (demo->GetVTableVersion() < 2) return;
+		demo->AppendState("萤火虫与小推车");
+		demo->SetMap(BACKGROUND_2_NIGHT, 2, 2, 700);
+		demo->AddGridItem((GridItemType)gIModInformation->getType(ModType::GridItem, "TestGridItem"), 0, 0);
+		demo->AddGameObject((GameObjectType)gIModInformation->getType(ModType::GameObject, "Firefly"), -1, 40, 20);
+		demo->AddZombie(ZOMBIE_NORMAL, 1, 350);
+		demo->AddZombie(ZOMBIE_TRAFFIC_CONE, 1, 460, 60);
+		// 保存配置编号。小推车会在第 180 帧启动，沿用自身的 StartMower 掉落加号。
+		int aMower = demo->GetActorCount();
+		if (demo->AddLawnMower((LawnMowerType)gIModInformation->getType(ModType::LawnMower, "TestMower"), 1))
+		{
+			demo->AddAction(180, [](IAlmanacDemoFrame* frame, int id) {
+				if (auto mower = frame->GetLawnMower(id)) mower->StartMower();
+			}, aMower);
+		}
+	}
 	PlantDefinition GetPlantDef() override
 	{
 		return { (SeedType)gNewPlantStartType,nullptr, (ReanimationType)gNewReaimationStartType,0,100,750,PlantSubClass::SUBCLASS_SHOOTER,150,"TEST" };
@@ -226,6 +267,22 @@ private:
 
 public:
 	const char* GetTypeId() override { return mNumber == TEST_ZOMBIE_COUNT ? "WaveZombie" : mName; }
+	void ConfigureAlmanacDemo(ZombieType, IAlmanacDemo* demo) override
+	{
+		demo->SetStateCount(2);
+		demo->SelectState(0, "穿过火力线");
+		demo->SetMap(BACKGROUND_1_DAY, 6, 2, 1250);
+		demo->AddPlant(SEED_PEASHOOTER, 0, -320);
+		demo->AddPlant(SEED_WALLNUT, 0, -160);
+
+		demo->SelectState(1, "强化生命对抗三线射手");
+		demo->SetMap(BACKGROUND_2_NIGHT, 6, 2, 1400);
+		demo->SetZombieSetup([](Zombie* z, IExtraClass*, int, int hp) {
+			z->mBodyHealth = z->mBodyMaxHealth = hp;
+		}, 1000);
+		demo->AddPlant(SEED_THREEPEATER, -1, -400);
+		demo->AddPlant(SEED_THREEPEATER, 1, -320, 100);
+	}
 	explicit MyNewZombie(int theNumber) : mNumber(theNumber)
 	{
 		sprintf_s(mName, "Test Zombie %03d", mNumber);
@@ -363,8 +420,21 @@ public:
 };
 
 class MyPlantEvent : public IPlantEvent
-{ 
+{
+public:
+	int getPlantType() override { return SEED_PEASHOOTER; }
 
+	void ConfigureAlmanacDemo(SeedType, IAlmanacDemo* demo) override
+	{
+		// MyProjectileEvent 让普通豌豆向周围发射寒冰豌豆。沿用原版地图和目标。
+		if (demo->GetStateCount() != 1 || demo->GetActorCount() != 2) return;
+		demo->SelectState(0, "普通豌豆在飞行时会散射寒冰豌豆");
+		demo->SetUpdate([](IAlmanacDemoFrame* frame, int) {
+			if (!frame->GetFrame())
+				frame->SetHint("寒冰豌豆", "沿途向周围散射", Sexy::IMAGE_PROJECTILESNOWPEA);
+			if (frame->GetFrame() == 480) frame->SetHint(nullptr);
+		});
+	}
 };
 
 class MySpecialSeedCard : public INewSpecialSeedCard
@@ -1003,7 +1073,7 @@ MOD_API bool ModInit(IObjectRegistry* registry)
 	//MessageBoxA(nullptr, "ModInit", "ModInit", MB_OK);
 	if (!registry || registry->GetVTableVersion() < 9) return false;
 	auto aModInfo = registry->getIModInformation();
-	if (!aModInfo || !aModInfo->hasStateExtensions())
+	if (!aModInfo || !aModInfo->hasStateExtensions() || !aModInfo->hasAlmanacDemos())
 	{
 		return false;
 	}

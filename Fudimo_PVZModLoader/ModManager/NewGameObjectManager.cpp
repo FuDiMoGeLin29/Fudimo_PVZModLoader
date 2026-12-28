@@ -100,6 +100,17 @@ namespace NewGameObjectManager
 	{
 		gPending.clear();
 		gReading = nullptr;
+		ResetPool(board);
+	}
+
+	void SwapAlmanacPool()
+	{
+		static std::shared_ptr<Pool> preview;
+		gPool.swap(preview);
+	}
+
+	void ResetPool(Board* board)
+	{
 		auto old = std::move(gPool);
 		if (old)
 			for (auto& [id, obj] : old->mObjects)

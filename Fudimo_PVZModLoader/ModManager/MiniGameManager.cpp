@@ -1,4 +1,5 @@
 #include "MiniGameManager.h"
+#include "AlmanacDemoPlan.h"
 #include "SeedBankPages.h"
 #include "SeedChooserScreenHook.h"
 #include "ModResourceManager.h"
@@ -830,9 +831,52 @@ void MiniGameManager::StartGame(LawnApp* theApp, int theIndex)
 	GameCalls::PreNewGame(theApp, aMode, true);
 }
 
+namespace
+{
+	MiniGameState gPreview;
+	ModMiniGameInfo gPreviewInfo;
+	NewTerrainManager::BoardTerrain gPreviewTerrain;
+}
+
+void MiniGameManager::SwapAlmanacMap()
+{
+	std::swap(gGame, gPreview);
+	std::swap(NewTerrainManager::gNative, gPreviewTerrain);
+	NewGameObjectManager::SwapAlmanacPool();
+}
+
+void MiniGameManager::BindAlmanacMap(Board* board, const MiniGameMap& layout)
+{
+	NewTerrainManager::gNative = { board };
+	NewGameObjectManager::ResetPool(board);
+	if (!layout.Enabled()) return;
+	gPreviewInfo.mBackground = board->mBackground;
+	gPreviewInfo.mMapBackground = ModResourceManager::GetBackground(board->mBackground);
+	gPreviewInfo.mGameMode = -1;
+	gPreviewInfo.mFlags = MINIGAME_NO_MOWERS;
+	gGame.mBoard = board;
+	gGame.mInfo = &gPreviewInfo;
+	gGame.mMap = layout;
+	BindMap(board, false);
+}
+
+void MiniGameManager::UpdateAlmanacMap(Board* board)
+{
+	NewTerrainManager::Dispatch(board, ActiveMap(board));
+	NewGameObjectManager::Update(board);
+}
+
+void MiniGameManager::ClearAlmanacMap()
+{
+	// Dispose custom actors while their board, effects and ExtraClass data still exist.
+	NewGameObjectManager::ResetPool(nullptr);
+	NewTerrainManager::gNative = {};
+	gGame = {};
+}
+
 bool MiniGameManager::NeedsBoardHooks()
 {
-	return !ModEventManager::gBoardEvents.empty() || !ModConfigManager::gBindings.empty() || BoardSave::HasSaves() ||
+	return AlmanacDemo::HasProviders() || !ModEventManager::gBoardEvents.empty() || !ModConfigManager::gBindings.empty() || BoardSave::HasSaves() ||
 		NewTerrainManager::Enabled() || !NewTerrainManager::gReasons.Empty() ||
 		NewGameObjectManager::Enabled() || NewTypingCheckManager::Enabled() ||
 		NewSceneManager::Enabled() || !gModManager->getINewBackgrounds().empty() ||
@@ -856,14 +900,11 @@ bool MiniGameManager::InitHooks()
 		if (!SeedChooserScreenHook::InitBankHooks() || !SeedBankPages::InitHooks()) return false;
 		break;
 	}
-	bool hasMap = false;
-	for (const auto& aGame : ModResourceManager::GetMiniGames())
-	{
-		if (!aGame.mMap.Enabled()) continue;
-		hasMap = true;
-		InstallMapHooks(Install);
-		break;
-	}
+	// A demo can supply its own layout even without registering a mini-game.
+	bool hasMap = AlmanacDemo::HasProviders();
+	for (const auto& game : ModResourceManager::GetMiniGames())
+		if (game.mMap.Enabled()) hasMap = true;
+	if (hasMap) InstallMapHooks(Install);
 	if (!hasMap && NewTerrainManager::Enabled())
 		Install((LPVOID)0x4172CC, [](Register& r) {
 			NewTerrainManager::Dispatch(*(Board**)(r.ebp + 8), nullptr, *(Sexy::Graphics**)(r.ebp + 12));

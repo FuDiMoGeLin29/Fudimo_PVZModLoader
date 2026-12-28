@@ -1,16 +1,10 @@
 ﻿#pragma once
-#include <string>
 #include "PVZ/SexyAppFramework/SexyCommon.h"
 
 // 将 Enable 设为 true 可在选卡界面增加一个测试射手。框架不根据动画类型替植物绑定头部。
 namespace PeashooterExample
 {
 	constexpr bool Enable = false;
-
-	static std::string Name()
-	{
-		return std::string(ModId()) + ":BoundPea";
-	}
 
 	class Shooter : public INewPlant
 	{
@@ -51,7 +45,7 @@ namespace PeashooterExample
 	public:
 		void AfterRegistration(IModInformation* theInfo) override
 		{
-			mType = theInfo->getType(ModType::Plant, Name().c_str());
+			mType = theInfo->getNewPlantType("BoundPea");
 		}
 
 		void LoadingCompleted(LawnApp* theApp) override
@@ -70,6 +64,6 @@ namespace PeashooterExample
 		static Card aCard;
 		theRegistry->RegisterPlant(&aShooter);
 		return theRegistry->RegisterModEvent(&aCard) &&
-			theRegistry->RegisterTag(ModType::Plant, "shared:peas", Name().c_str());
+			theRegistry->RegisterTag(ModType::Plant, "shared:peas", "BoundPea");
 	}
 }

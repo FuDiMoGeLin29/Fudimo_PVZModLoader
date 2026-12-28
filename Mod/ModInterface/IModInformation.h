@@ -15,7 +15,22 @@ class IModInformation : public ModInterface
 {
 private:
 	//请不要随便修改此值！！！
-	constexpr static int VTableVersion = 4;
+	constexpr static int VTableVersion = 5;
+
+	// 用当前 DLL 内的地址定位调用方，内联和尾调用都不会改变归属。
+	// 不缓存 Mod 索引。纯数据包没有模块句柄，未登记的调用方返回 -1。
+	int CallerIndex()
+	{
+		static const wchar_t aMarker = 0;
+		HMODULE aModule = nullptr;
+		if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+			&aMarker, &aModule)) return -1;
+
+		int aCount = getModCount();
+		for (int i = 0; i < aCount; ++i)
+			if (getModuleHandle(i) == aModule) return i;
+		return -1;
+	}
 public:
 	virtual int GetVTableVersion() override { return VTableVersion; }
 public:
@@ -111,6 +126,16 @@ public:
 	/// <param name="modId">Mod的Id</param>
 	/// <returns>Mod的Dll目录</returns>
 	virtual const char* getModDllDirectory(const char* modId) = 0;
+	// 不传参数时查询调用方自身。跨 Mod 查询仍可传入索引或 ModId。
+	const char* getModId() { return getModId(CallerIndex()); }
+	const char* getModName() { return getModName(CallerIndex()); }
+	const char* getModDescription() { return getModDescription(CallerIndex()); }
+	const char* getModAuthor() { return getModAuthor(CallerIndex()); }
+	const char* getModVersion() { return getModVersion(CallerIndex()); }
+	HMODULE getModuleHandle() { return getModuleHandle(CallerIndex()); }
+	const char* getModDllName() { return getModDllName(CallerIndex()); }
+	const char* getModDllDirectory() { return getModDllDirectory(CallerIndex()); }
+
 	//获取IExtraClass
 	virtual IExtraClass* getIExtraClass() = 0;
 	//获取当前Mod新子弹最开头的类型
@@ -191,14 +216,14 @@ public:
 		return hasModExtensions() && isModLoaded("pvz:ModAPI>=2");
 	}
 
-	// 注册结束后使用。原版例如 pvz:SEED_PEASHOOTER，新增内容使用 ModId:TypeId。
+	// 注册结束后使用。类型和标签可写本 Mod 的短名。跨 Mod 写 ModId:名称，原版写 pvz:SEED_PEASHOOTER。
 	virtual int getType(ModType theKind, const char* theName) = 0;
 	virtual const char* getTypeName(ModType theKind, int theType) = 0;
 	virtual bool isInTag(ModType theKind, const char* theTag, int theType) = 0;
 	virtual int getTagCount(ModType theKind, const char* theTag) = 0;
 	virtual int getTagType(ModType theKind, const char* theTag, int theIndex) = 0;
 
-	// 接口名格式为 ModId:名称。未装对应 Mod、目标不适用或版本太低时返回 nullptr。
+	// 接口、能力和按键可写本 Mod 的短名或 ModId:名称。查询失败返回 nullptr，按键返回 -1。
 	virtual ModInterface* getModInterface(const char* theName, int theMinVersion = 1) = 0;
 	virtual ModInterface* getCapability(CapabilityTarget theTarget, void* theObject, const char* theName, int theMinVersion = 1) = 0;
 	virtual int getKeyBinding(const char* theName) = 0;
@@ -206,6 +231,16 @@ public:
 	// 可选联动时可写 Core>=1.2。纯数据包没有 HMODULE。
 	virtual bool isModLoaded(const char* theDependency) = 0;
 	virtual bool isDataPack(const char* theModId) = 0;
+	bool isModLoaded()
+	{
+		const char* aModId = getModId();
+		return aModId && isModLoaded(aModId);
+	}
+	bool isDataPack()
+	{
+		const char* aModId = getModId();
+		return aModId && isDataPack(aModId);
+	}
 	// 遍历已命名的有效类型，不包括别名。返回本次运行的真实编号。
 	virtual int getTypeCount(ModType theKind) = 0;
 	virtual int getTypeAt(ModType theKind, int theIndex) = 0;
@@ -215,10 +250,21 @@ public:
 	virtual ProjectileDefinition* getProjectileDefinition(int theType) = 0;
 	virtual ZombieDefinition* getZombieDefinition(int theType) = 0;
 
-	// 扩展注册表内按注册顺序枚举，条目名含提供者的 ModId。无效索引或版本不符时返回 nullptr。
+	// 组名和条目名分别支持短名，均以调用方为准。按注册顺序枚举，返回的条目名含提供者的 ModId。
 	virtual int getModEntryCount(const char* theGroup) = 0;
 	virtual const char* getModEntryName(const char* theGroup, int theIndex) = 0;
 	virtual ModInterface* getModEntry(const char* theGroup, const char* theName, int theMinVersion = 1) = 0;
+
+	bool hasAlmanacDemos()
+	{
+		return GetVTableVersion() >= 5 && isModLoaded("pvz:ModAPI>=5");
+	}
+
+	// 演示中仍会调用对象的初始化、更新和绘制。可用它跳过自己的全局奖励等逻辑。
+	bool isAlmanacDemo()
+	{
+		return GetVTableVersion() >= 5 && QueryAlmanacDemo();
+	}
 
 	bool hasShadowExtensions()
 	{
@@ -234,6 +280,7 @@ public:
 	// 类型尚未分配、标识重复或查找失败时返回 -1。旧版虚表前缀保持不变。
 private:
 	virtual int QueryNewType(ModType kind, const char* modId, const char* typeId, bool start) = 0;
+	virtual bool QueryAlmanacDemo() = 0;
 public:
 	int getNewStartType(ModType kind, const char* modId = nullptr)
 	{

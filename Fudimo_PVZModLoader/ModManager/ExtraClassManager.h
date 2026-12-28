@@ -33,6 +33,13 @@ private:
 	void Alloc(const unsigned int& theMaxSize, const void* theOwner);
 	void Free(const void* theOwner);
 public:
+	// Keep the registered offsets and sizes, swap only this world's allocations.
+	void SwapStorage(ExtraClassManager& other) noexcept
+	{
+		mBlocks.swap(other.mBlocks);
+		std::swap(mCapacity, other.mCapacity);
+		std::swap(mOwner, other.mOwner);
+	}
 	static void Init();
 	void RegisterExtraClass(const std::string& theModId, size_t theSize);
 	template<typename T>

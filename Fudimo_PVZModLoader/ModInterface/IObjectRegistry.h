@@ -12,6 +12,7 @@
 #include "ICoinSave.h"
 #include "IZombieSave.h"
 #include "IExtendedSave.h"
+#include "IModInformation.h"
 #include <Windows.h>
 
 class IModEvent;
@@ -24,7 +25,6 @@ class IPlayerSave;
 class ILootModifier;
 class ICapabilityProvider;
 class IKeyBinding;
-class IModInformation;
 class IUIExtension;
 class INewCursor;
 enum RenderObjectType;
@@ -365,13 +365,20 @@ public:
 	virtual bool SetEventPriority(ModInterface* theEvent, EventPriority thePriority) = 0;
 	virtual bool RegisterBoardSave(const char* theName, int theVersion, IBoardSave* theSave) = 0;
 
-	// theOldId 和 theNewId 都是当前 Mod 内的标识。标签和成员使用完整的 ModId:名称。
+	// 别名的两个参数只写本地名。标签和成员可写短名或 ModId:名称，成员支持 ?、#、?# 前缀。
 	virtual bool RegisterTypeAlias(ModType theKind, const char* theOldId, const char* theNewId) = 0;
 	virtual bool RegisterTag(ModType theKind, const char* theTag, const char* theEntry) = 0;
 	virtual bool RegisterModInterface(const char* theName, ModInterface* theInterface) = 0;
 	virtual bool RegisterCapability(CapabilityTarget theTarget, const char* theName, ICapabilityProvider* theProvider) = 0;
 	// ModInit 和 AfterRegistration 期间发送，所有 Mod 完成 AfterRegistration 后按发送顺序投递。
 	virtual bool SendModMessage(const char* theModId, const char* theKey, const void* theData, int theSize) = 0;
+	// 省略目标 ModId 时投递给调用方自己，仍在 AfterRegistration 结束后统一分发。
+	bool SendModMessage(const char* theKey, const void* theData, int theSize)
+	{
+		auto aInfo = getIModInformation();
+		const char* aModId = aInfo ? aInfo->getModId() : nullptr;
+		return aModId && SendModMessage(aModId, theKey, theData, theSize);
+	}
 
 	// 初值为默认值，变量及缓冲区须一直有效。配置位于当前 Mod 的 FudimoConfig.ini。
 	// theDescription 可选，单行说明随默认值写入新配置，供启动器展示。已存在的文件不改写。
@@ -386,9 +393,9 @@ public:
 	// 使用玩家 ID 独立保存跨关卡进度。theName 在同一 Mod 内唯一，theVersion 从 1 开始。
 	virtual bool RegisterPlayerSave(const char* theName, int theVersion, IPlayerSave* theSave) = 0;
 
-	// 扩展注册表。theGroup 使用完整名称，theName 只写本地名，注册后由框架补上本 Mod 的 ID。
+	// 扩展注册表。theGroup 可写短名或 ModId:组名，theName 只写本地名，由框架补上本 Mod 的 ID。
 	virtual bool RegisterModEntry(const char* theGroup, const char* theName, ModInterface* theEntry) = 0;
-	// 自定义事件只在游戏主线程同步分发。事件名写成 ModId:名称。
+	// 自定义事件只在游戏主线程同步分发。事件可写短名或 ModId:名称，回调收到完整名称。
 	virtual bool RegisterCustomEvent(const char* theName, ICustomEvent* theEvent, int theMinVersion = 1, EventPriority thePriority = EventPriority::Normal) = 0;
 	virtual ModEventResult PostCustomEvent(const char* theName, ModInterface* theData) = 0;
 	// 注册本 Mod 的 INI 段读取器。其他 Mod 可以在 data\Fudimo.ini 使用 [ModId:段名]。

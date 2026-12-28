@@ -18,6 +18,8 @@ namespace ExtendedState
 	// its host objects are valid and before their first OnLoaded notification.
 	enum class Phase { Effects, Board, Objects, All };
 	void Begin(Board* board);
+	void SwapAlmanacStorage();
+	void ClearAlmanacStorage();
 	void Restore(Board* board, Phase phase);
 	void ReleaseObject(Board* board, unsigned id);
 	void ClearSlot(ExtraClassTarget target, const void* object);

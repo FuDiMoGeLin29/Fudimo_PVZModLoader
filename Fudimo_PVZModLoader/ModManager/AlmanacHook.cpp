@@ -1,4 +1,6 @@
 #include "AlmanacHook.h"
+#include "AlmanacDemo.h"
+#include "ModLoaderLogger.h"
 #include "NewScreenManager.h"
 #include "GameCalls.h"
 #include "ModUiStrings.h"
@@ -181,21 +183,13 @@ namespace
 	}
 
 	// A mod may supply a literal name without entries in LawnStrings.txt.
-	// Preserve translated keys and leave an absent description empty.
-	void SetZombieTextFallback(std_string_PVZ* theKey, const char* theText)
+	// Use the current guide title for a missing description. Never replace a translated key.
+	void SetAlmanacTextFallback(std_string_PVZ* theKey, const char* theText, std_string_PVZ* theDestination = nullptr)
 	{
-		uintptr_t aStringListExists = 0x5196C0;
-		bool aFound;
-		_asm
-		{
-			mov edx, theKey
-			call aStringListExists
-			mov aFound, al
-		}
-		if (!aFound)
+		if (!TodStringListExists(*theKey))
 		{
 			typedef void(__thiscall* AssignString)(std_string_PVZ*, const char*, size_t);
-			((AssignString)0x404330)(theKey, theText, strlen(theText));
+			((AssignString)0x404330)(theDestination ? theDestination : theKey, theText, strlen(theText));
 		}
 	}
 
@@ -328,16 +322,27 @@ namespace
 
 	void __fastcall AlmanacDrawHook(AlmanacDialog* theDialog, void*, Sexy::Graphics* theGraphics)
 	{
+		if (AlmanacDemo::Showing(theDialog))
+		{
+			AlmanacDemo::Draw(theDialog, theGraphics);
+			return;
+		}
 		AlmanacDrawOriginal(theDialog, nullptr, theGraphics);
 		if (IsModPlantPage(theDialog))
 		{
 			DrawNewPlants(theDialog, theGraphics);
 		}
-		DrawPageControls(theDialog, theGraphics);
+		if (!AlmanacDemo::GuideOpen(theDialog)) DrawPageControls(theDialog, theGraphics);
+		AlmanacDemo::Draw(theDialog, theGraphics);
 	}
 
 	void __fastcall AlmanacUpdateHook(AlmanacDialog* theDialog, void*)
 	{
+		if (AlmanacDemo::Showing(theDialog))
+		{
+			AlmanacDemo::Update(theDialog);
+			return;
+		}
 		AlmanacUpdateOriginal(theDialog, nullptr);
 		EnsurePageButton(theDialog);
 		if (gAlmanacNextPageButton != nullptr)
@@ -348,8 +353,9 @@ namespace
 		{
 			gAlmanacPrevPageButton->Update();
 		}
-		UpdatePageCursor(theDialog);
+		if (!AlmanacDemo::GuideOpen(theDialog)) UpdatePageCursor(theDialog);
 		NewScreenManager::Update(theDialog);
+		AlmanacDemo::Update(theDialog);
 	}
 
 	void TurnAlmanacPage(AlmanacDialog* theDialog, int theStep)
@@ -375,6 +381,7 @@ namespace
 
 	void __fastcall AlmanacMouseUpHook(AlmanacDialog* theDialog, void*, int theX, int theY, int theClickCount)
 	{
+		if (AlmanacDemo::MouseUp(theDialog, theX, theY, theClickCount)) return;
 		// Switching tabs always returns to the vanilla page.
 		if (theDialog->mPlantButton->IsMouseOver() || theDialog->mZombieButton->IsMouseOver() ||
 			theDialog->mIndexButton->IsMouseOver())
@@ -387,12 +394,12 @@ namespace
 			gAlmanacZombiePage = 0;
 		}
 
-		if (IsPageButtonUsable(theDialog) && gAlmanacNextPageButton->IsMouseOver())
+		if (!AlmanacDemo::GuideOpen(theDialog) && IsPageButtonUsable(theDialog) && gAlmanacNextPageButton->IsMouseOver())
 		{
 			TurnAlmanacPage(theDialog, 1);
 			return;
 		}
-		if (IsPrevPageButtonUsable(theDialog) && gAlmanacPrevPageButton->IsMouseOver())
+		if (!AlmanacDemo::GuideOpen(theDialog) && IsPrevPageButtonUsable(theDialog) && gAlmanacPrevPageButton->IsMouseOver())
 		{
 			TurnAlmanacPage(theDialog, -1);
 			return;
@@ -405,6 +412,7 @@ namespace
 
 	void __fastcall AlmanacRemovedHook(AlmanacDialog* theDialog, void*, Sexy::WidgetManager* theManager)
 	{
+		AlmanacDemo::Reset();
 		NewScreenManager::Leave(theDialog);
 		AlmanacRemovedOriginal(theDialog, nullptr, theManager);
 		DestroyPageButton();
@@ -489,7 +497,10 @@ void AlmanacDialog::GetZombiePosition(ZombieType theZombieType, int& x, int& y)
 void AlmanacHook::InitHooks()
 {
 	// Reset the sub page state whenever a fresh almanac dialog is opened.
+	if (!AlmanacDemo::Init())
+		gModManager->getLogger().Log(LogLevel::WARNING, "Almanac preview hooks unavailable");
 	HookBegin((LPVOID)0x450180, [](Register& reg) {
+		AlmanacDemo::Reset();
 		gAlmanacPlantPage = 0;
 		gAlmanacZombiePage = 0;
 		gAlmanacPageHandCursor = false;
@@ -555,19 +566,39 @@ void AlmanacHook::InitHooks()
 		});
 	gZombieGridReady = grid.Finish();
 
+	// Only replace the temporary text of a newly registered seed, after
+	// DrawPlants creates [NAME_DESCRIPTION] and before it looks that key up.
+	HookBegin((LPVOID)0x4024F4, [](Register& reg) {
+		auto dialog = *(AlmanacDialog**)(reg.esp + 0x170);
+		if (!dialog || dialog->mSelectedSeed <= SEED_ZOMBIE_IMP) return;
+		// GetNameString has already translated the title at [esp+D8h].
+		// Check the original key before using a literal registered name.
+		const char* name = GetPlantDefinition(dialog->mSelectedSeed).mPlantName;
+		if (name && *name)
+		{
+			std_string_PVZ key("[");
+			key.append(name);
+			key.append("]");
+			SetAlmanacTextFallback(&key, name, (std_string_PVZ*)(reg.esp + 0xD8));
+		}
+		SetAlmanacTextFallback((std_string_PVZ*)(reg.esp + 0xA0),
+			AlmanacDemo::Description(false, dialog->mSelectedSeed));
+	});
+
 	// Both StrFormat calls write the translation key to [esp+A0h].
 	HookBegin((LPVOID)0x4034F0, [](Register& reg) {
 		ZombieDefinition* aDef = (ZombieDefinition*)reg.ebx;
 		if (aDef->mZombieType >= NUM_ZOMBIE_TYPES)
 		{
-			SetZombieTextFallback((std_string_PVZ*)(reg.esp + 0xA0), aDef->mZombieName);
+			SetAlmanacTextFallback((std_string_PVZ*)(reg.esp + 0xA0), aDef->mZombieName);
 		}
 		});
 	HookBegin((LPVOID)0x403634, [](Register& reg) {
 		ZombieDefinition* aDef = (ZombieDefinition*)reg.ebx;
 		if (aDef->mZombieType >= NUM_ZOMBIE_TYPES)
 		{
-			SetZombieTextFallback((std_string_PVZ*)(reg.esp + 0xA0), "");
+			SetAlmanacTextFallback((std_string_PVZ*)(reg.esp + 0xA0),
+				AlmanacDemo::Description(true, aDef->mZombieType));
 		}
 		});
 

@@ -255,6 +255,8 @@
     <ClInclude Include="ModManager\UserProfiles.h" />
     <ClInclude Include="ModManager\UserProfiles.inl" />
     <ClInclude Include="ModManager\MiniGameMapHooks.inl" />
+    <ClInclude Include="ModManager\AlmanacDemoObjects.inl" />
+    <ClInclude Include="ModManager\AlmanacDemoWorld.inl" />
     <ClInclude Include="ModManager\MapPreview.inl" />
     <ClInclude Include="ModManager\MapFog.inl" />
     <ClInclude Include="ModManager\BackgroundHooks.inl" />
@@ -303,6 +305,9 @@
     <ClInclude Include="ModManager\NewVariationManager.h" />
     <ClInclude Include="ModManager\NewPotManager.h" />
     <ClInclude Include="ModManager\ShadowHooks.h" />
+  <ClInclude Include="ModManager\AlmanacDemo.h" />
+  <ClInclude Include="ModManager\AlmanacDemoAudio.h" />
+  <ClInclude Include="ModManager\AlmanacDemoPlan.h" />
     <ClInclude Include="ModManager\NewPlantNeedManager.h" />
     <ClInclude Include="ModManager\NewScreenManager.h" />
     <ClInclude Include="ModManager\NewChallengePageManager.h" />
@@ -352,6 +357,7 @@
     <ClInclude Include="ModInterface\INewScaryPot.h" />
     <ClInclude Include="ModInterface\INewPottedPlantNeed.h" />
     <ClInclude Include="ModInterface\INewAlmanacPage.h" />
+  <ClInclude Include="ModInterface\IAlmanacDemo.h" />
     <ClInclude Include="ModInterface\INewAwardScreen.h" />
     <ClInclude Include="ModInterface\INewDialog.h" />
     <ClInclude Include="ModInterface\INewChallengePage.h" />
@@ -418,6 +424,7 @@
     <ClInclude Include="ModManager\ExtraClassManager.h" />
     <ClInclude Include="ModManager\NewReanimationManager.h" />
     <ClInclude Include="ModManager\PlantHook.h" />
+    <ClInclude Include="ModManager\ProjectileEffectPositions.inl" />
     <ClInclude Include="ModManager\ProjectileHook.h" />
     <ClInclude Include="ModManager\ReanimationHook.h" />
     <ClInclude Include="ModManager\ReanimationSave.h" />
@@ -640,6 +647,9 @@
     <ClCompile Include="ModManager\NewVariationManager.cpp" />
     <ClCompile Include="ModManager\NewPotManager.cpp" />
     <ClCompile Include="ModManager\ShadowHooks.cpp" />
+  <ClCompile Include="ModManager\AlmanacDemo.cpp" />
+  <ClCompile Include="ModManager\AlmanacDemoPlan.cpp" />
+  <ClCompile Include="ModManager\AlmanacDemoPresets.cpp" />
     <ClCompile Include="ModManager\NewPlantNeedManager.cpp" />
     <ClCompile Include="ModManager\NewScreenManager.cpp" />
     <ClCompile Include="ModManager\NewChallengePageManager.cpp" />
@@ -853,6 +863,12 @@
     <MASM Include="PVZ\TodLib\TodLibBindings.asm" />
     <ClInclude Include="PVZ\TodLib\Tod_SWTri.h" />
     <ClInclude Include="PVZ\TodLib\Trail.h" />
+  </ItemGroup>
+  <!-- The x86 game calls in PVZ/*.cpp can clobber volatile registers hidden from MSVC LTCG. -->
+  <ItemGroup Condition="'$(Platform)'=='Win32'">
+    <ClCompile Update="PVZ\**\*.cpp">
+      <WholeProgramOptimization>false</WholeProgramOptimization>
+    </ClCompile>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

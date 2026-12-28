@@ -86,9 +86,7 @@ namespace ExampleEvents
 		void AfterRegistration(IModInformation* theInfo) override
 		{
 			// 类型号每次启动可能不同。其他 Mod 也能将自己的射手加入 shared:peas。
-			char aName[560];
-			sprintf_s(aName, "%s:TestCoin", ModId());
-			gPlus = theInfo->getType(ModType::Coin, aName);
+			gPlus = theInfo->getNewCoinType("TestCoin");
 		}
 		void OnMessage(const ModMessage& theMessage) override
 		{

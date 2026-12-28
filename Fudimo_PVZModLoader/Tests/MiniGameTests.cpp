@@ -37,6 +37,7 @@ static bool RemoveTestPath(BOOL(WINAPI* remove)(const Char*), const Char* path)
 }
 
 ModManager* gModManager;
+void AttachmentDraw(AttachmentID, Sexy::Graphics*, bool) {}
 void AttachmentDie(AttachmentID& id) { id = ATTACHMENTID_NULL; }
 bool IsFullOfAttachments(AttachmentID&) { return false; }
 void ZenGarden::PlantFulfillNeed(Plant*) {}
@@ -246,6 +247,8 @@ namespace TestGameCalls
 #undef MessageBoxA
 #include "ModManager/SeedBankPages.cpp"
 #include "ModManager/ExtendedState.cpp"
+#include "ModManager/AlmanacDemoPlan.cpp"
+#include "ModManager/AlmanacDemoPresets.cpp"
 #include "ModManager/MiniGameManager.cpp"
 #undef GameCalls
 #include "ModManager/ReanimationSave.h"
@@ -1674,7 +1677,15 @@ static void TestLoadFailureChoices()
 	registered.clear();
 	HasWarning::InitHook(); // Also installed with no mod minigames.
 	auto app = (LawnApp*)calloc(1, sizeof(LawnApp));
+	auto music = app->mMusic = (Music*)calloc(1, sizeof(Music));
+	music->mApp = app;
+	music->mMusicInterface = (Sexy::MusicInterface*)0x12340000;
+	music->mCurMusicTune = MUSIC_TUNE_TITLE_CRAZY_DAVE_MAIN_THEME;
+	music->mFadeOutDuration = 137;
+	SaveGameContext save = {};
 	Register r = {};
+	r.ebx = (int)&save;
+	r.ebp = (int)app;
 	r.esi = r.edi = (int)app;
 	auto fire = [&](int site) { r.eip = 0; registered.at(site)(r); };
 	testChallengeTable[GAMEMODE_CHALLENGE_WAR_AND_PEAS - 1].mPage = CHALLENGE_PAGE_PUZZLE;
@@ -1691,8 +1702,15 @@ static void TestLoadFailureChoices()
 				{
 					fire(0x4819D0);
 					CHECK(HasWarning::ConfirmCleanup() == yes && HasWarning::ConfirmCleanup() == yes);
+					save.mReading = save.mFailed = true;
+					r.eax = (int)music;
+					fire(0x481C50);
+					CHECK(r.eax && r.eax != (int)music);
+					memset((void*)r.eax, 0, sizeof(Music)); // failed SyncBytes in 1051
 				}
 				fire(0x44F851);
+				CHECK(music->mApp == app && music->mMusicInterface == (Sexy::MusicInterface*)0x12340000);
+				CHECK(music->mCurMusicTune == MUSIC_TUNE_TITLE_CRAZY_DAVE_MAIN_THEME && music->mFadeOutDuration == 137);
 				fire(0x44F593);
 				int page = mode == GAMEMODE_ADVENTURE ? -2 :
 					mode == GAMEMODE_CHALLENGE_WAR_AND_PEAS ? CHALLENGE_PAGE_PUZZLE : CHALLENGE_PAGE_CHALLENGE;
@@ -1702,9 +1720,29 @@ static void TestLoadFailureChoices()
 				fire(0x44F593); // no file or explicit restart
 				CHECK(!r.eip && cleanupPrompts == 1);
 			}
+	// Successful load after repeated failures. Ignore stale pointer values in the saved block.
+	fire(0x4819D0);
+	save.mReading = true;
+	save.mFailed = false;
+	r.eax = (int)music;
+	fire(0x481C50);
+	CHECK(r.eax && r.eax != (int)music);
+	memset((void*)r.eax, 0, sizeof(Music));
+	MusicTune restored = MUSIC_TUNE_FOG_RIGORMORMIST;
+	memcpy((unsigned char*)r.eax + offsetof(Music, mCurMusicTune), &restored, sizeof(restored));
+	CHECK(music->mCurMusicTune == MUSIC_TUNE_TITLE_CRAZY_DAVE_MAIN_THEME);
+	fire(0x482073);
+	CHECK(music->mApp == app && music->mMusicInterface == (Sexy::MusicInterface*)0x12340000);
+	CHECK(music->mCurMusicTune == restored && !music->mFadeOutDuration);
+	save.mReading = false;
+	r.eax = (int)music;
+	fire(0x481C50);
+	CHECK(r.eax == (int)music);
+	free(music);
 	free(app);
 	registered.clear();
 	acceptCleanup = false;
+	puts("PASS: failed load never clears live Music, commit playback only after success, native save layout");
 	puts("PASS: restart or keep save, one prompt per attempt, adventure, challenge and custom level");
 }
 
@@ -1716,10 +1754,21 @@ static void TestLoadFailureChoices()
 #include "SeedBankTests.inl"
 #include "ExtensionObjectTests.inl"
 #include "ShadowTests.inl"
+#include "AlmanacDemoTests.inl"
+#include "ProjectileEffectTests.inl"
+
+Sexy::Image* Sexy::GetImageById(ResourceId id)
+{
+	if (id == IMAGE_REANIM_ZOMBIE_CATAPULT_BASKETBALL_ID) return ProjectileEffectTests::ball;
+	CHECK(id == IMAGE_PLANTSHADOW2_ID);
+	return (Sexy::Image*)1;
+}
 
 int main()
 {
+	AlmanacDemoTests::Run();
 	ShadowTests::Run();
+	ProjectileEffectTests::Run();
 	TestSeedPackets();
 	TestSeedBankPages();
 	TestTypeQueries();

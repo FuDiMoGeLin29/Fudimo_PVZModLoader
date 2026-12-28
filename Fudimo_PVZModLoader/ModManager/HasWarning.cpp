@@ -1,5 +1,7 @@
 #include "HasWarning.h"
 #include "GameCalls.h"
+#include "../PVZ/Lawn/Music.h"
+#include "../PVZ/Lawn/SaveGame.h"
 #include "../HookAsm/HookAsm.h"
 
 using namespace HookAsm;
@@ -7,6 +9,16 @@ using namespace HookAsm;
 namespace
 {
 	bool gLoadFailed = false;
+
+	// 1051 在 SyncBoard 末尾直接同步整个 Music。读档失败后 SyncBytes 会清空目标，
+	// 而失败分支不经过 FixBoardAfterLoad。菜单和场地共用同一个 Music，不能提前覆盖它。
+	static_assert(sizeof(Music) == 0x4C && offsetof(Music, mCurMusicTune) == 8);
+	struct PendingMusic
+	{
+		Music* target = nullptr;
+		unsigned char bytes[sizeof(Music)];
+	};
+	thread_local PendingMusic gPendingMusic;
 
 	void ReturnToSelection(LawnApp* theApp)
 	{
@@ -51,9 +63,28 @@ void HasWarning::InitHook()
 	});
 	Install((LPVOID)0x4819D0, [](Register&) {
 		Reset();
+		gPendingMusic.target = nullptr;
+	});
+	// EAX 为 Music 的同步地址，EBX 为 SaveGameContext。写档仍走原版格式。
+	Install((LPVOID)0x481C50, [](Register& reg) {
+		if (!((SaveGameContext*)reg.ebx)->mReading) return;
+		gPendingMusic.target = (Music*)reg.eax;
+		reg.eax = (int)gPendingMusic.bytes;
+	});
+	// LawnLoadGame 已检查 SyncBoard 和文件尾，即将进入 FixBoardAfterLoad。
+	// 只提交播放状态，保留本进程的 mApp 和 mMusicInterface。
+	Install((LPVOID)0x482073, [](Register& reg) {
+		auto music = ((LawnApp*)reg.ebp)->mMusic;
+		if (music && music == gPendingMusic.target)
+		{
+			constexpr auto offset = offsetof(Music, mCurMusicTune);
+			memcpy((unsigned char*)music + offset, gPendingMusic.bytes + offset, sizeof(Music) - offset);
+		}
+		gPendingMusic.target = nullptr;
 	});
 	// 只有 Board::LoadGame 返回失败才会从这里释放场地。没有存档时跳过此处。
 	Install((LPVOID)0x44F851, [](Register&) {
+		gPendingMusic.target = nullptr;
 		gLoadFailed = true;
 	});
 	// PreNewGame 即将删除本关中途存档并开新局。复用清理时的选择，避免二次询问。

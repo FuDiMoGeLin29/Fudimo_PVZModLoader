@@ -15,6 +15,7 @@
 - **让多个 Mod 协作**　通过[扩展接口](Mod/Extensions.md)按稳定名称查询对象，组合标签，按优先级订阅事件，交换消息和接口，分别保存本局与玩家进度。
 - **扩展游戏对象**　新增植物、僵尸、子弹、动画、特殊卡牌、小推车、掉落物和场地物品，也可以监听原版对象的事件。可用[独立场上对象](#object-types)制作有点击区域、绘制顺序和存档的交互物品。
 - **制作小游戏**　设置卡组、出怪波次、旗帜和胜负条件，保存并恢复自定义玩法进度。
+- **图鉴特性演示**　在已解锁的植物或僵尸条目中点击「相关指南」。用列表和按钮切换状态，按空格暂停，按 R 重播。[配置地图、多目标、相对位置和状态回调](Mod/AlmanacDemo.md)
 - **设计地图**　注册背景，自定义行列数、格子尺寸、高地和斜坡，在大地图上移动和缩放镜头。
 - **自定义工具与字体**　注册战场光标，从资源清单、位图字体描述文件、系统字体或自定义工厂获取 `Sexy::Font`。
 - **扩展界面与音频**　在原版界面添加控件，可分别向[主菜单底层和前景层](Mod/API_NOTES.md#给原版界面添加控件)添加按钮，为关卡[注册音乐](#level-music)，使用按需扩容的普通音效和支持随机变调的 Foley。示例见 [UIAudio.inl](Mod/UIAudio.inl)。
@@ -122,7 +123,11 @@ dotnet publish .\Fudimo_PVZModLoader_Launcher\Fudimo_PVZModLoader_Launcher.cspro
 
 修改 C++ 源文件时请保留原有编码。`ModMetadata.xml` 使用 UTF-8，其中要导出给游戏的文字须能用 GBK（代码页 936）表示。
 
-本版加载器提供 `pvz:ModAPI` 第 4 版，支持第 1 至 3 版依赖。模板使用第 3 版功能。[事件示例](Mod/ExampleEvents.inl) 默认用 F7 切换统计面板，F8 重载配置，F9 重新读取数值与掉落。首次运行后可在 Launcher 中选择「模组配置与键位」。[豌豆射手头部和卡面示例](Mod/PeashooterExample.inl) 默认关闭，设置 `Enable = true` 并重新编译后才会注册。
+本版加载器提供 `pvz:ModAPI` 第 5 版，兼容第 1 至 4 版的最低依赖。模板使用第 5 版的图鉴演示功能。[事件示例](Mod/ExampleEvents.inl) 默认用 F7 切换统计面板，F8 重载配置，F9 重新读取数值与掉落。首次运行后可在 Launcher 中选择「模组配置与键位」。[豌豆射手头部和卡面示例](Mod/PeashooterExample.inl) 默认关闭，设置 `Enable = true` 并重新编译后才会注册。
+
+新版可用 `info->getModId()` 查询自身，用 `info->getType(ModType::Plant, "TestPlant")` 查本 Mod 的类型。跨 Mod 仍可写 `"ExampleMod:TestPlant"`。参见[短名和完整名称](Mod/Extensions.md#本-mod-的短名)及[扩展数据作用域](Mod/TypeAndState.md)。图鉴支持 107 项内置演示，模板还展示了如何在同一场景加入场地物品、萤火虫和小推车。使用这些演示对象前请检查 `IAlmanacDemo` 的接口版本至少为 2。
+
+自建 Win32 工程时，请保留模板对 `PVZ` 目录下 C++ 文件单独关闭全程序优化的设置。部分原版调用通过内联汇编传递参数，跨文件内联会使 Release 构建错误地沿用调用前的寄存器值。其他业务代码仍可开启 `/GL`。
 
 [格子标尺示例](Mod/CursorExample.inl) 演示原版光标和字体的扩展。在「起伏的草坪」「层峦草坪」或「月下山坡」中按 F6 拿起标尺，左键切换格子详情，右键或 Esc 放下。更新已有 Mod 时，请同步 SDK 头文件、PVZ 实现和导入库并重新编译，才能通过原成员下标访问扩展数据。
 
@@ -147,10 +152,11 @@ dotnet publish .\Fudimo_PVZModLoader_Launcher\Fudimo_PVZModLoader_Launcher.cspro
 | 拖尾、附件效果、滤镜、植物外观 | `RegisterTrail`、`RegisterAttachEffect`、`RegisterFilterEffect`、`RegisterDrawVariation` |
 | 花园、盆栽需求、工具 | `RegisterZenGarden`、`RegisterPottedPlantNeed`、`RegisterZenTool` |
 | 商店页、商品 | `RegisterStorePage`、`RegisterStoreItem` |
+| [植物和僵尸特性演示](Mod/AlmanacDemo.md) | `ConfigureAlmanacDemo`、`IAlmanacDemo`、`IAlmanacDemoFrame` |
 | 选关页、图鉴页、奖励界面、对话框、独立全屏界面 | `RegisterChallengePage`、`RegisterAlmanacPage`、`RegisterAwardScreen`、`RegisterDialog`、`RegisterGameScene` |
 | 消息样式、关卡提示、文本、富文本、口令 | `RegisterMessageStyle`、`RegisterAdvice`、`RegisterLawnString`、`RegisterStringFormat`、`RegisterTypingCheck` |
 
-更新自己的 Mod 时，同步 `ModInterface`、`PVZ` 和导入库后重新编译。在 [ModMetadata.xml](Mod/ModMetadata.xml) 中按所需功能声明最低版本。使用[对象影子回调](Mod/API_NOTES.md#shadows)时写 `<DependModId>pvz:ModAPI&gt;=4</DependModId>`。类型查询、缓存图和扩展存档需要第 3 版。[类型查询与扩展存档](Mod/TypeAndState.md) 给出 `getNewCursorStartType()`、`getNewPlantType(typeId)` 等用法。[自定义缓存图](Mod/API_NOTES.md#自定义缓存图) 说明图鉴、选卡和种植预览如何共用 `GetCachedImage`。接口调用、存档规则、原版容量和函数改名见 [对象扩展与迁移](Mod/API_NOTES.md#object-types)。
+更新自己的 Mod 时，同步 `ModInterface`、`PVZ` 和导入库后重新编译。在 [ModMetadata.xml](Mod/ModMetadata.xml) 中按所需功能声明最低版本。使用[图鉴特性演示](Mod/AlmanacDemo.md)时写 `<DependModId>pvz:ModAPI&gt;=5</DependModId>`。使用[对象影子回调](Mod/API_NOTES.md#shadows)时写 `<DependModId>pvz:ModAPI&gt;=4</DependModId>`。类型查询、缓存图和扩展存档需要第 3 版。[类型查询与扩展存档](Mod/TypeAndState.md) 给出 `getNewCursorStartType()`、`getNewPlantType(typeId)` 等用法。[自定义缓存图](Mod/API_NOTES.md#自定义缓存图) 说明图鉴、选卡和种植预览如何共用 `GetCachedImage`。接口调用、存档规则、原版容量和函数改名见 [对象扩展与迁移](Mod/API_NOTES.md#object-types)。
 
 <a id="wrapped-text"></a>
 

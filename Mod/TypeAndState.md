@@ -23,6 +23,14 @@ int nativeFoley = info->getNewFoleyType("pvz", "FOLEY_SUN");
 
 每类 `X` 都有 `getNewXStartType()`、`getNewXStartType(modId)`、`getNewXType(typeId)` 和 `getNewXType(modId, typeId)`。单参数查询也接受 `ModId:TypeId`。用双参数时把本地 ID 单独传入第二个参数。类型表不同的对象可以使用相同的 ID。光标保留 `CursorType` 返回类型，可以直接赋给 `int`。
 
+## 省略本 Mod 的标识
+
+`info->getModId()`、`getModName()`、`getModDescription()`、`getModAuthor()`、`getModVersion()`、`getModuleHandle()`、`getModDllName()`、`getModDllDirectory()`、`isModLoaded()` 和 `isDataPack()` 省略参数时查询当前调用的 Mod DLL。显式传入其他 Mod 的 ID 仍有效。`registry->SendModMessage(key, data, size)` 将消息发给自己，跨 Mod 使用原有的四参数重载。
+
+`getType(ModType::Plant, "TestPlant")` 使用本 Mod 的类型。查其他 Mod 仍写 `getType(ModType::Plant, "ExampleMod:TestPlant")`，原版写 `"pvz:SEED_PEASHOOTER"`。接口、标签和条目的[短名规则](Extensions.md#本-mod-的短名)需要新版加载器。跨 DLL 调用时，以实际调用接口的模块为准，无法确定归属时应显式填写 ModId。
+
+指定扩展数据范围时可直接传 `ExtraClassScope`，例如 `extra->getTypeExtraClassPointer(ModType::Plant, type, ExtraClassScope::Player)`。跨 Mod 读取仍在范围参数前写入提供者的 ModId。
+
 - 类型查询失败返回 `-1`，光标返回 `CURSOR_TYPE_INVALID`。先判断结果，再转成相应枚举。标识按大小写精确匹配，正式注册结束后可使用已解析的旧名。
 - `ModInit` 开始时即可按 `pvz:枚举名` 查询已收录的原版编号。原版音乐和 Foley 也可直接查询，动态分配的音效槽要等资源加载。
 - 在 `ModInit` 内先注册再查询。依赖另一 Mod 时应在清单声明依赖，或在 `IModEvent::AfterRegistration` 中统一解析。此时 DLL 和数据包均已注册。旧接口已预分配的起点只能表示插入位置，无法证明有对象。其余类型在分配后才有起点。音效等类型可能不连续。
@@ -97,7 +105,7 @@ registry->RegisterTypeExtraClass(ModType::Plant, sizeof(int), ExtraClassScope::P
 // 玩家已载入
 auto extra = info->getIExtraClass();
 auto count = static_cast<int*>(extra->getTypeExtraClassPointer(
-    ModType::Plant, plant, nullptr, ExtraClassScope::Player));
+    ModType::Plant, plant, ExtraClassScope::Player));
 ~~~
 
 ### 自定义序列化

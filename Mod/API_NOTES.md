@@ -475,8 +475,17 @@ int otherType = registry->getIModInformation()->getNewZombieStartType("OtherMod"
 - 新增僵尸的冒险关卡许可默认开启。原版按 mStartingLevel、mFirstAllowedWave、mZombieValue 和 mPickWeight 选取。原版首次介绍、旗帜波补齐等特殊规则仍生效。选怪、波次计数和街道预览按实际类型总数分配栈空间，每波最多 50 只。小游戏和生存模式各自决定允许哪些类型。
 - Board::mZombieAllowed 仍只有 100 项，Mod 请勿用 100 及以上的类型号直接访问。加载器按场地管理超出部分，随僵尸类型区间存读档。类型总数超过 100 的存档需要支持动态扩容的加载器。极大数量仍受游戏线程可用栈空间限制。
 - `mZombieType` 只记录注册编号，由加载器填写。可用 Initialize、Update、Draw、Die 补充行为，或注册 IZombieEvent、僵尸额外类和 IZombieSave。
-- 僵尸图鉴第 1 页保留原版布局，第 2 页起按注册顺序显示可见的新僵尸，每页 5×5。IsShownInAlmanac() 返回 false 的类型不占格子。头像、悬停和右侧预览使用同一个注册类型。缺少翻译时直接显示 mZombieName，缺失的介绍留空。
+- 僵尸图鉴第 1 页保留原版布局，第 2 页起按注册顺序显示可见的新僵尸，每页 5×5。IsShownInAlmanac() 返回 false 的类型不占格子。头像、悬停和右侧预览使用同一个注册类型。缺少翻译时直接显示 mZombieName，缺失的介绍在有演示标题时显示首个标题，其余留空。
 - **类型定义规则**：必须直接使用 `PVZ/Zombie.h` 的 `ZombieDefinition`，不要另建同布局结构（加载器内部也一样，见 ARCHITECTURE §8.4）。
+
+<a id="almanac-demo"></a>
+#### 植物和僵尸图鉴特性演示
+
+[图鉴演示指南](AlmanacDemo.md) 给出植物和僵尸的多状态示例、布局、延迟投放、动态数据、气泡与进度条的用法。最低依赖为 `pvz:ModAPI>=5`。
+
+`IAlmanacDemo` 和 `IAlmanacDemoFrame` 第 2 版补充场地物品、子弹、掉落物、场上卡片、小推车、自定义场上对象、动画、粒子、拖尾、附件组、冰道和定时动作。模板 `MyPlant` 的第三项演示展示了如何用编号查询小推车并延迟启动。新增方法需先检查 `GetVTableVersion() >= 2`。
+
+新增对象从 `INewPlant` 或 `INewZombie` 第 6 版覆写 `ConfigureAlmanacDemo`，修改已有对象可用 `IPlantEvent` 或 `IZombieEvent` 第 4 版。`IModInformation` 第 5 版的 `isAlmanacDemo()` 供对象回调判断是否需要跳过关卡奖励。静态卡面和种植预览继续使用 `GetCachedImage`。
 
 <a id="shadows"></a>
 #### 影子偏移、缩放与横向拉伸

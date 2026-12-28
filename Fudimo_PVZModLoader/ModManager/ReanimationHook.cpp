@@ -27,14 +27,7 @@ static_assert(offsetof(SaveGameContext, mFailed) == 0x20);
 
 static void LoadReanimationDefinition(int theType)
 {
-	uintptr_t func = 0x4735E0;
-	_asm
-	{
-		push 1
-		push theType
-		call func
-		add esp, 8
-	}
+	ReanimatorEnsureDefinitionLoaded((ReanimationType)theType, true);
 }
 
 void ReanimationHook::InitHooks()

@@ -81,6 +81,7 @@
 #include "INewDrawVariation.h"
 #include "INewScaryPot.h"
 #include "INewPottedPlantNeed.h"
+#include "IAlmanacDemo.h"
 #include "INewAlmanacPage.h"
 #include "INewAwardScreen.h"
 #include "INewDialog.h"

@@ -2,6 +2,7 @@
 #include "Internal/ModInterface.h"
 #include "Internal/ColorOverrider.h"
 #include "IExtraClass.h"
+#include "IAlmanacDemo.h"
 
 #include "../PVZ/Color.h"
 #include "../PVZ/SexyMatrix.h"
@@ -12,7 +13,7 @@ class IPlantEvent : public ModInterface
 {
 private:
 	//请不要随便修改此值！！！
-	constexpr static int VTableVersion = 3;
+	constexpr static int VTableVersion = 4;
 public:
 	virtual int GetVTableVersion() override { return VTableVersion; }
 public:
@@ -45,4 +46,7 @@ public:
 	// v3。阴影偏移相对植物绘制起点。宽度乘 theScale * theStretch，高度乘 theScale。
 	virtual void OverrideShadowOffsetAndScaleAndStretch(Plant* thePlant, IExtraClass* theIExtraClass,
 		float& theOffsetX, float& theOffsetY, float& theScale, float& theStretch) {}
+
+	// v4。选中图鉴条目时配置特性展示。可补充或替换已有布置。
+	virtual void ConfigureAlmanacDemo(SeedType theType, IAlmanacDemo* theDemo) {}
 };

@@ -232,6 +232,7 @@
     <ClInclude Include="ModInterface\INewScaryPot.h" />
     <ClInclude Include="ModInterface\INewPottedPlantNeed.h" />
     <ClInclude Include="ModInterface\INewAlmanacPage.h" />
+  <ClInclude Include="ModInterface\IAlmanacDemo.h" />
     <ClInclude Include="ModInterface\INewAwardScreen.h" />
     <ClInclude Include="ModInterface\INewDialog.h" />
     <ClInclude Include="ModInterface\INewChallengePage.h" />
@@ -467,6 +468,8 @@
     <MASM Include="PVZ\Lawn\BoardVFunc.asm" />
   </ItemGroup>
   <ItemGroup>
+    <ModResource Include="main.pak" Condition="Exists('main.pak') And !Exists('$(OutDir)PlantsVsZombies.exe')" />
+    <ModResource Include="properties\LawnStrings.txt" Condition="Exists('properties\LawnStrings.txt') And !Exists('$(OutDir)PlantsVsZombies.exe')" />
     <ModResource Include="images\fudimo_high_ground.png;images\fudimo_terraces.png;properties\resources.xml;music\*.ogg;music\*.wav;music\*.mp3;music\*.mo3;sounds\*.wav;sounds\*.ogg;sounds\*.au;sounds\*.mp3" />
   </ItemGroup>
   <Target Name="CopyModResources" AfterTargets="Build">
@@ -547,6 +550,12 @@
     <MASM Include="PVZ\TodLib\TodLibBindings.asm" />
     <ClInclude Include="PVZ\TodLib\Tod_SWTri.h" />
     <ClInclude Include="PVZ\TodLib\Trail.h" />
+  </ItemGroup>
+  <!-- The x86 game calls in PVZ/*.cpp can clobber volatile registers hidden from MSVC LTCG. -->
+  <ItemGroup Condition="'$(Platform)'=='Win32'">
+    <ClCompile Update="PVZ\**\*.cpp">
+      <WholeProgramOptimization>false</WholeProgramOptimization>
+    </ClCompile>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

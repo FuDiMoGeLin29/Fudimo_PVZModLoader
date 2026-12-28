@@ -1,4 +1,5 @@
 #include "FudimoIModResource.h"
+#include "AlmanacDemo.h"
 #include "ModManager.h"
 #include "ModSoundManager.h"
 #include "ModEventManager.h"
@@ -233,6 +234,7 @@ void FudimoIModResource::LoadingCompleted(LawnApp* theApp)
 void FudimoIModResource::Shutdown(LawnApp* theApp)
 {
 	if (!mApp || mApp != theApp) return;
+	AlmanacDemo::Reset();  // Release the preview channels before the sound manager and definitions.
 	theApp->KillGameScene(false);
 	ModEventManager::Shutdown(theApp);
 	mAudioThread.store(0);
@@ -331,8 +333,11 @@ bool FudimoIModResource::InitMusic()
 	return true;
 }
 
-bool FudimoIModResource::CanPlayFoley(int theType) const
+bool FudimoIModResource::CanPlayFoley(int theType, const TodFoley* theSystem) const
 {
+	// A Mod may have cached the paused level's system before entering the preview.
+	if (AlmanacDemo::Simulating() && (!mApp || !mApp->mSoundManager || !theSystem || theSystem != mApp->mSoundSystem))
+		return false;
 	if (theType < NUM_FOLEY)
 		return theType >= 0;
 	return mOriginalFoley && (size_t)theType < mFoleyTable.size() && mFoleyTable[theType].mSfxID[0];
@@ -341,20 +346,21 @@ bool FudimoIModResource::CanPlayFoley(int theType) const
 bool FudimoIModResource::InitFoley()
 {
 	using namespace HookAsm;
-	if (mCatalog.mFoley.empty()) return true;
+	// 1051 passes the system on the stack for PlayFoley, in ECX for
+	// PlayFoleyPitch and in EDI for StopFoley and IsFoleyPlaying.
 
 	// 原版先随机选择变调，再从候选音效中取一个。若没有加载成功的变体，两处都必须提前返回。
 	if (HookBegin((LPVOID)0x515240, [](Register& r) {
-		if (!Audio()->CanPlayFoley(r.esi)) r.eip = Asm_Ret(4);
+		if (!Audio()->CanPlayFoley(r.esi, *reinterpret_cast<TodFoley**>(r.esp + 4))) r.eip = Asm_Ret(4);
 		}) != ErrorOk) return false;
 	if (HookBegin((LPVOID)0x515020, [](Register& r) {
-		if (!Audio()->CanPlayFoley(r.eax)) r.eip = Asm_Ret(4);
+		if (!Audio()->CanPlayFoley(r.eax, reinterpret_cast<TodFoley*>(r.ecx))) r.eip = Asm_Ret(4);
 		}) != ErrorOk) return false;
 	if (HookBegin((LPVOID)0x515290, [](Register& r) {
-		if (!Audio()->CanPlayFoley(r.eax)) r.eip = Asm_Ret();
+		if (!Audio()->CanPlayFoley(r.eax, reinterpret_cast<TodFoley*>(r.edi))) r.eip = Asm_Ret();
 		}) != ErrorOk) return false;
 	if (HookBegin((LPVOID)0x515560, [](Register& r) {
-		if (!Audio()->CanPlayFoley(r.eax))
+		if (!Audio()->CanPlayFoley(r.eax, reinterpret_cast<TodFoley*>(r.edi)))
 		{
 			r.eax = 0;
 			r.eip = Asm_Ret();
@@ -362,6 +368,7 @@ bool FudimoIModResource::InitFoley()
 		}) != ErrorOk) return false;
 
 	// LawnApp::Init 分配 mSoundSystem 后原地构造各 FoleyTypeData，循环初值是容量减一。
+	if (mCatalog.mFoley.empty()) return true;
 	if (!NativeAudio::ReserveFoley(mCatalog.FoleyCapacity())) return false;
 	mFoleyTable.resize(NUM_FOLEY + mCatalog.mFoley.size());
 	return true;

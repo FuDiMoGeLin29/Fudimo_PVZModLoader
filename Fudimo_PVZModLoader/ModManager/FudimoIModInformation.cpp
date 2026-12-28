@@ -3,7 +3,6 @@
 #include "FudimoIExtraClass.h"
 #include "FudimoIModResource.h"
 #include "ModTypeManager.h"
-#include "ModResourceFiles.h"
 #include "ModDependencies.h"
 #include "../PVZ/PVZ.h"
 #include "ModConfigManager.h"
@@ -110,15 +109,9 @@ IExtraClass* FudimoIModInformation::getIExtraClass()
 	return gModManager->getIExtraClass();
 }
 
-static const ModInformation* CurrentTypeOwner(void* returnAddress)
-{
-	auto mod = gModManager->getCurrentMod(returnAddress);
-	return mod ? mod : ModResourceFiles::gOwner;
-}
-
 int FudimoIModInformation::getNewProjectileStartType()
 {
-	auto aMod = CurrentTypeOwner(_ReturnAddress());
+	auto aMod = ModTypeManager::Caller(_ReturnAddress());
 	return aMod != nullptr ? aMod->mNewProjectileStartType : -1;
 }
 
@@ -130,7 +123,7 @@ int FudimoIModInformation::getNewProjectileStartType(const char* modId)
 
 int FudimoIModInformation::getNewReanimationStartType()
 {
-	auto aMod = CurrentTypeOwner(_ReturnAddress());
+	auto aMod = ModTypeManager::Caller(_ReturnAddress());
 	return aMod != nullptr ? aMod->mNewReanimationStartType : -1;
 }
 
@@ -142,7 +135,7 @@ int FudimoIModInformation::getNewReanimationStartType(const char* modId)
 
 int FudimoIModInformation::getNewPlantStartType()
 {
-	auto aMod = CurrentTypeOwner(_ReturnAddress());
+	auto aMod = ModTypeManager::Caller(_ReturnAddress());
 	return aMod != nullptr ? aMod->mNewPlantStartType : -1;
 }
 
@@ -181,7 +174,7 @@ void FudimoIModInformation::getNewSpecialSeedCardStartType(const char* modId, in
 
 int FudimoIModInformation::getNewZombieStartType()
 {
-	auto aMod = CurrentTypeOwner(_ReturnAddress());
+	auto aMod = ModTypeManager::Caller(_ReturnAddress());
 	return aMod != nullptr ? aMod->mNewZombieStartType : -1;
 }
 
@@ -198,7 +191,7 @@ IModResource* FudimoIModInformation::getIModResource()
 
 int FudimoIModInformation::getNewLawnMowerStartType()
 {
-	auto aMod = CurrentTypeOwner(_ReturnAddress());
+	auto aMod = ModTypeManager::Caller(_ReturnAddress());
 	return aMod != nullptr ? aMod->mNewLawnMowerStartType : -1;
 }
 
@@ -210,7 +203,7 @@ int FudimoIModInformation::getNewLawnMowerStartType(const char* modId)
 
 int FudimoIModInformation::getNewCoinStartType()
 {
-	auto aMod = CurrentTypeOwner(_ReturnAddress());
+	auto aMod = ModTypeManager::Caller(_ReturnAddress());
 	return aMod != nullptr ? aMod->mNewCoinStartType : -1;
 }
 
@@ -222,7 +215,7 @@ int FudimoIModInformation::getNewCoinStartType(const char* modId)
 
 int FudimoIModInformation::getNewGridItemStartType()
 {
-	auto aMod = CurrentTypeOwner(_ReturnAddress());
+	auto aMod = ModTypeManager::Caller(_ReturnAddress());
 	return aMod != nullptr ? aMod->mNewGridItemStartType : -1;
 }
 
@@ -234,7 +227,7 @@ int FudimoIModInformation::getNewGridItemStartType(const char* modId)
 
 int FudimoIModInformation::getNewBackgroundStartType()
 {
-	auto aMod = CurrentTypeOwner(_ReturnAddress());
+	auto aMod = ModTypeManager::Caller(_ReturnAddress());
 	return aMod != nullptr ? aMod->mNewBackgroundStartType : -1;
 }
 
@@ -246,7 +239,7 @@ int FudimoIModInformation::getNewBackgroundStartType(const char* modId)
 
 int FudimoIModInformation::getNewCursorStartType()
 {
-	auto aMod = CurrentTypeOwner(_ReturnAddress());
+	auto aMod = ModTypeManager::Caller(_ReturnAddress());
 	return aMod != nullptr ? aMod->mNewCursorStartType : -1;
 }
 
@@ -264,7 +257,8 @@ CursorType FudimoIModInformation::getNewCursorType(const char* modId, const char
 
 int FudimoIModInformation::getType(ModType theKind, const char* theName)
 {
-	return ModTypeManager::Find(theKind, theName);
+	ModTypeManager::ScopedName name(theName, _ReturnAddress());
+	return ModTypeManager::Find(theKind, name.Get());
 }
 
 const char* FudimoIModInformation::getTypeName(ModType theKind, int theType)
@@ -274,35 +268,41 @@ const char* FudimoIModInformation::getTypeName(ModType theKind, int theType)
 
 bool FudimoIModInformation::isInTag(ModType theKind, const char* theTag, int theType)
 {
-	auto aTag = ModTypeManager::GetTag(theKind, theTag);
+	ModTypeManager::ScopedName name(theTag, _ReturnAddress());
+	auto aTag = ModTypeManager::GetTag(theKind, name.Get());
 	return aTag && std::find(aTag->begin(), aTag->end(), theType) != aTag->end();
 }
 
 int FudimoIModInformation::getTagCount(ModType theKind, const char* theTag)
 {
-	auto aTag = ModTypeManager::GetTag(theKind, theTag);
+	ModTypeManager::ScopedName name(theTag, _ReturnAddress());
+	auto aTag = ModTypeManager::GetTag(theKind, name.Get());
 	return aTag ? (int)aTag->size() : 0;
 }
 
 int FudimoIModInformation::getTagType(ModType theKind, const char* theTag, int theIndex)
 {
-	auto aTag = ModTypeManager::GetTag(theKind, theTag);
+	ModTypeManager::ScopedName name(theTag, _ReturnAddress());
+	auto aTag = ModTypeManager::GetTag(theKind, name.Get());
 	return aTag && (size_t)theIndex < aTag->size() ? (*aTag)[theIndex] : -1;
 }
 
 ModInterface* FudimoIModInformation::getModInterface(const char* theName, int theMinVersion)
 {
-	return ModEventManager::FindInterface(theName, theMinVersion);
+	ModTypeManager::ScopedName name(theName, _ReturnAddress());
+	return ModEventManager::FindInterface(name.Get(), theMinVersion);
 }
 
 ModInterface* FudimoIModInformation::getCapability(CapabilityTarget theTarget, void* theObject, const char* theName, int theMinVersion)
 {
-	return ModEventManager::GetCapability(theTarget, theObject, theName, theMinVersion);
+	ModTypeManager::ScopedName name(theName, _ReturnAddress());
+	return ModEventManager::GetCapability(theTarget, theObject, name.Get(), theMinVersion);
 }
 
 int FudimoIModInformation::getKeyBinding(const char* theName)
 {
-	return ModConfigManager::GetKey(theName);
+	ModTypeManager::ScopedName name(theName, _ReturnAddress());
+	return ModConfigManager::GetKey(name.Get());
 }
 
 bool FudimoIModInformation::isModLoaded(const char* theDependency)
@@ -351,17 +351,21 @@ ZombieDefinition* FudimoIModInformation::getZombieDefinition(int theType)
 
 int FudimoIModInformation::getModEntryCount(const char* theGroup)
 {
-	return ModEventManager::EntryCount(theGroup);
+	ModTypeManager::ScopedName name(theGroup, _ReturnAddress());
+	return ModEventManager::EntryCount(name.Get());
 }
 
 const char* FudimoIModInformation::getModEntryName(const char* theGroup, int theIndex)
 {
-	return ModEventManager::EntryName(theGroup, theIndex);
+	ModTypeManager::ScopedName name(theGroup, _ReturnAddress());
+	return ModEventManager::EntryName(name.Get(), theIndex);
 }
 
 ModInterface* FudimoIModInformation::getModEntry(const char* theGroup, const char* theName, int theMinVersion)
 {
-	return ModEventManager::FindEntry(theGroup, theName, theMinVersion);
+	ModTypeManager::ScopedName group(theGroup, _ReturnAddress());
+	ModTypeManager::ScopedName name(theName, _ReturnAddress());
+	return ModEventManager::FindEntry(group.Get(), name.Get(), theMinVersion);
 }
 
 int FudimoIModInformation::QueryNewType(ModType kind, const char* modId, const char* typeId, bool start)
@@ -380,6 +384,6 @@ int FudimoIModInformation::QueryNewType(ModType kind, const char* modId, const c
 		return ModTypeManager::Query(kind, gModManager->getModInformation(full.substr(0, pos).c_str()),
 			full.c_str() + pos + 1, false);
 	}
-	auto mod = modId ? gModManager->getModInformation(modId) : CurrentTypeOwner(_ReturnAddress());
+	auto mod = modId ? gModManager->getModInformation(modId) : ModTypeManager::Caller(_ReturnAddress());
 	return ModTypeManager::Query(kind, mod, typeId, start);
 }

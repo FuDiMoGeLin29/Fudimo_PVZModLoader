@@ -34,8 +34,27 @@ API void DependModIds(const char*** ids, int* count)
 static IObjectRegistry* registry;
 static bool ok = true;
 #define PROBE(expr) do { if (!(expr)) { ok = false; std::fprintf(stderr, "FAIL %s:%d %s\n", ModId(), __LINE__, #expr); } } while (0)
+// Both DLLs share the interface object. The loader can call this with no active callback owner.
+static void CheckCaller(IModInformation* info)
+{
+	const auto id = info->getModId();
+	PROBE(id && !strcmp(id, ModId()));
+	PROBE(info->getModName() == info->getModName(ModId()));
+	PROBE(info->getModDescription() == info->getModDescription(ModId()));
+	PROBE(info->getModAuthor() == info->getModAuthor(ModId()));
+	PROBE(info->getModVersion() == info->getModVersion(ModId()));
+	PROBE(info->getModDllName() == info->getModDllName(ModId()));
+	PROBE(info->getModDllDirectory() == info->getModDllDirectory(ModId()));
+	PROBE(info->getModuleHandle() && info->getModuleHandle() == info->getModuleHandle(ModId()));
+	PROBE(info->getModuleHandle() != info->getModuleHandle(provider ? "Customer" : "Provider"));
+	PROBE(info->isModLoaded() && !info->isDataPack() && info->isDataPack("PeaWorkshop"));
+	PROBE(!info->getModName(nullptr) && !info->getModId(-1) && !info->isDataPack(nullptr));
+	PROBE(!info->getModuleHandle("Unknown") && !info->getModVersion("Unknown"));
+}
+
 static int stage = 0;
 static int messages = 0;
+static int selfMessages = 0;
 static int configs = 2;
 static bool readData = false;
 static int events = 0;
@@ -48,6 +67,18 @@ public:
 	int value = 5;
 };
 static Item item;
+
+class Capability : public ICapabilityProvider
+{
+public:
+	ModInterface* GetCapability(void* object) override { return &item; }
+};
+
+class Binding : public IKeyBinding
+{
+public:
+	bool KeyDown(Board*, int) override { return false; }
+};
 
 class First : public INewPlant
 {
@@ -90,6 +121,8 @@ static void RegisterStates(IObjectRegistry* r)
 	static ProbeSave<ModTypeState> save; \
 	PROBE(r->Register##Name##ExtraClass("SDK", 4)); \
 	PROBE(extra->getMod##Name##ExtraClassSize("SDK") == 4); \
+	PROBE(extra->getMod##Name##ExtraClassSize("SDK", ExtraClassScope::Player) == 4); \
+	PROBE(!extra->getMod##Name##ExtraClassSize("SDK", ExtraClassScope::Board)); \
 	PROBE(r->Register##Name##Save("SDK", &save, 1, #Name)); \
 } while (0);
 	FUDIMO_INSTANCE_STATE(GridSquare, ModGridSquareState, Board)
@@ -112,11 +145,35 @@ static void RegisterStates(IObjectRegistry* r)
 		auto kind = (ModType)i;
 		PROBE(r->RegisterTypeExtraClass(kind, 3, ExtraClassScope::Player));
 		PROBE(r->RegisterTypeSave(kind, &generic, 1, "Generic", ExtraClassScope::Player));
-		PROBE(extra->getModTypeExtraClassSize(kind, nullptr, ExtraClassScope::Player) >= 3);
+		auto size = extra->getModTypeExtraClassSize(kind, ExtraClassScope::Player);
+		PROBE(size >= 3 && size == extra->getModTypeExtraClassSize(kind, ModId(), ExtraClassScope::Player));
 	}
 }
 
 static int cursor = -1, tune = -1, sound = -1, foley = -1;
+
+static void CheckShortNames(IModInformation* info)
+{
+	const char* other = provider ? "Customer:Stats" : "Provider:Stats";
+	PROBE(info->getModInterface("Stats") == &item && !info->getModInterface("Stats", 2));
+	PROBE(info->getModInterface(other) && info->getModInterface(other) != &item);
+	PROBE(!info->getModInterface("missing:Stats") && !info->getModInterface(nullptr));
+	PROBE(info->getCapability(CapabilityTarget::Board, &item, "Stats") == &item);
+	PROBE(info->getCapability(CapabilityTarget::Board, &item, other) == info->getModInterface(other));
+	PROBE(info->getKeyBinding("TestKey") == (provider ? 65 : 66));
+	PROBE(info->getKeyBinding("Provider:TestKey") == 65);
+	PROBE(info->getType(ModType::Cursor, "Ruler") == cursor && info->getType(ModType::Cursor, "OldRuler") == cursor);
+	PROBE(info->getType(ModType::Plant, provider ? "Nut" : "First") == -1);
+	PROBE(info->getType(ModType::Plant, "pvz:SEED_PEASHOOTER") == SEED_PEASHOOTER);
+	PROBE(info->getTagCount(ModType::Cursor, "tools") == 1 && info->getTagType(ModType::Cursor, "tools", 0) == cursor);
+	PROBE(info->isInTag(ModType::Cursor, "mine", cursor));
+	PROBE(info->isInTag(ModType::Cursor, "shared:all", cursor) && info->getTagCount(ModType::Cursor, "shared:all") == 2);
+	PROBE(info->getModEntryCount("Entries") == (provider ? 2 : 0));
+	PROBE(info->getModEntry("Provider:Entries", "Item") == &item);
+	PROBE(info->getModEntry("Local", "Item") == &item && !info->getModEntry("Local", "Item", 2));
+	auto name = info->getModEntryName("Local", 0);
+	PROBE(name && !strcmp(name, provider ? "Provider:Item" : "Customer:Item"));
+}
 
 class Reader : public IModDataReader
 {
@@ -136,6 +193,7 @@ public:
 	bool OnEvent(const char* name, ModInterface* data) override
 	{
 		++events;
+		CheckShortNames(registry->getIModInformation());
 		auto value = static_cast<Item*>(data);
 		PROBE(!strcmp(name, "Provider:Hit") && value->IsProvider());
 		value->value = value->value * 10 + (provider ? 1 : 2);
@@ -149,6 +207,8 @@ public:
 	void AfterRegistration(IModInformation* info) override
 	{
 		PROBE(++stage == 1 && provider == readData);
+		CheckCaller(info);
+		CheckShortNames(info);
 		// Calls originate in two separately compiled Mod DLLs with identical local IDs.
 		PROBE(info->getNewPlantType(provider ? "First" : "Nut") == info->getNewPlantStartType());
 		PROBE(info->getNewPlantType("Provider:First") == info->getNewPlantStartType("Provider"));
@@ -171,21 +231,33 @@ public:
 		PROBE(other && other->IsProvider() != provider);
 		int payload = provider ? 63 : 57;
 		PROBE(registry->SendModMessage(provider ? "Customer" : "Provider", "Hello", &payload, sizeof(payload)));
+		PROBE(registry->SendModMessage("Self", &payload, sizeof(payload)));
+		PROBE(!registry->SendModMessage("Unknown", "Self", &payload, sizeof(payload)));
+		PROBE(!registry->SendModMessage(nullptr, "Self", &payload, sizeof(payload)));
+		PROBE(!registry->SendModMessage("Self", nullptr, 1));
 	}
 	void OnMessage(const ModMessage& message) override
 	{
 		int payload = 0;
 		if (message.mData && message.mSize == sizeof(int)) memcpy(&payload, message.mData, sizeof(int));
+		if (!strcmp(message.mKey, "Self"))
+		{
+			PROBE(stage == 1 && !strcmp(message.mSender, ModId()));
+			PROBE(payload == (provider ? 63 : 57));
+			PROBE(!registry->SendModMessage("TooLate", nullptr, 0));
+			++selfMessages;
+			return;
+		}
 		PROBE(stage == 1 && !strcmp(message.mSender, provider ? "Customer" : "Provider") && !strcmp(message.mKey, "Hello"));
 		PROBE(payload == (provider ? 57 : 63));
 		++messages;
 	}
-	void AfterDefinitions(IModInformation*) override { PROBE(++stage == 2 && messages == 1); }
+	void AfterDefinitions(IModInformation*) override { PROBE(++stage == 2 && messages == 1 && selfMessages == 2); }
 	void LoadingCompleted(LawnApp*) override
 	{
 		PROBE(++stage == 3);
 		if (provider)
-			PROBE(registry->PostCustomEvent("Provider:Hit", &item) == ModEventResult::Continue && item.value == 521);
+			PROBE(registry->PostCustomEvent("Hit", &item) == ModEventResult::Continue && item.value == 521);
 	}
 	void Shutdown(LawnApp*) override { PROBE(++stage == 4); }
 };
@@ -198,6 +270,9 @@ API bool ModInit(IObjectRegistry* r)
 	static Handler handler;
 	static First plant;
 	auto info = r->getIModInformation();
+	CheckCaller(info);
+	int payload = provider ? 63 : 57;
+	PROBE(r->SendModMessage("Self", &payload, sizeof(payload)));
 	PROBE(r->GetVTableVersion() >= 9 && info->GetVTableVersion() >= 4 &&
 		info->hasModExtensions() && info->hasStateExtensions());
 	PROBE(info->getNewPlantType("pvz:SEED_PEASHOOTER") == SEED_PEASHOOTER);
@@ -235,9 +310,29 @@ API bool ModInit(IObjectRegistry* r)
 		PROBE(r->RegisterConfigInt("Count", configs, 1, 4));
 	}
 	PROBE(r->RegisterModEvent(&callbacks));
-	PROBE(r->RegisterModEntry("Provider:Entries", "Item", &item));
-	PROBE(r->RegisterCustomEvent("Provider:Hit", &handler, 1, provider ? EventPriority::Normal : EventPriority::High));
+	static Capability capability;
+	static Binding binding;
+	PROBE(r->RegisterModInterface("Stats", &item));
+	PROBE(r->RegisterCapability(CapabilityTarget::Board, "Stats", &capability));
+	PROBE(r->RegisterKeyBinding("TestKey", provider ? 65 : 66, &binding));
+	PROBE(r->RegisterTag(ModType::Cursor, "mine", "Ruler"));
+	PROBE(r->RegisterTag(ModType::Cursor, "tools", "#mine"));
+	PROBE(r->RegisterTag(ModType::Cursor, "tools", "?#missing"));
+	PROBE(r->RegisterTag(ModType::Cursor, "tools", "?missing"));
+	PROBE(r->RegisterTag(ModType::Cursor, "shared:all", "?#tools"));
+	PROBE(!r->RegisterTag(ModType::Cursor, "tools", "##mine"));
+	PROBE(!r->RegisterTag(ModType::Cursor, "tools", "?#"));
+	PROBE(!r->RegisterTag(ModType::Cursor, "tools", "bad:colon:here"));
+	PROBE(!r->RegisterTag(ModType::Cursor, "", "Ruler"));
+	PROBE(r->RegisterModEntry(provider ? "Entries" : "Provider:Entries", "Item", &item));
+	PROBE(r->RegisterModEntry("Local", "Item", &item));
+	PROBE(r->RegisterCustomEvent(provider ? "Hit" : "Provider:Hit", &handler, 1, provider ? EventPriority::Normal : EventPriority::High));
 	return true;
 }
-API bool ProbeOk() { return ok && stage == 4 && events == 1 && messages == 1; }
+API bool ProbeOk()
+{
+	CheckCaller(registry->getIModInformation());
+	CheckShortNames(registry->getIModInformation());
+	return ok && stage == 4 && events == 1 && messages == 1 && selfMessages == 2;
+}
 #endif

@@ -177,8 +177,14 @@ namespace StateTests
 		*(int*)x->getGridSquareExtraClassPointer(board, 2, 3) = 115;
 		*(int*)x->getPlantRowExtraClassPointer(board, 4) = 116;
 		*(int*)x->getSeedPacketExtraClassPointer(packet) = 117;
-		*(int*)x->getBackgroundExtraClassPointer(601) = 118;
-		*(int*)x->getNamedExtraClassPointer("Counter", nullptr, Scope::Board) = 119;
+		int background = 118, counter = 119;
+		CHECK(x->getModTypeExtraClassSize(ModType::Background, Scope::Board) == sizeof(background));
+		CHECK(x->setTypeExtraClassData(ModType::Background, 601, &background, sizeof(background), Scope::Board));
+		CHECK(x->getTypeExtraClassPointer(ModType::Background, 601, Scope::Board) == x->getBackgroundExtraClassPointer(601));
+		CHECK(x->getModNamedExtraClassSize("Counter", Scope::Board) == sizeof(counter));
+		CHECK(x->setNamedExtraClassData("Counter", &counter, sizeof(counter), Scope::Board));
+		CHECK(x->getNamedExtraClassPointer("Counter", Scope::Board) == x->getNamedExtraClassPointer("Counter", "ExampleMod", Scope::Board));
+		CHECK(!x->setNamedExtraClassData("Counter", &counter, sizeof(counter), Scope::Player));
 		*(int*)x->getGameObjectExtraClassPointer(obj) = 310;
 		CHECK(objectId == 0x80000000u && *(int*)x->getGameObjectExtraClassPointer(objectId) == 310);
 		CHECK(x->setGameObjectExtraClassData(objectId, &value, 4));

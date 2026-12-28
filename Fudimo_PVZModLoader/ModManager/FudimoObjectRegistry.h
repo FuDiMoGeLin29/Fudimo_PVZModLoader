@@ -194,6 +194,7 @@ public:
 	virtual bool RegisterModInterface(const char* theName, ModInterface* theInterface) override;
 	virtual bool RegisterCapability(CapabilityTarget theTarget, const char* theName, ICapabilityProvider* theProvider) override;
 	// ModInit 和 AfterRegistration 期间发送，所有 Mod 完成 AfterRegistration 后按发送顺序投递。
+	using IObjectRegistry::SendModMessage;
 	virtual bool SendModMessage(const char* theModId, const char* theKey, const void* theData, int theSize) override;
 
 	// 初值为默认值，变量及缓冲区须一直有效。配置位于当前 Mod 的 FudimoConfig.ini。

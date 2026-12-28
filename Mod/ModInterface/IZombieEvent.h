@@ -1,6 +1,7 @@
 #pragma once
 #include "Internal/ModInterface.h"
 #include "IExtraClass.h"
+#include "IAlmanacDemo.h"
 #include "../PVZ/Zombie.h"
 
 namespace Sexy
@@ -14,7 +15,7 @@ class IZombieEvent : public ModInterface
 {
 private:
 	//请不要随便修改此值！！！
-	constexpr static int VTableVersion = 3;
+	constexpr static int VTableVersion = 4;
 public:
 	virtual int GetVTableVersion() override { return VTableVersion; }
 public:
@@ -41,4 +42,7 @@ public:
 	// v3。阴影偏移相对僵尸绘制起点，包含陆地或水面高度。宽度乘 theScale * theStretch，高度乘 theScale。
 	virtual void OverrideShadowOffsetAndScaleAndStretch(Zombie* theZombie, IExtraClass* theIExtraClass,
 		float& theOffsetX, float& theOffsetY, float& theScale, float& theStretch) {}
+
+	// v4。选中图鉴条目时配置特性展示。可补充或替换已有布置。
+	virtual void ConfigureAlmanacDemo(ZombieType theType, IAlmanacDemo* theDemo) {}
 };

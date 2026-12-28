@@ -48,6 +48,8 @@
 		std::vector<Handler> handlers;
 		Storage board;
 		std::map<unsigned long, Storage> players;
+		Storage previewBoard;
+		std::map<unsigned long, Storage> previewPlayers;
 		Bytes output;
 		bool saving = false;
 

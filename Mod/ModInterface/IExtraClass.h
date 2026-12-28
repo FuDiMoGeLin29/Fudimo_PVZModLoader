@@ -107,6 +107,13 @@ public:
 	bool setTypeExtraClassData(ModType kind, int type, const void* data, size_t size, const char* modId = nullptr,
 		ExtraClassScope scope = ExtraClassScope::Board)
 	{ return CopyState(getTypeExtraClassPointer(kind, type, modId, scope), getModTypeExtraClassSize(kind, modId, scope), data, size); }
+	// 指定存储范围时也可以省略 ModId，直接访问调用方的数据。
+	void* getTypeExtraClassPointer(ModType kind, int type, ExtraClassScope scope)
+	{ return getTypeExtraClassPointer(kind, type, nullptr, scope); }
+	size_t getModTypeExtraClassSize(ModType kind, ExtraClassScope scope)
+	{ return getModTypeExtraClassSize(kind, nullptr, scope); }
+	bool setTypeExtraClassData(ModType kind, int type, const void* data, size_t size, ExtraClassScope scope)
+	{ return setTypeExtraClassData(kind, type, data, size, nullptr, scope); }
 
 #define FUDIMO_POINTER_STATE(Name, T, Scope) \
 	void* get##Name##ExtraClassPointer(T* object, const char* modId = nullptr) \
@@ -134,7 +141,13 @@ public:
 	size_t getMod##Name##ExtraClassSize(const char* name, const char* modId = nullptr, ExtraClassScope scope = ExtraClassScope::Player) \
 	{ return StateSize(ExtraClassKey::Named(ExtraClassTarget::Name, name, scope), modId); } \
 	bool set##Name##ExtraClassData(const char* name, const void* data, size_t size, const char* modId = nullptr, ExtraClassScope scope = ExtraClassScope::Player) \
-	{ return CopyState(get##Name##ExtraClassPointer(name, modId, scope), getMod##Name##ExtraClassSize(name, modId, scope), data, size); }
+	{ return CopyState(get##Name##ExtraClassPointer(name, modId, scope), getMod##Name##ExtraClassSize(name, modId, scope), data, size); } \
+	void* get##Name##ExtraClassPointer(const char* name, ExtraClassScope scope) \
+	{ return get##Name##ExtraClassPointer(name, nullptr, scope); } \
+	size_t getMod##Name##ExtraClassSize(const char* name, ExtraClassScope scope) \
+	{ return getMod##Name##ExtraClassSize(name, nullptr, scope); } \
+	bool set##Name##ExtraClassData(const char* name, const void* data, size_t size, ExtraClassScope scope) \
+	{ return set##Name##ExtraClassData(name, data, size, nullptr, scope); }
 	FUDIMO_TYPE_STATE(MiniGame, GameMode, Board)
 	FUDIMO_POINTER_STATE(Board, Board, Board)
 	FUDIMO_POINTER_STATE(Player, PlayerInfo, Player)

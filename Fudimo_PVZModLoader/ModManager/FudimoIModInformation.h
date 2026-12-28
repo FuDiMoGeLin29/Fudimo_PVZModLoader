@@ -1,4 +1,5 @@
 #pragma once
+#include "AlmanacDemo.h"
 #include "../ModInterface/IModInformation.h"
 
 class FudimoIModInformation : public IModInformation
@@ -74,7 +75,18 @@ public:
 	virtual const char* getModEntryName(const char* theGroup, int theIndex) override;
 	virtual ModInterface* getModEntry(const char* theGroup, const char* theName, int theMinVersion) override;
 
+	using IModInformation::getModId;
+	using IModInformation::getModName;
+	using IModInformation::getModDescription;
+	using IModInformation::getModAuthor;
+	using IModInformation::getModVersion;
+	using IModInformation::getModuleHandle;
+	using IModInformation::getModDllName;
+	using IModInformation::getModDllDirectory;
+	using IModInformation::isModLoaded;
+	using IModInformation::isDataPack;
 	using IModInformation::getNewCursorType;
 	using IModInformation::getNewSpecialSeedCardStartType;
 	int QueryNewType(ModType kind, const char* modId, const char* typeId, bool start) override;
+	bool QueryAlmanacDemo() override { return AlmanacDemo::Simulating(); }
 };

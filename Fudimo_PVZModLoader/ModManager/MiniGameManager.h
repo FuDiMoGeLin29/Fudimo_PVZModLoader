@@ -13,6 +13,10 @@ class MiniGameManager
 {
 public:
 	static bool NeedsBoardHooks();
+	static void SwapAlmanacMap();
+	static void BindAlmanacMap(Board* board, const MiniGameMap& layout);
+	static void UpdateAlmanacMap(Board* board);
+	static void ClearAlmanacMap();
 	static PlantingReason GetPlantingReason(Board* theBoard, int theGridX, int theGridY, SeedType theType);
 	static bool InitHooks();
 	static void SyncGame(SaveGameContext* theSave, Board* theBoard);

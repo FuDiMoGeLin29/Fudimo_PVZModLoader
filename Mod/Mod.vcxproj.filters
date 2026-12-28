@@ -485,6 +485,9 @@
     <ClInclude Include="ModInterface\INewAlmanacPage.h">
       <Filter>ModInterface</Filter>
     </ClInclude>
+  <ClInclude Include="ModInterface\IAlmanacDemo.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
     <ClInclude Include="ModInterface\INewAwardScreen.h">
       <Filter>ModInterface</Filter>
     </ClInclude>

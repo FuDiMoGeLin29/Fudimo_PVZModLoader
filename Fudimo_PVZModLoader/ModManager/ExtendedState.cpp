@@ -539,6 +539,28 @@ namespace ExtendedState
 		return binding ? binding->size : 0;
 	}
 
+	static Board* gPreviewBoard;
+	void SwapAlmanacStorage()
+	{
+		std::swap(gBoard, gPreviewBoard);
+		for (auto& [id, b] : gBindings)
+		{
+			std::swap(b->board, b->previewBoard);
+			b->players.swap(b->previewPlayers);
+		}
+	}
+
+	// Called after the last swap, with the real board active.
+	void ClearAlmanacStorage()
+	{
+		gPreviewBoard = nullptr;
+		for (auto& [id, b] : gBindings)
+		{
+			b->previewBoard = {};
+			b->previewPlayers.clear();
+		}
+	}
+
 	void Begin(Board* board)
 	{
 		for (auto& [id, b] : gBindings)

@@ -15,7 +15,7 @@ namespace ShadowTests
 		bool old = false;
 		int calls = 0;
 		int version = Base::GetVTableVersion();
-		int GetVTableVersion() override { return version - int(old); }
+		int GetVTableVersion() override { return old ? 1 : version; }
 		float x = 0, y = 0, scale = 0, stretch = 0;
 		void OverrideShadowOffsetAndScaleAndStretch(Object* object, IExtraClass* extra,
 			float& dx, float& dy, float& size, float& width) override
@@ -207,11 +207,6 @@ namespace ShadowTests
 	}
 }
 
-Sexy::Image* Sexy::GetImageById(ResourceId id)
-{
-	CHECK(id == IMAGE_PLANTSHADOW2_ID);
-	return (Sexy::Image*)1;
-}
 void TodDrawImageCelCenterScaledF(Sexy::Graphics*, Sexy::Image*, float x, float y, int column, float sx, float sy)
 {
 	ShadowTests::gridDraw = { x, y, column, sx, sy };

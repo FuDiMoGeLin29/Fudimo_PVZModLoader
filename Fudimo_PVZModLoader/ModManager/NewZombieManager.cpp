@@ -444,6 +444,14 @@ void NewZombieManager::InitNewZombie()
 	InitZombiePicker();
 }
 
+void NewZombieManager::SwapDefeated(std::vector<unsigned char>& state)
+{
+	// The game embeds the storage address. Swap the flags in place, not the vectors.
+	if (state.empty()) state.resize(gZombieTypeCount);
+	auto flags = gZombieDefeated.empty() ? (unsigned char*)0x6A7178 : gZombieDefeated.data();
+	std::swap_ranges(state.begin(), state.end(), flags);
+}
+
 int NewZombieManager::GetRegisteredCount()
 {
 	return (int)gAlmanacZombies.size();

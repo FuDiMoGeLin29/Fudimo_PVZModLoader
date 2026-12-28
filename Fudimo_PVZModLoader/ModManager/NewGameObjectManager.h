@@ -10,6 +10,9 @@ namespace NewGameObjectManager
 	GameObjectType Register(INewGameObject* theObject, ModInformation* theMod, IObjectSave<ModGameObject>* theSave, int theVersion);
 	bool Enabled();
 	void Begin(Board* theBoard);
+	// The preview has its own pool. Never touch queued save data while switching scenes.
+	void SwapAlmanacPool();
+	void ResetPool(Board* theBoard);
 	void Update(Board* theBoard);
 	void Draw(Board* theBoard, unsigned int theID, Sexy::Graphics* g);
 	bool HitTest(Board* theBoard, int x, int y, HitResult* theHit);

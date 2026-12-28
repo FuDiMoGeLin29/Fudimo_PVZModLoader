@@ -1,5 +1,6 @@
 ﻿#include "../PVZ/PVZ.h"
 #include "NewRenderManager.h"
+#include "AlmanacDemo.h"
 
 namespace NewRenderManager
 {
@@ -51,12 +52,24 @@ namespace NewRenderManager
 			Queue queue(items, type++);
 			e.mObject->Collect(b, &queue);
 		}
+		if (AlmanacDemo::gAttachments && b == AlmanacDemo::gBoard)
+		{
+			// Use the first unused type only for this preview's sorted queue.
+			Queue queue(items, type);
+			for (const auto& a : *AlmanacDemo::gAttachments) queue.Add(a.order, a.id);
+		}
 	}
 
 	void Draw(Board* b, Sexy::Graphics* g, const RenderItem& item)
 	{
+		if (!g) return;
+		if (AlmanacDemo::gAttachments && b == AlmanacDemo::gBoard && item.mRenderObjectType == gTypes.Size())
+		{
+			AttachmentDraw((AttachmentID)item.mModValue, g, false);
+			return;
+		}
 		auto e = gTypes.Find(item.mRenderObjectType);
-		if (!e || !g) return;
+		if (!e) return;
 		ModResourceFiles::Scope scope(*e->mMod);
 		g->PushState();
 		e->mObject->Draw(b, g, item);

@@ -6,7 +6,7 @@
 
 ## 先跑一个例子
 
-1. 用同一套源码编译 Win32 加载器和模板，安装到测试游戏副本。模板声明 `pvz:ModAPI>=3`，通过 `hasStateExtensions()` 确认支持[类型查询与扩展存档](TypeAndState.md)。`IObjectRegistry` 第 9 版、`IModInformation` 第 4 版和 `IExtraClass` 第 2 版把新增虚函数追加在旧表末尾。使用[影子偏移、缩放与横向拉伸](API_NOTES.md#shadows)时声明 `pvz:ModAPI>=4`。只用早期功能时可保留相应的最低依赖。
+1. 用同一套源码编译 Win32 加载器和模板，安装到测试游戏副本。模板声明 `pvz:ModAPI>=5`，通过 `hasAlmanacDemos()` 查询[图鉴特性演示](AlmanacDemo.md)，通过 `hasStateExtensions()` 确认支持[类型查询与扩展存档](TypeAndState.md)。`IObjectRegistry` 第 9 版、`IModInformation` 第 5 版和 `IExtraClass` 第 2 版把新增虚函数追加在旧表末尾。使用[影子偏移、缩放与横向拉伸](API_NOTES.md#shadows)时声明 `pvz:ModAPI>=4`。只用早期功能时可保留相应的最低依赖。
 2. 任选一关，种一株豌豆射手，按 F7，观察射击次数和累计阳光。按 F7 启用过面板后中途退出再读档，可检查本局统计。可一同启用 [PeaWorkshop](../Examples/PeaWorkshop)，它的晶豆仙人掌也加入了 `shared:peas`。
 3. 在 Launcher 的「模组配置与键位」将 `BonusEvery` 改为 3，保存后在局内按 F8。之后每三次符合条件的普通掉落追加一个加号。点击后飞到阳光槽，到达才结算。设为 0 关闭。开启 `TrackPlayerShots` 会按玩家累计，不影响其他玩家。
 4. 在已启用的 [LawnPatrol](../Examples/LawnPatrol/data/Fudimo.ini) 中解除末尾数值示例的注释，按 F9。再注释掉并按 F9，检查恢复原值。关卡、类型、标签和地图结构需要重启。按键全都来自模板，其他 Mod 可以另行注册。
@@ -57,6 +57,20 @@ bool RegisterFeatures(IObjectRegistry* registry)
 - 同类型同名标签合并，顺序去重。传入 `#MyMod:other` 可引用其他标签，用 `?` 标注可选成员或 `?#` 标注可选子标签。缺少必需成员、循环引用或嵌套超过 64 层的标签会被拒绝。用 `isInTag` 判断成员，或以 `getTagCount`、`getTagType` 遍历。
 - 重命名本 Mod 的植物时调用 `RegisterTypeAlias(ModType::Plant, "OldPea", "NewPea")`。旧名和新名都写本地名，新名必须真实存在。不能串联别名、覆盖现有类型或修改其他 Mod 的名称。小游戏应保持原来的 `GetLevelId`。
 - `getPlantDefinition`、`getProjectileDefinition`、`getZombieDefinition` 只能在定义表就绪后使用。不要修改类型编号、替换表、释放指针或将运行时编号作为永久标识。
+
+### 本 Mod 的短名
+
+新版加载器允许类型、标签、共享接口、能力、按键、条目组、条目和自定义事件使用本 Mod 的短名。完整名称保持有效。假设当前 Mod 的 ID 是 `ExampleMod`，下面两次查询指向同一接口。
+
+```cpp
+auto local = info->getModInterface("Stats");
+auto named = info->getModInterface("ExampleMod:Stats");
+```
+
+- `RegisterTag(ModType::Plant, "Shooters", "TestPlant")` 声明本地标签和本地成员。`"#Peas"`、`"?RarePlant"`、`"?#RarePeas"` 也在本 Mod 下解析。其他 Mod 的子标签写 `"#OtherMod:Peas"`。
+- `RegisterModEntry("Core:Rewards", "Bonus", &bonus)` 将本地条目加到 Core 的组。查询时组和条目分别解析，`getModEntry("Core:Rewards", "Bonus")` 找的是 `ExampleMod:Bonus`。枚举得到的名称保留完整 ModId。
+- `RegisterCustomEvent` 和 `PostCustomEvent` 使用相同的名称规则。跨 Mod 订阅和发布要指定事件所属 Mod。
+- 依赖声明、外部数据包与存档中的稳定名称继续填写完整标识。旧加载器不一定能识别短名，需要兼容时传完整名称。
 
 ## 关卡、优先级与掉落
 

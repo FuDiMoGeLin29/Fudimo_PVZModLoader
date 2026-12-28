@@ -26,7 +26,7 @@ private:
 	void SoundReleased(Sexy::SoundManager* theManager, int theId);
 	bool OnAudioThread() const { return mAudioThread.load() == GetCurrentThreadId(); }
 	void UpdateFoleyDefinitions();
-	bool CanPlayFoley(int theType) const;
+	bool CanPlayFoley(int theType, const TodFoley* theSystem) const;
 	void PlayTune(Music* theMusic, int theTune, int theOffset, const bool* theLoop);
 public:
 	bool Init();

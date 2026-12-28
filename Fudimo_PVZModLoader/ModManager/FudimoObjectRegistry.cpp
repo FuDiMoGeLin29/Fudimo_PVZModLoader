@@ -604,7 +604,10 @@ bool FudimoObjectRegistry::RegisterTypeAlias(ModType theKind, const char* theOld
 
 bool FudimoObjectRegistry::RegisterTag(ModType theKind, const char* theTag, const char* theEntry)
 {
-	return gModManager->getCurrentMod(nullptr) && ModTypeManager::RegisterTag(theKind, theTag, theEntry);
+	if (!gModManager->getCurrentMod(nullptr)) return false;
+	ModTypeManager::ScopedName tag(theTag, nullptr);
+	ModTypeManager::ScopedName entry(theEntry, nullptr, true);
+	return ModTypeManager::RegisterTag(theKind, tag.Get(), entry.Get());
 }
 
 bool FudimoObjectRegistry::RegisterModInterface(const char* theName, ModInterface* theInterface)
@@ -659,17 +662,20 @@ bool FudimoObjectRegistry::RegisterPlayerSave(const char* theName, int theVersio
 
 bool FudimoObjectRegistry::RegisterModEntry(const char* theGroup, const char* theName, ModInterface* theEntry)
 {
-	return ModEventManager::RegisterEntry(gModManager->getCurrentMod(nullptr), theGroup, theName, theEntry);
+	ModTypeManager::ScopedName group(theGroup, nullptr);
+	return ModEventManager::RegisterEntry(gModManager->getCurrentMod(nullptr), group.Get(), theName, theEntry);
 }
 
 bool FudimoObjectRegistry::RegisterCustomEvent(const char* theName, ICustomEvent* theEvent, int theMinVersion, EventPriority thePriority)
 {
-	return ModEventManager::RegisterCustom(gModManager->getCurrentMod(nullptr), theName, theEvent, theMinVersion, thePriority);
+	ModTypeManager::ScopedName name(theName, nullptr);
+	return ModEventManager::RegisterCustom(gModManager->getCurrentMod(nullptr), name.Get(), theEvent, theMinVersion, thePriority);
 }
 
 ModEventResult FudimoObjectRegistry::PostCustomEvent(const char* theName, ModInterface* theData)
 {
-	return ModEventManager::Post(theName, theData);
+	ModTypeManager::ScopedName name(theName, _ReturnAddress());
+	return ModEventManager::Post(name.Get(), theData);
 }
 
 bool FudimoObjectRegistry::RegisterDataSection(const char* theName, IModDataReader* theReader)

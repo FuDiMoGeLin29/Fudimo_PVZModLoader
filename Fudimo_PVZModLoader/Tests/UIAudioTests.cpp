@@ -3,6 +3,7 @@
 #include "ModManager/ModManager.h"
 #include "ModManager/ModLoaderLogger.h"
 #include "ModManager/FudimoIModResource.h"
+#include "ModManager/AlmanacDemoAudio.h"
 #include "PVZ/PVZ.h"
 #include <cstdio>
 #include <cstdlib>
@@ -203,6 +204,83 @@ static void TestCatalog()
 
 #include "MusicTestGameTests.inl"
 
+static int demoResetCount;
+void AlmanacDemo::Reset()
+{
+	CHECK(app->mSoundManager && TestNativeAudio::table != TestNativeAudio::stock);
+	++demoResetCount;
+}
+
+FoleyTypeData::FoleyTypeData() : mLastVariationPlayed(-1) {}
+static TodFoley* pausedSystem;
+static int pauseCount;
+void TodFoley::GamePause(bool entering)
+{
+	CHECK(this == pausedSystem && entering == (pauseCount == 0));
+	++pauseCount;
+}
+
+extern "C" uintptr_t TestFoleyVTable[];
+static std::vector<Sexy::SoundInstance*> releasedFoley;
+extern "C" void __fastcall TestReleaseFoleyInstance(Sexy::SoundInstance* sound, void*)
+{
+	releasedFoley.push_back(sound);
+}
+
+static void CheckFoleyHooks(TodFoley* receiver, bool allowed)
+{
+	const int count = TestNativeAudio::count;
+	TodFoley* args[] = { nullptr, receiver };
+	for (int id : { -1, 0, NUM_FOLEY - 1, (int)NUM_FOLEY, count - 1, count, INT_MAX })
+	{
+		// The first registered type has only a missing sample.
+		bool valid = allowed && id >= 0 && id < count && id != NUM_FOLEY;
+		for (int addr : { 0x515240, 0x515020, 0x515290, 0x515560 })
+		{
+			Register r = {};
+			r.esp = (int)args;
+			r.ecx = r.edi = (int)receiver;
+			r.esi = r.eax = id;
+			callbacks.at(addr)(r);
+			CHECK(r.eip == (valid ? 0 : addr == 0x515240 || addr == 0x515020 ? 104 : 100));
+			if (!valid && addr == 0x515560) CHECK(!r.eax);
+		}
+	}
+}
+
+static void CheckAlmanacAudio()
+{
+	auto live = app->mSoundSystem;
+	int count = TestNativeAudio::count;
+	Fixture<Sexy::SoundInstance> loop, pitched;
+	{
+		AlmanacDemo::DemoAudio audio(count);
+		AlmanacDemo::gBoard = (Board*)1;
+		pausedSystem = app->mSoundSystem = audio.System();
+		CHECK(resources.GetFoleyCapacity(pausedSystem) == count);
+		CheckFoleyHooks(pausedSystem, true);
+		CheckFoleyHooks(live, false);
+		CheckFoleyHooks(nullptr, false);
+		auto manager = app->mSoundManager;
+		app->mSoundManager = nullptr;
+		CheckFoleyHooks(pausedSystem, false);
+		app->mSoundManager = manager;
+
+		auto& first = pausedSystem->mFoleyTypeData[FOLEY_DIGGER];
+		auto& last = pausedSystem[(count - 1) / MAX_FOLEY_TYPES].mFoleyTypeData[(count - 1) % MAX_FOLEY_TYPES];
+		CHECK(first.mLastVariationPlayed == -1 && last.mLastVariationPlayed == -1);
+		first.mFoleyInstances[0] = { loop.get(TestFoleyVTable), 3, false };
+		last.mFoleyInstances[MAX_FOLEY_INSTANCES - 1] = { pitched.get(TestFoleyVTable), 1, true };
+		AlmanacDemo::gBoard = nullptr;
+		app->mSoundSystem = live;
+		for (bool pause : { false, true, true, false, false }) audio.SetPaused(pause);
+		CHECK(pauseCount == 2 && releasedFoley.empty());
+	}
+	CHECK(releasedFoley.size() == 2 && releasedFoley[0] == loop.get() && releasedFoley[1] == pitched.get());
+	CheckFoleyHooks(live, true);
+	puts("PASS: almanac Foley, cached level pointers, pause transitions and shared/extended instance cleanup");
+}
+
 static void TestAudio()
 {
 	using namespace TestNativeAudio;
@@ -226,6 +304,8 @@ static void TestAudio()
 	CHECK(!c.AddSound(&first, "sounds/c", &b) && !c.AddMusic(&first, "x", true, 0, false));
 	CHECK(c.AddFoley(f) == FOLEY_NONE);
 	Register r = {};
+	TodFoley* foleyArgs[] = { nullptr, (TodFoley*)1 };
+	r.esp = (int)foleyArgs;
 	r.esi = NUM_FOLEY + 1;
 	callbacks.at(0x515240)(r);
 	CHECK(r.eip == 104); // no access before publication
@@ -258,18 +338,7 @@ static void TestAudio()
 	CHECK(table != stock && table[0].mPitchRange == 4 && count == capacity);
 	CHECK(table[count - 1].mFoleyType == count - 1 && table[count - 1].mSfxID[0] == &a);
 	CHECK(table[count - 1].mSfxID[1] == &b && table[count - 1].mFoleyFlags == f.mFoleyFlags);
-	for (int id : { -1, 0, NUM_FOLEY - 1, (int)NUM_FOLEY, count - 1, count, INT_MAX })
-	{
-		bool valid = id >= 0 && id < count && id != NUM_FOLEY;
-		for (int addr : { 0x515240, 0x515020, 0x515290, 0x515560 })
-		{
-			r.eip = 0;
-			r.esi = r.eax = id;
-			callbacks.at(addr)(r);
-			CHECK(r.eip == (valid ? 0 : addr == 0x515240 || addr == 0x515020 ? 104 : 100));
-			if (!valid && addr == 0x515560) CHECK(!r.eax);
-		}
-	}
+	CheckAlmanacAudio();
 	resources.PlayNewSound(-1);
 	resources.PlayNewSound(257);
 	CHECK(sampleId == -1);
@@ -381,7 +450,7 @@ static void TestAudio()
 	callbacks.at(0x44F200)(r);
 	callbacks.at(0x44F200)(r);
 	CHECK(!playing && unloaded == loaded && resources.GetMusicFile(song) == MUSIC_FILE_NONE);
-	CHECK(table == stock && count == NUM_FOLEY);
+	CHECK(demoResetCount == 1 && table == stock && count == NUM_FOLEY);
 	CHECK(resources.GetFoleyCapacity(app->mSoundSystem) == MAX_FOLEY_TYPES);
 	CheckReleasedFonts();
 	for (auto& entry : c.mSongs) CHECK(!entry.mStreamData && !entry.mLoaded);

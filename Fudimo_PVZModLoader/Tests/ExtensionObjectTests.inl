@@ -217,6 +217,22 @@ namespace ExtensionObjectTests
 		G::Restore(b);
 		auto next = b->AddGameObject(type, 20, 60);
 		CHECK(next && next->mID > otherID && !b->GameObjectTryToGet(otherID));
+
+		auto real = G::gPool;
+		int disposed = item.disposed;
+		G::SwapAlmanacPool();
+		CHECK(!G::gPool);
+		G::ResetPool(b);
+		auto guide = b->AddGameObject(type, 24, 54);
+		CHECK(guide && guide->mID == 1 && !b->GameObjectTryToGet(next->mID));
+		G::SwapAlmanacPool();
+		CHECK(G::gPool == real && b->GameObjectTryToGet(next->mID) == next && item.disposed == disposed);
+		G::SwapAlmanacPool();
+		CHECK(b->GameObjectTryToGet(1) == guide);
+		G::ResetPool(nullptr);
+		G::SwapAlmanacPool();
+		CHECK(b->GameObjectTryToGet(next->mID) == next && item.disposed == disposed + 1);
+		puts("PASS: almanac custom object pool isolation, teardown and level restore");
 		for (int i = 4; i < (int)saved.size(); ++i)
 		{
 			bytes.assign(saved.begin(), saved.begin() + i);

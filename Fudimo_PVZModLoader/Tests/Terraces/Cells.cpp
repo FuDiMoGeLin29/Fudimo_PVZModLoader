@@ -1,7 +1,14 @@
 // Export the same world coordinates as the actual level for the offline terrain renderer.
+#define MODLOADOR_EXPORTS
 #include "ModManager/MiniGameMap.h"
 #include "../../../Mod/TerraceTerrain.inl"
 #include <cstdio>
+#include <cstdlib>
+
+// This host exports map coordinates only. The virtual camera methods in
+// MiniGameMap reference these native functions but must never run them here.
+void TodParticleSystem::SystemMove(float, float) { std::abort(); }
+void TodParticleSystem::OverrideScale(float) { std::abort(); }
 
 int main()
 {

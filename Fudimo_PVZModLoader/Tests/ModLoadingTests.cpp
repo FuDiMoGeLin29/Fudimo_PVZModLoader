@@ -159,6 +159,7 @@ static void Template(const fs::path& here, const fs::path& examples, bool expect
 	};
 	CHECK(info->hasObjectExtensions() && info->isModLoaded("pvz:ModAPI>=2"));
 	CHECK(info->hasStateExtensions() && info->isModLoaded("pvz:ModAPI>=3"));
+	CHECK(info->hasAlmanacDemos() && !info->isAlmanacDemo() && info->isModLoaded("pvz:ModAPI>=5"));
 	CHECK(info->hasShadowExtensions() && info->isModLoaded("pvz:ModAPI>=4"));
 	CHECK(info->getNewCursorType("ExampleMod", "GridRuler") == info->getNewCursorStartType("ExampleMod"));
 	CHECK(info->getNewZombieType("ExampleMod:WaveZombie") >= NUM_ZOMBIE_TYPES);
@@ -300,6 +301,14 @@ int main(int argc, char** argv)
 		CHECK(manager.getMods().size() == 4 && manager.Initialized());
 		IModInformation* info = manager.getIModInformation();
 		CheckTypeQueries(info);
+		// Host code is not a registered Mod, even when two DLLs and two data packs are present.
+		CHECK(!info->getModId() && !info->getModName() && !info->getModVersion() && !info->getModuleHandle());
+		CHECK(!info->getModDescription() && !info->getModAuthor() && !info->getModDllName() && !info->getModDllDirectory());
+		CHECK(!info->isModLoaded() && !info->isDataPack());
+		CHECK(!info->getModInterface("Stats") && info->getModInterface("Provider:Stats"));
+		CHECK(info->getKeyBinding("TestKey") == -1 && info->getKeyBinding("Customer:TestKey") == 66);
+		CHECK(info->getType(ModType::Cursor, "Ruler") == -1 && !info->getTagCount(ModType::Cursor, "tools"));
+		CHECK(!info->getModEntryCount("Local") && !info->getModEntry("Provider:Entries", "Item"));
 		CHECK(info->getModCount() == 4 && info->isDataPack("PeaWorkshop") && info->isDataPack("LawnPatrol"));
 		CHECK(info->isModLoaded("Provider>=1.1") && info->isModLoaded("Customer") && !info->isModLoaded("Disabled"));
 		auto a = manager.getModInformation("Provider");

@@ -202,8 +202,8 @@ void Graphics::DrawImageMirror(Image* theImage, int theX, int theY, const Rect& 
 		return;
 	}
 
-	theX += mTransX;
-	theY += mTransY;
+	theX = static_cast<int>(theX + mTransX);
+	theY = static_cast<int>(theY + mTransY);
 
 	if ((theSrcRect.mX + theSrcRect.mWidth > theImage->GetWidth()) ||
 		(theSrcRect.mY + theSrcRect.mHeight > theImage->GetHeight()))

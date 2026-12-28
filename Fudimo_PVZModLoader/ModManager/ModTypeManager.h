@@ -11,6 +11,16 @@ namespace ModTypeManager
 	using TypeName = std::pair<ModType, std::string>;
 	bool ValidName(const char* theName);
 	bool LocalName(const char* theName);
+	const ModInformation* Caller(void* theReturnAddress);
+	// 只在 Mod 接口入口补全短名。存档、数据包和内部索引仍然只使用完整名称。
+	class ScopedName
+	{
+		const char* mOriginal;
+		std::string mFullName;
+	public:
+		ScopedName(const char* theName, void* theReturnAddress, bool theTagEntry = false);
+		const char* Get() const { return mFullName.empty() ? mOriginal : mFullName.c_str(); }
+	};
 	bool RegisterTag(ModType theKind, const char* theTag, const char* theEntry);
 	bool RegisterAlias(ModInformation* theMod, ModType theKind, const char* theOldId, const char* theNewId);
 	// 带原版编号的新增对象在注册阶段保留名字，所有 Mod 完成注册后统一合并。

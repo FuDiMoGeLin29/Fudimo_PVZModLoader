@@ -8,6 +8,7 @@ extern @TestAddWidget@12:proc
 extern @TestRemoveWidget@12:proc
 extern @TestSafeDeleteWidget@12:proc
 extern @TestPlaySample@12:proc
+extern @TestReleaseFoleyInstance@8:proc
 extern @TestInitialized@8:proc
 extern @TestLoadSound@16:proc
 extern @TestFreeSoundId@8:proc
@@ -28,6 +29,8 @@ _TestHostVTable dword 3 dup(0), @TestAddWidget@12, @TestRemoveWidget@12
 public _TestAppVTable
 _TestAppVTable dword 34 dup(0), @TestSafeDeleteWidget@12    ; LawnApp +88h
                dword 19 dup(0), @TestPlaySample@12         ; +D8h
+public _TestFoleyVTable
+_TestFoleyVTable dword 0, @TestReleaseFoleyInstance@8   ; SoundInstance::Release
 public _TestSoundVTable
 _TestSoundVTable dword 0, @TestInitialized@8, 0, @TestLoadSound@16
                  dword @TestReleaseSound@12, 11 dup(0), @TestFreeSoundId@8

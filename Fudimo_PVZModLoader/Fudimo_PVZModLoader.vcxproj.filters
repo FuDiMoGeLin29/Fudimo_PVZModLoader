@@ -1085,6 +1085,12 @@
     <ClInclude Include="ModManager\MiniGameMapHooks.inl">
       <Filter>ModManager</Filter>
     </ClInclude>
+    <ClInclude Include="ModManager\AlmanacDemoObjects.inl">
+      <Filter>ModManager</Filter>
+    </ClInclude>
+    <ClInclude Include="ModManager\AlmanacDemoWorld.inl">
+      <Filter>ModManager</Filter>
+    </ClInclude>
     <ClInclude Include="ModManager\MapPreview.inl">
       <Filter>ModManager</Filter>
     </ClInclude>
@@ -1197,6 +1203,9 @@
       <Filter>ModInterface</Filter>
     </ClInclude>
     <ClInclude Include="ModInterface\INewAlmanacPage.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+  <ClInclude Include="ModInterface\IAlmanacDemo.h">
       <Filter>ModInterface</Filter>
     </ClInclude>
     <ClInclude Include="ModInterface\INewAwardScreen.h">
@@ -1350,6 +1359,9 @@
       <Filter>ModManager</Filter>
     </ClInclude>
     <ClInclude Include="ModManager\PlantHook.h">
+      <Filter>ModManager</Filter>
+    </ClInclude>
+    <ClInclude Include="ModManager\ProjectileEffectPositions.inl">
       <Filter>ModManager</Filter>
     </ClInclude>
     <ClInclude Include="ModManager\ProjectileHook.h">
@@ -1772,6 +1784,15 @@
     <ClCompile Include="ModManager\ShadowHooks.cpp">
       <Filter>ModManager</Filter>
     </ClCompile>
+  <ClCompile Include="ModManager\AlmanacDemo.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
+  <ClCompile Include="ModManager\AlmanacDemoPlan.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
+  <ClCompile Include="ModManager\AlmanacDemoPresets.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
     <ClCompile Include="ModManager\NewPlantNeedManager.cpp">
       <Filter>ModManager</Filter>
     </ClCompile>
@@ -1948,6 +1969,15 @@
       <Filter>ModManager</Filter>
     </ClInclude>
     <ClInclude Include="ModManager\ShadowHooks.h">
+      <Filter>ModManager</Filter>
+    </ClInclude>
+  <ClInclude Include="ModManager\AlmanacDemo.h">
+      <Filter>ModManager</Filter>
+    </ClInclude>
+  <ClInclude Include="ModManager\AlmanacDemoAudio.h">
+      <Filter>ModManager</Filter>
+    </ClInclude>
+  <ClInclude Include="ModManager\AlmanacDemoPlan.h">
       <Filter>ModManager</Filter>
     </ClInclude>
     <ClInclude Include="ModManager\NewPlantNeedManager.h">

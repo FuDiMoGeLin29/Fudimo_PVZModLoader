@@ -5,6 +5,7 @@
 #include "NativeTypeNames.inl"
 #include "ModManager.h"
 #include "ModResourceManager.h"
+#include "ModResourceFiles.h"
 #include "NewCursorManager.h"
 #include "ModLoaderLogger.h"
 #include <set>
@@ -39,6 +40,32 @@ namespace ModTypeManager
 			if (n >= MAX_SYNCED_MOD_ID_SIZE || c < 32 || c == 127 || c == ':' || c == ',' || c == '=') return false;
 		}
 		return theName[n - 1] != ' ';
+	}
+
+	const ModInformation* Caller(void* theReturnAddress)
+	{
+		auto mod = gModManager->getCurrentMod(theReturnAddress);
+		return mod ? mod : ModResourceFiles::gOwner;
+	}
+
+	ScopedName::ScopedName(const char* theName, void* theReturnAddress, bool theTagEntry)
+		: mOriginal(theName)
+	{
+		if (!theName || strchr(theName, ':')) return;
+		const char* id = theName;
+		if (theTagEntry)
+		{
+			if (*id == '?') ++id;
+			if (*id == '#') ++id;
+		}
+		mOriginal = nullptr;
+		if (!LocalName(id)) return;
+		auto mod = Caller(theReturnAddress);
+		if (!mod || !LocalName(mod->mModId.c_str())) return;
+		mFullName.assign(theName, id);
+		mFullName += mod->mModId;
+		mFullName += ':';
+		mFullName += id;
 	}
 
 	bool ValidName(const char* theName)
