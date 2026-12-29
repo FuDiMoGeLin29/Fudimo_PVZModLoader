@@ -408,9 +408,25 @@
     <MASM Include="PVZ\Lawn\AlmanacDialogVFunc.asm" />
     <MASM Include="PVZ\Lawn\BoardVFunc.asm" />
   </ItemGroup>
-  <!-- VS 导出项目模板只收录项目项，导入库和示例资源也要显式列出。 -->
+  <!-- VS 导出向导会跳过 .lib。SDK 构建时同步模板副本，新项目在中间目录还原原库名。 -->
+  <ItemDefinitionGroup>
+    <Link>
+      <AdditionalLibraryDirectories>$(ProjectDir);$(IntDir);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+    </Link>
+  </ItemDefinitionGroup>
+  <Target Name="PrepareFudimoImportLibrary" BeforeTargets="Link">
+    <PropertyGroup>
+      <_FudimoLib>$(ProjectDir)Fudimo_PVZModLoader.lib</_FudimoLib>
+    </PropertyGroup>
+    <Copy Condition="Exists('$(_FudimoLib)')" SourceFiles="$(_FudimoLib)"
+          DestinationFiles="$(_FudimoLib).in" SkipUnchangedFiles="true" />
+    <Copy Condition="!Exists('$(_FudimoLib)')" SourceFiles="$(_FudimoLib).in"
+          DestinationFiles="$(IntDir)Fudimo_PVZModLoader.lib" SkipUnchangedFiles="true">
+      <Output TaskParameter="CopiedFiles" ItemName="FileWrites" />
+    </Copy>
+  </Target>
   <ItemGroup>
-    <None Include="Fudimo_PVZModLoader.lib" />
+    <None Include="Fudimo_PVZModLoader.lib.in" />
     <None Include="main.pak" />
     <None Include="images\fudimo_high_ground.png" />
     <None Include="images\fudimo_terraces.png" />

@@ -955,7 +955,7 @@
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <None Include="Fudimo_PVZModLoader.lib">
+    <None Include="Fudimo_PVZModLoader.lib.in">
       <Filter>资源文件</Filter>
     </None>
     <None Include="main.pak">

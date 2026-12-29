@@ -4,6 +4,12 @@
 
 跨 Mod 注册表、事件优先级、按键、玩家存档及升级方式见 [扩展接口](Extensions.md)。不需要 C++ 的对象、关卡、布阵和数值示例见 [数据包](../Examples/README.md)。
 
+## 导出 Visual Studio 项目模板
+
+VS 导出向导会跳过 `.lib` 文件。工程用 `Fudimo_PVZModLoader.lib.in` 携带导入库，新项目链接前会将它复制为 `$(IntDir)Fudimo_PVZModLoader.lib`。保留 `.lib.in` 即可再次导出，无需把它复制到游戏目录。
+
+更新 SDK 时，把配套的 `Fudimo_PVZModLoader.lib` 放在 `.vcxproj` 旁，重新生成 Win32 工程后再导出。工程会优先使用这份库并同步更新模板副本。旧模板遇到 LNK1104 时，也可以把配套的 `.lib` 直接放在 `.vcxproj` 旁重新生成。
+
 ## 1. 新增动画（Reanimation）
 
 `INewReanimation` 和 `IReanimationEvent` 提供以下两个绘制回调。
