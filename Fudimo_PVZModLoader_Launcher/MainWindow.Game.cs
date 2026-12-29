@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Runtime.InteropServices;
+using Microsoft.Win32.SafeHandles;
 using Avalonia.Controls;
 using Avalonia.Threading;
 using static Fudimo_PVZModLoader_Launcher.ModCatalog;
@@ -18,10 +20,30 @@ public partial class MainWindow
     private bool minimized;
     private WindowState previousState;
 
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    private static partial SafeProcessHandle OpenProcess(uint access, int inherit, int pid);
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    private static partial int IsWow64Process(SafeProcessHandle process, out int wow64);
+
+    private static bool IsGameProcess(Process process)
+    {
+        try
+        {
+            if (!GameLaunch.IsGame(process.ProcessName)) return false;
+            // 助手与游戏同名时，仅让真正的 32 位游戏参与重复启动提示。
+            if (!Environment.Is64BitOperatingSystem) return true;
+            const uint QueryLimitedInformation = 0x1000;
+            using var handle = OpenProcess(QueryLimitedInformation, 0, process.Id);
+            return handle.IsInvalid || IsWow64Process(handle, out int wow64) == 0 || wow64 != 0;
+        }
+        catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { return false; }
+    }
+
     private static HashSet<int> GameProcesses()
     {
         var processes = Process.GetProcesses();
-        try { return processes.Where(p => GameLaunch.IsGame(p.ProcessName)).Select(p => p.Id).ToHashSet(); }
+        try { return processes.Where(IsGameProcess).Select(p => p.Id).ToHashSet(); }
         finally { foreach (var process in processes) process.Dispose(); }
     }
 
@@ -59,7 +81,7 @@ public partial class MainWindow
             UpdateButtons();
             Status.Text = "正在启动游戏";
             LaunchText.Text = "启动中…";
-            activeLaunch = catalog.StartGame(LargeAddress.IsChecked == true, Memory64.IsChecked == true);
+            activeLaunch = catalog.StartGame(LargeAddress.IsChecked == true, Memory64.IsChecked == true, GroupMemory64.IsChecked == true);
             gamePid = activeLaunch.ProcessId;
             if (gamePid.HasValue) Notify($"游戏进程   PID {gamePid}");
             monitor.Start();

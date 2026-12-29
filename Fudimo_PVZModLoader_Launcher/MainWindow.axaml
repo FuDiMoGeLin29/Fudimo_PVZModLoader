@@ -217,13 +217,16 @@
           <TextBlock x:Name="Status" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
           <TextBlock x:Name="Message" Classes="muted" TextTrimming="CharacterEllipsis"/>
         </StackPanel>
-        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="15" VerticalAlignment="Center">
-          <CheckBox x:Name="LargeAddress" Content="启用大内存" FontSize="13"
+        <Grid Grid.Column="1" ColumnDefinitions="Auto,Auto" RowDefinitions="Auto,Auto"
+              ColumnSpacing="20" VerticalAlignment="Center">
+          <CheckBox x:Name="LargeAddress" Content="启用大内存" FontSize="13" MinHeight="26"
                     ToolTip.Tip="使用同目录的临时游戏副本，在 64 位 Windows 上提供最多 4 GB 地址空间。退出后自动清理副本。"/>
-          <CheckBox x:Name="Memory64" Content="64 位内存扩展" FontSize="13"
+          <CheckBox Grid.Column="1" x:Name="Memory64" Content="64 位内存扩展" FontSize="13" MinHeight="26"
                     ToolTip.Tip="由加载器在独立的 64 位进程中管理资源、地图和 Mod 共享数据。需要 Fudimo_Memory64.exe。"/>
-          <CheckBox x:Name="Minimize" Content="启动后最小化" FontSize="13"/>
-        </StackPanel>
+          <CheckBox Grid.Row="1" x:Name="Minimize" Content="启动后最小化" FontSize="13" MinHeight="26"/>
+          <CheckBox Grid.Row="1" Grid.Column="1" x:Name="GroupMemory64" Content="合并进程显示" FontSize="13" MinHeight="26"
+                    ToolTip.Tip="在任务管理器中将游戏与 64 位内存助手归为一组。助手使用独立目录下的同名副本。外部工具按名称查找游戏时可关闭此项。"/>
+        </Grid>
         <Button Grid.Column="2" x:Name="Launch" Classes="primary" MinWidth="180" Height="52" CornerRadius="12">
           <StackPanel Orientation="Horizontal" Spacing="11"><PathIcon Data="M3 1L21 12L3 23Z"/><TextBlock x:Name="LaunchText" Text="启动游戏" FontSize="17"/></StackPanel>
         </Button>

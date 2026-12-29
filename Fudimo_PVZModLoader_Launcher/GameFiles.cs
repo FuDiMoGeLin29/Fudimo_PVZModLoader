@@ -273,12 +273,13 @@ internal sealed partial class ModCatalog
         mSortColumn = column;
     }
 
-    internal void SaveSettings(bool minimize, int width, int height, int split, bool largeAddress, bool memory64)
+    internal void SaveSettings(bool minimize, int width, int height, int split, bool largeAddress, bool memory64, bool groupMemory64 = true)
     {
         settings["GameDirectory"] = mGameDirectory;
         settings["MinimizeAfterLaunch"] = minimize ? "1" : "0";
         settings["LargeAddressAware"] = largeAddress ? "1" : "0";
         settings["Memory64"] = memory64 ? "1" : "0";
+        settings["GroupMemory64"] = groupMemory64 ? "1" : "0";
         settings["WindowWidth"] = width.ToString();
         settings["WindowHeight"] = height.ToString();
         settings["SplitterDistance"] = split.ToString();
@@ -370,7 +371,7 @@ internal sealed partial class ModCatalog
     // 只在确认启动后加载选定目录的启动组件，刷新列表从不加载 Mod。
     internal const string MemoryServer = "Fudimo_Memory64.exe";
 
-    internal unsafe GameLaunch StartGame(bool largeAddress, bool memory64)
+    internal unsafe GameLaunch StartGame(bool largeAddress, bool memory64, bool groupMemory64 = true)
     {
         if (IntPtr.Size != 4) throw new PlatformNotSupportedException("请使用 x86 启动器。");
         if ((largeAddress || memory64) && !Environment.Is64BitOperatingSystem)
@@ -379,6 +380,7 @@ internal sealed partial class ModCatalog
         string previous = Environment.CurrentDirectory;
         string? oldCopy = Environment.GetEnvironmentVariable(GameLaunch.CopyVariable);
         string? oldMemory = Environment.GetEnvironmentVariable(GameLaunch.MemoryVariable);
+        string? oldGroup = Environment.GetEnvironmentVariable(GameLaunch.GroupVariable);
         var launch = new GameLaunch(GameDirectory, largeAddress);
         nint library = 0;
         try
@@ -388,9 +390,11 @@ internal sealed partial class ModCatalog
             bool reportsPid = NativeLibrary.TryGetExport(library, "GetLaunchedGameProcessId", out nint getPid);
             if (largeAddress && !reportsPid)
                 throw new InvalidOperationException("启用大内存前，请更新游戏目录中的 " + InjectorDllName + "。");
+            if (memory64 && groupMemory64 && reportsPid) launch.PrepareMemoryGroup(GameDirectory);
             Environment.CurrentDirectory = GameDirectory;
             Environment.SetEnvironmentVariable(GameLaunch.CopyVariable, launch.CopyId);
             Environment.SetEnvironmentVariable(GameLaunch.MemoryVariable, memory64 ? "1" : null);
+            Environment.SetEnvironmentVariable(GameLaunch.GroupVariable, launch.GroupId);
             if (run() == 0) throw new InvalidOperationException("启动组件返回失败，请检查游戏目录及日志。");
             if (reportsPid)
             {
@@ -408,6 +412,7 @@ internal sealed partial class ModCatalog
         {
             Environment.SetEnvironmentVariable(GameLaunch.CopyVariable, oldCopy);
             Environment.SetEnvironmentVariable(GameLaunch.MemoryVariable, oldMemory);
+            Environment.SetEnvironmentVariable(GameLaunch.GroupVariable, oldGroup);
             Environment.CurrentDirectory = previous;
             if (library != 0) NativeLibrary.Free(library);
         }

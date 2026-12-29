@@ -207,7 +207,8 @@ namespace Memory64
 				PROCESS_INFORMATION process{};
 				bool started = UpdateProcThreadAttribute(startup.lpAttributeList, 0,
 					PROC_THREAD_ATTRIBUTE_HANDLE_LIST, inherited, sizeof(inherited), nullptr, nullptr) &&
-					CreateProcessW(server, args.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW | EXTENDED_STARTUPINFO_PRESENT,
+					// 助手仅使用共享通道，不需要单独的控制台宿主。
+					CreateProcessW(server, args.data(), nullptr, nullptr, TRUE, DETACHED_PROCESS | EXTENDED_STARTUPINFO_PRESENT,
 						nullptr, nullptr, &startup.StartupInfo, &process);
 				auto error = GetLastError();
 				DeleteProcThreadAttributeList(startup.lpAttributeList);
@@ -260,7 +261,7 @@ namespace Memory64
 				catch (const std::bad_alloc&) { SetLastError(ERROR_NOT_ENOUGH_MEMORY); }
 				auto error = GetLastError();
 				Disconnect(false);
-				if (mReport) mReport("Memory64: startup failed, using local storage", error);
+				if (mReport) mReport("Memory64: failed to start shared storage", error);
 				return false;
 			}
 

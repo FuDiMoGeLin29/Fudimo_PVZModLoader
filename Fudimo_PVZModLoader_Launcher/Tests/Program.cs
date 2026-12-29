@@ -21,10 +21,11 @@ static void CheckMemoryOptions(string directory, string probe)
     Check(options.Setting("LargeAddressAware") == "" && options.Setting("Memory64") == "", "旧配置的内存选项默认关闭");
     foreach (var (large, shared) in new[] { (false, false), (true, false), (false, true), (true, true) })
     {
-        options.SaveSettings(false, 1230, 780, 650, large, shared);
+        options.SaveSettings(false, 1230, 780, 650, large, shared, !large);
         options = new ModCatalog(settings);
         Check(options.Setting("Keep") == "123" && options.Setting("LargeAddressAware") == (large ? "1" : "0") &&
-            options.Setting("Memory64") == (shared ? "1" : "0"), "两个内存选项应分别保存");
+            options.Setting("Memory64") == (shared ? "1" : "0") &&
+            options.Setting("GroupMemory64") == (large ? "0" : "1"), "内存与分组选项应分别保存");
     }
 
     // 只对测试目录中的 PE 样本操作，不执行样本。
@@ -58,6 +59,30 @@ static void CheckMemoryOptions(string directory, string probe)
             File.ReadAllBytes(source).SequenceEqual(original), "仅修改副本的 LAA 位");
         first.Dispose();
         Check(!File.Exists(Copy(first)) && File.Exists(Copy(second)), "副本互不影响");
+    }
+    // 普通模式和大内存模式可能同时启动。辅助副本只能清理本局目录内的准确文件名。
+    foreach (bool large in new[] { false, true })
+    {
+        using var first = new GameLaunch(directory, large);
+        using var second = new GameLaunch(directory, large);
+        Check(first.PrepareMemoryGroup(directory) && second.PrepareMemoryGroup(directory), "准备助手分组目录");
+        string folder = first.GroupDirectory!;
+        string other = second.GroupDirectory!;
+        Check(folder != other && first.GroupId?.Length == 32 && Path.GetFileName(folder) ==
+            "Fudimo_Memory64-" + first.GroupId && first.PrepareMemoryGroup(directory) && first.GroupDirectory == folder, "分组目录独立且稳定");
+        string helper = Path.Combine(folder, first.ProcessName + ".exe");
+        File.Copy(probe, helper);
+        first.Dispose();
+        first.Dispose();
+        Check(!Directory.Exists(folder) && Directory.Exists(other) && File.Exists(Copy(second)) &&
+            File.ReadAllBytes(source).SequenceEqual(original), "清理本局助手时保留游戏和其他实例");
+        second.Dispose();
+        Check(!Directory.Exists(other), "启动失败时清理未使用的助手目录");
+    }
+    using (var delayed = new GameLaunch(directory, false))
+    {
+        Check(!delayed.PrepareMemoryGroup(Path.Combine(directory, new string('a', 260))) && delayed.GroupId == null,
+            "路径太长时仅回退合组功能");
     }
     File.WriteAllBytes(source, expected);
     using (var already = new GameLaunch(directory, true))

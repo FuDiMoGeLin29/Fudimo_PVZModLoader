@@ -11,10 +11,14 @@ internal sealed class GameLaunch : IDisposable
 {
     internal const string CopyVariable = "FUDIMO_PVZ_LAA_COPY";
     internal const string MemoryVariable = "FUDIMO_PVZ_MEMORY64";
+    internal const string GroupVariable = "FUDIMO_PVZ_MEMORY64_GROUP";
     private const string Prefix = "PlantsVsZombies.Fudimo4G-";
     private readonly string? copy;
     private FileStream? guard;
     internal string? CopyId { get; }
+    internal string? GroupId { get; private set; }
+    internal string? GroupDirectory { get; private set; }
+    private int disposed;
     internal int? ProcessId { get; set; }
     internal string ProcessName => copy == null ? ModCatalog.GameProcessName : Path.GetFileNameWithoutExtension(copy);
 
@@ -87,27 +91,80 @@ internal sealed class GameLaunch : IDisposable
         catch (UnauthorizedAccessException) { return false; }
     }
 
+    // 仅传递随机标识。加载器在自己的游戏目录内复制已验证的辅助组件。
+    internal bool PrepareMemoryGroup(string gameDirectory)
+    {
+        if (disposed != 0) return false;
+        if (GroupDirectory != null) return true;
+        string id = Guid.NewGuid().ToString("N");
+        string folder = Path.Combine(gameDirectory, "Fudimo_Memory64-" + id);
+        if (Path.Combine(folder, ProcessName + ".exe").Length >= 260) return false;
+        try
+        {
+            if (Directory.Exists(folder)) return false;
+            Directory.CreateDirectory(folder);
+            GroupDirectory = folder;
+            GroupId = id;
+            return true;
+        }
+        catch (IOException) { return false; }
+        catch (UnauthorizedAccessException) { return false; }
+    }
+
+    private bool TryClean()
+    {
+        bool cleaned = copy == null || TryDelete(copy);
+        if (GroupDirectory == null) return cleaned;
+        try
+        {
+            if (!Directory.Exists(GroupDirectory)) return cleaned;
+            if ((File.GetAttributes(GroupDirectory) & FileAttributes.ReparsePoint) != 0) return false;
+            if (!TryDelete(Path.Combine(GroupDirectory, ProcessName + ".exe"))) return false;
+            Directory.Delete(GroupDirectory, false);
+            return cleaned;
+        }
+        catch (IOException) { return false; }
+        catch (UnauthorizedAccessException) { return false; }
+    }
+
     public void Dispose()
     {
-        if (copy == null || Interlocked.Exchange(ref guard, null) is not { } file) return;
-        file.Dispose();
-        if (TryDelete(copy)) return;
+        if (Interlocked.Exchange(ref disposed, 1) != 0) return;
+        if (copy == null && GroupDirectory == null) return;
 
-        // 游戏仍运行时也允许关闭窗口。等待本次启动的进程释放文件，避免误删其他实例。
-        int? pid = ProcessId;
+        // 启动器可能在游戏创建助手前关闭。等本局 PID 退出再删除专属目录。
+        Process? running = null;
+        if (ProcessId is int pid)
+        {
+            try
+            {
+                running = Process.GetProcessById(pid);
+                if (!running.HasExited && string.Equals(running.ProcessName, ProcessName, StringComparison.OrdinalIgnoreCase))
+                {
+                    _ = running.Handle;
+                    new Thread(() =>
+                    {
+                        try { running.WaitForExit(); }
+                        catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+                        finally { running.Dispose(); ReleaseFiles(); }
+                    }) { Name = "Fudimo-Game-Cleanup" }.Start();
+                    return;
+                }
+            }
+            catch (Exception e) when (e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception) { }
+            running?.Dispose();
+        }
+        ReleaseFiles();
+    }
+
+    private void ReleaseFiles()
+    {
+        guard?.Dispose();
+        if (TryClean()) return;
+        // 内存进程收到游戏退出信号后可能还需要一点时间释放文件。
         new Thread(() =>
         {
-            if (pid.HasValue)
-            {
-                try
-                {
-                    using var game = Process.GetProcessById(pid.Value);
-                    if (string.Equals(game.ProcessName, ProcessName, StringComparison.OrdinalIgnoreCase))
-                        game.WaitForExit();
-                }
-                catch (Exception e) when (e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception) { }
-            }
-            for (int i = 0; i < 20 && !TryDelete(copy); i++) Thread.Sleep(150);
-        }) { Name = "Fudimo-LAA-Cleanup" }.Start();
+            for (int i = 0; i < 20 && !TryClean(); i++) Thread.Sleep(150);
+        }) { Name = "Fudimo-File-Cleanup" }.Start();
     }
 }

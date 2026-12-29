@@ -134,10 +134,35 @@ public:
 	}
 };
 
+static bool StartGroupedMemory64(const wchar_t* server, const wchar_t* gameFile, const wchar_t* group, Memory64::Reporter report)
+{
+	// 启动器为本局创建空目录，只接受它传入的 32 位十六进制标识。始终从游戏目录的原助手复制。
+	if (wcslen(group) != 32 || wcsspn(group, L"0123456789abcdef") != 32) return false;
+	wchar_t path[MAX_PATH]{};
+	auto folder = wcsrchr(server, L'\\') + 1 - server;
+	if (_snwprintf_s(path, _TRUNCATE, L"%.*sFudimo_Memory64-%s", int(folder), server, group) < 0) return false;
+	auto flags = GetFileAttributesW(path);
+	if (flags == INVALID_FILE_ATTRIBUTES || !(flags & FILE_ATTRIBUTE_DIRECTORY) || (flags & FILE_ATTRIBUTE_REPARSE_POINT))
+		return false;
+
+	// Windows 11 的任务管理器可将父子进程中同名的 x86 和 x64 组件显示在一起。
+	if (wcslen(path) + 1 + wcslen(gameFile) >= _countof(path)) return false;
+	wcscat_s(path, L"\\");
+	wcscat_s(path, gameFile);
+	if (!CopyFileW(server, path, TRUE)) return false;
+	// CopyFile 也会继承只读标志，仅清除新副本上的这一位，便于启动器回收。
+	auto attributes = GetFileAttributesW(path);
+	if (attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_READONLY))
+		SetFileAttributesW(path, attributes & ~FILE_ATTRIBUTE_READONLY);
+	return Memory64::Start(path, report, LoadImageHook::OpenSharedResource);
+}
+
 static void StartMemory64()
 {
-	wchar_t option[2]{};
+	wchar_t option[2]{}, group[33]{};
 	bool enabled = GetEnvironmentVariableW(L"FUDIMO_PVZ_MEMORY64", option, 2) == 1 && option[0] == L'1';
+	bool grouped = GetEnvironmentVariableW(L"FUDIMO_PVZ_MEMORY64_GROUP", group, _countof(group)) == 32;
+	SetEnvironmentVariableW(L"FUDIMO_PVZ_MEMORY64_GROUP", nullptr);
 	SetEnvironmentVariableW(L"FUDIMO_PVZ_MEMORY64", nullptr);
 	SetEnvironmentVariableW(L"FUDIMO_PVZ_LAA_COPY", nullptr);
 	if (!enabled) return;
@@ -148,14 +173,21 @@ static void StartMemory64()
 	constexpr wchar_t name[] = L"Fudimo_Memory64.exe";
 	if (file && file - path + 1 + _countof(name) <= _countof(path))
 	{
+		wchar_t gameFile[MAX_PATH]{};
+		wcscpy_s(gameFile, file + 1);
 		wcscpy_s(file + 1, _countof(path) - (file + 1 - path), name);
-		if (Memory64::Start(path, [](const char* message, DWORD value) {
+		auto report = [](const char* message, DWORD value) {
 			gModManager->getLogger().Log(LogLevel::WARNING, "%s (%lu)", message, value);
-		}, LoadImageHook::OpenSharedResource))
+		};
+		bool inGroup = grouped && StartGroupedMemory64(path, gameFile, group, report);
+		if (grouped && !inGroup)
+			gModManager->getLogger().Log(LogLevel::WARNING, "Memory64: process grouping unavailable, trying Fudimo_Memory64.exe");
+		if (inGroup || Memory64::Start(path, report, LoadImageHook::OpenSharedResource))
 		{
 			Memory64Stats stats;
 			Memory64::gHost.load()->Stats(stats);
-			gModManager->getLogger().Log(LogLevel::INFO, "Memory64: started x64 shared storage, PID %u", stats.mProcessId);
+			gModManager->getLogger().Log(LogLevel::INFO, "Memory64: started x64 shared storage, PID %u, game PID %lu, grouped launch %s",
+				stats.mProcessId, GetCurrentProcessId(), inGroup ? "yes" : "no");
 			return;
 		}
 	}

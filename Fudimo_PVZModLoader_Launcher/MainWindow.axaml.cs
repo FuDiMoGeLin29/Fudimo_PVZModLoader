@@ -35,6 +35,9 @@ public partial class MainWindow : Window
         Minimize.IsChecked = catalog.Setting("MinimizeAfterLaunch") == "" || IsTrue(catalog.Setting("MinimizeAfterLaunch"));
         LargeAddress.IsChecked = IsTrue(catalog.Setting("LargeAddressAware"));
         Memory64.IsChecked = IsTrue(catalog.Setting("Memory64"));
+        GroupMemory64.IsChecked = catalog.Setting("GroupMemory64") == "" || IsTrue(catalog.Setting("GroupMemory64"));
+        Memory64.IsCheckedChanged += (_, _) => GroupMemory64.IsEnabled = !Busy && Memory64.IsChecked == true;
+        GroupMemory64.IsEnabled = Memory64.IsChecked == true;
         Sort.ItemsSource = ColumnTitles;
         Sort.SelectedIndex = catalog.SortColumn;
         Sort.SelectionChanged += (_, _) => { if (!updatingSort && Sort.SelectedIndex >= 0) SortList(Sort.SelectedIndex); };
@@ -190,7 +193,7 @@ public partial class MainWindow : Window
             int split = (int)CatalogView.ColumnDefinitions[0].ActualWidth;
             if (split <= 0) split = normalWidth - 550;
             catalog.SaveSettings(Minimize.IsChecked == true, normalWidth, normalHeight, split,
-                LargeAddress.IsChecked == true, Memory64.IsChecked == true);
+                LargeAddress.IsChecked == true, Memory64.IsChecked == true, GroupMemory64.IsChecked == true);
         }
         catch (Exception e) { Notify("偏好设置保存失败 " + e.Message); }
     }
@@ -232,6 +235,7 @@ public partial class MainWindow : Window
     {
         LocationBar.IsEnabled = !Busy;
         LargeAddress.IsEnabled = Memory64.IsEnabled = !Busy;
+        GroupMemory64.IsEnabled = !Busy && Memory64.IsChecked == true;
         Refresh.IsEnabled = !Busy || LogView.IsVisible;
         DisableFile.IsEnabled = !Busy && catalog.GameDirectory.Length > 0;
         GameFolder.IsEnabled = catalog.GameDirectory.Length > 0;

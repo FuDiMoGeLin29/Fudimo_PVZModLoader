@@ -33,6 +33,8 @@ dotnet publish .\Fudimo_PVZModLoader_Launcher.csproj -c Release -r win-x86
 
 - `LargeAddressAware=1` 启用大内存。启动器使用同目录的临时 PE32 副本，原始 EXE 保持不变。启动组件只接受为本次启动生成的标识，启动器按返回的 PID 监视并清理副本。请同时更新 `RunGameAndInjectDll.dll`。
 - `Memory64=1` 启用 64 位内存扩展。将同版本的 `Fudimo_Memory64.exe` 和 `Fudimo_PVZModLoader.dll` 放在游戏目录。启动器静态检查架构和协议标识，游戏加载器负责创建辅助进程与共享区。仅启动器使用 NativeAOT 单文件发布，辅助进程单独分发。
+- `GroupMemory64=1` 默认勾选「合并进程显示」，只有同时启用 64 位内存扩展才生效。启动器为本局创建独立的 Fudimo_Memory64-标识 目录，加载器只把原助手复制到此目录，文件名与实际游戏进程相同。游戏仍是助手的父进程，两个进程按各自的 PID 运行。退出后启动器只删除本局的副本和空目录。
+- 在 Windows 11 的任务管理器「进程」页按名称查看分组。「详细信息」页仍可看到两个独立 PID。Windows 版本和视图可能影响显示。若外部工具按名称选错进程，可以关闭此项，或选择 32 位游戏进程。合组目录不可用时仍尝试用原助手启动内存扩展。
 
 游戏和模组仍是 x86。共享数据的适用范围与限制见[主说明](../README.md#memory-options)。
 
