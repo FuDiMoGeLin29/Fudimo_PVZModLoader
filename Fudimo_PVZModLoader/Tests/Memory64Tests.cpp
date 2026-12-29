@@ -34,6 +34,12 @@ struct TestImage
 
 static int ImageTests(IMemory64* storage)
 {
+	MEMORYSTATUSEX memory{ sizeof(memory) };
+	CHECK(GlobalMemoryStatusEx(&memory));
+	const uint64_t budget = ImageCache<TestImage>::ProcessBudget();
+	CHECK(budget == (memory.ullTotalVirtual > (2ULL << 30) ? 2048ULL : 1024ULL) * 1024 * 1024);
+	std::printf("PASS image budget: %llu MiB\n", budget >> 20);
+
 	ImageCache<TestImage> cache;
 	auto tick = [&] { cache.Update(); };
 	auto idle = [&] { for (unsigned i = 0; i < cache.IdleTicks + 4; ++i) tick(); };

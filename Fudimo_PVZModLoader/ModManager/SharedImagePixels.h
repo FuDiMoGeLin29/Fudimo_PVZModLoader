@@ -230,9 +230,18 @@ namespace Memory64
 
 	public:
 		static constexpr unsigned IdleTicks = 300;
-		static constexpr uint64_t DefaultBudget = 256ULL * 1024 * 1024;
+		static constexpr uint64_t DefaultBudget = 2048ULL * 1024 * 1024;
 
-		explicit ImageCache(uint64_t budget = DefaultBudget) : mBudget(budget) {}
+		static uint64_t ProcessBudget()
+		{
+			// 未启用大内存时，游戏和贴图共用 2 GiB 地址空间，贴图预算减半。
+			SYSTEM_INFO info{};
+			GetSystemInfo(&info);
+			return reinterpret_cast<uintptr_t>(info.lpMaximumApplicationAddress) > INT_MAX
+				? DefaultBudget : DefaultBudget / 2;
+		}
+
+		explicit ImageCache(uint64_t budget = ProcessBudget()) : mBudget(budget) {}
 
 		// 安装绘制钩子前指定原版资源、锁定表面等检查。
 		void SetStoreCheck(bool (*check)(Image*)) { mCanStore = check; }
