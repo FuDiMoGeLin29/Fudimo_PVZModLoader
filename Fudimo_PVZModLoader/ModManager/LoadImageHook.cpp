@@ -15,6 +15,7 @@ namespace
 }
 #include "DirectResourceHooks.inl"
 #include "SharedArchives.inl"
+#include "SharedImages.inl"
 
 namespace
 {
@@ -34,6 +35,7 @@ void LoadImageHook::Init()
 {
 	InstallDirectResourceHooks();
 	InstallSharedArchives();
+	InstallSharedImages();
 
 	// ParseCommonResource 已拼好默认目录与文件名，尚未复制到 BaseRes::mPath。
 	HookBegin((LPVOID)0x5B4364, [](Register& reg) {
@@ -78,6 +80,7 @@ void LoadImageHook::Init()
 				*image.mReturnNewImage = (Sexy::Image*)app->GetImage(name, true);
 			else
 				*image.mReturnNewImage = (Sexy::Image*)resources->GetImageThrow(name);
+			TrackImage(*image.mReturnNewImage);
 		}
 		});
 }

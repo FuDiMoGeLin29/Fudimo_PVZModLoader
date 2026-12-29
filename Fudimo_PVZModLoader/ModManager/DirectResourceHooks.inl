@@ -34,7 +34,15 @@ namespace
 			const std_string_PVZ*, const std_string_PVZ*, Args...)>(Address);
 		auto name = ModResourceFiles::Qualify(*mod, file->c_str());
 		std_string_PVZ path(name.c_str());
-		return original(app, result, &path, variant, args...);
+		auto image = original(app, result, &path, variant, args...);
+		// 命中共享缓存时不会再次经过 GetImage 解码。
+		if (image && LoadImageHook::mShareImages)
+		{
+			auto pixels = image->mUnsharedImage;
+			if (!pixels && image->mSharedImage) pixels = image->mSharedImage->mImage;
+			LoadImageHook::mPixels.Touch(pixels);
+		}
+		return image;
 	}
 
 	// DSoundManager 在打开文件前就按文件名查找已加载的音效和磁盘缓存。

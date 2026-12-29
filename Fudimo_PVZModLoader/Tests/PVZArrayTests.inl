@@ -464,6 +464,26 @@ namespace ArrayTest
 #ifdef PVZ_TEST_ARRAY_DLL
 // This DLL uses the loader's actual array resolver. Its client is built in a different
 // translation unit with the Mod project's public headers and a separate CRT.
+extern "C" __declspec(dllexport) void RunPixelFieldTest(void (*client)(Sexy::MemoryImage*))
+{
+	auto image = static_cast<Sexy::MemoryImage*>(calloc(1, sizeof(Sexy::MemoryImage)));
+	unsigned long pixels[] = { 0, 0x00FF0088, 0x4BEEFADE };
+	image->mBits = pixels;
+	image->mWidth = 2;
+	image->mHeight = 1;
+	LoadImageHook::mShareImages = true;
+	LoadImageHook::mPixels.Track(image);
+	client(image);
+	CHECK(image->mBits == pixels && pixels[0] == 0xFEED);
+	bool eligible = false;
+	for (int i = 0; i < 301; ++i)
+		LoadImageHook::mPixels.Update([&](Sexy::MemoryImage*) { eligible = true; return false; });
+	CHECK(!eligible);
+	LoadImageHook::mPixels.Remove(image);
+	LoadImageHook::mShareImages = false;
+	free(image);
+}
+
 extern "C" __declspec(dllexport) void RunModArrayTest(void (*client)(Board*, ZombiePicker*, int))
 {
 	auto b = (Board*)calloc(1, sizeof(Board));

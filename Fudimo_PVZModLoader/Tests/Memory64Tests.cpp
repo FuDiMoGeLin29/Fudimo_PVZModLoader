@@ -1,5 +1,6 @@
 ﻿// Build as Win32. Pass the absolute path to the x64 Fudimo_Memory64.exe.
 #include "../ModManager/SharedMapTiles.h"
+#include "../ModManager/SharedImagePixels.h"
 #include <array>
 #include <atomic>
 #include <cstdio>
@@ -10,6 +11,87 @@
 using namespace Memory64;
 static_assert(sizeof(void*) == 4);
 #define CHECK(test) do { if (!(test)) { std::printf("FAIL line %d: %s (error %lu)\n", __LINE__, #test, GetLastError()); return 1; } } while (0)
+
+// The same cache as the game hooks, with standalone buffers owned by this test.
+struct TestImage
+{
+	int mWidth = 64, mHeight = 32;
+	bool mIsVolatile = false;
+	unsigned long *mBits = nullptr, *mColorTable = nullptr, *mNativeAlphaData = nullptr;
+	unsigned char *mColorIndices = nullptr, *mRLAlphaData = nullptr, *mRLAdditiveData = nullptr;
+
+	~TestImage()
+	{
+		delete[] mBits;
+		delete[] mColorTable;
+		delete[] mColorIndices;
+		delete[] mNativeAlphaData;
+		delete[] mRLAlphaData;
+		delete[] mRLAdditiveData;
+	}
+};
+
+static int ImageTests(IMemory64* storage)
+{
+	ImageCache<TestImage> cache;
+	auto tick = [&] { cache.Update([](TestImage*) { return true; }); };
+	auto idle = [&] { for (unsigned i = 0; i < cache.IdleTicks + 4; ++i) tick(); };
+	constexpr int count = 64 * 32;
+	Memory64Stats stats{};
+	TestImage image, palette, native, hot;
+	image.mBits = new unsigned long[count + 1]{};
+	image.mBits[0] = 0x00112233;
+	image.mBits[count - 1] = 0xFF00ABCD;
+	image.mRLAlphaData = new unsigned char[count];
+	image.mRLAdditiveData = new unsigned char[count];
+	image.mNativeAlphaData = new unsigned long[count];
+	palette.mColorTable = new unsigned long[256]{};
+	palette.mColorIndices = new unsigned char[count]{};
+	palette.mColorTable[255] = 0x80445566;
+	palette.mColorIndices[count - 1] = 255;
+	native.mNativeAlphaData = new unsigned long[count]{};
+	native.mNativeAlphaData[1] = 0x44332211;
+	hot.mBits = new unsigned long[count + 1]{};
+	auto pinned = hot.mBits;
+	for (auto texture : { &image, &palette, &native, &hot, &image }) cache.Track(texture);
+	for (unsigned i = 1; i < cache.IdleTicks; ++i) tick();
+	CHECK(image.mBits && palette.mColorTable && native.mNativeAlphaData);
+	CHECK(cache.Touch(&hot));
+	tick();
+	CHECK(!image.mBits && !image.mRLAlphaData && !image.mRLAdditiveData && !image.mNativeAlphaData);
+	CHECK(palette.mColorTable && native.mNativeAlphaData);
+	tick();
+	tick();
+	CHECK(!palette.mColorTable && !palette.mColorIndices && !native.mNativeAlphaData && hot.mBits == pinned);
+	CHECK(storage->GetStats(stats) && stats.mFrameBytes == 9 * count + 1024 && stats.mBlockCount == 3);
+	CHECK(cache.Touch(&hot, true) && cache.Touch(&image) && cache.Touch(&palette) && cache.Touch(&native));
+	CHECK(image.mBits[0] == 0x00112233 && image.mBits[count - 1] == 0xFF00ABCD && image.mBits[count] == 0x4BEEFADE);
+	CHECK(palette.mColorTable[palette.mColorIndices[count - 1]] == 0x80445566);
+	CHECK(native.mNativeAlphaData[1] == 0x44332211);
+	CHECK(storage->GetStats(stats) && !stats.mFrameBytes && !stats.mBlockCount);
+	image.mBits[0] = 42;
+	palette.mIsVolatile = true;
+	idle();
+	CHECK(!image.mBits && !native.mNativeAlphaData && palette.mColorTable && hot.mBits == pinned);
+	cache.Remove(&native); // destruction while cold
+	CHECK(cache.Touch(&image, true) && image.mBits[0] == 42);
+	auto pixels = image.mBits;
+	cache.Track(&image);
+	idle();
+	CHECK(pixels == image.mBits && storage->GetStats(stats) && !stats.mFrameBytes);
+	cache.Remove(&image);
+	cache.Track(&image); // same address, different lifetime
+	idle();
+	CHECK(!image.mBits);
+	image.mBits = new unsigned long[count + 1]{ 77 };
+	CHECK(cache.Touch(&image) && image.mBits[0] == 77); // replacement wins
+	cache.Remove(&image);
+	cache.Remove(&hot);
+	cache.Remove(&palette);
+	CHECK(storage->GetStats(stats) && !stats.mFrameBytes && !stats.mBlockCount);
+	std::puts("PASS image pixels: idle, hot, pinned, ARGB, palette, native, replacement, destruction");
+	return 0;
+}
 
 // Opt-in test. Keep both Mods' blocks resident until every byte has been checked.
 static int FullTransfer(IMemory64* a, IMemory64* b)
@@ -64,6 +146,7 @@ int wmain(int argc, wchar_t** argv)
 	CHECK(a && b && a != b && a == host->GetAccess(&owners[0]));
 	Memory64Stats stats{};
 	CHECK(a->GetStats(stats) && stats.mProcessId != 0 && !stats.mBlockCount);
+	CHECK(ImageTests(a) == 0);
 	HANDLE process = OpenProcess(SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, stats.mProcessId);
 	BOOL wow64 = TRUE;
 	CHECK(process && IsWow64Process(process, &wow64) && !wow64);
@@ -181,8 +264,16 @@ int wmain(int argc, wchar_t** argv)
 	// Existing handles are independent of the server lifetime, even for sparse regions.
 	auto survivor = Create(Kind::Mod, size);
 	CHECK(survivor && survivor->Transfer(boundary + 1, &byte, 1, true));
+	TestImage image;
+	image.mBits = new unsigned long[64 * 32 + 1]{ 51 };
+	ImageCache<TestImage> cache;
+	cache.Track(&image);
+	for (unsigned i = 0; i < cache.IdleTicks; ++i) cache.Update([](TestImage*) { return true; });
+	CHECK(!image.mBits);
 	Stop();
 	CHECK(!gHost.load() && WaitForSingleObject(process, 2500) == WAIT_OBJECT_0);
+	CHECK(cache.Touch(&image) && image.mBits[0] == 51);
+	cache.Remove(&image);
 	CloseHandle(process);
 	CHECK(survivor->Transfer(boundary + 1, &byte, 1, false) && byte == 250);
 	CHECK(survivor->Transfer(boundary + 999999, &byte, 1, true));

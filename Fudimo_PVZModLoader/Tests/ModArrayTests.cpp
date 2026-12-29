@@ -1,8 +1,10 @@
 // Link with the offline test DLL, never the live game. Use the Mod include directory.
 #include "PVZ/PVZ.h"
+#include "PVZ/SexyAppFramework/MemoryImage.h"
 #include <cassert>
 #include <cstdio>
 
+extern "C" __declspec(dllimport) void RunPixelFieldTest(void (*client)(Sexy::MemoryImage*));
 extern "C" __declspec(dllimport) void RunModArrayTest(void (*client)(Board*, ZombiePicker*, int));
 
 // The SDK normally defines this storage in Challenge.cpp.
@@ -88,5 +90,14 @@ static void CheckModFields(Board* b, ZombiePicker* game, int type)
 int main()
 {
 	RunModArrayTest(CheckModFields);
+	RunPixelFieldTest([](Sexy::MemoryImage* image) {
+		auto* pixels = image->mBits;
+		const auto* view = image;
+		assert(pixels && view->mBits[1] == 0x00FF0088);
+		pixels[0] = 0xFEED;
+		image->mBits = pixels;
+		assert(!image->mColorTable && !image->mColorIndices && !image->mNativeAlphaData);
+		assert(!image->mRLAlphaData && !image->mRLAdditiveData);
+	});
 	puts("PASS: public Mod headers and loader resolver across DLLs, 23 seed slots, map, local and native pickers");
 }

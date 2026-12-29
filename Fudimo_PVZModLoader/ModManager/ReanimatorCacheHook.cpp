@@ -5,6 +5,7 @@
 #include "ModDataManager.h"
 #include "HookInstaller.h"
 #include "SharedFrames.inl"
+#include "LoadImageHook.h"
 #include "../ModInterface/INewPlant.h"
 #include "../ModInterface/INewZombie.h"
 #include "../ModInterface/INewLawnMower.h"
@@ -200,6 +201,7 @@ void ReanimatorCacheHook::Update()
 	if (!Memory64::gHost.load()) return;
 	auto app = *(LawnApp**)0x6A9EC0;
 	if (!app || !app->mLoadingThreadCompleted) return;
+	LoadImageHook::Update();
 	for (auto& [cache, frames] : mFrames)
 		if (frames.mStorage) frames.mStorage->Update();
 }

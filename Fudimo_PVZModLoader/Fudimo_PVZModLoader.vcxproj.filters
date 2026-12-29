@@ -1862,6 +1862,12 @@
     <ClInclude Include="ModManager\SharedFrames.inl">
       <Filter>ModManager</Filter>
     </ClInclude>
+    <ClInclude Include="ModManager\SharedImagePixels.h">
+      <Filter>ModManager</Filter>
+    </ClInclude>
+    <ClInclude Include="ModManager\SharedImages.inl">
+      <Filter>ModManager</Filter>
+    </ClInclude>
     <ClInclude Include="ModManager\SharedMapTiles.h">
       <Filter>ModManager</Filter>
     </ClInclude>

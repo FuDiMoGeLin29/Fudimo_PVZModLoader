@@ -266,6 +266,8 @@
     <ClInclude Include="ModManager\ModResourceManager.h" />
     <ClInclude Include="ModManager\FudimoIModResource.h" />
     <ClInclude Include="ModManager\SharedFrames.inl" />
+    <ClInclude Include="ModManager\SharedImagePixels.h" />
+    <ClInclude Include="ModManager\SharedImages.inl" />
     <ClInclude Include="ModManager\SharedMapTiles.h" />
     <ClInclude Include="ModManager\SharedArchives.inl" />
     <ClInclude Include="ModManager\Memory64.h" />

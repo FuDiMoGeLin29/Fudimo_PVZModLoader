@@ -2,29 +2,51 @@
 #include "Image.h"
 #include "../PVZForward.h"
 
+// Only SDK pixel access needs to restore and pin the buffers. The loader uses the native fields.
+#if defined(_MSC_VER) && !defined(MODLOADOR_EXPORTS)
+#include "../../ModInterface/Internal/PVZArray.h"
+#define PVZ_IMAGE_BUFFER(T, name) \
+	T* name##Storage; \
+	T*& Read_##name() { PinPixels(); return name##Storage; } \
+	T* const& Read_##name() const { PinPixels(); return name##Storage; } \
+	void Write_##name(T* value) { PinPixels(); name##Storage = value; } \
+	__declspec(property(get=Read_##name, put=Write_##name)) T* name
+#else
+#define PVZ_IMAGE_BUFFER(T, name) T* name
+#endif
+
 namespace Sexy
 {
 class MemoryImage : public Sexy::Image
 {
 public:
-	unsigned long* mBits;	// +0x38
+	PVZ_IMAGE_BUFFER(unsigned long, mBits);	// +0x38
 	int mBitsChangedCount;	// +0x3C
 	void* mD3DData;	// +0x40
 	unsigned long mD3DFlags;	// +0x44
-	unsigned long* mColorTable;	// +0x48
-	unsigned char* mColorIndices;	// +0x4C
+	PVZ_IMAGE_BUFFER(unsigned long, mColorTable);	// +0x48
+	PVZ_IMAGE_BUFFER(unsigned char, mColorIndices);	// +0x4C
 	bool mForcedMode;	// +0x50
 	bool mHasTrans;	// +0x51
 	bool mHasAlpha;	// +0x52
 	bool mIsVolatile;	// +0x53
 	bool mPurgeBits;	// +0x54
 	bool mWantPal;	// +0x55
-	unsigned long* mNativeAlphaData;	// +0x58
-	unsigned char* mRLAlphaData;	// +0x5C
-	unsigned char* mRLAdditiveData;	// +0x60
+	PVZ_IMAGE_BUFFER(unsigned long, mNativeAlphaData);	// +0x58
+	PVZ_IMAGE_BUFFER(unsigned char, mRLAlphaData);	// +0x5C
+	PVZ_IMAGE_BUFFER(unsigned char, mRLAdditiveData);	// +0x60
 	bool mBitsChanged;	// +0x64
 	Sexy::SexyAppBase* mApp;	// +0x68
 
+#undef PVZ_IMAGE_BUFFER
+#if defined(_MSC_VER) && !defined(MODLOADOR_EXPORTS)
+private:
+	void PinPixels() const
+	{
+		PVZArray::ResolvePVZArray(&mBitsStorage, PVZArray::Member::ImagePixels, 0, 0, nullptr);
+	}
+public:
+#endif
 	MemoryImage();  // 0x5900F0
 	MemoryImage(Sexy::SexyAppBase* theApp);  // 0x590170
 	MemoryImage(const Sexy::MemoryImage& theMemoryImage);  // 0x5901D0

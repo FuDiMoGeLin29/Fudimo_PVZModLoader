@@ -395,21 +395,28 @@ static_assert(offsetof(Sexy::MTRand, mt) == 0x0);
 static_assert(offsetof(Sexy::MTRand, mti) == 0x9C0);
 
 static_assert(sizeof(Sexy::MemoryImage) == 0x6C);
-static_assert(offsetof(Sexy::MemoryImage, mBits) == 0x38);
+// MSVC exposes the SDK pixel fields as properties over native pointers.
+#if defined(_MSC_VER) && !defined(MODLOADOR_EXPORTS)
+#define IMAGE_BUFFER_OFFSET(field) offsetof(Sexy::MemoryImage, field##Storage)
+#else
+#define IMAGE_BUFFER_OFFSET(field) offsetof(Sexy::MemoryImage, field)
+#endif
+static_assert(IMAGE_BUFFER_OFFSET(mBits) == 0x38);
 static_assert(offsetof(Sexy::MemoryImage, mBitsChangedCount) == 0x3C);
 static_assert(offsetof(Sexy::MemoryImage, mD3DData) == 0x40);
 static_assert(offsetof(Sexy::MemoryImage, mD3DFlags) == 0x44);
-static_assert(offsetof(Sexy::MemoryImage, mColorTable) == 0x48);
-static_assert(offsetof(Sexy::MemoryImage, mColorIndices) == 0x4C);
+static_assert(IMAGE_BUFFER_OFFSET(mColorTable) == 0x48);
+static_assert(IMAGE_BUFFER_OFFSET(mColorIndices) == 0x4C);
 static_assert(offsetof(Sexy::MemoryImage, mForcedMode) == 0x50);
 static_assert(offsetof(Sexy::MemoryImage, mHasTrans) == 0x51);
 static_assert(offsetof(Sexy::MemoryImage, mHasAlpha) == 0x52);
 static_assert(offsetof(Sexy::MemoryImage, mIsVolatile) == 0x53);
 static_assert(offsetof(Sexy::MemoryImage, mPurgeBits) == 0x54);
 static_assert(offsetof(Sexy::MemoryImage, mWantPal) == 0x55);
-static_assert(offsetof(Sexy::MemoryImage, mNativeAlphaData) == 0x58);
-static_assert(offsetof(Sexy::MemoryImage, mRLAlphaData) == 0x5C);
-static_assert(offsetof(Sexy::MemoryImage, mRLAdditiveData) == 0x60);
+static_assert(IMAGE_BUFFER_OFFSET(mNativeAlphaData) == 0x58);
+static_assert(IMAGE_BUFFER_OFFSET(mRLAlphaData) == 0x5C);
+static_assert(IMAGE_BUFFER_OFFSET(mRLAdditiveData) == 0x60);
+#undef IMAGE_BUFFER_OFFSET
 static_assert(offsetof(Sexy::MemoryImage, mBitsChanged) == 0x64);
 static_assert(offsetof(Sexy::MemoryImage, mApp) == 0x68);
 

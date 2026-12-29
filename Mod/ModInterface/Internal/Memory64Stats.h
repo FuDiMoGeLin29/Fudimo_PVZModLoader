@@ -7,7 +7,7 @@ struct Memory64Stats
 	uint64_t mModBytes = 0;
 	uint64_t mArchiveBytes = 0;
 	uint64_t mMapBytes = 0;
-	uint64_t mFrameBytes = 0;
+	uint64_t mFrameBytes = 0; // 闲置预览帧、普通贴图和动画图集的共享像素
 	uint64_t mFileBytes = 0;
 	uint32_t mBlockCount = 0;
 	uint32_t mProcessId = 0;

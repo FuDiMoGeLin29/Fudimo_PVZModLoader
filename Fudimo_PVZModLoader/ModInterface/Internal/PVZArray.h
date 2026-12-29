@@ -16,7 +16,7 @@ namespace PVZArray
 		ZombieAllowed, ChosenSeeds, ChallengeRecords, FoleyTypeData,
 		SourceSounds, SourceFileNames, SourceDataSizes, BaseVolumes, BasePans,
 		PlantImages, ChallengeButtons, ZombieTypeCount, AllWavesZombieTypeCount, ZombieAllowedLevels,
-		SeedPackets, Purchases, HelpDisplayed, ChallengePages, LawnMowerImages, ZombieImages
+		SeedPackets, Purchases, HelpDisplayed, ChallengePages, LawnMowerImages, ZombieImages, ImagePixels
 	};
 
 	// theField 为成员地址，theValue 仅用于具有联动逻辑的赋值。无效下标返回 nullptr。

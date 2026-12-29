@@ -5,6 +5,8 @@
 #include "MiniGameManager.h"
 #include "MiniGameMap.h"
 #include "ReanimatorCacheHook.h"
+#include "LoadImageHook.h"
+#include "../PVZ/SexyAppFramework/MemoryImage.h"
 #include "NewZombieManager.h"
 #include "SeedChooserScreenHook.h"
 #include "SeedBankPages.h"
@@ -187,6 +189,10 @@ namespace PVZArray
 			if (i >= NUM_CHALLENGE_MODES) i = ChallengeHook::GetModButtonIndex(screen, i - NUM_CHALLENGE_MODES);
 			return (unsigned)i < NUM_CHALLENGE_MODES ? &screen->mChallengeButtons[i] : nullptr;
 		}
+		case Member::ImagePixels:
+			if (LoadImageHook::mShareImages)
+				LoadImageHook::mPixels.Touch(Owner<Sexy::MemoryImage>(field, offsetof(Sexy::MemoryImage, mBits)), true);
+			return const_cast<void*>(field);
 		case Member::PlantImages:
 			return ReanimatorCacheHook::GetModImage(Owner<ReanimatorCache>(field, offsetof(ReanimatorCache, mPlantImages)), member, i);
 		case Member::LawnMowerImages:
