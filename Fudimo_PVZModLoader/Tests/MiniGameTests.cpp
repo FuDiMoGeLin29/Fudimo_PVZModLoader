@@ -983,6 +983,52 @@ struct DefinitionGame : INewMiniGame
 	MiniGameDefinition GetMiniGameDefinition() override { return definition; }
 };
 
+static void TestMiniGameCovers()
+{
+	struct CoverGame : DefinitionGame
+	{
+		const char* id = nullptr;
+		Sexy::Image* image = nullptr;
+		const char* GetLevelId() override { return id; }
+		MiniGameDefinition GetMiniGameDefinition() override
+		{
+			auto d = definition;
+			d.mCoverImage = image;
+			return d;
+		}
+	} game;
+
+	CHECK(gMiniGames.empty());
+	game.definition.mName = "Late image";
+	game.definition.mIconIndex = 6;
+	NewImage pending(true, "Test", "images/cover.jpg", &game.image);
+	CHECK(ModResourceManager::RegisterNewMiniGame(&game, nullptr) == NUM_GAME_MODES);
+	CHECK(!gMiniGames[0].GetCoverImage() && gMiniGames[0].mIconIndex == 6);
+
+	// LoadImageHook fills the registered variable after the game has been registered.
+	auto first = (Sexy::Image*)11;
+	auto second = (Sexy::Image*)12;
+	*pending.mReturnNewImage = first;
+	game.definition.mIconIndex = 2;
+	CHECK(gMiniGames[0].GetCoverImage() == first && gMiniGames[0].mIconIndex == 6);
+	*pending.mReturnNewImage = second;
+	CHECK(gMiniGames[0].GetCoverImage() == second);
+
+	game.id = "another";
+	CHECK(ModResourceManager::RegisterNewMiniGame(&game, nullptr) == NUM_GAME_MODES + 1);
+	CHECK(!gMiniGames[0].GetCoverImage());
+	game.image = nullptr;
+	CHECK(gMiniGames[1].GetCoverImage() == second);
+
+	game.id = "stable";
+	CHECK(ModResourceManager::RegisterNewMiniGame(&game, nullptr) == NUM_GAME_MODES + 2);
+	game.definition.mName = "Updated title";
+	game.image = first;
+	CHECK(gMiniGames[2].GetCoverImage() == first && gMiniGames[2].mName == "Late image");
+	gMiniGames.clear();
+	puts("PASS: delayed mini-game covers, fallback icon, shared definitions and stable level IDs");
+}
+
 struct Game : DefinitionGame, IMiniGameSave
 {
 	int freed = 0, restored = 0, loaded = 0, ticks = 0;
@@ -1801,6 +1847,7 @@ int main()
 	TestModResourceFiles();
 	TestHighGround(mgr);
 	TestTerraces();
+	TestMiniGameCovers();
 	TestMapPriority(mgr);
 	TestBackgroundRules(mgr);
 	TestBackgroundTypes(mgr);

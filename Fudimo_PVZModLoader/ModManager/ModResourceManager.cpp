@@ -199,6 +199,23 @@ BackgroundType ModResourceManager::GetTerrain(int theType)
 	return settings.mIsNight ? BACKGROUND_2_NIGHT : BACKGROUND_1_DAY;
 }
 
+Sexy::Image* ModMiniGameInfo::GetCoverImage() const
+{
+	if (mCoverImage || !mMiniGame)
+		return mCoverImage;
+
+	// 注册图片时只登记了指针的地址。进入选关页时图片才已加载，只重读封面。
+	const auto aDefinition = mMiniGame->GetMiniGameDefinition();
+	if (!aDefinition.mCoverImage)
+		return nullptr;
+
+	// 同一对象可以注册多个关卡，不能把最后一次设置的封面用到其他关卡上。
+	const char* aLevelId = mMiniGame->GetLevelId();
+	if (!aLevelId || !*aLevelId)
+		aLevelId = aDefinition.mName;
+	return aLevelId && mLevelId == aLevelId ? aDefinition.mCoverImage : nullptr;
+}
+
 const std::vector<ModMiniGameInfo>& ModResourceManager::GetMiniGames()
 {
 	return gMiniGames;

@@ -378,7 +378,7 @@ namespace
 				aButton->mDoFinger = aEntry >= 0;
 				if (aEntry < 0 || !aSheet)
 					continue;
-				auto aCover = ModResourceManager::GetMiniGames()[aEntry].mCoverImage;
+				auto aCover = ModResourceManager::GetMiniGames()[aEntry].GetCoverImage();
 				if (aCover)
 					gCovers[i] = MakeCover(aCover, aSheet->GetCelWidth(), aSheet->GetCelHeight());
 			}

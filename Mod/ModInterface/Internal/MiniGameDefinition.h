@@ -21,6 +21,8 @@ struct MiniGameDefinition
 	// 原版小游戏缩略图表中的格子序号，从 0 开始，与关卡的 GameMode 无关。
 	int mIconIndex = 0;
 	// 非空时优先将这张图片缩放到选关界面的缩略图区域。关卡内的场景由 mBackground 指定。
+	// 注册时为空会在进入该页时再次调用 GetMiniGameDefinition，只取同一关的封面。
+	// 使用 RegisterNewImage 系列接口时，在该函数内把已登记的图片变量赋给 mCoverImage。
 	Sexy::Image* mCoverImage = nullptr;
 	int mBackground = -1;	//填写原版 BackgroundType 或 RegisterBackground 的返回值，-1 使用默认背景
 	int mStartingSun = -1;	//-1 使用原版初始阳光

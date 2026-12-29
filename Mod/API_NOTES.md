@@ -405,7 +405,7 @@ public:
 
 | 设置 | 用法 |
 |---|---|
-| 名称和封面 | `mName` 必填，`mIconIndex` 选用原版缩略图，也可以传入长期有效的 `mCoverImage`。 |
+| 名称和封面 | `mName` 必填。自定义封面 `mCoverImage` 会缩放到原版缩略图区域，图片不可用时显示 `mIconIndex` 对应的图标。 |
 | 位置 | `mUseCustomPlacement = 1` 后用 `mPage/mRow/mCol`，均从 0 开始，每页 4 行 5 列。空缺和冲突的位置自动分配。 |
 | 模式和地形 | 新关卡直接使用注册返回的 `GameMode`。`mTemplateMode` 仅保留 MG01 存档兼容性，旧 Mod 应显式配置所需玩法。未指定地形时默认使用白天草地。 |
 | 卡槽 | `mConveyorBelt` 取 -1、0、1，分别为继承、普通卡槽、传送带。`mSeedTypes/mSeedCount` 用于预设卡组或循环发卡。超过 10 槽自动分页。主动选卡不能同时指定固定卡组或开启传送带。 |
@@ -419,6 +419,12 @@ public:
 - 用 `mFirstWaveDelay/mWaveInterval/mWavesPerFlag` 设置首波、后续波次和旗帜间隔。间隔须为正数。旗帜提示等原版流程仍可能增加等待时间。
 - 用 `mSunCountDown/mNumSunsFallen/mMaxSunPlants` 设置阳光进度。用 `mShowShovel/mShowBowlingLine/mGraveStones/mFog` 设置场地。`mMusicTune` 支持原版曲目 1 到 13 和 `RegisterNewMusic` 返回的曲目。
 - 用 `mChallengeState/mChallengeStateCounter/mChallengeScore/mSurvivalStage` 设置挑战状态。老虎机、砸罐子、雨天等专属字段仅适用于对应玩法。计时、随机种子、彩蛋模式等见 `INewMiniGame.h`。专属对象需要由玩法自行初始化。
+
+#### 延迟加载的封面
+
+在 `ModInit` 中调用 `registry->RegisterNewImageFromFilename("images\\cover.jpg", gCover);`，使用全局或静态的 `Sexy::Image* gCover = nullptr;` 保存结果。游戏加载图片后才会给这个变量赋值。
+
+在 `GetMiniGameDefinition()` 内每次执行 `def.mCoverImage = gCover;`。注册时封面为空，框架会在打开该页时再次调用此函数。它按 `GetLevelId()`（未指定时用 `mName`）核对关卡，只读取封面，其他设置仍以注册时为准。避免在这个函数中注册资源或创建关卡对象。
 
 #### 运行顺序
 

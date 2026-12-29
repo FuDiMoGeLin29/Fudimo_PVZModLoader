@@ -15,6 +15,7 @@ struct ModMiniGameInfo
 	std::string mName;
 	int mIconIndex = 0;
 	Sexy::Image* mCoverImage = nullptr;
+	Sexy::Image* GetCoverImage() const;
 	int mGameMode = 0;          // 注册后直接作为 LawnApp::mGameMode
 	int mLegacyTemplate = 0;    // 仅用于兼容 MG01 存档头
 	std::string mModId;
