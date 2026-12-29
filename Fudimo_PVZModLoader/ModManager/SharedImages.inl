@@ -1,5 +1,6 @@
 ﻿#include "SharedImagePixels.h"
 #include "../PVZ/SexyAppFramework/DDImage.h"
+#include "../PVZ/SexyAppFramework/DDInterface.h"
 
 namespace
 {
@@ -16,13 +17,13 @@ namespace
 		return table;
 	}
 
-	void TrackImage(Sexy::Image* image)
+	void TrackImage(Sexy::Image* image, const ModInformation* owner = ModResourceFiles::gOwner)
 	{
 		// 打图集后，轨道的 mImage 可能只是从 1 开始的图集编号。
 		if (!LoadImageHook::mShareImages || reinterpret_cast<uintptr_t>(image) < 0x10000) return;
 		auto table = ImageTable(image);
 		if (table == MemoryImageTable || table == DDImageTable)
-			gPixels.Track(static_cast<PixelImage*>(image));
+			gPixels.Track(static_cast<PixelImage*>(image), owner);
 	}
 
 	bool CanStore(PixelImage* image)
@@ -32,12 +33,29 @@ namespace
 		{
 			auto dd = static_cast<Sexy::DDImage*>(image);
 			if (dd->mLockCount || dd->mSurfaceSet) return false;
+			if (dd->mSurface && !image->mBits && !image->mColorTable) return false;
 		}
 		else if (table != MemoryImageTable) return false;
 
-		// 新增动画允许引用原版资源。仅在到期时检查，避免提前初始化原版资源 ID 表。
+		// 纹理上传后遗留的原生调色板有时只有 256 项，不能作为整张图读取。
+		if ((image->mD3DData || image->mPurgeBits) && !image->mBits && !image->mColorTable) return false;
+		// 新增动画允许引用原版资源，换出前排除这些图片。
 		for (int i = 0; i < Sexy::RESOURCE_ID_MAX; ++i)
 			if (Sexy::GetImageById(static_cast<Sexy::ResourceId>(i)) == image) return false;
+		return true;
+	}
+
+	bool ReleaseTexture(PixelImage* image)
+	{
+		auto app = image->mApp;
+		if (!image->mD3DData || !app || !app->mDDInterface) return true;
+		if (app->mPrimaryThreadId != GetCurrentThreadId()) return false;
+		// 清理共享图片时游戏按 DD、像素缓存的顺序加锁。拿不到 DD 锁就留到下次更新。
+		static_assert(sizeof(Sexy::CritSect) == sizeof(CRITICAL_SECTION));
+		auto lock = reinterpret_cast<CRITICAL_SECTION*>(&app->mDDInterface->mCritSect);
+		if (!TryEnterCriticalSection(lock)) return false;
+		app->Remove3DData(image);
+		LeaveCriticalSection(lock);
 		return true;
 	}
 
@@ -93,22 +111,25 @@ namespace
 	void InstallSharedImages()
 	{
 		if (!Memory64::gHost.load()) return;
+		gPixels.SetStoreCheck(CanStore);
 		DataArrayHooks::Installer hooks;
 		// GetImage 的普通解码和缓存命中共用出口，覆盖 Mod 直接加载和 XML 的延迟加载。
 		hooks.Add(0x554AEE, [](ImageRegister& r) {
 			if (!r.eax) return;
-			if (!ModResourceFiles::gOwner)
+			auto owner = ModResourceFiles::gOwner;
+			if (!owner)
 			{
 				auto path = *reinterpret_cast<const std_string_PVZ**>(r.esp + 0x9C);
 				if (!path) return;
 				try
 				{
 					auto name = ModResourceFiles::Normalize(path->c_str());
-					if (!ModResourceFiles::SplitOwner(name, gModManager->getMods())) return;
+					owner = ModResourceFiles::SplitOwner(name, gModManager->getMods());
+					if (!owner) return;
 				}
 				catch (const std::bad_alloc&) { return; }
 			}
-			TrackImage(reinterpret_cast<Sexy::Image*>(r.eax));
+			TrackImage(reinterpret_cast<Sexy::Image*>(r.eax), owner);
 		});
 
 		// ReanimationLoadDefinition 返回时轨道仍持有原始图片，之后图集会替换其中一部分。
@@ -146,14 +167,16 @@ namespace
 		hooks.Add(0x5B6EA0, [](ImageRegister& r) { gPixels.Touch(*reinterpret_cast<PixelImage**>(r.esp + 8)); });
 
 		// SDL 已有纹理时可能完全不访问 GetBits。在 Graphics 入口记录实际绘制。
-		hooks.Add(0x587150, UseEBX);    // DrawImage
-		hooks.Add(0x587270, UseSource);
-		hooks.Add(0x587490, UseEBX);    // DrawImageMirror
-		hooks.Add(0x587520, UseEDI);
-		hooks.Add(0x5875B0, UseSource);
-		hooks.Add(0x587630, [](ImageRegister& r) { gPixels.Touch(reinterpret_cast<PixelImage*>(r.edx)); });
-		hooks.Add(0x5876B0, UseSource); // DrawImageF
-		hooks.Add(0x587710, UseSource); // DrawTrianglesTex
+		auto drawEBX = [](ImageRegister& r) { gPixels.Draw(reinterpret_cast<PixelImage*>(r.ebx)); };
+		auto drawSource = [](ImageRegister& r) { gPixels.Draw(*reinterpret_cast<PixelImage**>(r.esp + 4)); };
+		hooks.Add(0x587150, drawEBX);    // DrawImage
+		hooks.Add(0x587270, drawSource);
+		hooks.Add(0x587490, drawEBX);    // DrawImageMirror
+		hooks.Add(0x587520, [](ImageRegister& r) { gPixels.Draw(reinterpret_cast<PixelImage*>(r.edi)); });
+		hooks.Add(0x5875B0, drawSource);
+		hooks.Add(0x587630, [](ImageRegister& r) { gPixels.Draw(reinterpret_cast<PixelImage*>(r.edx)); });
+		hooks.Add(0x5876B0, drawSource); // DrawImageF
+		hooks.Add(0x587710, drawSource); // DrawTrianglesTex
 
 		// 有些软件绘制分支先读调色板，再决定是否调用 GetBits。
 		for (int address : { 0x594CF0, 0x594D60, 0x595360, 0x599520, 0x5997E0, 0x599B00,
@@ -168,5 +191,5 @@ namespace
 
 void LoadImageHook::Update()
 {
-	if (mShareImages) gPixels.Update(CanStore);
+	if (mShareImages) gPixels.Update(ReleaseTexture);
 }

@@ -475,11 +475,19 @@ extern "C" __declspec(dllexport) void RunPixelFieldTest(void (*client)(Sexy::Mem
 	LoadImageHook::mPixels.Track(image);
 	client(image);
 	CHECK(image->mBits == pixels && pixels[0] == 0xFEED);
-	bool eligible = false;
-	for (int i = 0; i < 301; ++i)
-		LoadImageHook::mPixels.Update([&](Sexy::MemoryImage*) { eligible = true; return false; });
+	static bool eligible;
+	eligible = false;
+	auto& cache = LoadImageHook::mPixels;
+	cache.SetStoreCheck([](Sexy::MemoryImage*) { eligible = true; return false; });
+	for (unsigned i = 0; i < cache.IdleTicks; ++i) cache.Update();
 	CHECK(!eligible);
-	LoadImageHook::mPixels.Remove(image);
+	cache.Remove(image);
+	// A new image at the same address without an SDK pointer must reach the store check.
+	cache.Track(image);
+	for (unsigned i = 0; i < cache.IdleTicks; ++i) cache.Update();
+	CHECK(eligible);
+	cache.Remove(image);
+	cache.SetStoreCheck(nullptr);
 	LoadImageHook::mShareImages = false;
 	free(image);
 }

@@ -17,6 +17,7 @@ struct TestImage
 {
 	int mWidth = 64, mHeight = 32;
 	bool mIsVolatile = false;
+	void* mD3DData = nullptr;
 	unsigned long *mBits = nullptr, *mColorTable = nullptr, *mNativeAlphaData = nullptr;
 	unsigned char *mColorIndices = nullptr, *mRLAlphaData = nullptr, *mRLAdditiveData = nullptr;
 
@@ -34,7 +35,7 @@ struct TestImage
 static int ImageTests(IMemory64* storage)
 {
 	ImageCache<TestImage> cache;
-	auto tick = [&] { cache.Update([](TestImage*) { return true; }); };
+	auto tick = [&] { cache.Update(); };
 	auto idle = [&] { for (unsigned i = 0; i < cache.IdleTicks + 4; ++i) tick(); };
 	constexpr int count = 64 * 32;
 	Memory64Stats stats{};
@@ -93,6 +94,116 @@ static int ImageTests(IMemory64* storage)
 	return 0;
 }
 
+// 以 3 张图为预算，在同一个游戏更新周期加载远多于预算的帧。
+static int SequenceTests(IMemory64* storage)
+{
+	constexpr unsigned count = 64 * 32, bytes = (count + 1) * 4;
+	TestImage frames[12];
+	ImageCache<TestImage> cache(3 * bytes);
+	Memory64Stats stats{};
+	int owner = 0;
+	for (unsigned i = 0; i < 12; ++i)
+	{
+		frames[i].mBits = new unsigned long[count + 1]{ i + 1 };
+		cache.Track(frames + i, &owner);
+		CHECK(frames[i].mBits && frames[i].mBits[0] == i + 1);
+		if (i >= 3) CHECK(!frames[i - 3].mBits);
+	}
+	CHECK(storage->GetStats(stats) && stats.mBlockCount == 9);
+	for (unsigned pass = 0; pass < 2; ++pass)
+	{
+		for (unsigned i = 0; i < 12; ++i)
+		{
+			auto& frame = frames[i];
+			if (i >= 2) CHECK(frame.mBits); // 上一次 Update 已经预取
+			CHECK(cache.Draw(&frame) && cache.Draw(&frame) && cache.Touch(&frame));
+			CHECK(frame.mBits && frame.mBits[0] == i + 1 + pass);
+			++frame.mBits[0];
+			cache.Update();
+			CHECK(storage->GetStats(stats) && stats.mBlockCount == 9);
+		}
+	}
+	for (auto& image : frames) cache.Remove(&image);
+	CHECK(storage->GetStats(stats) && !stats.mFrameBytes && !stats.mBlockCount);
+
+	TestImage a, b, c, d, e;
+	auto load = [&](TestImage& image, const void* group) {
+		image.mBits = new unsigned long[count + 1]{ 100 };
+		cache.Track(&image, group);
+	};
+	load(a, &owner);
+	load(b, &owner);
+	load(c, &owner);
+	CHECK(cache.Touch(&a));
+	load(d, &d);
+	CHECK(a.mBits && !b.mBits && c.mBits && d.mBits); // 同一帧内的 LRU
+	CHECK(cache.Touch(&b, true));
+	auto pinned = b.mBits;
+	CHECK(pinned && *pinned == 100);
+	load(e, &d);
+	CHECK(cache.Draw(&a) && cache.Draw(&c));
+	cache.Update();
+	CHECK(!d.mBits && b.mBits == pinned); // 不跨 Mod 预取
+	CHECK(cache.Draw(&d) && cache.Draw(&e));
+	cache.Remove(&a);
+	cache.Remove(&b);
+	cache.Remove(&c);
+	cache.Remove(&d);
+	cache.Remove(&e);
+	CHECK(storage->GetStats(stats) && !stats.mBlockCount);
+	std::puts("PASS image streaming: same-tick budget, LRU, two loops, read-ahead, pinning, owners");
+	return 0;
+}
+
+static int ImageLifetimeTests(IMemory64* storage)
+{
+	constexpr unsigned count = 64 * 32, bytes = (count + 1) * 4;
+	TestImage a, b, c, d;
+	int owner = 0;
+	auto load = [&](TestImage& image) { image.mBits = new unsigned long[count + 1]{ 123 }; };
+	Memory64Stats stats{};
+	{
+		ImageCache<TestImage> cache(2 * bytes);
+		for (auto p : { &a, &b, &c, &d }) { load(*p); cache.Track(p, &owner); }
+		CHECK(cache.Draw(&a) && cache.Draw(&b) && !c.mBits);
+		cache.Remove(&c); // 待预取对象被销毁，原地址复用
+		load(c);
+		c.mBits[0] = 456;
+		cache.Track(&c, &owner);
+		cache.Update();
+		CHECK(c.mBits && c.mBits[0] == 456);
+		for (auto p : { &a, &b, &c, &d }) cache.Remove(p);
+	}
+	CHECK(storage->GetStats(stats) && !stats.mBlockCount);
+	{
+		ImageCache<TestImage> cache(bytes);
+		for (auto p : { &a, &b, &c, &d }) if (!p->mBits) load(*p);
+		a.mD3DData = &a;
+		cache.Track(&a);
+		std::thread loader([&] { cache.Track(&b); });
+		loader.join();
+		CHECK(a.mBits && b.mBits); // 加载线程不能释放另一个线程的图片
+		cache.Update();
+		CHECK(!a.mBits && b.mBits && a.mD3DData);
+		cache.Update([](TestImage*) { return false; }); // 渲染器忙，下一次再试
+		CHECK(a.mD3DData && cache.Touch(&a));
+		auto release = [](TestImage* image) { image->mD3DData = nullptr; return true; };
+		cache.Update(release);
+		CHECK(a.mD3DData && a.mBits && !b.mBits); // 已恢复，取消纹理回收
+		cache.Track(&c);
+		CHECK(!a.mBits && a.mD3DData);
+		cache.Update(release);
+		CHECK(!a.mD3DData);
+		c.mIsVolatile = true;
+		cache.Track(&d);
+		CHECK(c.mBits && d.mBits);
+		for (auto p : { &a, &b, &c, &d }) cache.Remove(p);
+	}
+	CHECK(storage->GetStats(stats) && !stats.mBlockCount);
+	std::puts("PASS image lifetime: stale prediction, load thread, delayed texture release, volatile image");
+	return 0;
+}
+
 // Opt-in test. Keep both Mods' blocks resident until every byte has been checked.
 static int FullTransfer(IMemory64* a, IMemory64* b)
 {
@@ -147,6 +258,8 @@ int wmain(int argc, wchar_t** argv)
 	Memory64Stats stats{};
 	CHECK(a->GetStats(stats) && stats.mProcessId != 0 && !stats.mBlockCount);
 	CHECK(ImageTests(a) == 0);
+	CHECK(SequenceTests(a) == 0);
+	CHECK(ImageLifetimeTests(a) == 0);
 	HANDLE process = OpenProcess(SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, stats.mProcessId);
 	BOOL wow64 = TRUE;
 	CHECK(process && IsWow64Process(process, &wow64) && !wow64);
@@ -268,7 +381,7 @@ int wmain(int argc, wchar_t** argv)
 	image.mBits = new unsigned long[64 * 32 + 1]{ 51 };
 	ImageCache<TestImage> cache;
 	cache.Track(&image);
-	for (unsigned i = 0; i < cache.IdleTicks; ++i) cache.Update([](TestImage*) { return true; });
+	for (unsigned i = 0; i < cache.IdleTicks; ++i) cache.Update();
 	CHECK(!image.mBits);
 	Stop();
 	CHECK(!gHost.load() && WaitForSingleObject(process, 2500) == WAIT_OBJECT_0);

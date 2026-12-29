@@ -1,12 +1,13 @@
 ﻿#pragma once
 #include "Memory64.h"
+#include <iterator>
 #include <list>
 #include <mutex>
 #include <unordered_map>
 
 namespace Memory64
 {
-	// 只转移游戏拥有的 CPU 像素。图片对象、图集引用、渲染器纹理和脏标记原地保留。
+	// 只转移游戏拥有的 CPU 像素。保留图片对象、图集引用和脏标记，纹理由渲染器统一回收。
 	template<class Image>
 	class ImageCache
 	{
@@ -20,7 +21,17 @@ namespace Memory64
 			int mWidth = 0, mHeight = 0;
 			unsigned mLastUse = 0;
 			Queue::iterator mPosition;
-			bool mPinned = false;
+			Queue::iterator mOrder;
+			Queue* mList = nullptr; // 固定地址的图片不参与调度
+			const void* mOwner = nullptr;
+			DWORD mThread = 0;
+			uint64_t mBytes = 0;
+
+			void MoveTo(Queue& list)
+			{
+				list.splice(list.end(), *mList, mPosition);
+				mList = &list;
+			}
 
 			void Store(Image& image)
 			{
@@ -100,22 +111,133 @@ namespace Memory64
 			}
 		};
 
+
 		std::mutex mMutex;
 		std::unordered_map<Image*, Entry> mImages;
-		Queue mQueue, mStored;
+		Queue mQueue, mStored, mRelease, mOrder;
+		const uint64_t mBudget;
+		uint64_t mResident = 0;
 		unsigned mTick = 0;
+		bool mLoading = true;
+		bool (*mCanStore)(Image*) = nullptr;
+		Image* mLastDraw = nullptr;
+		Image* mPrefetch = nullptr;
 
-		void Used(Entry& entry)
+		// 只计仍可调度的 CPU 数组。派生缓存可能在上次绘制之后才生成。
+		static uint64_t Bytes(const Image& image)
 		{
-			if (entry.mLastUse == mTick) return;
+			if (image.mWidth <= 0 || image.mHeight <= 0 ||
+				image.mWidth > (INT_MAX / 4 - 1) / image.mHeight) return 0;
+			const uint64_t count = uint64_t(image.mWidth) * image.mHeight;
+			return (image.mBits ? 4 * (count + 1) : 0) +
+				(image.mColorTable ? 1024 : 0) + (image.mColorIndices ? count : 0) +
+				(image.mNativeAlphaData ? 4 * (image.mColorTable ? 256 : count) : 0) +
+				(image.mRLAlphaData ? count : 0) + (image.mRLAdditiveData ? count : 0);
+		}
+
+		void Account(Entry& entry, uint64_t bytes)
+		{
+			mResident = mResident - entry.mBytes + bytes;
+			entry.mBytes = bytes;
+		}
+
+		void Used(Image* image, Entry& entry)
+		{
+			Account(entry, Bytes(*image));
 			entry.mLastUse = mTick;
-			mQueue.splice(mQueue.end(), mQueue, entry.mPosition);
+			entry.MoveTo(mQueue);
+		}
+
+		bool Store(Image* image, Entry& entry)
+		{
+			if (entry.mThread != GetCurrentThreadId() || (mCanStore && !mCanStore(image))) return false;
+			entry.Store(*image);
+			if (!entry.mData) return false;
+			Account(entry, 0);
+			// 已经提交给渲染器的纹理只能在主线程帧间释放。恢复、析构时随条目撤销。
+			entry.MoveTo(image->mD3DData ? mRelease : mStored);
+			return true;
+		}
+
+		// 连续 GetImage 可能整批发生在第一次 Update 之前。即使在同一帧也按实际使用顺序淘汰。
+		bool MakeRoom(uint64_t incoming, Image* keep)
+		{
+			for (auto i = mQueue.begin(); mResident + incoming > mBudget && i != mQueue.end(); )
+			{
+				auto image = *i++;
+				if (image == keep) continue;
+				auto& entry = mImages.at(image);
+				if (entry.mThread != GetCurrentThreadId()) continue;
+				Account(entry, Bytes(*image));
+				if (mResident + incoming > mBudget && entry.mBytes) Store(image, entry);
+			}
+			return mResident + incoming <= mBudget;
+		}
+
+		bool Restore(Image* image, Entry& entry, bool speculative)
+		{
+			if (entry.mData)
+			{
+				const uint64_t bytes = entry.mData->mSize + (entry.mFormat == Format::ARGB ? 4 : 0);
+				if (speculative && (bytes > 16 * 1024 * 1024 || bytes > mBudget / 2)) return false;
+				if (!MakeRoom(bytes, mLastDraw) && speculative) return false;
+				if (!entry.Restore(*image)) return false;
+			}
+			Used(image, entry);
+			return true;
+		}
+
+		void ObserveDraw(Image* image, const Entry& entry)
+		{
+			if (mLastDraw == image) return;
+			mPrefetch = nullptr;
+			// 连续画到同一 Mod 按加载顺序排列的两张图后，只预测下一张。
+			if (entry.mOwner && mLastDraw && entry.mOrder != mOrder.begin() &&
+				*std::prev(entry.mOrder) == mLastDraw && mImages.at(mLastDraw).mOwner == entry.mOwner)
+			{
+				auto next = std::next(entry.mOrder);
+				if (next != mOrder.end() && mImages.at(*next).mOwner == entry.mOwner)
+					mPrefetch = *next;
+			}
+			mLastDraw = image;
+		}
+
+		void Forget(Image* image, Entry& entry)
+		{
+			if (mLastDraw == image) mLastDraw = mPrefetch = nullptr;
+			if (mPrefetch == image) mPrefetch = nullptr;
+			Account(entry, 0);
+			entry.mList->erase(entry.mPosition);
+			entry.mList = nullptr;
+			mOrder.erase(entry.mOrder);
+		}
+
+		bool Use(Image* image, bool expose, bool draw)
+		{
+			if (!image) return true;
+			std::lock_guard lock(mMutex);
+			auto it = mImages.find(image);
+			if (it == mImages.end() || !it->second.mList) return true;
+			auto& entry = it->second;
+			// 原版加载线程退出前不能从另一个线程回收它的图片。
+			// 之后仍跨线程使用的图也保留在本地，避免释放绘制中使用的指针。
+			if (entry.mThread != GetCurrentThreadId()) entry.mThread = 0;
+			if (!Restore(image, entry, false)) return false;
+			if (expose) Forget(image, entry);
+			else if (draw) ObserveDraw(image, entry);
+			return true;
 		}
 
 	public:
 		static constexpr unsigned IdleTicks = 300;
+		static constexpr uint64_t DefaultBudget = 256ULL * 1024 * 1024;
 
-		void Track(Image* image)
+		explicit ImageCache(uint64_t budget = DefaultBudget) : mBudget(budget) {}
+
+		// 安装绘制钩子前指定原版资源、锁定表面等检查。
+		void SetStoreCheck(bool (*check)(Image*)) { mCanStore = check; }
+
+		void Track(Image* image, const void* owner = nullptr)
 		{
 			if (!image) return;
 			std::lock_guard lock(mMutex);
@@ -123,58 +245,81 @@ namespace Memory64
 			{
 				auto [it, added] = mImages.try_emplace(image);
 				if (!added) return;
-				try { it->second.mPosition = mQueue.insert(mQueue.end(), image); }
-				catch (const std::bad_alloc&) { mImages.erase(it); return; }
-				it->second.mLastUse = mTick;
+				auto& entry = it->second;
+				try
+				{
+					entry.mPosition = mQueue.insert(mQueue.end(), image);
+					entry.mList = &mQueue;
+					entry.mOrder = mOrder.insert(mOrder.end(), image);
+				}
+				catch (const std::bad_alloc&)
+				{
+					if (entry.mList) mQueue.erase(entry.mPosition);
+					mImages.erase(it);
+					return;
+				}
+				entry.mOwner = owner;
+				entry.mThread = GetCurrentThreadId();
+				Used(image, entry);
+				MakeRoom(0, image);
 			}
 			catch (const std::bad_alloc&) {}
 		}
 
 		// 暴露给 Mod 的像素地址可能被长期保存，直至该图片析构都不再自动换出。
-		bool Touch(Image* image, bool expose = false)
-		{
-			if (!image) return true;
-			std::lock_guard lock(mMutex);
-			auto it = mImages.find(image);
-			if (it == mImages.end() || it->second.mPinned) return true;
-			auto& entry = it->second;
-			if (entry.mData)
-			{
-				if (!entry.Restore(*image)) return false;
-				mQueue.splice(mQueue.end(), mStored, entry.mPosition);
-			}
-			if (expose)
-			{
-				entry.mPinned = true;
-				mQueue.erase(entry.mPosition);
-			}
-			else Used(entry);
-			return true;
-		}
+		bool Touch(Image* image, bool expose = false) { return Use(image, expose, false); }
+		bool Draw(Image* image) { return Use(image, false, true); }
 
 		void Remove(Image* image)
 		{
 			std::lock_guard lock(mMutex);
 			auto it = mImages.find(image);
 			if (it == mImages.end()) return;
-			if (!it->second.mPinned)
-				(it->second.mData ? mStored : mQueue).erase(it->second.mPosition);
+			if (it->second.mList) Forget(image, it->second);
 			mImages.erase(it);
 		}
 
-		template<class Eligible>
-		void Update(Eligible eligible)
+		void Update(bool (*releaseTexture)(Image*) = nullptr)
 		{
 			std::lock_guard lock(mMutex);
 			++mTick;
-			// 每个游戏更新周期只处理一张到期图，避免切换场景时集中复制。
+			// 调用方确认原版加载线程已结束，之后由主线程管理加载阶段的图片。
+			if (mLoading)
+			{
+				mLoading = false;
+				for (auto& [image, entry] : mImages) entry.mThread = GetCurrentThreadId();
+			}
+			// 只检查本轮开始时已排队的纹理，后台线程的条目不能挡住后面的主线程图片。
+			const size_t queued = mRelease.size();
+			for (size_t n = 0; releaseTexture && n < queued && n < 8; ++n)
+			{
+				auto image = mRelease.front();
+				auto& entry = mImages.at(image);
+				if (entry.mThread != GetCurrentThreadId())
+				{
+					entry.MoveTo(mRelease);
+					continue;
+				}
+				if (!releaseTexture(image)) break;
+				entry.MoveTo(mStored);
+			}
+
+			if (auto image = std::exchange(mPrefetch, nullptr))
+			{
+				auto& entry = mImages.at(image);
+				if (entry.mData && entry.mThread == GetCurrentThreadId()) Restore(image, entry, true);
+			}
+			MakeRoom(0, mLastDraw);
+			// 预算之内仍逐张换出长期闲置的资源。
 			if (mQueue.empty()) return;
 			auto image = mQueue.front();
 			auto& entry = mImages.at(image);
 			if (mTick - entry.mLastUse < IdleTicks) return;
-			Used(entry);
-			if (eligible(image)) entry.Store(*image);
-			if (entry.mData) mStored.splice(mStored.end(), mQueue, entry.mPosition);
+			if (!Store(image, entry))
+			{
+				entry.mLastUse = mTick;
+				entry.MoveTo(mQueue);
+			}
 		}
 	};
 }
