@@ -296,6 +296,9 @@
     <ClInclude Include="MusicTest.inl">
       <Filter>头文件</Filter>
     </ClInclude>
+    <ClInclude Include="BoardApiTest.inl">
+      <Filter>头文件</Filter>
+    </ClInclude>
     <ClInclude Include="CursorExample.inl">
       <Filter>头文件</Filter>
     </ClInclude>
@@ -393,6 +396,9 @@
       <Filter>ModInterface</Filter>
     </ClInclude>
     <ClInclude Include="ModInterface\IModResource.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\IMemory64.h">
       <Filter>ModInterface</Filter>
     </ClInclude>
     <ClInclude Include="ModInterface\IUIExtension.h">
@@ -927,6 +933,15 @@
       <Filter>ModInterface\Internal</Filter>
     </ClInclude>
     <ClInclude Include="ModInterface\Internal\LawnMapDefinition.h">
+      <Filter>ModInterface\Internal</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\Internal\SeedBankPage.h">
+      <Filter>ModInterface\Internal</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\Internal\Memory64Stats.h">
+      <Filter>ModInterface\Internal</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\Internal\AlmanacDemoActor.h">
       <Filter>ModInterface\Internal</Filter>
     </ClInclude>
     <ClInclude Include="ModInterface\Internal\MiniGameSettings.h">

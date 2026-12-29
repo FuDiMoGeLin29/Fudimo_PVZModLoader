@@ -319,6 +319,7 @@ class GraphicsState;
 }
 enum GraveStoneLayers;
 class GridItem;
+enum GridItemID : unsigned int;
 enum GridItemState;
 enum GridItemType;
 enum GridSquareType;
@@ -359,6 +360,7 @@ class LawnDialog;
 class LawnEditWidget;
 struct LawnFPoint;
 class LawnMower;
+enum LawnMowerID : unsigned int;
 enum LawnMowerState;
 enum LawnMowerType;
 class LawnStoneButton;
@@ -470,6 +472,7 @@ class PreModalInfo;
 }
 class ProfileMgr;
 class Projectile;
+enum ProjectileID : unsigned int;
 class ProjectileDefinition;
 enum ProjectileMotion;
 enum ProjectileType;

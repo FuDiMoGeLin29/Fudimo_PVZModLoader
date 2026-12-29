@@ -156,6 +156,21 @@ VirtualLayout 仅供编译和链接检查。其 construct、construct1051 和 mk
 - 同一 Mod 内交换植物、子弹、小推车、掉落物、场地物品和僵尸的注册顺序，再增加一种植物推动特殊卡整体移动。验证模仿目标、罐子、掉落卡片、盆栽、鼠标、卡槽和传送带，并检查 33 与 102 之间的跨界编号换算。
 - 模拟保存花园盆栽、暂时移除再恢复 Mod、其他 Mod 已占用预留字段，以及读取下一局旧档时清除上一局的换算表。
 
+## 64 位内存扩展
+
+先用 Win32 配置编译加载器，构建会同时生成 x64 的 `Fudimo_Memory64.exe`。从加载器项目目录用 x86 开发人员命令提示符执行以下命令，最后一个参数指向同版本的辅助程序。
+
+```bat
+cl /nologo /std:c++20 /EHsc /MT /W4 /WX /I. Tests\Memory64Tests.cpp ModManager\Memory64.cpp /Fe:"%TEMP%\FudimoMemory64Tests.exe"
+"%TEMP%\FudimoMemory64Tests.exe" "%CD%\..\Release\Fudimo_Memory64.exe"
+```
+
+覆盖 5 GiB 加 17 字节的稀疏区、跨 4 GiB 的分窗读写、越界、并发访问、不同 Mod 的 ID 隔离、只读映射、地图副本和引用稳定性、服务退出与重新启动。默认仅提交访问过的区域。测试还会让两个模拟 Mod 同时持有合计 6 GiB 的稀疏块，并强制经过共享页完成多窗口传输。
+
+给命令追加 `--full` 可实际写入并校验 4,429,185,024 字节（两个各 2,112 MiB 的块），请预留至少 12 GiB 的空闲物理内存和系统提交额度。测试完成会释放所有块。
+
+启动器的 `Tests/LauncherTests.csproj` 检查两个选项的持久化、PE 架构、LAA 修改范围、重复启动和清理。另在游戏里按[场地接口测试](../../README.md#board-api-test)的说明验证 `M` 键。
+
 ## x86 虚表
 
 依据 Docs/pvz1051函数表3.3743.1157.xlsx、LawnProject、1051 程序的虚表与 IDA 函数边界核对。以下地址适用于 1051。普通函数按原版寄存器和栈约定调用。虚函数使用类内声明和对应的 VFunc.asm 或模块的 Bindings.asm。显式调用基类实现时，通过原版虚表或核对过的入口调用。析构入口使用不释放对象内存的析构函数，释放由编译器生成的析构包装处理。
@@ -228,6 +243,19 @@ cl /nologo /EHsc /MT /std:c++20 /Gy /I. Tests\Terraces\Cells.cpp /Fo"%TEMP%\Cell
 `MiniGameTests.cpp` 包含 `ShadowTests.inl`，模拟 1051 绘制入口并执行加载器回调。检查类型过滤、旧虚表、New 与 Event 的修改顺序、咖啡豆预览的空棋盘分支、陆地与水面僵尸、屋顶小推车、罐子和自定义场地物品。实机验证时可以参考[影子示例](../../Mod/API_NOTES.md#shadows)，分别在白天和夜间检查偏移，再将缩放设为零确认本体仍然可见。
 
 在 VS 同时打开 `IModInformation.h`、`ModTypeQueries.inl`、`NativeTypeNames.inl`、`ExtraClassTargets.inl` 和 `ExtraClassKey.h`。清单的宏应当在类、枚举和函数内部展开。验证错误列表时同时检查加载器和 Mod 项目。
+
+## 绘图扩展
+
+`PVZMemberTests.proj` 会使用 C++14 和 `/WX` 构建 `GraphicsExTests.cpp`。离线测试捕获传给 `DrawTrianglesTex` 的顶点，检查线宽、重复点、闭合边、折返、凹多边形、圆形段数、无效输入和纹理创建失败。另在 1051 的 `MemoryImage` 上对照原版的三角形颜色，确认画布副本平移后原有坐标不变、凹口和圆心外的空白未被填充。
+
+## 第 6 版接口和存档回归
+
+- `MiniGameTests.cpp` 包含 `MusicSaveTests.inl`、`DataArrayTests.inl`、`SeedBankTests.inl`、`MapZoomTests.inl` 和 `AlmanacDemoTests.inl`。分别检查音乐重排和截断、对象 ID 与空闲链、分页边界与通知重入、坐标转换、演示命名与多回调。
+- 打开 ModTemplete 的「场地接口测试」。卡牌刚亮起时，立刻从第 1 页翻到只有三张卡的第 3 页，空槽应保持干净。重复选当前页或传入越界页码，已有光效应继续播放。测试也覆盖同一粒子槽被复用、场地上另有同款粒子的情况。
+- 在上述光效播放时保存并立即续关，确认第 3 页、镜头和原场地对象保留，瞬时卡牌光效不重播。对照存档副本与运行中对象，验证操作只修改副本中对应粒子的 `mDead`，保存后原场地仍可正常更新。
+- `ModLoadingTests.proj` 编译两个独立的 Mod。一个在自身的 `ModInit` 中调用另一个 DLL 的函数，确认对方直接使用短名时解析到它自己的接口。用 `PVZMemberTests.proj` 检查 Board 和 LawnApp 的 ID 方法及游戏结构布局。
+- 实机测试使用独立的 1051 副本和玩家目录。先保存带命名或未命名新增音乐的中途档，再换注册顺序重启续关，核对曲目、音轨、暂停及循环。移除对应曲目后分别选“否”和“是”，前者应保留原文件，后者应重新选曲。另用副本测试错误槽号和循环空闲链，勿改玩家原档。
+- 对照第 5 版加载器与新版模板、第 6 版加载器与旧模板。分别查看测试植物的三个状态，第三项在第 180 帧启动小推车。检查切换演示后原关卡的播放状态。使用滚轮、翻页时同时检查普通战场和带缩放地图。
 
 ## 新增的 1051 接口检查
 

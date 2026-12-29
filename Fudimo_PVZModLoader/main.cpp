@@ -10,6 +10,7 @@
 #include "PtrAPI.h"
 #include "GameNewOperator.h"
 #include "ModManager/LoadImageHook.h"
+#include "ModManager/Memory64.h"
 #include "ModManager/ModResourceFiles.h"
 #include "ModManager/NewImageSaveHook.h"
 #include "ModManager/HasWarning.h"
@@ -133,9 +134,39 @@ public:
 	}
 };
 
+static void StartMemory64()
+{
+	wchar_t option[2]{};
+	bool enabled = GetEnvironmentVariableW(L"FUDIMO_PVZ_MEMORY64", option, 2) == 1 && option[0] == L'1';
+	SetEnvironmentVariableW(L"FUDIMO_PVZ_MEMORY64", nullptr);
+	SetEnvironmentVariableW(L"FUDIMO_PVZ_LAA_COPY", nullptr);
+	if (!enabled) return;
+
+	wchar_t path[MAX_PATH]{};
+	auto length = GetModuleFileNameW(nullptr, path, MAX_PATH);
+	auto file = length && length < MAX_PATH ? wcsrchr(path, L'\\') : nullptr;
+	constexpr wchar_t name[] = L"Fudimo_Memory64.exe";
+	if (file && file - path + 1 + _countof(name) <= _countof(path))
+	{
+		wcscpy_s(file + 1, _countof(path) - (file + 1 - path), name);
+		if (Memory64::Start(path, [](const char* message, DWORD value) {
+			gModManager->getLogger().Log(LogLevel::WARNING, "%s (%lu)", message, value);
+		}, LoadImageHook::OpenSharedResource))
+		{
+			Memory64Stats stats;
+			Memory64::gHost.load()->Stats(stats);
+			gModManager->getLogger().Log(LogLevel::INFO, "Memory64: started x64 shared storage, PID %u", stats.mProcessId);
+			return;
+		}
+	}
+	MessageBoxW(nullptr, L"64 位内存扩展启动失败。本次将使用游戏自身的内存，请检查 Fudimo_Memory64.exe 和加载器日志。",
+		L"Fudimo", MB_ICONWARNING);
+}
+
 __declspec(dllexport) void _stdcall ModLoaderInit(HMODULE hModule)
 {
 	gModManager = new ModManager();
+	StartMemory64();
 	if (!DataArrayHooks::Init())
 		MessageBoxW(nullptr, L"对象池和绘制队列扩容未能启用，请检查游戏版本和 Hook 冲突。", L"Fudimo", MB_ICONWARNING);
 	// ModInit 也可以直接调用原版资源函数。
@@ -252,7 +283,7 @@ __declspec(dllexport) void _stdcall ModLoaderInit(HMODULE hModule)
 			if (_chdir(mod.mDllDirectory.c_str()) != 0) continue;
 			if (FileExists("main.pak"))
 			{
-				PakInterface::AddPakFile("main.pak");
+				LoadImageHook::AddModPak();
 			}
 		}
         _chdir(theDeafultPath);
@@ -307,7 +338,8 @@ namespace Main
 
 	void dll_exit()
 	{
-		//这里写退出Hook的代码
+		// DLL 卸载时不能在加载器锁下等待子进程。
+		Memory64::gHost.store(nullptr);
 
 	}
 }

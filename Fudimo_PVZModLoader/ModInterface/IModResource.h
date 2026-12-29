@@ -1,5 +1,6 @@
 #pragma once
 #include "Internal/ModInterface.h"
+#include "IMemory64.h"
 
 enum MusicFile : int;
 
@@ -7,7 +8,7 @@ class IModResource : public ModInterface
 {
 private:
 	//请不要随便修改此值！！！
-	constexpr static int VTableVersion = 2;
+	constexpr static int VTableVersion = 3;
 public:
 	virtual int GetVTableVersion() override { return VTableVersion; }
 public:
@@ -25,4 +26,10 @@ public:
 
 	// 将已加载的新增 MusicTune 转成底层 MusicFile。尚未加载或加载失败返回 MUSIC_FILE_NONE。
 	virtual MusicFile GetMusicFile(int theMusicTune) = 0;
+
+private:
+	virtual IMemory64* QueryMemory64() { return nullptr; }
+public:
+	// v3。未开启、辅助进程不可用或旧版加载器均返回空。已有 ID 通过原接口释放。
+	IMemory64* GetMemory64() { return GetVTableVersion() >= 3 ? QueryMemory64() : nullptr; }
 };

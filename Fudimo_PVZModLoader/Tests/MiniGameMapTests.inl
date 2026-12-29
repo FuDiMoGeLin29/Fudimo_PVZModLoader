@@ -254,6 +254,7 @@ static void TestMap(Board* b, LawnApp* app)
 	CHECK(!pool.mBlock);
 	pool.mBlock = fleet;
 	pool.mMaxSize = 8;
+	pool.mNextKey = DATA_ARRAY_KEY_FIRST; // This fixture bypasses DataArrayInitialize.
 	r.ebp = (int)b;
 	fire(0x40BC7A);
 	CHECK(r.eip == 0x40BC80 && r.ebx == (int)map.mRows.data());

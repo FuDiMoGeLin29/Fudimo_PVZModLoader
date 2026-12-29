@@ -129,6 +129,26 @@ Plant* Board::PlantTryToGet(PlantID thePlantID)
 	return result;
 }
 
+Projectile* Board::ProjectileTryToGet(ProjectileID theProjectileID)
+{
+	return mProjectiles.DataArrayTryToGet(theProjectileID);
+}
+
+Coin* Board::CoinTryToGet(CoinID theCoinID)
+{
+	return mCoins.DataArrayTryToGet(theCoinID);
+}
+
+LawnMower* Board::LawnMowerTryToGet(LawnMowerID theLawnMowerID)
+{
+	return mLawnMowers.DataArrayTryToGet(theLawnMowerID);
+}
+
+GridItem* Board::GridItemTryToGet(GridItemID theGridItemID)
+{
+	return mGridItems.DataArrayTryToGet(theGridItemID);
+}
+
 Projectile* Board::AddProjectile(int theX, int theY, int theRenderOrder, int theRow, ProjectileType theProjectileType)
 {
 	uintptr_t func = 0x40D620;
@@ -216,12 +236,32 @@ Zombie* Board::AddZombieInRow(ZombieType theZombieType, int theRow, int theFromW
 
 ZombieID Board::ZombieGetID(Zombie* theZombie)
 {
-	return (ZombieID)((DataArray<Zombie>*)&mZombies)->DataArrayGetID(theZombie);
+	return (ZombieID)mZombies.DataArrayGetID(theZombie);
 }
 
 PlantID Board::PlantGetID(Plant* thePlant)
 {
-	return (PlantID)((DataArray<Plant>*)&mPlants)->DataArrayGetID(thePlant);
+	return (PlantID)mPlants.DataArrayGetID(thePlant);
+}
+
+ProjectileID Board::ProjectileGetID(Projectile* theProjectile)
+{
+	return static_cast<ProjectileID>(mProjectiles.DataArrayGetID(theProjectile));
+}
+
+CoinID Board::CoinGetID(Coin* theCoin)
+{
+	return static_cast<CoinID>(mCoins.DataArrayGetID(theCoin));
+}
+
+LawnMowerID Board::LawnMowerGetID(LawnMower* theLawnMower)
+{
+	return static_cast<LawnMowerID>(mLawnMowers.DataArrayGetID(theLawnMower));
+}
+
+GridItemID Board::GridItemGetID(GridItem* theGridItem)
+{
+	return static_cast<GridItemID>(mGridItems.DataArrayGetID(theGridItem));
 }
 
 void Board::GetPlantsOnLawn(int theGridX, int theGridY, PlantsOnLawn* thePlantOnLawn)

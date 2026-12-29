@@ -3,6 +3,64 @@
 #include "ModInterface/IUIExtension.h"
 #include <cassert>
 #include <cstdio>
+#include <cstdlib>
+
+// Only the native pool headers and ID words are read. Do not call 1051 constructors offline.
+template<class Owner, class T, class ID>
+static void CheckObjectID(Owner* owner, DataArray<T>& pool, ID (Owner::*get)(T*), T* (Owner::*find)(ID))
+{
+	using Item = typename DataArray<T>::DataArrayItem;
+	auto items = static_cast<Item*>(calloc(2, sizeof(Item)));
+	pool.mBlock = items;
+	pool.mMaxSize = pool.mMaxUsedCount = pool.mFreeListHead = pool.mSize = 2;
+	items[1].mID = 0xDA110001;
+	auto p = &items[1].mItem;
+	auto id = (owner->*get)(p);
+	assert((unsigned)id == items[1].mID && (owner->*find)(id) == p);
+	assert(!(owner->*get)(nullptr) && !(owner->*find)((ID)0));
+	assert(!(owner->*get)((T*)owner) && !(owner->*find)((ID)0xDA110002));
+	items[1].mID = 2;
+	assert(!(owner->*get)(p) && !(owner->*find)(id));
+	items[1].mID = 0xDA120001;
+	assert(!(owner->*find)(id) && (owner->*find)((owner->*get)(p)) == p);
+	free(items);
+	pool.mBlock = nullptr;
+}
+
+static void TestObjectIDs()
+{
+	auto board = static_cast<Board*>(calloc(1, sizeof(Board)));
+	CheckObjectID(board, board->mProjectiles, &Board::ProjectileGetID, &Board::ProjectileTryToGet);
+	CheckObjectID(board, board->mCoins, &Board::CoinGetID, &Board::CoinTryToGet);
+	CheckObjectID(board, board->mLawnMowers, &Board::LawnMowerGetID, &Board::LawnMowerTryToGet);
+	CheckObjectID(board, board->mGridItems, &Board::GridItemGetID, &Board::GridItemTryToGet);
+	free(board);
+
+	auto app = static_cast<LawnApp*>(calloc(1, sizeof(LawnApp)));
+	EffectSystem effects;
+	for (int i = 0; i < 2; ++i)
+	{
+		assert(!app->AttachmentTryToGet((AttachmentID)1) && !app->TrailTryToGet((TrailID)1));
+		assert(!app->ParticleTryToGet((ParticleSystemID)1) && !app->ReanimationTryToGet((ReanimationID)1));
+		assert(!app->TodParticleTryToGet((ParticleID)1) && !app->ParticleEmitterTryToGet((ParticleEmitterID)1));
+		app->mEffectSystem = &effects;
+	}
+	auto particles = effects.mParticleHolder = static_cast<TodParticleHolder*>(calloc(1, sizeof(TodParticleHolder)));
+	auto attachments = effects.mAttachmentHolder = static_cast<AttachmentHolder*>(calloc(1, sizeof(AttachmentHolder)));
+	auto trails = effects.mTrailHolder = static_cast<TrailHolder*>(calloc(1, sizeof(TrailHolder)));
+	CheckObjectID(app, particles->mParticleSystems, &LawnApp::ParticleGetID, &LawnApp::ParticleTryToGet);
+	CheckObjectID(app, particles->mEmitters, &LawnApp::ParticleEmitterGetID, &LawnApp::ParticleEmitterTryToGet);
+	CheckObjectID(app, particles->mParticles, &LawnApp::TodParticleGetID, &LawnApp::TodParticleTryToGet);
+	CheckObjectID(app, attachments->mAttachments, &LawnApp::AttachmentGetID, &LawnApp::AttachmentTryToGet);
+	CheckObjectID(app, trails->mTrails, &LawnApp::TrailGetID, &LawnApp::TrailTryToGet);
+	free(particles);
+	free(attachments);
+	free(trails);
+	free(app);
+	effects.mParticleHolder = nullptr;
+	effects.mAttachmentHolder = nullptr;
+	effects.mTrailHolder = nullptr;
+}
 
 static void TestStringFormats()
 {
@@ -97,6 +155,7 @@ int main()
 	FoleyParams sound;
 	assert(sound.mFoleyType == FOLEY_NONE && !sound.mPitchRange && !sound.mFoleyFlags);
 	for (auto sample : sound.mSfxID) assert(!sample);
+	TestObjectIDs();
 	TestStringFormats();
 	TestPlantAndZombieTypes();
 	TestAnimationDefaults();

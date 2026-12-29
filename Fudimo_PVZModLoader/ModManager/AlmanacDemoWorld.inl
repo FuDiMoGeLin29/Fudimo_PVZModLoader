@@ -379,6 +379,7 @@ namespace AlmanacDemo
 			if (s.background == BACKGROUND_6_BOSS)
 				player.mLevel = board->mLevel = board->GetBossZombie() ? 50 : 46;
 			if (s.update) s.update(this, s.data);
+			for (const auto& [update, data] : s.updates) update(this, data);
 		}
 
 	public:
@@ -515,12 +516,13 @@ namespace AlmanacDemo
 			board->DrawGameObjects(g);
 			g->PopState();
 			if (s.card >= 0) DrawConveyor(g);
-			if (s.draw)
-			{
+			auto draw = [&](IAlmanacDemo::FrameDraw fn, int data) {
 				g->PushState();
-				s.draw(this, g, s.drawData);
+				fn(this, g, data);
 				g->PopState();
-			}
+			};
+			if (s.draw) draw(s.draw, s.drawData);
+			for (const auto& [fn, data] : s.draws) draw(fn, data);
 		}
 
 		void Anchor(int& x, int& y)
@@ -544,6 +546,28 @@ namespace AlmanacDemo
 		}
 
 		int GetState() override { return s.index; }
+		const char* GetStateName() override { return s.name.c_str(); }
+		int GetActorCount() override { return (int)s.actors.size(); }
+		int GetDuration() override { return s.duration; }
+		int FindActor(const char* name) override { return s.FindActor(name); }
+		bool GetActorInfo(int index, AlmanacDemoActorInfo& info) override { return s.GetActorInfo(index, info); }
+
+		bool SetAttachmentPosition(int index, float x, float y) override
+		{
+			if (!std::isfinite(x) || !std::isfinite(y)) return false;
+			auto group = GetAttachment(index);
+			if (!group) return false;
+			for (auto& entry : attachments)
+			{
+				if (entry.id != ids[index]) continue;
+				entry.x = x;
+				entry.y = y;
+				group->SetPosition(Sexy::SexyVector2(x, y));
+				return true;
+			}
+			return false;
+		}
+
 		int GetFrame() override { return frame; }
 		Board* GetBoard() override { return board; }
 		IExtraClass* GetExtraClass() override { return gModManager->getIExtraClass(); }

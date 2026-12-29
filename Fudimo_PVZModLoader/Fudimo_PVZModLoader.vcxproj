@@ -265,7 +265,12 @@
     <ClInclude Include="ModManager\BoardTypeSave.h" />
     <ClInclude Include="ModManager\ModResourceManager.h" />
     <ClInclude Include="ModManager\FudimoIModResource.h" />
+    <ClInclude Include="ModManager\SharedFrames.inl" />
+    <ClInclude Include="ModManager\SharedMapTiles.h" />
+    <ClInclude Include="ModManager\SharedArchives.inl" />
+    <ClInclude Include="ModManager\Memory64.h" />
     <ClInclude Include="ModManager\ModAudio.h" />
+    <ClInclude Include="ModManager\MusicSave.h" />
     <ClInclude Include="ModManager\ModUIManager.h" />
     <ClInclude Include="ModManager\ModTypeManager.h" />
     <ClInclude Include="ModManager\ModEventManager.h" />
@@ -327,6 +332,7 @@
     <ClInclude Include="ModManager\NewObjectManager.h" />
     <ClInclude Include="ModManager\NewZombieManager.h" />
     <ClInclude Include="ModInterface\IModResource.h" />
+    <ClInclude Include="ModInterface\IMemory64.h" />
     <ClInclude Include="ModInterface\IUIExtension.h" />
     <ClInclude Include="ModInterface\IModEvent.h" />
     <ClInclude Include="ModInterface\ICustomEvent.h" />
@@ -488,6 +494,9 @@
     <ClInclude Include="ModInterface\Internal\BackgroundSettings.h" />
     <ClInclude Include="ModInterface\Internal\UIScreenContext.h" />
     <ClInclude Include="ModInterface\Internal\LawnMapDefinition.h" />
+    <ClInclude Include="ModInterface\Internal\SeedBankPage.h" />
+    <ClInclude Include="ModInterface\Internal\Memory64Stats.h" />
+    <ClInclude Include="ModInterface\Internal\AlmanacDemoActor.h" />
     <ClInclude Include="ModInterface\Internal\MiniGameSettings.h" />
     <ClInclude Include="ModInterface\Internal\MiniGameWave.h" />
     <ClInclude Include="PVZ\PVZ.h" />
@@ -625,6 +634,7 @@
     <ClCompile Include="ModManager\BoardTypeSave.cpp" />
     <ClCompile Include="ModManager\ModResourceManager.cpp" />
     <ClCompile Include="ModManager\FudimoIModResource.cpp" />
+    <ClCompile Include="ModManager\Memory64.cpp" />
     <ClCompile Include="ModManager\ModUIManager.cpp" />
     <ClCompile Include="ModManager\ModTypeManager.cpp" />
     <ClCompile Include="ModManager\ModEventManager.cpp" />
@@ -869,6 +879,16 @@
     <ClCompile Update="PVZ\**\*.cpp">
       <WholeProgramOptimization>false</WholeProgramOptimization>
     </ClCompile>
+  </ItemGroup>
+  <!-- Build the x64 companion alongside the loader without linking it into the Win32 DLL. -->
+  <ItemGroup>
+    <ProjectReference Include="Memory64\Fudimo_Memory64.vcxproj">
+      <Project>{254617BC-46E2-41AA-BFD1-797974CB1C01}</Project>
+      <LinkLibraryDependencies>false</LinkLibraryDependencies>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      <SetPlatform>Platform=x64</SetPlatform>
+      <AdditionalProperties Condition="'$(BuildingSolutionFile)'!='true' and '$(BuildingInsideVisualStudio)'!='true'">OutDir=$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(OutDir)'));IntDir=$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(IntDir)', 'Memory64'))</AdditionalProperties>
+    </ProjectReference>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

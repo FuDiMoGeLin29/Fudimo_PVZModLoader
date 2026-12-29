@@ -1,5 +1,6 @@
 ﻿#pragma once
 #include "../PVZ/SeedPacket.h"
+#include "../ModInterface/Internal/SeedBankPage.h"
 #include <climits>
 
 namespace SeedBankPages
@@ -18,6 +19,10 @@ namespace SeedBankPages
 	int First(const SeedBank* theBank);
 	int VisibleCount(const SeedBank* theBank);
 	bool OnPage(const SeedBank* theBank, int theIndex);
+	void TrackParticle(SeedPacket* thePacket, TodParticleSystem* theParticle);
+	void ExpireSavedParticles(unsigned char* theBlock, unsigned int theCount);
+	bool GetPage(const SeedBank* theBank, SeedBankPage& thePage);
+	bool SetPage(SeedBank* theBank, int thePage);
 	void ShowSlot(SeedBank* theBank, int theIndex);
 	void TurnPage(SeedBank* theBank, int theDirection);
 	bool Sync(SaveGameContext* theSave, Board* theBoard);

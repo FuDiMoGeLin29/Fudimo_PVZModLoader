@@ -1,4 +1,7 @@
 #include "HookInstaller.h"
+#include "SeedBankPages.h"
+#include <type_traits>
+#include <bitset>
 // 1051 把大部分 DataArrayInitialize / Dispose 内联在各对象持有者中。
 // 只替换对象块的 new[] / delete[]，原版仍负责对象构造、析构、ID 和空闲链。
 namespace DataArrayHooks
@@ -11,6 +14,7 @@ namespace DataArrayHooks
 	{
 		void* mBlock;
 		unsigned int mMaxUsedCount, mMaxSize, mFreeListHead, mSize;
+		unsigned int mNextKey = DATA_ARRAY_KEY_FIRST;
 
 		bool Reserve(unsigned int count)
 		{
@@ -24,8 +28,106 @@ namespace DataArrayHooks
 				!Reserve(mMaxUsedCount)) return false;
 			return true;
 		}
+
+		void Invalidate()
+		{
+			mFreeListHead = mMaxUsedCount = mSize = 0;
+		}
+
+		// 1051 只用空闲槽的 mID 串链，但也把已析构的对象区域写入文件。
+		// 在存档缓冲区的首个空闲槽记录下次分配的键。保留原版块长、链表和内存中的槽位。
+		struct SavedKey
+		{
+			unsigned int magic;
+			unsigned short key, inverse;
+		};
+		static constexpr unsigned int KEY_MAGIC = 0x314B4144; // DAK1
+
+		// SyncBytes 刚写完的完整对象块。即使池已满，也能校验并取得这一份存档副本。
+		unsigned char* SavedBlock(Sexy::Buffer& buffer, size_t stride) const
+		{
+			if (!mMaxUsedCount || mMaxUsedCount > mMaxSize || mMaxUsedCount > DATA_ARRAY_SLOT_LIMIT ||
+				buffer.mWriteBitPos < 0 || buffer.mWriteBitPos % 8 ||
+				buffer.mWriteBitPos > buffer.mDataBitSize) return nullptr;
+			size_t end = buffer.mWriteBitPos / 8;
+			size_t length = mMaxUsedCount * stride;
+			auto bytes = const_cast<unsigned char*>(buffer.GetDataPtr());
+			if (!bytes || end < length + sizeof(int)) return nullptr;
+			auto block = bytes + end - length;
+			unsigned int written;
+			memcpy(&written, block - sizeof(written), sizeof(written));
+			return written == length ? block : nullptr;
+		}
+
+		void StoreKey(unsigned char* block, size_t stride, size_t idOffset) const
+		{
+			if (mFreeListHead >= mMaxUsedCount || mSize >= mMaxUsedCount || !mNextKey ||
+				mNextKey >= DATA_ARRAY_MAX_SIZE || idOffset < sizeof(SavedKey)) return;
+			auto slot = block + stride * mFreeListHead;
+			unsigned int link;
+			memcpy(&link, slot + idOffset, sizeof(link));
+			if (link > mMaxUsedCount || link == mFreeListHead) return;
+			SavedKey data = { KEY_MAGIC, (unsigned short)mNextKey, (unsigned short)~mNextKey };
+			memcpy(slot, &data, sizeof(data));
+		}
+
+		// 高 16 位为零的槽位应恰好组成一条空闲链。旧存档没有分配键，用存活对象估算。
+		bool RestoreIDs(size_t stride, size_t idOffset)
+		{
+			if (mMaxUsedCount > mMaxSize || mMaxUsedCount > DATA_ARRAY_SLOT_LIMIT || mSize > mMaxUsedCount ||
+				mFreeListHead > mMaxUsedCount || (mMaxUsedCount && !mBlock)) return false;
+			if (!mMaxUsedCount) return true;
+			auto idAt = [&](unsigned int i) {
+				unsigned int id;
+				memcpy(&id, (const char*)mBlock + stride * i + idOffset, sizeof(id));
+				return id;
+			};
+			unsigned int active = 0, last = 0, occupiedEnd = 0;
+			std::bitset<DATA_ARRAY_MAX_SIZE> keys;
+			for (unsigned int i = 0; i < mMaxUsedCount; ++i)
+			{
+				unsigned int id = idAt(i);
+				unsigned int key = id >> DATA_ARRAY_KEY_SHIFT;
+				if (!key) continue;
+				if ((id & DATA_ARRAY_INDEX_MASK) != i) return false;
+				++active;
+				occupiedEnd = i + 1;
+				keys[key] = true;
+				if (key > last) last = key;
+			}
+			if (active != mSize) return false;
+
+			unsigned int index = mFreeListHead;
+			for (unsigned int n = mSize; n < mMaxUsedCount; ++n)
+			{
+				if (index >= mMaxUsedCount) return false;
+				index = idAt(index);
+			}
+			if (index != mMaxUsedCount) return false;
+			if (mFreeListHead < mMaxUsedCount && idOffset >= sizeof(SavedKey))
+			{
+				SavedKey data;
+				auto slot = (unsigned char*)mBlock + stride * mFreeListHead;
+				memcpy(&data, slot, sizeof(data));
+				if (data.magic == KEY_MAGIC && data.key && data.key == (unsigned short)~data.inverse)
+				{
+					memset(slot, 0, sizeof(data));
+					mNextKey = data.key;
+					return true;
+				}
+			}
+			// 若尾部槽已释放，至少还分配过这些槽位。旧档无法得知确切的历史复用次数。
+			auto next = (last ? last + 1 : mNextKey) + (mMaxUsedCount - occupiedEnd);
+			if (!next || next >= DATA_ARRAY_MAX_SIZE)
+			{
+				next = DATA_ARRAY_KEY_FIRST;
+				while (next < DATA_ARRAY_MAX_SIZE && keys[next]) ++next;
+			}
+			mNextKey = next == DATA_ARRAY_MAX_SIZE ? DATA_ARRAY_KEY_FIRST : next;
+			return true;
+		}
 	};
-	static_assert(sizeof(Pool) == offsetof(DataArray<Zombie>, mNextKey));
+	static_assert(sizeof(Pool) == offsetof(DataArray<Zombie>, mName));
 
 	template<class T, size_t Stride>
 	void __stdcall NewBlock(Register& r)
@@ -59,7 +161,34 @@ namespace DataArrayHooks
 		{
 			// SyncBytes 失败后仍会清零目标缓冲区，必须同时把本次长度置零。
 			save.mFailed = true;
-			pool.mFreeListHead = pool.mMaxUsedCount = pool.mSize = 0;
+			pool.Invalidate();
+		}
+	}
+
+	// Coin 的 ID 在 +0xD0，+0xD4 是对齐填充。统一使用实际成员偏移。
+	static_assert(offsetof(DataArray<Coin>::DataArrayItem, mID) == 0xD0);
+	static_assert(offsetof(DataArray<Trail>::DataArrayItem, mID) == offsetof(DataArray<GridItem>::DataArrayItem, mID));
+	static_assert(offsetof(DataArray<Reanimation>::DataArrayItem, mID) == offsetof(DataArray<TodParticle>::DataArrayItem, mID));
+	template<class T>
+	void __stdcall AfterSync(Register& r)
+	{
+		auto& save = *reinterpret_cast<SaveGameContext*>(r.edi);
+		auto& pool = *reinterpret_cast<Pool*>(r.ebp);
+		using Item = typename DataArray<T>::DataArrayItem;
+		if (!save.mReading)
+		{
+			if (save.mFailed) return;
+			auto block = pool.SavedBlock(save.mBuffer, sizeof(Item));
+			if (!block) return;
+			pool.StoreKey(block, sizeof(Item), offsetof(Item, mID));
+			if constexpr (std::is_same_v<T, TodParticleSystem>)
+				SeedBankPages::ExpireSavedParticles(block, pool.mMaxUsedCount);
+			return;
+		}
+		if (save.mFailed || !pool.RestoreIDs(sizeof(Item), offsetof(Item, mID)))
+		{
+			save.mFailed = true;
+			pool.Invalidate();
 		}
 	}
 
@@ -138,6 +267,17 @@ namespace DataArrayHooks
 		for (int address : { 0x482266, 0x482356, 0x482446, 0x482536, 0x482626,
 			0x482726, 0x482816, 0x482906, 0x4829F6, 0x482AE6 })
 			hooks.Add(address, BeforeSync);
+		// SyncBytes 返回后、各类型的存档回调执行前校验。原版对相同步长的类型共用实例。
+		hooks.Add(0x482274, AfterSync<Zombie>, OriginalCodeLocation_Front);
+		hooks.Add(0x482364, AfterSync<Plant>, OriginalCodeLocation_Front);
+		hooks.Add(0x482454, AfterSync<Projectile>, OriginalCodeLocation_Front);
+		hooks.Add(0x482544, AfterSync<Coin>, OriginalCodeLocation_Front);
+		hooks.Add(0x482637, AfterSync<LawnMower>, OriginalCodeLocation_Front);
+		hooks.Add(0x482734, AfterSync<GridItem>, OriginalCodeLocation_Front);
+		hooks.Add(0x482821, AfterSync<TodParticleSystem>, OriginalCodeLocation_Front);
+		hooks.Add(0x482914, AfterSync<TodParticleEmitter>, OriginalCodeLocation_Front);
+		hooks.Add(0x482A04, AfterSync<TodParticle>, OriginalCodeLocation_Front);
+		hooks.Add(0x482AF4, AfterSync<Attachment>, OriginalCodeLocation_Front);
 		return hooks.Finish();
 	}
 }

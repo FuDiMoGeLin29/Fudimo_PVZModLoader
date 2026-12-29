@@ -483,7 +483,11 @@ int otherType = registry->getIModInformation()->getNewZombieStartType("OtherMod"
 
 [图鉴演示指南](AlmanacDemo.md) 给出植物和僵尸的多状态示例、布局、延迟投放、动态数据、气泡与进度条的用法。最低依赖为 `pvz:ModAPI>=5`。
 
-`IAlmanacDemo` 和 `IAlmanacDemoFrame` 第 2 版补充场地物品、子弹、掉落物、场上卡片、小推车、自定义场上对象、动画、粒子、拖尾、附件组、冰道和定时动作。模板 `MyPlant` 的第三项演示展示了如何用编号查询小推车并延迟启动。新增方法需先检查 `GetVTableVersion() >= 2`。
+`IAlmanacDemo` 和 `IAlmanacDemoFrame` 第 2 版补充场地物品、子弹、掉落物、场上卡片、小推车、自定义场上对象、动画、粒子、拖尾、附件组、冰道和定时动作。使用这些方法前检查 `GetVTableVersion() >= 2`。
+
+`pvz:ModAPI>=6` 提供第 3 版演示接口。模板 `MyPlant` 的第三项演示按名称查找小推车并延迟启动，在第 2 版保留按编号查找的分支。第 3 版还允许追加更新和绘制回调，见[按名称修改和扩展演示](AlmanacDemo.md#按名称修改和扩展演示)。
+
+第 6 版的 [IModInformation](ModInterface/IModInformation.h) 可查当前地图、读写卡槽页和读取任意槽位。用 `hasBoardExtensions()` 检查。相关事件见[多页卡槽](Extensions.md#读写当前页和监听翻页)，游戏对象 ID 和新增曲目的续关规则见[类型和状态](TypeAndState.md#跨帧跟踪场上对象)。
 
 新增对象从 `INewPlant` 或 `INewZombie` 第 6 版覆写 `ConfigureAlmanacDemo`，修改已有对象可用 `IPlantEvent` 或 `IZombieEvent` 第 4 版。`IModInformation` 第 5 版的 `isAlmanacDemo()` 供对象回调判断是否需要跳过关卡奖励。静态卡面和种植预览继续使用 `GetCachedImage`。
 
@@ -640,6 +644,10 @@ const char* GetTypeId() override { return "IcePea"; }
 - 花园盆栽使用 1051 原有的 8 字节预留字段保存稳定标记。写档时把副本的种类设为金盏花，暂缺 Mod 时仍可显示。恢复 Mod 后，未被出售、移除或替换且保有标记的盆栽可以恢复。已被其他 Mod 占用的预留字段保持不变。
 - 旧档没有稳定标识，只能按旧档实际保存的信息换算。先在原来的 Mod 版本和注册顺序下用新版加载器重新存档，再调整顺序。不要用旧加载器读取新版存档。
 
+### 可选的 64 位内存扩展
+
+`IModResource` 第 3 版增加了 `GetMemory64()`。通过块 ID 管理 64 位偏移的共享数据，读写只需本地缓冲区。旧版加载器或未开启扩展时返回空。详见[使用说明](Extensions.md#memory64)及[模板中的 M 键测试](BoardApiTest.inl)。
+
 ## 3. 已知限制
 
 - 自定义关卡可在游戏中途保存。模板自身的特殊玩法和资源依赖仍有效。
@@ -698,6 +706,27 @@ bool RegisterFonts(IObjectRegistry* registry)
 | `RegisterCustomFont` | 实现 `INewFont::CreateFont(LawnApp*)`，返回交给框架管理的新对象。可以继承 `Sexy::Font`，重写 `StringWidth`、`DrawString` 和 `Duplicate` 等虚函数。 |
 
 绘制时先检查指针，再调用 `g->SetFont(label)` 和 `g->DrawStringFix(...)`。退出时框架清空接收指针并释放它拥有的字体。请勿手动释放登记的字体，也不要把资源管理器持有的字体直接作为工厂返回值。
+
+### 在绘制回调中画线和区域
+
+包含 `FudimoLib/FudimoCommon.h`，独立工程还应编译 `FudimoLib/GraphicsEx.cpp`。在已有的 `Draw` 回调中可以复制当前画布。副本与原对象共用目标图像，平移和裁剪状态各自独立。回调结束前销毁副本即可。
+
+```cpp
+void DrawMarker(Sexy::Graphics* g, Sexy::Rect zone)
+{
+    if (!g) return;
+    Fudimo::GraphicsEx pen(*g);
+    const Fudimo::RectEx bounds(zone);
+    auto c = bounds.getCenter();
+    Sexy::FPoint center(c.mX, c.mY);
+    Sexy::Color ink(255, 220, 32, 220);
+    pen.DrawLineF(center, {center.mX + 48, center.mY}, ink, 3);
+    pen.DrawCircleF(center, 18, ink, 2);
+}
+```
+
+- `DrawPolylineF` 画开放折线，`DrawPolygonF` 自动闭合。相邻重复点会合并。`DrawPolygonFilledF` 可填充顺时针或逆时针的简单凹多边形，不支持孔洞和自交轮廓。
+- `DrawCircleF` 与 `DrawCircleFilledF` 可省略末尾的段数参数，默认 32 段。原有 float 参数向下取整，少于 3 段、半径或线宽非正时跳过绘制。透明度为零时不提交三角形。
 
 <a id="wrapped-text"></a>
 

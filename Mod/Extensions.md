@@ -6,7 +6,7 @@
 
 ## 先跑一个例子
 
-1. 用同一套源码编译 Win32 加载器和模板，安装到测试游戏副本。模板声明 `pvz:ModAPI>=5`，通过 `hasAlmanacDemos()` 查询[图鉴特性演示](AlmanacDemo.md)，通过 `hasStateExtensions()` 确认支持[类型查询与扩展存档](TypeAndState.md)。`IObjectRegistry` 第 9 版、`IModInformation` 第 5 版和 `IExtraClass` 第 2 版把新增虚函数追加在旧表末尾。使用[影子偏移、缩放与横向拉伸](API_NOTES.md#shadows)时声明 `pvz:ModAPI>=4`。只用早期功能时可保留相应的最低依赖。
+1. 用同一套源码编译 Win32 加载器和模板，安装到测试游戏副本。模板声明 `pvz:ModAPI>=5`，通过 `hasAlmanacDemos()` 查询[图鉴特性演示](AlmanacDemo.md)，通过 `hasStateExtensions()` 确认支持[类型查询与扩展存档](TypeAndState.md)。`IObjectRegistry` 第 9 版、`IModInformation` 第 6 版和 `IExtraClass` 第 2 版把新增虚函数追加在旧表末尾。使用[影子偏移、缩放与横向拉伸](API_NOTES.md#shadows)时声明 `pvz:ModAPI>=4`。只用早期功能时可保留相应的最低依赖。
 2. 任选一关，种一株豌豆射手，按 F7，观察射击次数和累计阳光。按 F7 启用过面板后中途退出再读档，可检查本局统计。可一同启用 [PeaWorkshop](../Examples/PeaWorkshop)，它的晶豆仙人掌也加入了 `shared:peas`。
 3. 在 Launcher 的「模组配置与键位」将 `BonusEvery` 改为 3，保存后在局内按 F8。之后每三次符合条件的普通掉落追加一个加号。点击后飞到阳光槽，到达才结算。设为 0 关闭。开启 `TrackPlayerShots` 会按玩家累计，不影响其他玩家。
 4. 在已启用的 [LawnPatrol](../Examples/LawnPatrol/data/Fudimo.ini) 中解除末尾数值示例的注释，按 F9。再注释掉并按 F9，检查恢复原值。关卡、类型、标签和地图结构需要重启。按键全都来自模板，其他 Mod 可以另行注册。
@@ -60,7 +60,7 @@ bool RegisterFeatures(IObjectRegistry* registry)
 
 ### 本 Mod 的短名
 
-新版加载器允许类型、标签、共享接口、能力、按键、条目组、条目和自定义事件使用本 Mod 的短名。完整名称保持有效。假设当前 Mod 的 ID 是 `ExampleMod`，下面两次查询指向同一接口。
+新版加载器允许类型、标签、共享接口、能力、按键、条目组、条目和自定义事件使用本 Mod 的短名。完整名称保持有效。在另一个 Mod 初始化期间，如果它调用你的 DLL 导出的函数，你的函数再直接用短名查询，按你所在的 Mod 解析。需要查询对方的资源时传完整名称。假设当前 Mod 的 ID 是 `ExampleMod`，下面两次查询指向同一接口。
 
 ```cpp
 auto local = info->getModInterface("Stats");
@@ -131,6 +131,36 @@ if (bank && bank->mNumPackets > 10 && bank->mSeedPackets.Contains(10))
 ```
 
 前 10 槽仍在原版对象内。不要用 `&bank->mSeedPackets[0] + i`、`sizeof` 或整块复制访问后续页。旧版 Mod 二进制中的原生数组寻址需要重新编译才能识别扩展槽。
+
+### 读写当前页和监听翻页
+
+`pvz:ModAPI>=6` 提供本节功能。兼容旧加载器时先检查 `info->hasBoardExtensions()`。以下例子适用于选卡和对战，`info` 为 `IModInformation*`。
+
+```cpp
+bool ShowNextPage(IModInformation* info, Board* board)
+{
+    if (!info || !board || !info->hasBoardExtensions()) return false;
+    auto bank = board->mSeedBank;
+    SeedBankPage page;
+    if (!info->getSeedBankPage(bank, page) || page.mPageCount < 2) return false;
+    return info->setSeedBankPage(bank, (page.mPage + 1) % page.mPageCount);
+}
+```
+
+- `SeedBankPage` 是查询时的快照。页码和槽号从 0 开始。12 槽的第二页返回 `mPage = 1`、`mPageCount = 2`、`mFirstSlot = 10`、`mSlotCount = 2`、`mTotalSlots = 12`。`page.Contains(11)` 为真。无卡槽时查询返回 false，`mPage` 重置为 -1。
+- `info->getSeedPacket(bank, 11)` 读取整组的第 12 槽，无需先翻页。下标越界或接口不可用时返回 `nullptr`。槽内可能还没有卡，需另查 `mPacketType`。卡槽重建后重新取指针。
+- `setSeedBankPage` 拒绝越界页码。重复设置当前页成功且不发送通知。只在成功切换后向 `IBoardEvent` 第 2 版发送 `SeedBankPageChanged(Board*, SeedBank*, int oldPage, int newPage)`。恢复存档页码时不触发，回调中再次翻页会失败。
+- `IBoardEvent::MouseWheel(Board*, int x, int y, int delta)` 在对战中先于小游戏的 `MapMouseWheel` 收到滚轮输入。返回 true 会消费这次输入。仅观察时返回 false，让关卡继续处理缩放。坐标相对 Board 控件，转换方法见[地图坐标](../Fudimo_PVZModLoader/MiniGameMap.md#坐标与存档)。
+
+### 场地接口测试关
+
+[BoardApiTest.inl](BoardApiTest.inl) 复用 `MyHillsGame` 的地形、方向键和滚轮缩放，入口在 [Mod.cpp](Mod.cpp) 的 `ModInit`。只有 `hasBoardExtensions()` 成功时才注册本关和它的监听器。
+
+- `Events` 是全局监听器。先对照注册返回的 `GameMode`，只在本关上方卡槽里消费滚轮。键盘和滚轮都调用 `Turn`，游戏自带箭头同样会触发 `SeedBankPageChanged`。回调只记录页码，不在回调中二次翻页。
+- `Game::DrawBank` 每帧重新查询快照，用全局下标读取末槽，对比 `getSeedPacket` 和 `mSeedPackets[i]` 返回的地址。第 3 页只有 3 槽，`Contains` 判断的是槽位是否属于当前页。
+- `Game::DrawCursor` 先通过 `getBoardMap` 取得本局地图。用 `ScreenToWorld` 查格子，用 `ScreenToBoard` 得到原版对象坐标，再用 `BoardToScreen` 把圆环画回鼠标处。离开视口或落在缩放留白中就停止高亮。图形只修改 `GraphicsEx` 副本的裁剪范围。
+- `Sample` 记录冰豌豆、阳光、推车和梯子，再沿冰豌豆的附件找到粒子系统、发射器和第一颗粒子。粒子系统用 `ParticleTryToGet`，单颗粒子用 `TodParticleTryToGet`。按 ID 查询失败时不再解引用，续关时重新取样。
+- `TestDataArray` 只操作 Mod 自建的对象池。释放第一项后复用原槽，检查旧 ID 不能查询或释放新对象。游戏对象仍由各自的原版生命周期管理。
 
 ## 卡槽、费用和冷却
 
@@ -208,6 +238,44 @@ static char title[32] = "Pea shots";
 玩家文件位于 `%LOCALAPPDATA%\Fudimo_PVZModLoader\Player<编号>.dat`。不同游戏副本使用同一个 Windows 用户目录，测试时请备份。原版玩家写入成功后才保存扩展项。`ShouldSave` 返回 false 会保留上次该项内容。实现 `ResetData` 重置对应玩家，版本升级可在 `ReadOldVersion` 中导入旧数据。暂时停用的 Mod 的数据保留。
 
 遇到不兼容的本局数据时，选择「否」保留原档并返回。玩家数据不兼容时选择「否」保护旧项，不参与覆盖。新建玩家碰到同编号旧文件时，选择「否」会尝试将旧文件保留为独立备份，失败则阻止本次进程误读或覆盖。选择「是」才清理冲突数据。
+
+<a id="memory64"></a>
+## 64 位共享存储
+
+新版 [IModResource](ModInterface/IModResource.h) 的虚表版本为 3。调用 `getIModResource()->GetMemory64()` 取得本 Mod 的 [IMemory64](ModInterface/IMemory64.h)。旧版加载器、未启用扩展或辅助进程不可用时会返回空指针。若扩展可选，可退回小缓存或从磁盘分段读取。
+
+```cpp
+bool TestSharedData(IModInformation* info)
+{
+    auto resource = info->getIModResource();
+    auto memory = resource ? resource->GetMemory64() : nullptr;
+    if (!memory) return false;
+
+    // 64 位长度和偏移。此处仅触碰 4 GiB 边界附近的页面。
+    constexpr uint64_t end = 1ULL << 32;
+    uint64_t value = 12345, result = 0;
+    auto id = memory->Allocate(end + 4096);
+    if (!id) return false;
+    bool ok = memory->Write(id, end - 4, &value, sizeof(value)) &&
+              memory->Read(id, end - 4, &result, sizeof(result)) && result == value;
+    return memory->Release(id) && ok;
+}
+```
+
+| 调用 | 约定 |
+| --- | --- |
+| `Allocate(bytes)` | 返回当前 Mod 的非零块 ID。大块先预留，按访问范围提交。预留成功后仍需检查每次读写结果。 |
+| `OpenResource(name)` | 等游戏资源加载完成后，在游戏线程传入相对路径。先查原版 PAK 表（含已注册的 Mod 包），再按当前 Mod、游戏目录的顺序查找。空文件、缺失或无效路径返回 0。成功时返回只读块。 |
+| `GetSize(id)` | 返回块的字节数，未知 ID 返回 0。 |
+| `Read`、`Write` | 接收 ID、64 位字节偏移、本地缓冲区指针和 32 位字节数。缓冲区须覆盖请求长度。大请求按窗口传输，失败时之前的窗口可能已经完成。写入同一区域时由调用者同步。 |
+| `Release(id)` | 用完后释放。重复释放会返回 false。ID 只在本次运行的所属 Mod 内有效，请勿保存到存档。 |
+| `GetStats(stats)` | 填写 [Memory64Stats](ModInterface/Internal/Memory64Stats.h)，返回服务是否在线。进程 ID、块数和分类字节数统计整个游戏实例。逻辑容量与物理占用不同。 |
+
+适合存储大地图的非活动数据、原始资源、自定义缓存和中间计算结果。请先序列化包含指针的 C++ 对象。辅助进程退出时已有块由游戏句柄继续持有，保留原先的接口指针以读取或释放，新的分配会失败。
+
+加载器在包注册完成后释放游戏里的整包视图，原版仍负责读取索引、查找和解码。打开的包内文件保留该文件的视图直至关闭。**单个包仍要能完成 1051 的初次映射和解析**。超过 64 KiB 的地图初始格子按窗口读取，修改或通过 `[]` 暴露的格子在本局独立保存。由加载器独占、具有普通像素缓冲的新增植物、僵尸和小推车预览帧闲置 300 次更新后可换出。原版缓存、已向 Mod 暴露地址的图片、活动游戏对象和渲染资源仍驻留游戏端。
+
+[BoardApiTest.inl](BoardApiTest.inl) 的 `TestMemory64` 同时演示跨界读写和 `images\\fudimo_terraces.png` 的只读访问。进「场地接口测试」按 `M` 即可运行。
 
 ## 自己绑定豌豆射手的头部和卡面
 

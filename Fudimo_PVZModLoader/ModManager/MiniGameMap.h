@@ -1,5 +1,6 @@
 #pragma once
 #include "NewTerrainManager.h"
+#include "SharedMapTiles.h"
 #include "../ModInterface/IMiniGameMap.h"
 #include "../PVZ/LawnApp.h"
 #include "../PVZ/EffectSystem.h"
@@ -13,7 +14,7 @@
 class MiniGameMap : public IMiniGameMap
 {
 	std::vector<int> mLeft, mTop, mSlope;
-	std::vector<MiniGameTile> mTiles;
+	Memory64::MapTiles<MiniGameTile> mTiles;
 	int mCameraX = 0, mCameraY = 0;
 	float mZoom = 1;
 	int mWaterTiles = 0;
@@ -149,8 +150,11 @@ public:
 	// 1051 以 [Board + index * 4] 取格子。用无符号 32 位差值保留向低地址寻址的情况。
 	int GroundIndex(Board* b, int x, int y) const
 	{
-		static const GridSquareType aNone = GRIDSQUARE_NONE;
-		auto p = Contains(x, y) ? &NewTerrainManager::Base(Tile(x, y).mGround) : &aNone;
+		// 原版随后只读取基底类型。不能把临时格子或可换出的映射地址传给它。
+		static constexpr GridSquareType types[] = { GRIDSQUARE_NONE, GRIDSQUARE_GRASS, GRIDSQUARE_DIRT,
+			GRIDSQUARE_POOL, GRIDSQUARE_HIGH_GROUND };
+		auto type = Ground(x, y);
+		auto p = &types[(unsigned)type < _countof(types) ? type : GRIDSQUARE_NONE];
 		return ((uintptr_t)p - (uintptr_t)b) / sizeof(GridSquareType);
 	}
 	int BoardRow(int x, int y) const
@@ -211,7 +215,8 @@ public:
 		return x >= mViewX && y >= mViewY && x < mViewX + mViewWidth && y < mViewY + mViewHeight;
 	}
 	PlantRowType Row(int y) const { return (unsigned)y < mRows.size() ? mRows[y] : PLANTROW_DIRT; }
-	const MiniGameTile& Tile(int x, int y) const { return mTiles[y * GetColumns() + x]; }
+	MiniGameTile Tile(int x, int y) const { return mTiles.Read(y * GetColumns() + x); }
+	GridSquareType& GroundSlot(int x, int y) { return mTiles.Edit(y * GetColumns() + x).mGround; }
 	GridSquareType Ground(int x, int y) const { return Contains(x, y) ? NewTerrainManager::Base(Tile(x, y).mGround) : GRIDSQUARE_NONE; }
 	static bool Valid(const MiniGameTile& t)
 	{
@@ -260,7 +265,7 @@ public:
 		mPicks.assign(d.mRows, {});
 		mHasRowFields = false;
 		mVisuals.clear();
-		mTiles.assign(d.mRows * d.mColumns, {});
+		mTiles.Reset(d.mRows * d.mColumns);
 		mBoard = nullptr;
 		mRelief = false;
 		mOriginY = 0;
@@ -283,7 +288,7 @@ public:
 			for (int x = 0; x < d.mColumns; x++)
 			{
 				int i = y * d.mColumns + x;
-				auto& t = mTiles[i];
+				auto& t = mTiles.Edit(i);
 				if (d.mTiles) t = d.mTiles[i];
 				else t.mGround = GroundForRow(aRow);
 				if (!Valid(t)) return false;
@@ -305,6 +310,7 @@ public:
 		for (int y = MAX_GRID_SIZE_Y; y < d.mRows; ++y) IceMinX(y) = RightEdge();
 		mMowered.assign(d.mRows, -100);
 		mFwoosh.assign(d.mRows * 12, REANIMATIONID_NULL);
+		mTiles.Store();
 		return true;
 	}
 
@@ -345,9 +351,12 @@ public:
 	// 读档时一次恢复所有格子后再计算包围盒，避免对大地图逐格重复扫描。
 	void RestoreTile(int x, int y, const MiniGameTile& t)
 	{
-		auto& old = mTiles[y * GetColumns() + x];
+		auto old = Tile(x, y);
+		// 读档会遍历全部格子。与初始地形一致的格子仍可共享。
+		if (old.mGround == t.mGround && old.mType == t.mType && old.mCanPlant == t.mCanPlant &&
+			old.mGroundHeight == t.mGroundHeight && old.mSlopeHeight == t.mSlopeHeight) return;
 		mWaterTiles += (NewTerrainManager::Base(t.mGround) == GRIDSQUARE_POOL) - (NewTerrainManager::Base(old.mGround) == GRIDSQUARE_POOL);
-		old = t;
+		mTiles.Edit(y * GetColumns() + x) = t;
 	}
 
 	bool SetTile(int x, int y, const MiniGameTile& t) override
@@ -484,9 +493,24 @@ public:
 		if (x < 0 || x >= GetWidth() || y < 0 || y >= GetHeight()) return false;
 		return GetCell(Column(x), SurfaceRow(x, y), c);
 	}
+	using IMiniGameMap::BoardToScreen;
+	Sexy::Rect GetViewRect() const override
+	{
+		return Sexy::Rect(mViewX, mViewY, mViewWidth, mViewHeight);
+	}
+	bool ScreenToWorld(int x, int y, int& wx, int& wy) const override
+	{
+		if (!InView(x, y)) return false;
+		int worldX = WorldX(x), worldY = WorldY(y);
+		if (worldX < 0 || worldY < 0 || worldX >= GetWidth() || worldY >= GetHeight()) return false;
+		wx = worldX;
+		wy = worldY;
+		return true;
+	}
 	bool ScreenToCell(int x, int y, MiniGameCell& c) const override
 	{
-		return InView(x, y) && WorldToCell(WorldX(x), WorldY(y), c);
+		int wx, wy;
+		return ScreenToWorld(x, y, wx, wy) && WorldToCell(wx, wy, c);
 	}
 	void WorldToScreen(int x, int y, int& sx, int& sy) const override
 	{
@@ -535,7 +559,7 @@ public:
 		for (int x = first + 1; x <= last; ++x)
 		{
 			int left = Lift(Tile(x, row));
-			auto& prev = Tile(x - 1, row);
+			auto prev = Tile(x - 1, row);
 			if (left > Lift(prev) + prev.mSlopeHeight && left - mSlope[x] > launch) return true;
 		}
 		return false;

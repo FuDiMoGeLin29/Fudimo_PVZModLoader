@@ -24,4 +24,24 @@ public:
 	// 当前视口能看到的地图宽高，单位为世界像素。
 	virtual int GetVisibleWidth() const = 0;
 	virtual int GetVisibleHeight() const = 0;
+
+	// pvz:ModAPI >= 6。屏幕坐标与 Board 鼠标事件一致，视口外和缩小后的留白返回 false。
+	virtual bool ScreenToWorld(int theX, int theY, int& theWorldX, int& theWorldY) const = 0;
+	virtual Sexy::Rect GetViewRect() const = 0;
+
+	// 原版对象坐标含草坪原点，世界坐标不含。这里同时处理镜头、缩放和居中。
+	bool ScreenToBoard(int theX, int theY, int& theBoardX, int& theBoardY) const
+	{
+		int x, y;
+		if (!ScreenToWorld(theX, theY, x, y)) return false;
+		auto view = GetViewRect();
+		theBoardX = x + view.mX;
+		theBoardY = y + view.mY;
+		return true;
+	}
+	void BoardToScreen(int theX, int theY, int& theScreenX, int& theScreenY) const
+	{
+		auto view = GetViewRect();
+		WorldToScreen(theX - view.mX, theY - view.mY, theScreenX, theScreenY);
+	}
 };

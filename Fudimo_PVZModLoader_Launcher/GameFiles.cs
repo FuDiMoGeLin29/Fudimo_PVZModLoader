@@ -14,7 +14,7 @@ internal sealed partial class ModCatalog
     private const string ModsDirectoryName = "mods";
     private const string LoaderDllName = "Fudimo_PVZModLoader.dll";
     private const string InjectorDllName = "RunGameAndInjectDll.dll";
-    private const string GameExeName = "PlantsVsZombies.exe";
+    internal const string GameExeName = "PlantsVsZombies.exe";
     private const string LogFileName = "Fudimo_PVZModLoader_latest.log";
     internal const string GameProcessName = "PlantsVsZombies";
 
@@ -55,14 +55,13 @@ internal sealed partial class ModCatalog
         }
     }
 
-    private static Dictionary<string, string> ReadSettingsFile()
+    private static Dictionary<string, string> ReadSettingsFile(string path)
     {
         Dictionary<string, string> result =
             new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
         try
         {
-            string path = SettingsFilePath;
             if (!File.Exists(path))
                 return result;
 
@@ -247,7 +246,15 @@ internal sealed partial class ModCatalog
         return strict;
     }
 
-    private readonly Dictionary<string, string> settings = ReadSettingsFile();
+    private readonly Dictionary<string, string> settings;
+    private readonly string settingsPath;
+
+    internal ModCatalog(string? settingsFile = null)
+    {
+        settingsPath = settingsFile ?? SettingsFilePath;
+        settings = ReadSettingsFile(settingsPath);
+    }
+
     private string mGameDirectory = "";
     private List<ModInfo> mMods = [];
     private SortedSet<string> disabled = new(StringComparer.OrdinalIgnoreCase);
@@ -266,15 +273,17 @@ internal sealed partial class ModCatalog
         mSortColumn = column;
     }
 
-    internal void SaveSettings(bool minimize, int width, int height, int split)
+    internal void SaveSettings(bool minimize, int width, int height, int split, bool largeAddress, bool memory64)
     {
         settings["GameDirectory"] = mGameDirectory;
         settings["MinimizeAfterLaunch"] = minimize ? "1" : "0";
+        settings["LargeAddressAware"] = largeAddress ? "1" : "0";
+        settings["Memory64"] = memory64 ? "1" : "0";
         settings["WindowWidth"] = width.ToString();
         settings["WindowHeight"] = height.ToString();
         settings["SplitterDistance"] = split.ToString();
-        Directory.CreateDirectory(Path.GetDirectoryName(SettingsFilePath)!);
-        AtomicWrite(SettingsFilePath, string.Join("\r\n", settings.Select(p => $"{p.Key}={p.Value}")) + "\r\n",
+        Directory.CreateDirectory(Path.GetDirectoryName(settingsPath)!);
+        AtomicWrite(settingsPath, string.Join("\r\n", settings.Select(p => $"{p.Key}={p.Value}")) + "\r\n",
             new UTF8Encoding(false));
     }
 
@@ -359,20 +368,46 @@ internal sealed partial class ModCatalog
     }
 
     // 只在确认启动后加载选定目录的启动组件，刷新列表从不加载 Mod。
-    internal unsafe void StartGame()
+    internal const string MemoryServer = "Fudimo_Memory64.exe";
+
+    internal unsafe GameLaunch StartGame(bool largeAddress, bool memory64)
     {
         if (IntPtr.Size != 4) throw new PlatformNotSupportedException("请使用 x86 启动器。");
+        if ((largeAddress || memory64) && !Environment.Is64BitOperatingSystem)
+            throw new PlatformNotSupportedException("这两项内存选项需要 64 位 Windows。");
+        if (memory64) GameLaunch.ValidateMemory64(LoaderDllPath, InGame(MemoryServer));
         string previous = Environment.CurrentDirectory;
+        string? oldCopy = Environment.GetEnvironmentVariable(GameLaunch.CopyVariable);
+        string? oldMemory = Environment.GetEnvironmentVariable(GameLaunch.MemoryVariable);
+        var launch = new GameLaunch(GameDirectory, largeAddress);
         nint library = 0;
         try
         {
             library = NativeLibrary.Load(InjectorDllPath);
             var run = (delegate* unmanaged[Cdecl]<byte>)NativeLibrary.GetExport(library, "RunGameAndInjectDll");
+            bool reportsPid = NativeLibrary.TryGetExport(library, "GetLaunchedGameProcessId", out nint getPid);
+            if (largeAddress && !reportsPid)
+                throw new InvalidOperationException("启用大内存前，请更新游戏目录中的 " + InjectorDllName + "。");
             Environment.CurrentDirectory = GameDirectory;
+            Environment.SetEnvironmentVariable(GameLaunch.CopyVariable, launch.CopyId);
+            Environment.SetEnvironmentVariable(GameLaunch.MemoryVariable, memory64 ? "1" : null);
             if (run() == 0) throw new InvalidOperationException("启动组件返回失败，请检查游戏目录及日志。");
+            if (reportsPid)
+            {
+                int pid = ((delegate* unmanaged[Cdecl]<int>)getPid)();
+                if (pid > 0) launch.ProcessId = pid;
+            }
+            return launch;
+        }
+        catch
+        {
+            launch.Dispose();
+            throw;
         }
         finally
         {
+            Environment.SetEnvironmentVariable(GameLaunch.CopyVariable, oldCopy);
+            Environment.SetEnvironmentVariable(GameLaunch.MemoryVariable, oldMemory);
             Environment.CurrentDirectory = previous;
             if (library != 0) NativeLibrary.Free(library);
         }

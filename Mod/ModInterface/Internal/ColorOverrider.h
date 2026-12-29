@@ -1,6 +1,6 @@
 #pragma once
-#include "../PVZ/Color.h"
-#include "../PVZ/FilterEffect.h"
+#include "../../PVZ/Color.h"
+#include "../../PVZ/FilterEffect.h"
 
 class ColorOverrider
 {

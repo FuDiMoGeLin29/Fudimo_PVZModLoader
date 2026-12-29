@@ -11,6 +11,8 @@ class Zombie;
 enum ZombieID;
 enum AttachmentID;
 
+enum ProjectileID : unsigned int { PROJECTILEID_NULL };
+
 enum ProjectileType
 {
 	PROJECTILE_PEA,				// Õ„∂π

@@ -5,6 +5,7 @@
 #include "StoreScreen.h"
 #include "Zombie.h"
 #include "../TodLib/EffectSystem.h"
+#include "../TodLib/Attachment.h"
 #include <stdint.h>
 #include "../../PtrAPI.h"
 //#include "../PVZMessageSystem/PVZMessageSystem.h"
@@ -16,7 +17,7 @@ TodStringListFormat (&gLawnStringFormats)[gLawnStringFormatCount] =
 
 ParticleSystemID LawnApp::ParticleGetID(TodParticleSystem* theParticle)
 {
-	if (!theParticle)
+	if (!theParticle || !mEffectSystem || !mEffectSystem->mParticleHolder)
 		return PARTICLESYSTEMID_NULL;
 
 	return static_cast<ParticleSystemID>(mEffectSystem->mParticleHolder->mParticleSystems.DataArrayGetID(theParticle));
@@ -24,12 +25,14 @@ ParticleSystemID LawnApp::ParticleGetID(TodParticleSystem* theParticle)
 
 TodParticleSystem* LawnApp::ParticleGet(ParticleSystemID theParticleID)
 {
-	return mEffectSystem->mParticleHolder->mParticleSystems.DataArrayGet(theParticleID);
+	auto holder = mEffectSystem ? mEffectSystem->mParticleHolder : nullptr;
+	return holder ? holder->mParticleSystems.DataArrayGet(theParticleID) : nullptr;
 }
 
 TodParticleSystem* LawnApp::ParticleTryToGet(ParticleSystemID theParticleID)
 {
-	return mEffectSystem->mParticleHolder->mParticleSystems.DataArrayTryToGet(theParticleID);
+	auto holder = mEffectSystem ? mEffectSystem->mParticleHolder : nullptr;
+	return holder ? holder->mParticleSystems.DataArrayTryToGet(theParticleID) : nullptr;
 }
 
 void LawnApp::RemoveParticle(ParticleSystemID theParticleID)
@@ -39,9 +42,45 @@ void LawnApp::RemoveParticle(ParticleSystemID theParticleID)
 		aParticle->ParticleSystemDie();
 }
 
+ParticleEmitterID LawnApp::ParticleEmitterGetID(TodParticleEmitter* theTodParticleEmitter)
+{
+	auto holder = mEffectSystem ? mEffectSystem->mParticleHolder : nullptr;
+	return holder ? static_cast<ParticleEmitterID>(holder->mEmitters.DataArrayGetID(theTodParticleEmitter)) : PARTICLEEMITTERID_NULL;
+}
+
+TodParticleEmitter* LawnApp::ParticleEmitterTryToGet(ParticleEmitterID theID)
+{
+	auto holder = mEffectSystem ? mEffectSystem->mParticleHolder : nullptr;
+	return holder ? holder->mEmitters.DataArrayTryToGet(theID) : nullptr;
+}
+
+ParticleID LawnApp::TodParticleGetID(TodParticle* theTodParticle)
+{
+	auto holder = mEffectSystem ? mEffectSystem->mParticleHolder : nullptr;
+	return holder ? static_cast<ParticleID>(holder->mParticles.DataArrayGetID(theTodParticle)) : PARTICLEID_NULL;
+}
+
+TodParticle* LawnApp::TodParticleTryToGet(ParticleID theID)
+{
+	auto holder = mEffectSystem ? mEffectSystem->mParticleHolder : nullptr;
+	return holder ? holder->mParticles.DataArrayTryToGet(theID) : nullptr;
+}
+
+AttachmentID LawnApp::AttachmentGetID(Attachment* theAttachment)
+{
+	auto holder = mEffectSystem ? mEffectSystem->mAttachmentHolder : nullptr;
+	return holder ? static_cast<AttachmentID>(holder->mAttachments.DataArrayGetID(theAttachment)) : ATTACHMENTID_NULL;
+}
+
+Attachment* LawnApp::AttachmentTryToGet(AttachmentID theID)
+{
+	auto holder = mEffectSystem ? mEffectSystem->mAttachmentHolder : nullptr;
+	return holder ? holder->mAttachments.DataArrayTryToGet(theID) : nullptr;
+}
+
 ReanimationID LawnApp::ReanimationGetID(Reanimation* theReanimation)
 {
-	if (!theReanimation)
+	if (!theReanimation || !mEffectSystem || !mEffectSystem->mReanimationHolder)
 		return REANIMATIONID_NULL;
 
 	return static_cast<ReanimationID>(mEffectSystem->mReanimationHolder->mReanimations.DataArrayGetID(theReanimation));
@@ -49,11 +88,13 @@ ReanimationID LawnApp::ReanimationGetID(Reanimation* theReanimation)
 
 Reanimation* LawnApp::ReanimationGet(ReanimationID theReanimationID)
 {
-	return mEffectSystem->mReanimationHolder->mReanimations.DataArrayGet(theReanimationID);
+	auto holder = mEffectSystem ? mEffectSystem->mReanimationHolder : nullptr;
+	return holder ? holder->mReanimations.DataArrayGet(theReanimationID) : nullptr;
 }
 
 Reanimation* LawnApp::ReanimationTryToGet(ReanimationID theReanimationID)
 {
+	if (!mEffectSystem || !mEffectSystem->mReanimationHolder) return nullptr;
 	uintptr_t func = 0x453CB0;
 	Reanimation* result;
 
@@ -313,8 +354,8 @@ Trail* LawnApp::AddTrail(int theRenderOrder, TrailType theTrailType)
 
 TrailID LawnApp::TrailGetID(Trail* theTrail)
 {
-	return theTrail && mEffectSystem && theTrail->mTrailHolder && theTrail->mTrailHolder == mEffectSystem->mTrailHolder ?
-		(TrailID)theTrail->mTrailHolder->mTrails.DataArrayGetID(theTrail) : TRAILID_NULL;
+	auto holder = mEffectSystem ? mEffectSystem->mTrailHolder : nullptr;
+	return holder ? static_cast<TrailID>(holder->mTrails.DataArrayGetID(theTrail)) : TRAILID_NULL;
 }
 
 Trail* LawnApp::TrailTryToGet(TrailID theTrailID)

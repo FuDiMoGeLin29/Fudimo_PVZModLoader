@@ -161,15 +161,42 @@ public:
 		}
 	}
 
+private:
+	bool HasValidRange() const
+	{
+		return mBlock && mMaxUsedCount <= mMaxSize && mMaxUsedCount <= DATA_ARRAY_SLOT_LIMIT;
+	}
+
+	// 只计算本池的槽号，不解引用外来指针。遍历允许刚释放当前对象后继续。
+	int IndexOf(const T* theItem) const
+	{
+		if (!theItem || !HasValidRange())
+			return -1;
+		uintptr_t offset = (uintptr_t)theItem - (uintptr_t)mBlock;
+		if (offset >= mMaxUsedCount * sizeof(DataArrayItem) || offset % sizeof(DataArrayItem))
+			return -1;
+		return (int)(offset / sizeof(DataArrayItem));
+	}
+
+public:
 	void DataArrayFree(T* theItem)
 	{
-		DataArrayItem* aItem = (DataArrayItem*)theItem;
-		TOD_ASSERT(DataArrayGet(aItem->mID) == theItem, "Failed: DataArrayFree(0x%x) in %s", theItem, mName);
+		unsigned int id = DataArrayGetID(theItem);
+		if (!id || !mSize) return;
+		unsigned int index = id & DATA_ARRAY_INDEX_MASK;
 		theItem->~T();
-		unsigned int anId = aItem->mID & DATA_ARRAY_INDEX_MASK;
-		aItem->mID = mFreeListHead;
-		mFreeListHead = anId;
-		mSize--;
+		mBlock[index].mID = mFreeListHead;
+		mFreeListHead = index;
+		--mSize;
+	}
+
+	// 对跨帧保存的对象请传完整 ID，旧对象的槽位可能已经被复用。
+	bool DataArrayFreeByID(unsigned int theId)
+	{
+		auto item = DataArrayTryToGet(theId);
+		if (!item || !mSize) return false;
+		DataArrayFree(item);
+		return true;
 	}
 
 	void DataArrayFreeAll()
@@ -182,32 +209,30 @@ public:
 		mMaxUsedCount = 0U;
 	}
 
+	// 空指针、跨池指针和未占用的槽位都返回空 ID。
 	inline unsigned int DataArrayGetID(T* theItem)
 	{
-		DataArrayItem* aItem = (DataArrayItem*)theItem;
-		TOD_ASSERT(DataArrayGet(aItem->mID) == theItem, "Failed: DataArrayGetID(0x%x) for %s", theItem, mName);
-		return aItem->mID;
+		int index = IndexOf(theItem);
+		if (index < 0) return 0;
+		unsigned int id = mBlock[index].mID;
+		return (id & DATA_ARRAY_KEY_MASK) && (id & DATA_ARRAY_INDEX_MASK) == (unsigned int)index ? id : 0;
 	}
 
 	bool IterateNext(T*& theItem)
 	{
-		DataArray<T>::DataArrayItem* aItem = (DataArray<T>::DataArrayItem*)theItem;
-		if (aItem == nullptr)
-			aItem = &mBlock[0];
-		else
-			aItem++;
-
-		DataArray<T>::DataArrayItem* aLast = &mBlock[mMaxUsedCount];
-		while ((unsigned int)aItem < (unsigned int)aLast)
+		int index = theItem ? IndexOf(theItem) : -1;
+		if ((!theItem || index >= 0) && HasValidRange())
 		{
-			if (aItem->mID & DATA_ARRAY_KEY_MASK)
+			for (unsigned int i = index + 1; i < mMaxUsedCount; ++i)
 			{
-				theItem = (T*)aItem;
-				return true;
+				auto id = mBlock[i].mID;
+				if ((id & DATA_ARRAY_KEY_MASK) && (id & DATA_ARRAY_INDEX_MASK) == i)
+				{
+					theItem = &mBlock[i].mItem;
+					return true;
+				}
 			}
-			aItem++;
 		}
-
 		theItem = (T*)-1;
 		return false;
 	}
@@ -220,11 +245,12 @@ public:
 
 	bool CanAlloc() const
 	{
-		if (!mBlock || mSize > mMaxUsedCount || mMaxUsedCount > mMaxSize ||
+		if (!HasValidRange() || mSize > mMaxUsedCount || !mNextKey || mNextKey >= DATA_ARRAY_MAX_SIZE ||
 			mFreeListHead > mMaxUsedCount || mSize >= DATA_ARRAY_SLOT_LIMIT)
 			return false;
 		if (mFreeListHead < mMaxUsedCount)
-			return mSize < mMaxUsedCount && mBlock[mFreeListHead].mID <= mMaxUsedCount;
+			return mSize < mMaxUsedCount && mBlock[mFreeListHead].mID <= mMaxUsedCount &&
+				mBlock[mFreeListHead].mID != mFreeListHead;
 		if (mSize != mMaxUsedCount) return false;
 		if (mSize < mMaxSize) return true;
 		auto header = DataArrayStorage::Find(mBlock);
@@ -266,7 +292,8 @@ public:
 
 	T* DataArrayTryToGet(unsigned int theId)
 	{
-		if (!mBlock || !(theId & DATA_ARRAY_KEY_MASK) || (theId & DATA_ARRAY_INDEX_MASK) >= mMaxUsedCount)
+		if (!HasValidRange() || !(theId & DATA_ARRAY_KEY_MASK) ||
+			(theId & DATA_ARRAY_INDEX_MASK) >= mMaxUsedCount)
 			return nullptr;
 
 		DataArrayItem* aBlock = &mBlock[theId & DATA_ARRAY_INDEX_MASK];
@@ -276,7 +303,7 @@ public:
 	T* DataArrayGet(unsigned int theId)
 	{
 		TOD_ASSERT(DataArrayTryToGet(theId) != nullptr, "Failed: DataArrayGet(0x%x) for %s", theId, mName);
-		return &mBlock[theId & DATA_ARRAY_INDEX_MASK].mItem;
+		return DataArrayTryToGet(theId);
 	}
 };
 

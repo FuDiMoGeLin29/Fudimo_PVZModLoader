@@ -23,4 +23,5 @@
 extern "C"
 {
 	RUNGAMEANDINJECTDLL_API bool RunGameAndInjectDll();
+	RUNGAMEANDINJECTDLL_API unsigned long GetLaunchedGameProcessId();
 }

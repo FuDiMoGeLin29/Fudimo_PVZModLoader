@@ -1,13 +1,15 @@
 #pragma once
 #include "../PVZ/Rect.h"
 #include "../PVZ/SexyVector.h"
-#include <cmath>
 
 namespace Fudimo
 {
 	class RectEx :
 		public Sexy::Rect
 	{
+		// Round odd extents away from zero without converting large pixel coordinates to float.
+		static int Half(int value) { return value / 2 + value % 2; }
+
 	public:
 		/*RectEx(Sexy::Rect& theRect)
 		{
@@ -28,47 +30,47 @@ namespace Fudimo
 			return *this;
 		}
 
-		Sexy::Point getCenter()
+		Sexy::Point getCenter() const
 		{
-			return Sexy::Point(this->mX + std::round((float)this->mWidth / 2.0f), this->mY + std::round((float)this->mHeight / 2.0f));
+			return Sexy::Point(this->mX + Half(mWidth), this->mY + Half(mHeight));
 		}
 
-		Sexy::Point getTopCenter()
+		Sexy::Point getTopCenter() const
 		{
-			return Sexy::Point(this->mX + std::round((float)this->mWidth / 2.0f), this->mY);
+			return Sexy::Point(this->mX + Half(mWidth), this->mY);
 		}
 
-		Sexy::Point getBottomCenter()
+		Sexy::Point getBottomCenter() const
 		{
-			return Sexy::Point(this->mX + std::round((float)this->mWidth / 2.0f), this->mY + this->mHeight);
+			return Sexy::Point(this->mX + Half(mWidth), this->mY + this->mHeight);
 		}
 
-		Sexy::Point getLeftCenter()
+		Sexy::Point getLeftCenter() const
 		{
-			return Sexy::Point(this->mX, this->mY + std::round((float)this->mHeight / 2.0f));
+			return Sexy::Point(this->mX, this->mY + Half(mHeight));
 		}
 
-		Sexy::Point getRightCenter()
+		Sexy::Point getRightCenter() const
 		{
-			return Sexy::Point(this->mX + this->mWidth, this->mY + std::round((float)this->mHeight / 2.0f));
+			return Sexy::Point(this->mX + this->mWidth, this->mY + Half(mHeight));
 		}
 
-		Sexy::Point getTopLeft()
+		Sexy::Point getTopLeft() const
 		{
 			return Sexy::Point(this->mX, this->mY);
 		}
 
-		Sexy::Point getTopRight()
+		Sexy::Point getTopRight() const
 		{
 			return Sexy::Point(this->mX + this->mWidth, this->mY);
 		}
 
-		Sexy::Point getBottomLeft()
+		Sexy::Point getBottomLeft() const
 		{
 			return Sexy::Point(this->mX, this->mY + this->mHeight);
 		}
 
-		Sexy::Point getBottomRight()
+		Sexy::Point getBottomRight() const
 		{
 			return Sexy::Point(this->mX + this->mWidth, this->mY + this->mHeight);
 		}

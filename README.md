@@ -42,6 +42,7 @@
 ├── Fudimo_PVZModLoader_Launcher.exe
 ├── Fudimo_PVZModLoader.dll
 ├── RunGameAndInjectDll.dll
+├── Fudimo_Memory64.exe       （可选，供 64 位内存扩展使用）
 └── mods/
     └── ModTemplete/
         ├── ModTemplete.dll
@@ -59,6 +60,22 @@
 
 对 DLL 模组，Launcher 扫描时优先读取 `FudimoMod.ini`，没有清单时会尝试静态解析 DLL 中的常量。扫描过程不会执行 Mod 代码。**启动游戏后，加载器会执行已启用的 Mod，请只启用来源可信的模组。**
 
+<a id="memory-options"></a>
+### 两个内存选项
+
+在 64 位 Windows 上，启动按钮左侧有两个独立开关，默认都关闭。更改后在下次启动时生效。
+
+| 选项 | 用途 | 需要的文件 |
+| --- | --- | --- |
+| 启用大内存 | 将 32 位游戏的用户地址空间上限从通常的 2 GiB 提高到 4 GiB。适合大量图片、动画和对象同时在用的关卡。 | 新版启动器和 `RunGameAndInjectDll.dll`，游戏目录需可写。 |
+| 64 位内存扩展 | 加载器按需映射 Mod 的 PAK、较大地图的初始地形和闲置的新增预览帧。Mod 还可以主动存放自己的大块数据。 | 将同一版本的 `Fudimo_Memory64.exe` 和加载器 DLL 放在原版游戏旁。 |
+
+- 大内存模式在游戏目录创建唯一的 `PlantsVsZombies.Fudimo4G-<标识>.exe`，只设置副本的 `LARGEADDRESSAWARE` 标志。游戏退出后启动器清理本次副本。原版 EXE、工作目录和存档路径保持原样。使用有符号整数保存指针的旧 Mod 可能不兼容高地址。
+- 启用 64 位扩展后，每个游戏实例有自己的辅助进程，随游戏退出。没有辅助程序或版本不匹配时，启动器会提示。游戏内启动扩展失败时会提示并退回本地存储。可在加载器日志中搜索 `Memory64` 检查状态。
+- **4 GiB 是地址空间上限。** EXE、DLL、对象池和映射也占用地址空间。可直接使用的普通内存更少。扩展允许共享数据总量超过 4 GiB，游戏、Mod 和活动对象指针仍然是 32 位。不会自动迁移任意 `new`、`malloc`、正在播放的动画或正在使用的贴图。实际容量还受系统可用内存和提交限制影响。
+
+可在「场地接口测试」按 `M` 验证。开发者见 [共享存储接口与示例](Mod/Extensions.md#memory64)。
+
 ### 试试示例关卡
 
 想先看一个最小示例，可以把 [LawnPatrol](Examples/LawnPatrol) 或 [PeaWorkshop](Examples/PeaWorkshop) 整个目录复制到 `mods`，刷新后单独启用。选择「草坪巡逻」检查两旗出怪，选择「晶豆试炼」体验新植物、子弹、僵尸、补给卡、封印、小推车和会飞向阳光槽的掉落物。
@@ -72,11 +89,29 @@
 | 关卡 | 可以验证的效果 |
 | --- | --- |
 | [萤火草坪](#object-types) | 主菜单输入 **FUDIMO**，按「选关」进入「扩展示例」页。点每只萤火可得 50 阳光，原格恢复种植。守住 10 波即可过关。 |
+| [场地接口测试](#board-api-test) | 23 张卡分 3 页，滚轮翻页与缩放，观察 7 类对象的 ID。 |
 | [音乐测试](#music-test) | 不选卡、不出怪，单独测试循环播放、单次播放、暂停和续关。 |
 | 守住左三列 | 在正常战斗中播放同一首音乐，暂停后恢复可检查播放位置。 |
 | 高地防线 | 第 2 行的豌豆会被台阶挡住，僵尸走下高地后才能被击中。 |
 | 层峦草坪 | 按住方向键移动镜头，用鼠标滚轮缩放，观察多层高地和斜坡。 |
 | 坚守六十秒 | 中途保存后再续关，观察底部的计时条是否延续上次进度。 |
+
+<a id="board-api-test"></a>
+
+### 验证场地接口和图鉴附件
+
+在 **小游戏 → Mod 页 → 场地接口测试** 打开 [BoardApiTest.inl](Mod/BoardApiTest.inl) 对应的关卡。需要第 6 版加载器，模板仍能在第 5 版加载。
+
+| 操作 | 预期效果 |
+| --- | --- |
+| 在卡槽上滚动，或按 `PgUp` / `PgDn` | 23 张固定卡分成 10、10、3 张，首尾循环。面板显示最近一次翻页，前两页也能读取第 23 张卡。 |
+| 在草坪上滚动，按住方向键 | 滚轮缩放，方向键移动镜头。鼠标指向的格子沿坡面高亮，面板显示世界坐标和场地坐标。 |
+| 等冰豌豆消失，按 `R` | 重新发射并生成阳光。同一格的梯子会复用。绿色表示能按 ID 找到对象，金色表示对象已释放，灰色表示尚未取样。 |
+| 在第 3 页保存退出，再续关 | 保留卡槽页、镜头和场地对象。面板清空上局的取样记录，按 `R` 重新取样。 |
+| 按 `M` | 在 4 GiB 边界两侧写入并读回同一个值，读取背景文件头，再释放测试块。未启用 64 位扩展时显示提示。 |
+| 按 `H` 或 `Enter` | `H` 隐藏或显示面板和高亮，`Enter` 完成关卡。 |
+
+进入 **植物图鉴 → 测试植物 → 相关指南 → 萤火虫与小推车**，第 120 帧出现金币标记，第 180 帧标记随车移动。第 5 版加载器保留原有推车演示。见 [MowerDemo 的实现说明](Mod/AlmanacDemo.md#example-mower)。
 
 <a id="music-test"></a>
 
@@ -91,13 +126,13 @@
 | `3` | 立即停止。按 `1` 或 `2` 可重新播放。 |
 | `Enter` | 完成关卡。即使曲目加载失败也可以结束测试。 |
 
-**暂停**后恢复会从原位置继续。**保存退出再续关**时，本关只记住播放模式。循环或单次播放中的曲目从头开始，已经停止或播完的曲目保持静音。
+**暂停**后恢复会从原位置继续。**保存退出再续关**时，第 6 版加载器会恢复已保存的曲目、播放模式和暂停位置。第 5 版或无法恢复位置的旧存档按记录的模式从头播放。已停止或播完的曲目保持静音。
 
 <a id="build"></a>
 
 ## 从源码构建
 
-安装 Visual Studio 的「使用 C++ 的桌面开发」工作负载、MSVC `v145` 工具集、Windows SDK 和 .NET 10 SDK。在 [解决方案](Fudimo_PVZModLoader.sln) 中选择 **Release | x86**，对应 C++ 工程的 `Win32` 平台。
+安装 Visual Studio 的「使用 C++ 的桌面开发」工作负载、MSVC `v145` 工具集、Windows SDK 和 .NET 10 SDK。加载器、`ModTemplete` 和 `RunGameAndInjectDll` 统一使用 C++20 和 C17。在 [解决方案](Fudimo_PVZModLoader.sln) 中选择 **Release | x86**，对应 C++ 工程的 `Win32` 平台。请安装 MSVC 的 x86 和 x64 编译工具。构建加载器时会自动编译 [x64 辅助程序](Fudimo_PVZModLoader/Memory64/Fudimo_Memory64.vcxproj)，输出到同一目录。
 
 在 Visual Studio 开发者命令提示符中进入仓库根目录，执行以下命令。
 
@@ -109,6 +144,7 @@ dotnet publish .\Fudimo_PVZModLoader_Launcher\Fudimo_PVZModLoader_Launcher.cspro
 | 输出位置 | 用途 |
 | --- | --- |
 | `Release\Fudimo_PVZModLoader.dll`、`Release\RunGameAndInjectDll.dll` | 复制到游戏根目录 |
+| `Release\Fudimo_Memory64.exe` | 开启 64 位内存扩展时放在游戏根目录 |
 | `Fudimo_PVZModLoader_Launcher\bin\Release\net10.0\win-x86\publish\` | 取出 NativeAOT 单文件启动器，运行时无需另装 .NET |
 | `Release\ModTemplete.dll`、`Release\FudimoMod.ini`、`Release\images\`、`Release\music\`、`Release\properties\` | 复制到 `mods\ModTemplete\`，保留子目录结构 |
 
@@ -123,7 +159,11 @@ dotnet publish .\Fudimo_PVZModLoader_Launcher\Fudimo_PVZModLoader_Launcher.cspro
 
 修改 C++ 源文件时请保留原有编码。`ModMetadata.xml` 使用 UTF-8，其中要导出给游戏的文字须能用 GBK（代码页 936）表示。
 
-本版加载器提供 `pvz:ModAPI` 第 5 版，兼容第 1 至 4 版的最低依赖。模板使用第 5 版的图鉴演示功能。[事件示例](Mod/ExampleEvents.inl) 默认用 F7 切换统计面板，F8 重载配置，F9 重新读取数值与掉落。首次运行后可在 Launcher 中选择「模组配置与键位」。[豌豆射手头部和卡面示例](Mod/PeashooterExample.inl) 默认关闭，设置 `Enable = true` 并重新编译后才会注册。
+本版加载器提供 `pvz:ModAPI` 第 6 版，满足第 1 至 5 版的最低依赖。模板保留 `pvz:ModAPI>=5`，在第 6 版上会注册[场地接口测试](Mod/BoardApiTest.inl)，并按名称给图鉴推车追加跟随标记。
+
+如果 Mod 必须使用第 6 版的功能，在 `ModMetadata.xml` 中写 `<DependModId>pvz:ModAPI&gt;=6</DependModId>`。详见[卡槽翻页与滚轮事件](Mod/Extensions.md#读写当前页和监听翻页)、[自定义地图坐标换算](Fudimo_PVZModLoader/MiniGameMap.md#坐标与存档)、[图鉴演示对象和回调](Mod/AlmanacDemo.md#按名称修改和扩展演示)及[场上对象编号和音乐续关](Mod/TypeAndState.md#跨帧跟踪场上对象)。
+
+[事件示例](Mod/ExampleEvents.inl) 默认用 F7 切换统计面板，F8 重载配置，F9 重新读取数值与掉落。首次运行后可在 Launcher 中选择「模组配置与键位」。[豌豆射手头部和卡面示例](Mod/PeashooterExample.inl) 默认关闭，设置 `Enable = true` 并重新编译后才会注册。
 
 新版可用 `info->getModId()` 查询自身，用 `info->getType(ModType::Plant, "TestPlant")` 查本 Mod 的类型。跨 Mod 仍可写 `"ExampleMod:TestPlant"`。参见[短名和完整名称](Mod/Extensions.md#本-mod-的短名)及[扩展数据作用域](Mod/TypeAndState.md)。图鉴支持 107 项内置演示，模板还展示了如何在同一场景加入场地物品、萤火虫和小推车。使用这些演示对象前请检查 `IAlmanacDemo` 的接口版本至少为 2。
 
@@ -156,7 +196,7 @@ dotnet publish .\Fudimo_PVZModLoader_Launcher\Fudimo_PVZModLoader_Launcher.cspro
 | 选关页、图鉴页、奖励界面、对话框、独立全屏界面 | `RegisterChallengePage`、`RegisterAlmanacPage`、`RegisterAwardScreen`、`RegisterDialog`、`RegisterGameScene` |
 | 消息样式、关卡提示、文本、富文本、口令 | `RegisterMessageStyle`、`RegisterAdvice`、`RegisterLawnString`、`RegisterStringFormat`、`RegisterTypingCheck` |
 
-更新自己的 Mod 时，同步 `ModInterface`、`PVZ` 和导入库后重新编译。在 [ModMetadata.xml](Mod/ModMetadata.xml) 中按所需功能声明最低版本。使用[图鉴特性演示](Mod/AlmanacDemo.md)时写 `<DependModId>pvz:ModAPI&gt;=5</DependModId>`。使用[对象影子回调](Mod/API_NOTES.md#shadows)时写 `<DependModId>pvz:ModAPI&gt;=4</DependModId>`。类型查询、缓存图和扩展存档需要第 3 版。[类型查询与扩展存档](Mod/TypeAndState.md) 给出 `getNewCursorStartType()`、`getNewPlantType(typeId)` 等用法。[自定义缓存图](Mod/API_NOTES.md#自定义缓存图) 说明图鉴、选卡和种植预览如何共用 `GetCachedImage`。接口调用、存档规则、原版容量和函数改名见 [对象扩展与迁移](Mod/API_NOTES.md#object-types)。
+更新自己的 Mod 时，同步 `ModInterface`、`PVZ` 和导入库后重新编译。在 [ModMetadata.xml](Mod/ModMetadata.xml) 中按所需功能声明最低版本。使用第 5 版的[图鉴特性演示](Mod/AlmanacDemo.md)时写 `<DependModId>pvz:ModAPI&gt;=5</DependModId>`。使用[对象影子回调](Mod/API_NOTES.md#shadows)时写 `<DependModId>pvz:ModAPI&gt;=4</DependModId>`。类型查询、缓存图和扩展存档需要第 3 版。[类型查询与扩展存档](Mod/TypeAndState.md) 给出 `getNewCursorStartType()`、`getNewPlantType(typeId)` 等用法。[自定义缓存图](Mod/API_NOTES.md#自定义缓存图) 说明图鉴、选卡和种植预览如何共用 `GetCachedImage`。接口调用、存档规则、原版容量和函数改名见 [对象扩展与迁移](Mod/API_NOTES.md#object-types)。
 
 <a id="wrapped-text"></a>
 
@@ -210,7 +250,7 @@ void GetLevelSettings(MiniGameSettings& theSettings) override
 
 - **检查加载结果**　`RegisterNewMusic` 返回本次启动的 `MusicTune`，注册失败返回 `MUSIC_TUNE_NONE`。实际文件在音频系统就绪后加载。在 `ModInit` 中用 `registry->getIModInformation()->getIModResource()` 取得 [IModResource](Mod/ModInterface/IModResource.h) 并保存指针。接口版本至少为 2 时，在加载完成后从游戏主线程调用 `GetMusicFile(gLevelTune)` 可查询文件编号。未加载或加载失败返回 `MUSIC_FILE_NONE`。
 - **控制播放**　用 `PlayNewMusic(gLevelTune, false)` 单次播放，传 `true` 循环播放。`StopNewMusic(gLevelTune)` 只停止当前匹配的曲目。调用这些接口时传入 `MusicTune`，不要传 `MusicFile`。
-- **处理续关**　Mod 加载顺序改变时，两个编号都可能变化。示例用 `IMiniGameSave` 保存播放模式，续关时用本次注册的编号恢复。按键处理见 `KeyDown`，读档处理见 `OnLoaded` 和 `Update`。
+- **处理续关**　Mod 加载顺序改变时，两个编号都可能变化。示例用 `IMiniGameSave` 保存播放模式。第 6 版已还原当前曲目和文件时，由原版继续播放。再次调用 `PlayNewMusic` 会丢失原位置。按键处理见 `KeyDown`，读档处理见 `OnLoaded` 和 `Update`。
 
 ## 排查与反馈
 

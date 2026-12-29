@@ -894,16 +894,20 @@ bool MiniGameManager::InitHooks()
 		}
 	};
 
+	bool hasPagedBank = false;
 	for (const auto& aGame : ModResourceManager::GetMiniGames())
 	{
 		if (aGame.mSettings.mSeedSlots <= SEEDBANK_MAX && aGame.mSeedTypes.size() <= SEEDBANK_MAX) continue;
 		if (!SeedChooserScreenHook::InitBankHooks() || !SeedBankPages::InitHooks()) return false;
+		hasPagedBank = true;
 		break;
 	}
 	// A demo can supply its own layout even without registering a mini-game.
 	bool hasMap = AlmanacDemo::HasProviders();
 	for (const auto& game : ModResourceManager::GetMiniGames())
 		if (game.mMap.Enabled()) hasMap = true;
+	if (hasMap || !ModEventManager::gBoardEvents.empty()) InstallBoardWheel(Install);
+	if (hasMap || hasPagedBank) Install((LPVOID)0x4871FC, SeedPacketParticleCreated, OriginalCodeLocation_Front);
 	if (hasMap) InstallMapHooks(Install);
 	if (!hasMap && NewTerrainManager::Enabled())
 		Install((LPVOID)0x4172CC, [](Register& r) {

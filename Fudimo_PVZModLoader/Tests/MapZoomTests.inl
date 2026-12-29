@@ -1,3 +1,5 @@
+#include "ModManager/FudimoIModInformation.h"
+
 // 1051 builds the cached image in a copy of Graphics. Test its actual geometry
 // through the map callbacks, including the offset from the cache edge to the sprite.
 static void TestCachedMapSprites(Board* b, MiniGameMap& map)
@@ -208,9 +210,53 @@ static void TestMapZoom(Board* b, MiniGameMap& map)
 	b->mApp->mGameScene = SCENE_PLAYING;
 	TestCachedMapSprites(b, map);
 	CHECK(!wheel(0) && map.GetZoom() == 1);
+	FudimoIModInformation info;
+	IMiniGameMap* api = info.getBoardMap(b);
+	CHECK(api == &map && !info.getBoardMap(nullptr) && !info.getBoardMap((Board*)ui));
+	auto view = api->GetViewRect();
+	CHECK(view.mX == 40 && view.mY == 80 && view.mWidth == 720 && view.mHeight == 500);
+	int wx = -17, wy = -18, px, py, sx, sy;
+	CHECK(!api->ScreenToWorld(39, 100, wx, wy) && wx == -17 && wy == -18);
+	CHECK(!api->ScreenToBoard(760, 100, wx, wy) && wx == -17 && wy == -18);
+	api->SetZoom(0.25f, 400, 330);
+	CHECK(!api->ScreenToWorld(40, 80, wx, wy));
+	CHECK(api->ScreenToWorld(400, 330, wx, wy) && api->ScreenToBoard(400, 330, px, py));
+	CHECK(px == wx + view.mX && py == wy + view.mY);
+	api->BoardToScreen(px, py, sx, sy);
+	CHECK(sx == 400 && sy == 330);
+	api->SetZoom(1, 400, 330);
 	map.SetCamera(140, 100);
+
+	struct Wheel : IBoardEvent
+	{
+		int calls = 0;
+		bool MouseWheel(Board*, int x, int y, int delta) override
+		{
+			CHECK(x == 400 && y == 330 && delta == 10);
+			return ++calls == 1;
+		}
+	} listener;
+	struct Old : Wheel { int GetVTableVersion() override { return 1; } } old;
+	ModInformation owner{};
+	auto& list = ModEventManager::gBoardEvents;
+	auto count = list.size();
+	CHECK(ModEventManager::Register<IBoardEvent>(list, &owner, &old));
+	CHECK(ModEventManager::Register<IBoardEvent>(list, &owner, &listener));
+	const auto started = BoardEvents::gStarted;
+	BoardEvents::gStarted = true;
+	gGame.mBoard = nullptr; // same input hook on an ordinary board without a custom map
+	CHECK(wheel(10) && !old.calls && listener.calls == 1 && map.GetZoom() == 1);
+	gGame.mBoard = b;
 	CHECK(wheel(10) && map.GetZoom() == 2);
+	CHECK(listener.calls == 2 && !old.calls);
+	list.resize(count);
+	BoardEvents::gStarted = started;
 	CHECK(map.GetCameraX() == 320 && map.GetCameraY() == 225);
+	CHECK(api->ScreenToWorld(400, 330, wx, wy) && wx == 500 && wy == 350);
+	CHECK(api->ScreenToBoard(400, 330, px, py) && px == 540 && py == 430);
+	api->BoardToScreen(px, py, sx, sy);
+	CHECK(sx == 400 && sy == 330);
+	puts("PASS: world, board and screen coordinates, centered margins, event priority and native wheel");
 	CHECK(map.WorldX(400) == 500 && map.WorldY(330) == 350);
 	CHECK(wheel(-10) && map.GetZoom() == 1 && map.GetCameraX() == 140 && map.GetCameraY() == 100);
 	free(ui);

@@ -176,7 +176,12 @@ std::vector<INewLawnMower*>& ModManager::getINewLawnMowers() { return mNewLawnMo
 #include "ModManager/NewGameObjectManager.cpp"
 #include "ModManager/NewStoreManager.cpp"
 #include "ModManager/NewRenderManager.cpp"
-void LawnApp::RemoveParticle(ParticleSystemID) {}
+void LawnApp::RemoveParticle(ParticleSystemID id)
+{
+	if (mEffectSystem && mEffectSystem->mParticleHolder)
+		if (auto system = mEffectSystem->mParticleHolder->mParticleSystems.DataArrayTryToGet(id))
+			system->mDead = true;
+}
 bool CutScene::IsSurvivalRepick() { return false; }
 #include "ModManager/NewSceneManager.cpp"
 #include "ModManager/NewTypingCheckManager.cpp"
@@ -219,6 +224,9 @@ bool StoreScreen::IsPageShown(StorePages page) { return (unsigned)page < NUM_STO
 #include "ModManager/ModResourceManager.cpp"
 // Music playback is tested separately with the 1051 audio vtables.
 static ModAudio::Catalog testAudio;
+ModAudio::Catalog& FudimoIModResource::GetAudioCatalog() { return testAudio; }
+static int resumeDefault;
+void Music::StartGameMusic() { ++resumeDefault; }
 static int requestedMusic;
 bool FudimoIModResource::ValidTune(int tune) { return testAudio.ValidTune(tune); }
 bool FudimoIModResource::StartGameMusic(Music* music, int tune)
@@ -345,6 +353,7 @@ static std::vector<uint8_t> bytes;
 // The game initializes these objects in 1051. Offline fixtures only need their data fields.
 Sexy::Buffer::Buffer() : mData{}, mDataBitSize(0), mReadBitPos(0), mWriteBitPos(0) {}
 Sexy::Buffer::~Buffer() = default;
+const unsigned char* Sexy::Buffer::GetDataPtr() const { return bytes.data(); }
 ReanimatorTransform::ReanimatorTransform() = default;
 ReanimatorTrackInstance::ReanimatorTrackInstance() { memset(this, 0, sizeof(*this)); }
 Reanimation::~Reanimation() = default;
@@ -1756,6 +1765,7 @@ static void TestLoadFailureChoices()
 #include "ShadowTests.inl"
 #include "AlmanacDemoTests.inl"
 #include "ProjectileEffectTests.inl"
+#include "MusicSaveTests.inl"
 
 Sexy::Image* Sexy::GetImageById(ResourceId id)
 {
@@ -1775,8 +1785,11 @@ int main()
 	StateTests::Run();
 	ExtensionTest::Run();
 	TestDynamicDataArray();
+	TestDataArrayHandles();
+	TestRestoredPools();
 	TestRenderQueue();
 	TestLoadFailureChoices();
+	TestMusicSave();
 	ModManager mgr;
 	gModManager = &mgr;
 	ExtensionObjectTests::Run();

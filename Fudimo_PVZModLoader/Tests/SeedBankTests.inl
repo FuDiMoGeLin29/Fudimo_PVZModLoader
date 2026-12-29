@@ -194,6 +194,66 @@ namespace BankTest
 		puts("PASS: two independent pagers, slot 11, cross-page removal, repick, unavailable cards, full and exhausted chooser");
 	}
 
+	static void TestPageParticles(Board* b)
+	{
+		using namespace SeedBankPages;
+		auto bank = b->mSeedBank;
+		auto oldEffects = b->mApp->mEffectSystem;
+		EffectSystem effects{};
+		auto holder = (TodParticleHolder*)calloc(1, sizeof(TodParticleHolder));
+		effects.mParticleHolder = holder;
+		b->mApp->mEffectSystem = &effects;
+		DataArray<TodParticleSystem>::DataArrayItem slots[4]{};
+		auto& pool = holder->mParticleSystems;
+		pool.mBlock = slots;
+		pool.mMaxSize = pool.mMaxUsedCount = pool.mFreeListHead = pool.mSize = _countof(slots);
+		for (unsigned i = 0; i < _countof(slots); ++i)
+		{
+			slots[i].mID = 0x10000 + i;
+			slots[i].mItem.mParticleHolder = holder;
+			slots[i].mItem.mEffectType = PARTICLE_SEED_PACKET_FLASH;
+		}
+
+		// 普通场地、同一卡牌多次触发、相同特效由别处创建、池中旧 ID 被复用。
+		Register r{};
+		r.edi = (int)Packet(bank, 22);
+		Call(0x4871FC, r);
+		for (int i = 0; i < 3; ++i)
+		{
+			r.eax = (int)&slots[i].mItem;
+			Call(0x4871FC, r);
+		}
+		slots[1].mID = 0x20001;
+		CHECK(SetPage(bank, 2) && !SetPage(bank, 3) && !slots[0].mItem.mDead && !slots[2].mItem.mDead);
+
+		// 模拟特效尚在播放时保存。故意让原版数据块不对齐，校验整块仅两处 mDead 改变。
+		SaveGameContext save{};
+		const unsigned int length = sizeof(slots);
+		bytes.assign(1 + sizeof(length) + length, 0);
+		memcpy(bytes.data() + 1, &length, sizeof(length));
+		memcpy(bytes.data() + 1 + sizeof(length), slots, length);
+		auto expected = bytes;
+		save.mBuffer.mWriteBitPos = save.mBuffer.mDataBitSize = (int)bytes.size() * 8;
+		r.edi = (int)&save;
+		r.ebp = (int)&pool;
+		save.mBuffer.mWriteBitPos -= 8;
+		DataArrayHooks::AfterSync<TodParticleSystem>(r);
+		CHECK(bytes == expected);
+		save.mBuffer.mWriteBitPos += 8;
+		DataArrayHooks::AfterSync<TodParticleSystem>(r);
+		for (int index : { 0, 2 })
+			expected[1 + sizeof(length) + index * sizeof(slots[0]) + offsetof(TodParticleSystem, mDead)] = 1;
+		CHECK(!save.mFailed && bytes == expected && !slots[0].mItem.mDead && !slots[2].mItem.mDead);
+		bytes.clear();
+
+		CHECK(SetPage(bank, 0) && slots[0].mItem.mDead && slots[2].mItem.mDead);
+		CHECK(!slots[1].mItem.mDead && !slots[3].mItem.mDead);
+		ShowSlot(bank, 22);
+		b->mApp->mEffectSystem = oldEffects;
+		free(holder);
+		puts("PASS: page change and save snapshot retire only live card effects, preserving unrelated and reused particles");
+	}
+
 	static void TestSave(Board* b)
 	{
 		using namespace SeedBankPages;
@@ -257,6 +317,48 @@ namespace BankTest
 		bytes.clear();
 		puts("PASS: SBP1 page, cooldown, Imitater, rebinding, truncation, mismatched slots and unmodified old saves");
 	}
+}
+
+static void TestPageAccess(Board* b)
+{
+	struct Watch : IBoardEvent
+	{
+		int calls = 0;
+		int previous = 0;
+		void SeedBankPageChanged(Board* board, SeedBank* bank, int from, int to) override
+		{
+			CHECK(board->mSeedBank == bank && previous == from && to == SeedBankPages::First(bank) / 10);
+			CHECK(!SeedBankPages::SetPage(bank, from));
+			previous = to;
+			++calls;
+		}
+	} listener;
+	struct Old : Watch { int GetVTableVersion() override { return 1; } } old;
+	struct Legacy : FudimoIModInformation { int GetVTableVersion() override { return 5; } } legacy;
+	ModInformation owner{};
+	auto& list = ModEventManager::gBoardEvents;
+	auto count = list.size();
+	CHECK(ModEventManager::Register<IBoardEvent>(list, &owner, &old));
+	CHECK(ModEventManager::Register<IBoardEvent>(list, &owner, &listener));
+	auto bank = b->mSeedBank;
+	FudimoIModInformation info;
+	SeedBankPage page;
+	CHECK(info.getSeedBankPage(bank, page) && page.mPage == 0 && page.mPageCount == 3);
+	CHECK(page.mTotalSlots == 23 && page.mSlotCount == 10 && page.Contains(9) && !page.Contains(10));
+	auto last = info.getSeedPacket(bank, 22);
+	CHECK(last && last == SeedBankPages::Packet(bank, 22));
+	CHECK(!info.getSeedPacket(bank, 23) && !info.getSeedPacket(bank, -1));
+	CHECK(!info.setSeedBankPage(bank, -1) && !info.setSeedBankPage(bank, 3) && listener.calls == 0);
+	CHECK(info.setSeedBankPage(bank, 2) && info.setSeedBankPage(bank, 2) && listener.calls == 1);
+	CHECK(info.getSeedBankPage(bank, page) && page.mFirstSlot == 20 && page.mSlotCount == 3);
+	CHECK(page.Contains(22) && !page.Contains(23) && !page.Contains(19) && info.getSeedPacket(bank, 22) == last);
+	SeedBankPages::TurnPage(bank, -1);
+	SeedBankPages::ShowSlot(bank, 3);
+	CHECK(!old.calls && listener.calls == 3 && listener.previous == 0);
+	CHECK(!legacy.getSeedBankPage(bank, page) && page.mPage == -1 && !page.mSlotCount);
+	CHECK(!legacy.setSeedBankPage(bank, 1) && !legacy.getSeedPacket(bank, 1));
+	list.resize(count);
+	puts("PASS: logical slot lookup, page snapshot, selection and guarded page events for old and new clients");
 }
 
 static void TestSeedBankPages()
@@ -339,6 +441,7 @@ static void TestSeedBankPages()
 	bank->mCutSceneDarken = 99;
 	bank->mConveyorBeltCounter = 77;
 	SetLevelData(b, gMiniGames[1]);
+	TestPageAccess(b);
 	CHECK(bank->mCutSceneDarken == 99 && bank->mConveyorBeltCounter == 77);
 	auto extra = Packet(bank, 10);
 	CHECK(Prepare(b, 23) && extra == Packet(bank, 10));
@@ -389,6 +492,7 @@ static void TestSeedBankPages()
 	CHECK(Call(0x4871C1, r).eip == 0x487201);
 	ShowSlot(bank, 22);
 	CHECK(!Call(0x4871C1, r).eip);
+	TestPageParticles(b);
 	r.edi = (int)b;
 	r.ebp = (int)b;
 	r.eax = 10;
@@ -425,6 +529,17 @@ static void TestSeedBankPages()
 	bank->mNumPackets = 65537;
 	ShowSlot(bank, 65536);
 	CHECK(First(bank) == 65530 && VisibleCount(bank) == 7 && Packet(bank, 65536)->mIndex == 65536);
+	FudimoIModInformation info;
+	SeedBankPage page;
+	CHECK(info.getSeedBankPage(bank, page) && page.mFirstSlot == 65530 && page.mPageCount == 6554);
+	CHECK(info.getSeedPacket(bank, 65536) && !info.getSeedPacket(bank, INT_MAX));
+	CHECK(Prepare(b, 4));
+	bank->mNumPackets = 4;
+	CHECK(Valid(bank) && !Paged(bank) && info.getSeedBankPage(bank, page) && page.mPageCount == 1);
+	CHECK(info.getSeedPacket(bank, 3) && !info.getSeedPacket(bank, 4) && !info.getSeedPacket(bank, 10));
+	CHECK(info.setSeedBankPage(bank, 0) && !info.setSeedBankPage(bank, 1));
+	bank->mNumPackets = 0;
+	CHECK(!info.getSeedBankPage(bank, page) && page.mPage == -1 && !info.getSeedPacket(bank, 0));
 	Clear();
 	gMiniGames.clear();
 	gGame = {};

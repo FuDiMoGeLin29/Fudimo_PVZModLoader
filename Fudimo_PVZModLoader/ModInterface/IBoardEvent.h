@@ -4,6 +4,7 @@
 #include "../PVZ/LawnMower.h"
 
 class Challenge;
+class SeedBank;
 class HitResult;
 namespace Sexy { class Graphics; }
 
@@ -11,7 +12,7 @@ namespace Sexy { class Graphics; }
 class IBoardEvent : public ModInterface
 {
 private:
-	constexpr static int VTableVersion = 1;
+	constexpr static int VTableVersion = 2;
 public:
 	virtual int GetVTableVersion() override { return VTableVersion; }
 
@@ -36,4 +37,9 @@ public:
 	virtual void AddSunMoney(Board* theBoard, int& theAmount) {}
 	// 原版已按行和地形选择初始或备用小推车。可改为注册的小推车类型，显式创建的对象不经过这里。
 	virtual void ChooseLawnMower(Board* theBoard, int theRow, LawnMowerType& theType) {}
+
+	// v2。战斗中优先于小游戏的 MapMouseWheel。返回 true 阻止后续处理。
+	virtual bool MouseWheel(Board* theBoard, int x, int y, int theDelta) { return false; }
+	// 选卡和战斗的上方卡槽共用，页码从 0 开始。读档还原页码时不触发，回调中不可再次翻页。
+	virtual void SeedBankPageChanged(Board* theBoard, SeedBank* theBank, int theOldPage, int theNewPage) {}
 };

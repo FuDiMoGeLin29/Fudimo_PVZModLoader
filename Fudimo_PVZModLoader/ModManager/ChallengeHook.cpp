@@ -1,4 +1,5 @@
 #include "ChallengeHook.h"
+#include "ReanimatorCacheHook.h"
 #include "ChallengeDefinitions.h"
 #include "NewChallengePageManager.h"
 #include "ChallengePageTabs.h"
@@ -594,6 +595,7 @@ void ChallengeHook::InitHooks()
 	// LawnApp::UpdateFrames: run a deferred minigame launch outside of the
 	// challenge screen's own mouse/update call stack.
 	HookBegin((LPVOID)LAWN_APP_UPDATEFRAMES, [](Register& reg) {
+		ReanimatorCacheHook::Update();
 		if (gLaunchRequest >= 0)
 		{
 			int aEntry = gLaunchRequest;

@@ -15,6 +15,8 @@
     <!-- Exercise layout without a game process, and verify what a Mod author sees under /sdl. -->
     <Exec WorkingDirectory="$(Work)" Command='cl.exe /nologo /EHsc /MT /Gy /W3 /sdl /std:c++14 "$(MSBuildThisFileDirectory)TodTextTests.cpp" /link /OPT:REF' />
     <Exec WorkingDirectory="$(Work)" Command="TodTextTests.exe" />
+    <Exec WorkingDirectory="$(Work)" Command='cl.exe /nologo /EHsc /MT /Gy /W3 /WX /sdl /std:c++14 /I"$(Mod)" "$(MSBuildThisFileDirectory)GraphicsExTests.cpp" /link /OPT:REF' />
+    <Exec WorkingDirectory="$(Work)" Command="GraphicsExTests.exe" />
     <Exec WorkingDirectory="$(Work)" Command='$(Compile) /W3 /sdl /WX "$(MSBuildThisFileDirectory)TodTextDiagnostics.cpp"' />
     <Exec WorkingDirectory="$(Work)" Command='$(Compile) /W3 /sdl /DTEST_LEGACY_TOD_TEXT /FoTodTextLegacy.obj "$(MSBuildThisFileDirectory)TodTextDiagnostics.cpp" &gt;TodTextWarning.log 2&gt;&amp;1' />
     <!-- One legacy call per declaration, including overloads and concrete font overrides. -->

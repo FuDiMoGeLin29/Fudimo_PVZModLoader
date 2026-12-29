@@ -1,0 +1,113 @@
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Reflection.PortableExecutable;
+using System.Threading;
+
+namespace Fudimo_PVZModLoader_Launcher;
+
+// 一次启动只拥有自己的临时文件。游戏目录、原版文件和其他实例不参与回收。
+internal sealed class GameLaunch : IDisposable
+{
+    internal const string CopyVariable = "FUDIMO_PVZ_LAA_COPY";
+    internal const string MemoryVariable = "FUDIMO_PVZ_MEMORY64";
+    private const string Prefix = "PlantsVsZombies.Fudimo4G-";
+    private readonly string? copy;
+    private FileStream? guard;
+    internal string? CopyId { get; }
+    internal int? ProcessId { get; set; }
+    internal string ProcessName => copy == null ? ModCatalog.GameProcessName : Path.GetFileNameWithoutExtension(copy);
+
+    internal static bool IsGame(string name) =>
+        string.Equals(name, ModCatalog.GameProcessName, StringComparison.OrdinalIgnoreCase) ||
+        (name.StartsWith(Prefix, StringComparison.OrdinalIgnoreCase) &&
+         name.Length == Prefix.Length + 32 && Guid.TryParseExact(name.AsSpan(Prefix.Length), "N", out _));
+
+    // 只读取 PE 头和版本资源。启动器不装入游戏加载器，也不负责启动辅助进程。
+    internal static void ValidateMemory64(string loader, string server)
+    {
+        if (!File.Exists(server))
+            throw new FileNotFoundException("游戏目录缺少 " + ModCatalog.MemoryServer + "，请更新加载器组件或关闭 64 位内存扩展。");
+        using var stream = File.OpenRead(server);
+        using var pe = new PEReader(stream);
+        var headers = pe.PEHeaders;
+        if (headers.CoffHeader.Machine != Machine.Amd64 || headers.PEHeader?.Magic != PEMagic.PE32Plus ||
+            headers.IsDll || (headers.CoffHeader.Characteristics & Characteristics.ExecutableImage) == 0)
+            throw new BadImageFormatException(ModCatalog.MemoryServer + " 需要使用 x64 版本。");
+
+        const string protocol = "Fudimo_Memory64=1";
+        if (FileVersionInfo.GetVersionInfo(loader).Comments != protocol ||
+            FileVersionInfo.GetVersionInfo(server).Comments != protocol)
+            throw new InvalidOperationException("内存扩展版本不匹配，请一起更新加载器 DLL、64 位辅助程序和启动器。");
+    }
+
+    internal GameLaunch(string gameDirectory, bool largeAddress)
+    {
+        if (!largeAddress) return;
+
+        CopyId = Guid.NewGuid().ToString("N");
+        copy = Path.Combine(gameDirectory, Prefix + CopyId + ".exe");
+        if (copy.Length >= 260) throw new IOException("游戏目录过长，无法在此目录创建大内存副本。");
+        using var source = File.OpenRead(Path.Combine(gameDirectory, ModCatalog.GameExeName));
+        using var pe = new PEReader(source, PEStreamOptions.LeaveOpen);
+        var headers = pe.PEHeaders;
+        if (headers.CoffHeader.Machine != Machine.I386 || headers.PEHeader?.Magic != PEMagic.PE32 ||
+            headers.IsDll || (headers.CoffHeader.Characteristics & Characteristics.ExecutableImage) == 0)
+            throw new BadImageFormatException("启用大内存需要 32 位的 PlantsVsZombies.exe。");
+
+        // IMAGE_FILE_HEADER.Characteristics 是 COFF 文件头最后一个 WORD，只改 LAA 位。
+        long offset = headers.CoffHeaderStartOffset + 18L;
+        source.Position = offset;
+        int flags = source.ReadByte();
+        if (flags < 0) throw new BadImageFormatException("游戏 EXE 的文件头不完整。");
+        bool created = false;
+        try
+        {
+            using (var output = new FileStream(copy, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                created = true;
+                source.Position = 0;
+                source.CopyTo(output);
+                output.Position = offset;
+                output.WriteByte((byte)(flags | (int)Characteristics.LargeAddressAware));
+            }
+            guard = File.OpenRead(copy);
+        }
+        catch
+        {
+            if (created) TryDelete(copy);
+            throw;
+        }
+    }
+
+    private static bool TryDelete(string path)
+    {
+        try { File.Delete(path); return true; }
+        catch (IOException) { return false; }
+        catch (UnauthorizedAccessException) { return false; }
+    }
+
+    public void Dispose()
+    {
+        if (copy == null || Interlocked.Exchange(ref guard, null) is not { } file) return;
+        file.Dispose();
+        if (TryDelete(copy)) return;
+
+        // 游戏仍运行时也允许关闭窗口。等待本次启动的进程释放文件，避免误删其他实例。
+        int? pid = ProcessId;
+        new Thread(() =>
+        {
+            if (pid.HasValue)
+            {
+                try
+                {
+                    using var game = Process.GetProcessById(pid.Value);
+                    if (string.Equals(game.ProcessName, ProcessName, StringComparison.OrdinalIgnoreCase))
+                        game.WaitForExit();
+                }
+                catch (Exception e) when (e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception) { }
+            }
+            for (int i = 0; i < 20 && !TryDelete(copy); i++) Thread.Sleep(150);
+        }) { Name = "Fudimo-LAA-Cleanup" }.Start();
+    }
+}

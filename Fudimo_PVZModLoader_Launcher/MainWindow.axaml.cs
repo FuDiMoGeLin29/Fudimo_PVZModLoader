@@ -33,6 +33,8 @@ public partial class MainWindow : Window
         Width = normalWidth = Math.Max((int)MinWidth, ReadSize("WindowWidth", (int)Width));
         Height = normalHeight = Math.Max((int)MinHeight, ReadSize("WindowHeight", (int)Height));
         Minimize.IsChecked = catalog.Setting("MinimizeAfterLaunch") == "" || IsTrue(catalog.Setting("MinimizeAfterLaunch"));
+        LargeAddress.IsChecked = IsTrue(catalog.Setting("LargeAddressAware"));
+        Memory64.IsChecked = IsTrue(catalog.Setting("Memory64"));
         Sort.ItemsSource = ColumnTitles;
         Sort.SelectedIndex = catalog.SortColumn;
         Sort.SelectionChanged += (_, _) => { if (!updatingSort && Sort.SelectedIndex >= 0) SortList(Sort.SelectedIndex); };
@@ -63,7 +65,7 @@ public partial class MainWindow : Window
             normalWidth = (int)e.NewSize.Width;
             normalHeight = (int)e.NewSize.Height;
         };
-        Closing += (_, _) => { monitor.Stop(); if (!scanning) SavePreferences(); };
+        Closing += (_, _) => { monitor.Stop(); activeLaunch?.Dispose(); if (!scanning) SavePreferences(); };
         Browse.Click += async (_, _) =>
         {
             try
@@ -187,7 +189,8 @@ public partial class MainWindow : Window
         {
             int split = (int)CatalogView.ColumnDefinitions[0].ActualWidth;
             if (split <= 0) split = normalWidth - 550;
-            catalog.SaveSettings(Minimize.IsChecked == true, normalWidth, normalHeight, split);
+            catalog.SaveSettings(Minimize.IsChecked == true, normalWidth, normalHeight, split,
+                LargeAddress.IsChecked == true, Memory64.IsChecked == true);
         }
         catch (Exception e) { Notify("偏好设置保存失败 " + e.Message); }
     }
@@ -228,6 +231,7 @@ public partial class MainWindow : Window
     private void UpdateButtons()
     {
         LocationBar.IsEnabled = !Busy;
+        LargeAddress.IsEnabled = Memory64.IsEnabled = !Busy;
         Refresh.IsEnabled = !Busy || LogView.IsVisible;
         DisableFile.IsEnabled = !Busy && catalog.GameDirectory.Length > 0;
         GameFolder.IsEnabled = catalog.GameDirectory.Length > 0;

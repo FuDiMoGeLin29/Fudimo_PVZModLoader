@@ -3,15 +3,29 @@
 #include <unordered_map>
 #include <vector>
 #include <set>
+#include <memory>
 
 // 每个原版缓存各自持有扩展项。原版图鉴把 34 当作特殊撑杆姿态，不能让新增僵尸占用该项。
 class ReanimatorCacheHook
 {
 public:
 	using Images = std::vector<Sexy::MemoryImage*>;
+	struct Storage
+	{
+		virtual ~Storage() = default;
+		virtual void Touch(Sexy::MemoryImage** slot, bool exposed) = 0;
+		virtual void Update() = 0;
+	};
+
 	struct Frames
 	{
 		Images mPlants, mMowers, mZombies;
+		std::unique_ptr<Storage> mStorage;
+		Sexy::MemoryImage** Access(Sexy::MemoryImage** slot, bool exposed)
+		{
+			if (mStorage) mStorage->Touch(slot, exposed);
+			return slot;
+		}
 		// A static plant can decline a custom frame and keep its sprite sheet.
 		std::set<std::pair<int, int>> mStaticPlants;
 		void Resize(size_t plants, size_t mowers, size_t zombies)
@@ -72,7 +86,7 @@ public:
 	}
 
 	static Sexy::MemoryImage** GetImage(ReanimatorCache* theCache, PVZArray::Member theMember, int theType,
-		bool allowPoleFallback = true)
+		bool allowPoleFallback = true, bool exposed = false)
 	{
 		if (!theCache || theType < 0) return nullptr;
 		using PVZArray::Member;
@@ -83,16 +97,16 @@ public:
 		case Member::PlantImages:
 			if (theType < NUM_SEED_TYPES) return &theCache->mPlantImages[theType];
 			if (extra && (size_t)(theType - SEED_ZOMBIE_IMP - 1) < extra->mPlants.size())
-				return &extra->mPlants[theType - SEED_ZOMBIE_IMP - 1];
+				return extra->Access(&extra->mPlants[theType - SEED_ZOMBIE_IMP - 1], exposed);
 			return nullptr;
 		case Member::LawnMowerImages:
 			if (theType < NUM_MOWER_TYPES) return &theCache->mLawnMowers[theType];
 			if (extra && (size_t)(theType - NUM_MOWER_TYPES) < extra->mMowers.size())
-				return &extra->mMowers[theType - NUM_MOWER_TYPES];
+				return extra->Access(&extra->mMowers[theType - NUM_MOWER_TYPES], exposed);
 			return nullptr;
 		case Member::ZombieImages:
 			if (extra && (size_t)(theType - NUM_ZOMBIE_TYPES) < extra->mZombies.size())
-				return &extra->mZombies[theType - NUM_ZOMBIE_TYPES];
+				return extra->Access(&extra->mZombies[theType - NUM_ZOMBIE_TYPES], exposed);
 			if (theType < NUM_ZOMBIE_TYPES || (allowPoleFallback && theType == ZOMBIE_CACHED_POLEVAULTER_WITH_POLE))
 				return &theCache->mZombieImages[theType];
 			return nullptr;
@@ -101,5 +115,11 @@ public:
 		}
 	}
 
+	static Sexy::MemoryImage** GetModImage(ReanimatorCache* cache, PVZArray::Member member, int type)
+	{
+		return GetImage(cache, member, type, true, true);
+	}
+
+	static void Update();
 	static bool InitHooks();
 };

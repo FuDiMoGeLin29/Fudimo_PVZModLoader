@@ -299,37 +299,54 @@ void UpdateMapMowerIntro(CutScene* scene, const MiniGameMap& map, const int* sta
 	}
 }
 
+// 普通关卡也可以监听滚轮。保留输入焦点和暂停检查，未消费时继续分发给小游戏和原版控件。
+template<class Installer>
+void InstallBoardWheel(Installer install)
+{
+	install((LPVOID)0x5395F9, [](Register& r) {
+		auto manager = (Sexy::WidgetManager*)r.eax;
+		auto b = gGame.mBoard ? gGame.mBoard : BoardEvents::gBoard;
+		if (!b || !manager->mHasFocus || manager->mFocusWidget != b || !manager->mMouseIn) return;
+		int delta = *(int*)(r.esp + 4);
+		if (!delta) return;
+		int x = manager->mLastMouseX - b->mX, y = manager->mLastMouseY - b->mY;
+		if (BoardEvents::Input(b, [=](IBoardEvent* e) {
+			return e->GetVTableVersion() >= 2 && e->MouseWheel(b, x, y, delta);
+			}))
+		{
+			r.eip = Asm_Ret(4);
+			return;
+		}
+		auto map = ActiveMap(b);
+		if (!map || !gGame.mStarted || gGame.mWon || b->mPaused || b->mLevelComplete ||
+			b->mApp->mGameScene != SCENE_PLAYING || !map->InView(x, y)) return;
+		auto game = gGame.mInfo->mMapCallbacks;
+		if (game && game->GetVTableVersion() >= 5 && game->MapMouseWheel(b, map, x, y, delta))
+			r.eip = Asm_Ret(4);
+	});
+}
+
+// SeedPacket::FlashIfReady 分配完成后，EDI 仍为卡牌，EAX 为新粒子系统。
+// 普通场地也可能有多页卡槽。自定义地图还需按卡片中心固定屏幕位置和缩放。
+void __stdcall SeedPacketParticleCreated(Register& r)
+{
+	auto packet = (SeedPacket*)r.edi;
+	auto particle = (TodParticleSystem*)r.eax;
+	if (!particle) return;
+	SeedBankPages::TrackParticle(packet, particle);
+
+	auto map = ActiveMap(packet->mBoard);
+	if (!map) return;
+	auto bank = packet->mBoard->mSeedBank;
+	map->PinScreenParticle(particle, (float)(bank->mX + packet->mX), (float)(bank->mY + packet->mY),
+		packet->mWidth * 0.5f, packet->mHeight * 0.5f);
+}
+
 template<class Installer>
 void InstallMapHooks(Installer install)
 {
 	InstallMapPreviewHooks(install);
 	InstallMapFogHooks(install);
-	// WidgetManager::MouseWheel 已更新最后输入时间，尚未把滚轮转发给焦点控件。
-	install((LPVOID)0x5395F9, [](Register& r) {
-		auto manager = (Sexy::WidgetManager*)r.eax;
-		auto b = gGame.mBoard;
-		if (!gGame.mStarted || gGame.mWon || !b || !manager->mHasFocus || manager->mFocusWidget != b ||
-			!manager->mMouseIn || b->mPaused || b->mLevelComplete || b->mApp->mGameScene != SCENE_PLAYING) return;
-		auto map = ActiveMap(b);
-		int x = manager->mLastMouseX - b->mX, y = manager->mLastMouseY - b->mY;
-		int delta = *(int*)(r.esp + 4);
-		if (!map || !delta || !map->InView(x, y)) return;
-		auto game = gGame.mInfo->mMapCallbacks;
-		if (game && game->GetVTableVersion() >= 5 && game->MapMouseWheel(b, map, x, y, delta))
-			r.eip = Asm_Ret(4);
-	});
-	// SeedPacket::FlashIfReady 调用原版粒子分配函数后，EDI 仍为卡牌，EAX 为新粒子系统。
-	// 卡牌给的是左上角，按中心换算才能让粒子自身的缩放保持居中。
-	install((LPVOID)0x4871FC, [](Register& r) {
-		auto packet = (SeedPacket*)r.edi;
-		auto particle = (TodParticleSystem*)r.eax;
-		auto map = ActiveMap(packet->mBoard);
-		if (!map || !particle) return;
-		auto bank = packet->mBoard->mSeedBank;
-		map->PinScreenParticle(particle, (float)(bank->mX + packet->mX), (float)(bank->mY + packet->mY),
-			packet->mWidth * 0.5f, packet->mHeight * 0.5f);
-	}, OriginalCodeLocation_Front);
-
 	// 世界中的对象始终保留场地坐标。只在绘制与鼠标输入边界处理镜头。
 	install((LPVOID)0x4172CC, [](Register& r) {
 		auto b = *(Board**)(r.ebp + 8);

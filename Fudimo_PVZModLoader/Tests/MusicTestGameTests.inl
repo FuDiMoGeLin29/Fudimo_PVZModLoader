@@ -35,7 +35,8 @@ static void TestMusicLevel(MusicTune tune, MusicTune missing, MusicTune other)
 	auto music = app->mMusic;
 	auto file = resources.GetMusicFile(tune);
 	CHECK(tune > NUM_MUSIC_TUNES && file > NUM_MUSIC_FILES && (int)file != (int)tune);
-	MusicTestGame level(&resources, tune);
+	CHECK(resources.GetVTableVersion() >= 3 && !resources.GetMemory64());
+	MusicTestGame level(&resources, tune, true);
 	MiniGameSettings settings{};
 	level.GetLevelSettings(settings);
 	CHECK(settings.mMusicTune == tune && !strcmp(level.GetLevelId(), "MusicTest"));
@@ -87,7 +88,7 @@ static void TestMusicLevel(MusicTune tune, MusicTune missing, MusicTune other)
 	// A missing file or leaving after the game has changed tunes must not stop other music.
 	resources.PlayNewMusic(other, true);
 	stops = stopped;
-	MusicTestGame absent(&resources, missing);
+	MusicTestGame absent(&resources, missing, false);
 	CHECK(absent.KeyDown(board, '1') && status(absent) != loopLabel);
 	CHECK(musicLabels[1].find("MusicFile -1") != std::string::npos);
 	CHECK(absent.KeyDown(board, '3') && absent.KeyDown(board, Sexy::KEYCODE_RETURN));

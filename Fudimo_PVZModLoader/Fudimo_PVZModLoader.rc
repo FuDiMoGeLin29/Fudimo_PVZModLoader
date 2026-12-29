@@ -22,6 +22,7 @@ BEGIN
             VALUE "OriginalFilename", "Fudimo_PVZModLoader.dll\0"
             VALUE "ProductName", "Fudimo_PVZModLoader\0"
             VALUE "SpecialBuild", FUDIMO_MOD_API_ID "=" FUDIMO_MOD_API_LEVEL "\0"
+            VALUE "Comments", "Fudimo_Memory64=1\0"
         END
     END
     BLOCK "VarFileInfo"

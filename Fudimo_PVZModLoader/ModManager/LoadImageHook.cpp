@@ -14,6 +14,7 @@ namespace
 	}
 }
 #include "DirectResourceHooks.inl"
+#include "SharedArchives.inl"
 
 namespace
 {
@@ -32,6 +33,7 @@ namespace
 void LoadImageHook::Init()
 {
 	InstallDirectResourceHooks();
+	InstallSharedArchives();
 
 	// ParseCommonResource 已拼好默认目录与文件名，尚未复制到 BaseRes::mPath。
 	HookBegin((LPVOID)0x5B4364, [](Register& reg) {

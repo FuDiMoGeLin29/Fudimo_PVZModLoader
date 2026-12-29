@@ -351,11 +351,10 @@ std::map<std::string, std::vector<IProjectileSave*>>& ModManager::getProjectileS
 
 ModInformation* ModManager::getCurrentMod(LPVOID theReturnAddress)
 {
-	if (IsMainThread() && mCurrentInitMod != nullptr)
-	{
-		return mCurrentInitMod;
-	}
-	return getModByAddress(theReturnAddress);
+	// A 在 ModInit 中调用 B 的接口时，B 内部使用的短名和资源仍属于 B。
+	// 注册入口传 nullptr，仍按当前正在初始化的 Mod 登记。
+	if (auto caller = getModByAddress(theReturnAddress)) return caller;
+	return IsMainThread() ? mCurrentInitMod : nullptr;
 }
 
 ExtraClassManager& ModManager::getProjectileExtraClass()

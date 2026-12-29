@@ -6,6 +6,9 @@
 #include "ModDependencies.h"
 #include "../PVZ/PVZ.h"
 #include "ModConfigManager.h"
+#include "MiniGameManager.h"
+#include "MiniGameMap.h"
+#include "SeedBankPages.h"
 #include <intrin.h>
 
 int FudimoIModInformation::getModCount()
@@ -386,4 +389,27 @@ int FudimoIModInformation::QueryNewType(ModType kind, const char* modId, const c
 	}
 	auto mod = modId ? gModManager->getModInformation(modId) : ModTypeManager::Caller(_ReturnAddress());
 	return ModTypeManager::Query(kind, mod, typeId, start);
+}
+
+IMiniGameMap* FudimoIModInformation::QueryBoardMap(Board* theBoard)
+{
+	return MiniGameManager::GetBoardMap(theBoard);
+}
+
+bool FudimoIModInformation::QuerySeedBankPage(SeedBank* theBank, SeedBankPage& thePage)
+{
+	return SeedBankPages::GetPage(theBank, thePage);
+}
+
+bool FudimoIModInformation::ChangeSeedBankPage(SeedBank* theBank, int thePage)
+{
+	return SeedBankPages::SetPage(theBank, thePage);
+}
+
+SeedPacket* FudimoIModInformation::QuerySeedPacket(SeedBank* theBank, int theIndex)
+{
+	// Packet 还供原版初始化前十个内嵌槽位，公开查询只允许当前实际使用的槽位。
+	if (!theBank || !SeedBankPages::Valid(theBank) || theIndex < 0 || theIndex >= theBank->mNumPackets)
+		return nullptr;
+	return SeedBankPages::Packet(theBank, theIndex);
 }

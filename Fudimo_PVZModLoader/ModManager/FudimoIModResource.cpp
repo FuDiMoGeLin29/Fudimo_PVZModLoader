@@ -1,4 +1,5 @@
 #include "FudimoIModResource.h"
+#include "Memory64.h"
 #include "AlmanacDemo.h"
 #include "ModManager.h"
 #include "ModSoundManager.h"
@@ -34,6 +35,11 @@ int FudimoIModResource::GetFoleyCapacity(const TodFoley* theFoley) const
 	return (std::max)(MAX_FOLEY_TYPES, (int)mFoleyTable.size());
 }
 
+ModAudio::Catalog& FudimoIModResource::GetAudioCatalog()
+{
+	return Audio()->mCatalog;
+}
+
 bool FudimoIModResource::ValidTune(int theTune)
 {
 	if (theTune < NUM_MUSIC_TUNES)
@@ -66,6 +72,12 @@ int FudimoIModResource::LoadSound(ModAudio::Sample& theSound)
 	if (mOriginalFoley && !theSound.mOutputs.empty())
 		UpdateFoleyDefinitions();
 	return anId;
+}
+
+__declspec(noinline) IMemory64* FudimoIModResource::QueryMemory64()
+{
+	auto host = Memory64::gHost.load();
+	return host ? host->GetAccess(gModManager->getCurrentMod(_ReturnAddress())) : nullptr;
 }
 
 void FudimoIModResource::SoundReleased(Sexy::SoundManager* theManager, int theId)
@@ -237,6 +249,7 @@ void FudimoIModResource::Shutdown(LawnApp* theApp)
 	AlmanacDemo::Reset();  // Release the preview channels before the sound manager and definitions.
 	theApp->KillGameScene(false);
 	ModEventManager::Shutdown(theApp);
+	Memory64::Stop();
 	mAudioThread.store(0);
 	mFonts.Release();
 	auto aMusic = mApp->mMusic;

@@ -13,13 +13,21 @@ public partial class MainWindow
     private readonly DispatcherTimer monitor = new() { Interval = TimeSpan.FromMilliseconds(500) };
     private readonly Stopwatch clock = new();
     private HashSet<int> existing = [];
+    private GameLaunch? activeLaunch;
     private int? gamePid;
     private bool minimized;
     private WindowState previousState;
 
     private static HashSet<int> GameProcesses()
     {
-        var processes = Process.GetProcessesByName(GameProcessName);
+        var processes = Process.GetProcesses();
+        try { return processes.Where(p => GameLaunch.IsGame(p.ProcessName)).Select(p => p.Id).ToHashSet(); }
+        finally { foreach (var process in processes) process.Dispose(); }
+    }
+
+    private static HashSet<int> GameProcessesFor(string name)
+    {
+        var processes = Process.GetProcessesByName(name);
         try { return processes.Select(p => p.Id).ToHashSet(); }
         finally { foreach (var process in processes) process.Dispose(); }
     }
@@ -51,7 +59,9 @@ public partial class MainWindow
             UpdateButtons();
             Status.Text = "正在启动游戏";
             LaunchText.Text = "启动中…";
-            catalog.StartGame();
+            activeLaunch = catalog.StartGame(LargeAddress.IsChecked == true, Memory64.IsChecked == true);
+            gamePid = activeLaunch.ProcessId;
+            if (gamePid.HasValue) Notify($"游戏进程   PID {gamePid}");
             monitor.Start();
             CheckGame();
         }
@@ -62,7 +72,8 @@ public partial class MainWindow
     {
         try
         {
-            var now = GameProcesses();
+            var now = gamePid.HasValue && activeLaunch != null
+                ? GameProcessesFor(activeLaunch.ProcessName) : GameProcesses();
             var time = clock.Elapsed;
             if (!gamePid.HasValue)
             {
@@ -97,6 +108,8 @@ public partial class MainWindow
     {
         monitor.Stop();
         clock.Stop();
+        activeLaunch?.Dispose();
+        activeLaunch = null;
         LaunchText.Text = "启动游戏";
         if (minimized && WindowState == WindowState.Minimized)
         {

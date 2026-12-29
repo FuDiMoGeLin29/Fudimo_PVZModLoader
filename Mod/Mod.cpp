@@ -9,6 +9,7 @@
 #include "GameNewOperator.h"
 #include"ModInterface/ModInterfaceIncludes.h"
 #include "PVZ/PVZ.h"
+#include "FudimoLib/FudimoCommon.h"
 #include "HighGround.inl"
 #include "TerraceTerrain.inl"
 #include "UIAudio.inl"
@@ -206,6 +207,72 @@ public:
 	}
 };
 
+// 图鉴接口第 3 版。在原有推车动作上追加一枚跟随标记，不保存跨帧对象指针。
+namespace MowerDemo
+{
+	void CreateMarker(AttachmentID& id, IAlmanacDemoFrame* frame, int)
+	{
+		// 只用本次回调新建的动画，不能拿推车已有的附件交给演示管理。
+		auto coin = frame->GetBoard()->mApp->AddReanimation(0, 0, 0, REANIM_COIN_GOLD);
+		if (!coin) return;
+		coin->mLoopType = REANIM_LOOP;
+		if (!AttachReanim(id, coin, -20, -22)) coin->ReanimationDie();
+	}
+
+	// 推车待机时部分车身在屏幕外，标记要留在画面内。
+	float MarkerX(LawnMower* mower)
+	{
+		return (std::max)(26.0f, mower->mPosX + 40);
+	}
+
+	void Follow(IAlmanacDemoFrame* frame, int state)
+	{
+		if (frame->GetState() != state) return;
+		AlmanacDemoActorInfo start;
+		if (!frame->GetActorInfo(frame->FindActor("StartMower"), start)) return;
+		if (frame->GetFrame() == 0)
+		{
+			char detail[64];
+			sprintf_s(detail, "%d项 / %d帧  第%d帧发车", frame->GetActorCount(), frame->GetDuration(), start.mDelay);
+			frame->SetHint(frame->GetStateName(), detail);
+		}
+		if (frame->GetFrame() == start.mDelay) frame->SetHint(nullptr);
+
+		int marker = frame->FindActor("MowerMarker");
+		if (!frame->GetAttachment(marker)) return;
+		auto mower = frame->GetLawnMower(frame->FindActor("TestMower"));
+		if (mower)
+			frame->SetAttachmentPosition(marker, MarkerX(mower), mower->mPosY - mower->mAltitude - 50);
+		else
+			frame->SetAttachmentPosition(marker, -100, -100);
+	}
+
+	void DrawMarker(IAlmanacDemoFrame* frame, Sexy::Graphics* g, int)
+	{
+		if (!frame->GetAttachment(frame->FindActor("MowerMarker"))) return;
+		auto mower = frame->GetLawnMower(frame->FindActor("TestMower"));
+		if (!mower) return;
+		double x = MarkerX(mower), y = mower->mPosY - mower->mAltitude - 15;
+		Sexy::FPoint arrow[] = { { x - 9, y - 7 }, { x, y }, { x + 9, y - 7 } };
+		Fudimo::GraphicsEx pen(*g);
+		pen.DrawPolylineF(arrow, 3, Sexy::Color(255, 237, 108), 3);
+	}
+
+	void Configure(IAlmanacDemo* demo)
+	{
+		// 读取已经编排的动作，标记比它提前 60 帧出现。改动发车时间无需改两处。
+		int state = demo->GetState();
+		AlmanacDemoActorInfo start;
+		if (!demo->GetStateName(state) || !demo->GetActorInfo(demo->FindActor("StartMower"), start) ||
+			start.mKind != AlmanacDemoActorKind::Action || demo->FindActor("TestMower") < 0) return;
+		if (demo->GetDuration() > start.mDelay + 320) demo->SetDuration(start.mDelay + 320);
+		if (!demo->AddAttachment(CreateMarker, 1, 0) || !demo->SetActorName("MowerMarker")) return;
+		demo->SetActorDelay((std::max)(0, start.mDelay - 60));
+		demo->AddUpdate(Follow, state);
+		demo->AddDraw(DrawMarker);
+	}
+}
+
 class MyPlant : public INewPlant
 {
 public:
@@ -224,13 +291,20 @@ public:
 			p->mLaunchCounter = 10;
 		}, 70);
 		demo->AddZombie(ZOMBIE_NORMAL, -1, 340);
-		demo->AddZombie((ZombieType)gIModInformation->getNewZombieType("WaveZombie"), 0, 380);
+		// 命名后按角色找目标。在它前面增删其他对象，不需要重数编号。
+		int aTarget = demo->GetVTableVersion() >= 2 ? demo->GetActorCount() : 2;
+		if (demo->AddZombie((ZombieType)gIModInformation->getNewZombieType("WaveZombie"), 0, 380))
+		{
+			if (demo->GetVTableVersion() >= 3) demo->SetActorName("WaveTarget");
+		}
+		else aTarget = -1;
 		demo->AddZombie(ZOMBIE_PAIL, 1, 430, 80);
-		demo->SetUpdate([](IAlmanacDemoFrame* frame, int) {
+		demo->SetUpdate([](IAlmanacDemoFrame* frame, int id) {
 			if (frame->GetFrame() == 0) frame->SetHint("夜间连射", "观察中间一行的目标");
-			auto target = frame->GetZombie(2);
+			if (frame->GetVTableVersion() >= 3) id = frame->FindActor("WaveTarget");
+			auto target = frame->GetZombie(id);
 			frame->SetMeter(target ? target->mBodyHealth : 0, target ? target->mBodyMaxHealth : 0, "目标生命");
-		});
+		}, aTarget);
 
 		// 第 2 版可以把其他场上对象编入同一时间线。旧加载器仍保留前两项演示。
 		if (demo->GetVTableVersion() < 2) return;
@@ -240,13 +314,17 @@ public:
 		demo->AddGameObject((GameObjectType)gIModInformation->getType(ModType::GameObject, "Firefly"), -1, 40, 20);
 		demo->AddZombie(ZOMBIE_NORMAL, 1, 350);
 		demo->AddZombie(ZOMBIE_TRAFFIC_CONE, 1, 460, 60);
-		// 保存配置编号。小推车会在第 180 帧启动，沿用自身的 StartMower 掉落加号。
+		// 第 180 帧启动推车，沿用自身的 StartMower 掉落加号。第 2 版按旧编号查找。
 		int aMower = demo->GetActorCount();
 		if (demo->AddLawnMower((LawnMowerType)gIModInformation->getType(ModType::LawnMower, "TestMower"), 1))
 		{
-			demo->AddAction(180, [](IAlmanacDemoFrame* frame, int id) {
+			if (demo->GetVTableVersion() >= 3) demo->SetActorName("TestMower");
+			bool added = demo->AddAction(180, [](IAlmanacDemoFrame* frame, int id) {
+				if (frame->GetVTableVersion() >= 3) id = frame->FindActor("TestMower");
 				if (auto mower = frame->GetLawnMower(id)) mower->StartMower();
 			}, aMower);
+			if (added && demo->GetVTableVersion() >= 3 && demo->SetActorName("StartMower"))
+				MowerDemo::Configure(demo);
 		}
 	}
 	PlantDefinition GetPlantDef() override
@@ -429,11 +507,14 @@ public:
 		// MyProjectileEvent 让普通豌豆向周围发射寒冰豌豆。沿用原版地图和目标。
 		if (demo->GetStateCount() != 1 || demo->GetActorCount() != 2) return;
 		demo->SelectState(0, "普通豌豆在飞行时会散射寒冰豌豆");
-		demo->SetUpdate([](IAlmanacDemoFrame* frame, int) {
+		auto aHint = [](IAlmanacDemoFrame* frame, int) {
 			if (!frame->GetFrame())
 				frame->SetHint("寒冰豌豆", "沿途向周围散射", Sexy::IMAGE_PROJECTILESNOWPEA);
 			if (frame->GetFrame() == 480) frame->SetHint(nullptr);
-		});
+		};
+		// 只追加提示，让原有演示和其他 Mod 的更新继续执行。
+		if (demo->GetVTableVersion() >= 3) demo->AddUpdate(aHint);
+		else demo->SetUpdate(aHint);
 	}
 };
 
@@ -1066,7 +1147,7 @@ namespace ExampleHooks
 	}
 }
 
-
+#include "BoardApiTest.inl"
 
 MOD_API bool ModInit(IObjectRegistry* registry)
 {
@@ -1130,6 +1211,7 @@ MOD_API bool ModInit(IObjectRegistry* registry)
 	if (!ExampleHooks::Register(registry)) return false;
 	auto aResource = aModInfo->getIModResource();
 	if (!aResource || aResource->GetVTableVersion() < 2) return false;
-	if (registry->RegisterNewMiniGame(new MusicTestGame(aResource, UIAudio::gTune)) < 0) return false;
-	return ObjectExamples::Register(registry) && ExampleEvents::Register(registry);
+	bool canResumeMusic = aModInfo->isModLoaded("pvz:ModAPI>=6");
+	if (registry->RegisterNewMiniGame(new MusicTestGame(aResource, UIAudio::gTune, canResumeMusic)) < 0) return false;
+	return ObjectExamples::Register(registry) && ExampleEvents::Register(registry) && BoardApiTest::Register(registry);
 }

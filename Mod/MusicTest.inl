@@ -7,19 +7,21 @@ class MusicTestGame : public INewMiniGame, public IMiniGameSave
 	MusicTune mTune;
 	enum Playback : uint8_t { Stopped, Loop, Once, Ended };
 	Playback mPlayback = Loop;
-	bool mResume = false;
+	bool mCanResumeMusic;
+	bool mRestartOnUpdate = false;
 	bool mFinished = false;
 
 	void Play(Playback theMode)
 	{
-		mResume = false;
+		mRestartOnUpdate = false;
 		if (mResource->GetMusicFile(mTune) == MUSIC_FILE_NONE) return;
 		mPlayback = theMode;
 		mResource->PlayNewMusic(mTune, theMode == Loop);
 	}
 
 public:
-	MusicTestGame(IModResource* theResource, MusicTune theTune) : mResource(theResource), mTune(theTune) {}
+	MusicTestGame(IModResource* theResource, MusicTune theTune, bool canResumeMusic) :
+		mResource(theResource), mTune(theTune), mCanResumeMusic(canResumeMusic) {}
 
 	const char* GetLevelId() override { return "MusicTest"; }
 
@@ -47,7 +49,7 @@ public:
 	void Initialize(Board* theBoard) override
 	{
 		mPlayback = Loop;
-		mResume = false;
+		mRestartOnUpdate = false;
 		mFinished = false;
 		// 零卡槽时原版仍绘制阳光槽和空底板。仅隐藏本关的 SeedBank。
 		if (theBoard->mSeedBank) theBoard->mSeedBank->mVisible = false;
@@ -70,11 +72,19 @@ public:
 	{
 		mFinished = false;
 		if (theBoard->mSeedBank) theBoard->mSeedBank->mVisible = false;
-		// 1051 读档时还原整个 Music。先清除旧的新增曲目编号，等玩家确认继续后再按当前编号试听。
+		// ModAPI 6 已按当前注册表还原曲目、播放模式和暂停位置。让原版继续，重复 Play 会从头开始。
 		auto aMusic = theBoard->mApp->mMusic;
+		mRestartOnUpdate = mPlayback == Loop || mPlayback == Once;
+		if (mCanResumeMusic && mRestartOnUpdate && aMusic && aMusic->mPaused && aMusic->mCurMusicTune == mTune &&
+			aMusic->mCurMusicFileMain != MUSIC_FILE_NONE && aMusic->mCurMusicFileMain == mResource->GetMusicFile(mTune))
+		{
+			mRestartOnUpdate = false;
+			return;
+		}
+
+		// 旧版或无法还原位置的存档，等玩家确认继续后按保存的播放模式重播。
 		if (aMusic && aMusic->mCurMusicTune >= NUM_MUSIC_TUNES)
 			aMusic->StopAllMusic();
-		mResume = mPlayback == Loop || mPlayback == Once;
 	}
 
 	bool KeyDown(Board* theBoard, int theKey) override
@@ -90,7 +100,7 @@ public:
 			Play(theKey == '1' || theKey == Sexy::KEYCODE_NUMPAD1 ? Loop : Once);
 			return true;
 		case '3': case Sexy::KEYCODE_NUMPAD3:
-			mResume = false;
+			mRestartOnUpdate = false;
 			mPlayback = Stopped;
 			mResource->StopNewMusic(mTune);
 			return true;
@@ -105,7 +115,7 @@ public:
 	MiniGameResult Update(Board* theBoard) override
 	{
 		if (mFinished) return MINIGAME_WIN;
-		if (mResume) Play(mPlayback);
+		if (mRestartOnUpdate) Play(mPlayback);
 
 		// 单次流到达结尾后，原版仍记着曲目编号。清除它，避免之后暂停再恢复又开始播放。
 		auto aMusic = theBoard->mApp->mMusic;

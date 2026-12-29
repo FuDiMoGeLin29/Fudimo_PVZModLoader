@@ -1,5 +1,6 @@
 ﻿#pragma once
 #include "Internal/ModInterface.h"
+#include "Internal/AlmanacDemoActor.h"
 #include "Internal/LawnMapDefinition.h"
 #include "../PVZ/Lawn/SeedPacket.h"
 #include "../PVZ/Lawn/Zombie.h"
@@ -15,7 +16,7 @@ class ModGameObject;
 class IAlmanacDemoFrame : public ModInterface
 {
 public:
-	int GetVTableVersion() override { return 2; }
+	int GetVTableVersion() override { return 3; }
 	virtual int GetState() = 0;
 	virtual int GetFrame() = 0;
 	virtual Board* GetBoard() = 0;
@@ -38,6 +39,15 @@ public:
 	virtual TodParticleSystem* GetParticleSystem(int theActor) = 0;
 	virtual Trail* GetTrail(int theActor) = 0;
 	virtual Attachment* GetAttachment(int theActor) = 0;
+
+	// 第 3 版。未出场也可查询配置，实际对象仍用 GetPlant、GetZombie 等取得。
+	virtual const char* GetStateName() = 0;
+	virtual int GetActorCount() = 0;
+	virtual int GetDuration() = 0;
+	virtual int FindActor(const char* theName) = 0;
+	virtual bool GetActorInfo(int theActor, AlmanacDemoActorInfo& theInfo) = 0;
+	// 只移动用 AddAttachment 添加的独立附件。使用 Board 坐标，位置保留至下次移动。
+	virtual bool SetAttachmentPosition(int theActor, float theX, float theY) = 0;
 };
 
 // 只在 ConfigureAlmanacDemo 中使用。地图会立即复制，演员按出场时间和添加顺序生成。
@@ -46,7 +56,7 @@ public:
 class IAlmanacDemo : public ModInterface
 {
 public:
-	int GetVTableVersion() override { return 2; }
+	int GetVTableVersion() override { return 3; }
 	// 单状态可直接 SetMap。重新设置数量会清空所有状态。编号从 0 开始。
 	virtual bool SetStateCount(int theCount) = 0;
 	virtual bool SelectState(int theIndex, const char* theName = nullptr) = 0;
@@ -130,4 +140,19 @@ public:
 	// 二者均占一个出场编号，不产生可由 Get... 取得的独立对象。
 	virtual bool AddIceTrail(int theRowOffset, int theOffsetX, int theDuration, int theDelay = 0) = 0;
 	virtual bool AddAction(int theDelay, FrameUpdate theAction, int theData = 0) = 0;
+
+	// 第 3 版。查询已有状态不会改变当前选择。对象名在各状态中独立，区分大小写，找不到返回 -1。
+	virtual int GetState() = 0;
+	virtual const char* GetStateName(int theState) = 0;
+	virtual int GetDuration() = 0;
+	virtual int FindActor(const char* theName) = 0;
+	virtual bool GetActorInfo(int theActor, AlmanacDemoActorInfo& theInfo) = 0;
+	// -1 指最近一次成功添加的对象。命名立即复制字符串，重名和空名返回 false。
+	virtual bool SetActorName(const char* theName, int theActor = -1) = 0;
+	virtual bool SetActorDelay(int theDelay, int theActor = -1) = 0;
+	// 缩短到已有对象无法出场时失败，原配置不变。
+	virtual bool SetDuration(int theDuration) = 0;
+	// 分别在 SetUpdate 和 SetDraw 的回调后按追加顺序执行，不会替换其他 Mod 的回调。
+	virtual bool AddUpdate(FrameUpdate theUpdate, int theData = 0) = 0;
+	virtual bool AddDraw(FrameDraw theDraw, int theData = 0) = 0;
 };

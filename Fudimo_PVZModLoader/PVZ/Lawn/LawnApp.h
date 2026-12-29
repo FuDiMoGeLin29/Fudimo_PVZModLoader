@@ -190,6 +190,13 @@ public:
 	TodParticleSystem* ParticleGet(ParticleSystemID theParticleID);
 	TodParticleSystem* ParticleTryToGet(ParticleSystemID theParticleID);
 	void RemoveParticle(ParticleSystemID theParticleID);
+	// ParticleGetID 对应整个粒子系统，以下接口分别用于发射器、单个粒子和附件。
+	ParticleEmitterID ParticleEmitterGetID(TodParticleEmitter* theTodParticleEmitter);
+	TodParticleEmitter* ParticleEmitterTryToGet(ParticleEmitterID theID);
+	ParticleID TodParticleGetID(TodParticle* theTodParticle);
+	TodParticle* TodParticleTryToGet(ParticleID theID);
+	AttachmentID AttachmentGetID(Attachment* theAttachment);
+	Attachment* AttachmentTryToGet(AttachmentID theID);
 	Trail* AddTrail(int theRenderOrder, TrailType theTrailType);
 	TrailID TrailGetID(Trail* theTrail);
 	Trail* TrailTryToGet(TrailID theTrailID);

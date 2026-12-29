@@ -26,6 +26,36 @@ namespace AlmanacDemo
 			(type == SEED_IMITATER && mimic != SEED_IMITATER && Known(false, mimic));
 	}
 
+	int Scene::FindActor(const char* name) const
+	{
+		if (!name || !*name) return -1;
+		for (int i = 0; i < (int)actors.size(); ++i)
+			if (actors[i].name == name) return i;
+		return -1;
+	}
+
+	bool Scene::GetActorInfo(int index, AlmanacDemoActorInfo& info) const
+	{
+		info = {};
+		if ((unsigned)index >= actors.size()) return false;
+		const auto& a = actors[index];
+		info.mKind = a.kind;
+		if (a.kind == ActorKind::IceTrail) info.mIceDuration = a.type;
+		else if (a.kind != ActorKind::Action && a.kind != ActorKind::Attachment) info.mType = a.type;
+		info.mName = a.name.empty() ? nullptr : a.name.c_str();
+		info.mRowOffset = a.rowOffset;
+		info.mOffsetX = a.xOffset;
+		info.mOffsetY = a.yOffset;
+		info.mDelay = a.delay;
+		info.mImitaterType = a.imitater;
+		info.mPacketType = a.packet;
+		info.mMotion = a.motion;
+		info.mHypnotized = a.hypnotized;
+		info.mBungee = a.bungee;
+		info.mStart = a.start;
+		return true;
+	}
+
 	int Scene::Column(int x) const
 	{
 		int dx = x - Left();
@@ -60,6 +90,62 @@ namespace AlmanacDemo
 	{
 		auto s = Current();
 		return s ? (int)s->actors.size() : 0;
+	}
+
+	const char* Plan::GetStateName(int state)
+	{
+		auto it = states.find(state);
+		return it != states.end() ? it->second.name.c_str() : nullptr;
+	}
+
+	int Plan::GetDuration()
+	{
+		auto s = Current();
+		return s ? s->duration : 0;
+	}
+
+	int Plan::FindActor(const char* name)
+	{
+		auto s = Current();
+		return s ? s->FindActor(name) : -1;
+	}
+
+	bool Plan::GetActorInfo(int index, AlmanacDemoActorInfo& info)
+	{
+		if (auto s = Current()) return s->GetActorInfo(index, info);
+		info = {};
+		return false;
+	}
+
+	bool Plan::SetActorName(const char* name, int index)
+	{
+		auto s = Current();
+		if (index == -1) index = last;
+		if (!s || !name || !*name || (unsigned)index >= s->actors.size()) return false;
+		int other = s->FindActor(name);
+		if (other >= 0) return other == index;
+		s->actors[index].name = name;
+		return true;
+	}
+
+	bool Plan::SetActorDelay(int delay, int index)
+	{
+		auto s = Current();
+		if (index == -1) index = last;
+		if (!s || (unsigned)index >= s->actors.size() || delay < 0 || delay >= s->duration ||
+			(index == 0 && delay <= s->pickup)) return false;
+		s->actors[index].delay = delay;
+		return true;
+	}
+
+	bool Plan::SetDuration(int duration)
+	{
+		auto s = Current();
+		if (!s || duration <= 0) return false;
+		for (const auto& actor : s->actors)
+			if (actor.delay >= duration) return false;
+		s->duration = duration;
+		return true;
 	}
 
 	int Plan::AppendState(const char* name)
@@ -118,6 +204,8 @@ namespace AlmanacDemo
 		if (type < 0) return false;
 		switch (actor.kind)
 		{
+		case ActorKind::None:
+			return false;
 		case ActorKind::Plant:
 			return Known(false, type) && CanMimic(type, actor.imitater);
 		case ActorKind::Zombie:
@@ -292,6 +380,22 @@ namespace AlmanacDemo
 		if (!s) return false;
 		s->update = update;
 		s->data = data;
+		return true;
+	}
+
+	bool Plan::AddUpdate(FrameUpdate update, int data)
+	{
+		auto s = Current();
+		if (!s || !update) return false;
+		s->updates.emplace_back(update, data);
+		return true;
+	}
+
+	bool Plan::AddDraw(FrameDraw draw, int data)
+	{
+		auto s = Current();
+		if (!s || !draw) return false;
+		s->draws.emplace_back(draw, data);
 		return true;
 	}
 

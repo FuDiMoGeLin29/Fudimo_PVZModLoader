@@ -540,6 +540,11 @@ public:
 	Zombie* ZombieTryToGet(ZombieID theZombieID);
 	Zombie* ZombieGet(ZombieID theZombieID);
 	Plant* PlantTryToGet(PlantID thePlantID);
+	// 保存同一块 Board 内的对象 ID，跨帧再查。对象被回收后返回 nullptr。
+	Projectile* ProjectileTryToGet(ProjectileID theProjectileID);
+	Coin* CoinTryToGet(CoinID theCoinID);
+	LawnMower* LawnMowerTryToGet(LawnMowerID theLawnMowerID);
+	GridItem* GridItemTryToGet(GridItemID theGridItemID);
 	/// <summary>
 	/// 在指定行创建子弹。
 	/// </summary>
@@ -562,6 +567,10 @@ public:
 	Zombie* AddZombie(ZombieType theZombieType, int theFromWave);
 	ZombieID						ZombieGetID(Zombie* theZombie);
 	PlantID						    PlantGetID(Plant* thePlant);
+	ProjectileID ProjectileGetID(Projectile* theProjectile);
+	CoinID CoinGetID(Coin* theCoin);
+	LawnMowerID LawnMowerGetID(LawnMower* theLawnMower);
+	GridItemID GridItemGetID(GridItem* theGridItem);
 	void GetPlantsOnLawn(int theGridX, int theGridY, PlantsOnLawn* thePlantOnLawn);
 	Plant* GetTopPlantAt(int theGridX, int theGridY, PlantPriority thePriority = TOPPLANT_ANY);
 	float GetPosYBasedOnRow(float thePosX, int theRow);

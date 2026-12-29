@@ -64,6 +64,12 @@ class Item : public ModInterface
 public:
 	int GetVTableVersion() override { return 1; }
 	virtual bool IsProvider() { return provider; }
+	// Customer calls the Provider DLL during Customer::ModInit. Its local names still belong to Provider.
+	virtual bool CheckLocalStats(IModInformation* info)
+	{
+		return info->getModInterface("Stats") == this &&
+			info->getNewCursorType("Ruler") == info->getNewCursorType(ModId(), "Ruler");
+	}
 	int value = 5;
 };
 static Item item;
@@ -313,6 +319,12 @@ API bool ModInit(IObjectRegistry* r)
 	static Capability capability;
 	static Binding binding;
 	PROBE(r->RegisterModInterface("Stats", &item));
+	if (!provider)
+	{
+		auto other = static_cast<Item*>(info->getModInterface("Provider:Stats"));
+		PROBE(other && other->IsProvider() && other->CheckLocalStats(info));
+		PROBE(item.CheckLocalStats(info));
+	}
 	PROBE(r->RegisterCapability(CapabilityTarget::Board, "Stats", &capability));
 	PROBE(r->RegisterKeyBinding("TestKey", provider ? 65 : 66, &binding));
 	PROBE(r->RegisterTag(ModType::Cursor, "mine", "Ruler"));

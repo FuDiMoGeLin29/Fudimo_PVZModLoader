@@ -12,6 +12,7 @@
 #include "ModManager/ModConfigManager.h"
 #include "ModManager/ModLoaderLogger.h"
 #include "ModManager/BoardEvents.h"
+#include "ModManager/AlmanacDemoPlan.h"
 #include "ModManager/ModIni.h"
 #include <cstdio>
 #include <cstdlib>
@@ -86,6 +87,7 @@ static void TestPeaBurst(ModManager& manager, Board* board)
 	shots.mMaxSize = 4;
 	shots.mSize = shots.mMaxUsedCount = shots.mFreeListHead = 1;
 	shots.mBlock->mID = DATA_ARRAY_KEY_FIRST << DATA_ARRAY_KEY_SHIFT;
+	shots.mNextKey = DATA_ARRAY_KEY_FIRST + 1;
 	auto& pea = shots.mBlock->mItem;
 	pea.mBoard = board;
 	pea.mProjectileType = PROJECTILE_PEA;
@@ -125,6 +127,28 @@ static void TestPeaBurst(ModManager& manager, Board* board)
 	puts("PASS: thawed peas keep their motion without recursive bursts, partial and full projectile pools");
 }
 
+// Use the template's real providers so stale role names and missing Mod registrations fail here.
+static void TestMowerDemo(IModInformation* info)
+{
+	auto scenes = AlmanacDemo::Configure(false, info->getType(ModType::Plant, "ExampleMod:TestPlant"));
+	CHECK(scenes.size() == 3);
+	CHECK(scenes[1].FindActor("WaveTarget") >= 0);
+	const auto& scene = scenes[2];
+	CHECK(scene.actors.size() == 8 && scene.order.size() == scene.actors.size() && scene.duration == 500);
+	CHECK(scene.updates.size() == 1 && scene.draws.size() == 1);
+	AlmanacDemoActorInfo actor;
+	CHECK(scene.GetActorInfo(scene.FindActor("TestMower"), actor) &&
+		actor.mKind == AlmanacDemoActorKind::LawnMower && !actor.mStart &&
+		actor.mType == info->getType(ModType::LawnMower, "ExampleMod:TestMower"));
+	CHECK(scene.GetActorInfo(scene.FindActor("MowerMarker"), actor) &&
+		actor.mKind == AlmanacDemoActorKind::Attachment && actor.mDelay == 120);
+	CHECK(scene.GetActorInfo(scene.FindActor("StartMower"), actor) &&
+		actor.mKind == AlmanacDemoActorKind::Action && actor.mDelay == 180);
+	// The marker was registered after the action, but must appear before it.
+	CHECK(scene.order[scene.order.size() - 2] == scene.FindActor("MowerMarker"));
+	CHECK(scene.order.back() == scene.FindActor("StartMower"));
+}
+
 static void Template(const fs::path& here, const fs::path& examples, bool expectPea)
 {
 	fs::create_directories("mods/ModTemplete/music");
@@ -151,13 +175,18 @@ static void Template(const fs::path& here, const fs::path& examples, bool expect
 	CHECK(info->getType(ModType::SpecialSeedCard, "ExampleMod:TestSpecialCard") == mod->mNewSpecialSeedCardStartType);
 	CHECK(info->getType(ModType::Coin, "ExampleMod:TestCoin") == mod->mNewCoinStartType);
 	CHECK(info->getType(ModType::GameMode, "ExampleMod:TerraceHeights") >= NUM_GAME_MODES);
-	CHECK(ModResourceManager::GetMiniGames().size() == 16);
+	const auto levelCount = ModResourceManager::GetMiniGames().size();
+	CHECK(levelCount == 17);
 	auto level = [&](const char* id) -> const ModMiniGameInfo& {
 		auto game = ModResourceManager::GetMiniGame(info->getType(ModType::GameMode, id));
 		CHECK(game);
 		return *game;
 	};
 	CHECK(info->hasObjectExtensions() && info->isModLoaded("pvz:ModAPI>=2"));
+	CHECK(info->hasBoardExtensions() && info->isModLoaded("pvz:ModAPI>=6"));
+	SeedBankPage page;
+	CHECK(!info->getBoardMap(nullptr) && !info->getSeedBankPage(nullptr, page) && page.mPage == -1);
+	CHECK(!info->setSeedBankPage(nullptr, 0) && !info->getSeedPacket(nullptr, 0));
 	CHECK(info->hasStateExtensions() && info->isModLoaded("pvz:ModAPI>=3"));
 	CHECK(info->hasAlmanacDemos() && !info->isAlmanacDemo() && info->isModLoaded("pvz:ModAPI>=5"));
 	CHECK(info->hasShadowExtensions() && info->isModLoaded("pvz:ModAPI>=4"));
@@ -178,6 +207,14 @@ static void Template(const fs::path& here, const fs::path& examples, bool expect
 	CHECK(info->getType(ModType::Advice, "ExampleMod:FireflyHint") >= NUM_ADVICE_TYPES);
 	CHECK(info->getType(ModType::PlantingReason, "ExampleMod:FireflyBlock") > PLANTING_NEEDS_SLEEPING);
 	CHECK(info->getType(ModType::RenderItem, "ExampleMod:FireflyCounter") > RENDER_ITEM_MOD_OBJECT);
+	const auto& boardTest = level("ExampleMod:BoardApiTest");
+	CHECK(boardTest.mMiniGame && boardTest.mMapCallbacks == boardTest.mMiniGame && boardTest.mMap.Enabled());
+	CHECK(boardTest.mMap.GetColumns() == 12 && boardTest.mMap.GetRows() == 8);
+	CHECK(boardTest.mFlags == (MINIGAME_MANUAL_SPAWN | MINIGAME_NO_SUN) && boardTest.mConveyorBelt == 0);
+	CHECK(boardTest.mSettings.mChooseSeeds == 0 && boardTest.mSettings.mSeedSlots == 23);
+	CHECK(boardTest.mSeedTypes.size() == 23 && boardTest.mSeedTypes.front() == SEED_SUNFLOWER &&
+		boardTest.mSeedTypes[10] == SEED_TALLNUT && boardTest.mSeedTypes[20] == SEED_CABBAGEPULT &&
+		boardTest.mSeedTypes.back() == SEED_MELONPULT);
 	const auto& music = level("ExampleMod:MusicTest");
 	const auto& left = level("ExampleMod:LeftThree");
 	CHECK(music.mMiniGame && music.mGameMode != left.mGameMode && music.mSettings.mMusicTune == left.mSettings.mMusicTune);
@@ -215,6 +252,7 @@ static void Template(const fs::path& here, const fs::path& examples, bool expect
 	CHECK(ModIni::Read(config, entries) == ModIni::Result::Ok && entries.size() == 10);
 	ModEventManager::AfterDefinitions(info);
 	ModEventManager::LoadingCompleted(nullptr);
+	TestMowerDemo(info);
 	auto board = (Board*)std::calloc(1, sizeof(Board));
 	CHECK(board);
 	TestPeaBurst(manager, board);
@@ -246,7 +284,9 @@ static void Template(const fs::path& here, const fs::path& examples, bool expect
 	ModEventManager::Shutdown(nullptr);
 	gModManager = nullptr;
 	CHECK(FreeLibrary(mod->mModuleHandle));
-	puts("PASS: ModTemplete registration, three data packs, 16 levels including FireflyLawn, shared music registration and packaged Ogg, paged decks, named card, tag, card costs, cooldown, capabilities and real F7/F8/F9 bindings");
+	printf("PASS: ModTemplete registration, three data packs, %zu levels including FireflyLawn and BoardApiTest, "
+		"named mower demo and timing, shared music registration and packaged Ogg, paged decks, named card, "
+		"tag, card costs, cooldown, capabilities and real F7/F8/F9 bindings\n", levelCount);
 }
 
 int main(int argc, char** argv)

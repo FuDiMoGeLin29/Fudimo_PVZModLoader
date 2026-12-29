@@ -24,6 +24,8 @@ public:
 	float					mAnimTime;
 };
 
+enum GridItemID : unsigned int { GRIDITEMID_NULL };
+
 enum GridItemType
 {
 	GRIDITEM_NONE,

@@ -1,5 +1,6 @@
 using Fudimo_PVZModLoader_Launcher;
 using System.Text;
+using System.Reflection.PortableExecutable;
 
 if (args.Length is < 2 or > 3) throw new ArgumentException("需要 Probe.dll、ModTemplete.dll 和可选的加载器路径。");
 var root = Directory.CreateDirectory(Path.Combine(AppContext.BaseDirectory, "Fudimo-Launcher-" + Guid.NewGuid().ToString("N")));
@@ -10,6 +11,61 @@ var cp = CodePagesEncodingProvider.Instance.GetEncoding(936)!;
 static void Check(bool condition, string name)
 {
     if (!condition) throw new InvalidOperationException(name);
+}
+
+static void CheckMemoryOptions(string directory, string probe)
+{
+    string settings = Path.Combine(directory, "test-settings.ini");
+    File.WriteAllText(settings, "Keep=123\r\nMinimizeAfterLaunch=1\r\n");
+    var options = new ModCatalog(settings);
+    Check(options.Setting("LargeAddressAware") == "" && options.Setting("Memory64") == "", "旧配置的内存选项默认关闭");
+    foreach (var (large, shared) in new[] { (false, false), (true, false), (false, true), (true, true) })
+    {
+        options.SaveSettings(false, 1230, 780, 650, large, shared);
+        options = new ModCatalog(settings);
+        Check(options.Setting("Keep") == "123" && options.Setting("LargeAddressAware") == (large ? "1" : "0") &&
+            options.Setting("Memory64") == (shared ? "1" : "0"), "两个内存选项应分别保存");
+    }
+
+    // 只对测试目录中的 PE 样本操作，不执行样本。
+    string source = Path.Combine(directory, ModCatalog.GameExeName);
+    string Copy(GameLaunch launch) => Path.Combine(directory, launch.ProcessName + ".exe");
+    using (var normal = new GameLaunch(directory, false))
+        Check(normal.CopyId == null && Copy(normal) == source && !File.Exists(source), "关闭大内存时不创建副本");
+    File.Copy(probe, source);
+    try { using var _ = new GameLaunch(directory, true); throw new Exception("把 DLL 当成游戏"); }
+    catch (BadImageFormatException) { }
+    Check(Directory.GetFiles(directory, "*.exe").Length == 1, "错误 PE 不应残留副本");
+    try { GameLaunch.ValidateMemory64(source, Path.Combine(directory, "missing.exe")); throw new Exception("未检查缺失组件"); }
+    catch (FileNotFoundException) { }
+    try { GameLaunch.ValidateMemory64(source, probe); throw new Exception("未检查辅助程序架构"); }
+    catch (BadImageFormatException) { }
+
+    byte[] original = File.ReadAllBytes(probe);
+    int flags;
+    using (var pe = new PEReader(new MemoryStream(original))) flags = pe.PEHeaders.CoffHeaderStartOffset + 18;
+    original[flags + 1] &= 0xdf; // clear IMAGE_FILE_DLL in fixture
+    original[flags] = (byte)((original[flags] | 2) & ~0x20);
+    File.WriteAllBytes(source, original);
+    var expected = (byte[])original.Clone();
+    expected[flags] |= 0x20;
+    using (var first = new GameLaunch(directory, true))
+    using (var second = new GameLaunch(directory, true))
+    {
+        Check(first.CopyId != second.CopyId && GameLaunch.IsGame(first.ProcessName) &&
+            !GameLaunch.IsGame(first.ProcessName + "-other") && GameLaunch.IsGame(ModCatalog.GameProcessName), "监视本次启动的进程");
+        Check(File.ReadAllBytes(Copy(first)).SequenceEqual(expected) &&
+            File.ReadAllBytes(source).SequenceEqual(original), "仅修改副本的 LAA 位");
+        first.Dispose();
+        Check(!File.Exists(Copy(first)) && File.Exists(Copy(second)), "副本互不影响");
+    }
+    File.WriteAllBytes(source, expected);
+    using (var already = new GameLaunch(directory, true))
+        Check(File.ReadAllBytes(Copy(already)).SequenceEqual(expected), "重复启用不得改写其他字段");
+    Check(Directory.GetFiles(directory, "*.exe").Length == 1 && File.ReadAllBytes(source).SequenceEqual(expected),
+        "原 EXE 保留，临时文件均已释放");
+    File.Delete(source);
+    Console.WriteLine("PASS Launcher x86: memory settings, PE validation, temporary EXE flags, cleanup and concurrent launches");
 }
 
 string Add(string name, string dll, string? text)
@@ -28,6 +84,7 @@ try
     var loader = Path.Combine(root.FullName, "Fudimo_PVZModLoader.dll");
     var source = args.Length == 3 ? args[2] : Path.Combine(Path.GetDirectoryName(args[1])!, Path.GetFileName(loader));
     File.Copy(source, loader);
+    CheckMemoryOptions(root.FullName, args[0]);
     var cwd = Environment.CurrentDirectory;
     Environment.SetEnvironmentVariable(marker, null);
     Add("Broken", args[0], null);
@@ -152,19 +209,22 @@ try
     Check(Environment.GetEnvironmentVariable(marker) == null, "数据包扫描执行了 DLL");
     File.WriteAllText(manifest, "ModId=Sprout\nDependModId=pvz:ModAPI>=1\nDependModId=?pvz:ModAPI>=999\n");
     await catalog.ScanAsync(root.FullName);
-    Check(!Pack().HasProblem && Pack().DependencyLines[0].Contains("加载器 API 5"), "兼容 API 1 的依赖");
+    Check(!Pack().HasProblem && Pack().DependencyLines[0].Contains("加载器 API 6"), "兼容 API 1 的依赖");
     File.WriteAllText(manifest, "ModId=Sprout\nDependModId=pvz:ModAPI>=2\n");
     await catalog.ScanAsync(root.FullName);
-    Check(!Pack().HasProblem && Pack().DependencyLines[0].Contains("加载器 API 5"), "对象扩展依赖");
+    Check(!Pack().HasProblem && Pack().DependencyLines[0].Contains("加载器 API 6"), "对象扩展依赖");
     File.WriteAllText(manifest, "ModId=Sprout\nDependModId=pvz:ModAPI>=3\n");
     await catalog.ScanAsync(root.FullName);
-    Check(!Pack().HasProblem && Pack().DependencyLines[0].Contains("加载器 API 5"), "类型查询与存档扩展依赖");
+    Check(!Pack().HasProblem && Pack().DependencyLines[0].Contains("加载器 API 6"), "类型查询与存档扩展依赖");
     File.WriteAllText(manifest, "ModId=Sprout\nDependModId=pvz:ModAPI>=4\n");
     await catalog.ScanAsync(root.FullName);
-    Check(!Pack().HasProblem && Pack().DependencyLines[0].Contains("加载器 API 5"), "阴影扩展依赖");
+    Check(!Pack().HasProblem && Pack().DependencyLines[0].Contains("加载器 API 6"), "阴影扩展依赖");
     File.WriteAllText(manifest, "ModId=Sprout\nDependModId=pvz:ModAPI>=5\n");
     await catalog.ScanAsync(root.FullName);
-    Check(!Pack().HasProblem && Pack().DependencyLines[0].Contains("加载器 API 5"), "图鉴特性展示依赖");
+    Check(!Pack().HasProblem && Pack().DependencyLines[0].Contains("加载器 API 6"), "图鉴特性展示依赖");
+    File.WriteAllText(manifest, "ModId=Sprout\nDependModId=pvz:ModAPI>=6\n");
+    await catalog.ScanAsync(root.FullName);
+    Check(!Pack().HasProblem && Pack().DependencyLines[0].Contains("加载器 API 6"), "地图、卡槽和图鉴扩展依赖");
     File.WriteAllText(manifest, "ModId=Sprout\nDependModId=pvz:ModAPI>=999\n");
     await catalog.ScanAsync(root.FullName);
     Check(Pack().Issues.Any(x => x.Kind == ModCatalog.IssueKind.VersionMismatch), "未来 API");

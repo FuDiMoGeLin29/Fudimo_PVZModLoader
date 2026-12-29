@@ -89,4 +89,8 @@ public:
 	using IModInformation::getNewSpecialSeedCardStartType;
 	int QueryNewType(ModType kind, const char* modId, const char* typeId, bool start) override;
 	bool QueryAlmanacDemo() override { return AlmanacDemo::Simulating(); }
+	IMiniGameMap* QueryBoardMap(Board* theBoard) override;
+	bool QuerySeedBankPage(SeedBank* theBank, SeedBankPage& thePage) override;
+	bool ChangeSeedBankPage(SeedBank* theBank, int thePage) override;
+	SeedPacket* QuerySeedPacket(SeedBank* theBank, int theIndex) override;
 };

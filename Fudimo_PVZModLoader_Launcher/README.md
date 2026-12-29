@@ -27,6 +27,15 @@ dotnet publish .\Fudimo_PVZModLoader_Launcher.csproj -c Release -r win-x86
 - 加载器按大小写精确匹配 Mod ID。支持版本要求和可选依赖，例如 `Core>=1.2` 和 `?SkinPack`。模板依赖 `pvz:ModAPI>=3` 时，会从加载器的 Windows 版本资源读取支持情况，无需另装同名 Mod。循环、缺失、禁用依赖和重复 ID 可在异常筛选和详情里查看。
 - 禁用清单每行一个文件夹名，按系统 ANSI 编码写入。手动编辑后按 F5 刷新。日志页显示末尾 128 KB，可打开完整文件。启动后只监视新出现的游戏进程，支持最小化及退出恢复。
 
+### 内存选项
+
+在 64 位 Windows 上，可单独勾选任一项，也可以一起启用。两个选项写入 `settings.ini`，未设置时均关闭。
+
+- `LargeAddressAware=1` 启用大内存。启动器使用同目录的临时 PE32 副本，原始 EXE 保持不变。启动组件只接受为本次启动生成的标识，启动器按返回的 PID 监视并清理副本。请同时更新 `RunGameAndInjectDll.dll`。
+- `Memory64=1` 启用 64 位内存扩展。将同版本的 `Fudimo_Memory64.exe` 和 `Fudimo_PVZModLoader.dll` 放在游戏目录。启动器静态检查架构和协议标识，游戏加载器负责创建辅助进程与共享区。仅启动器使用 NativeAOT 单文件发布，辅助进程单独分发。
+
+游戏和模组仍是 x86。共享数据的适用范围与限制见[主说明](../README.md#memory-options)。
+
 ### 编辑参数与按键
 
 启用有配置的 Mod 并运行游戏一次。刷新后，在模组详情或右键菜单选择「模组配置与键位」。可搜索、翻页、改绑按键、恢复有声明的默认值，按 Ctrl+S 保存。录制按键时 Esc 取消，Backspace 解除绑定。保存后重启游戏或使用 Mod 自己提供的重载按键，ModTemplete 默认为 F8。

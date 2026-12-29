@@ -4,6 +4,7 @@
 #include "ModManager.h"
 #include "ModDataManager.h"
 #include "HookInstaller.h"
+#include "SharedFrames.inl"
 #include "../ModInterface/INewPlant.h"
 #include "../ModInterface/INewZombie.h"
 #include "../ModInterface/INewLawnMower.h"
@@ -194,13 +195,24 @@ namespace
 	}
 }
 
+void ReanimatorCacheHook::Update()
+{
+	if (!Memory64::gHost.load()) return;
+	auto app = *(LawnApp**)0x6A9EC0;
+	if (!app || !app->mLoadingThreadCompleted) return;
+	for (auto& [cache, frames] : mFrames)
+		if (frames.mStorage) frames.mStorage->Update();
+}
+
 bool ReanimatorCacheHook::InitHooks()
 {
 	DataArrayHooks::Installer hooks;
 	hooks.Add(0x46FDC0, [](R& r) {
 		auto cache = (ReanimatorCache*)r.edx;
 		Dispose(cache);
-		mFrames[cache].Resize(gModManager->getINewPlants().size(), gModManager->getINewLawnMowers().size(),
+		auto& frames = mFrames[cache];
+		if (Memory64::gHost.load()) frames.mStorage = std::make_unique<SharedFrames>();
+		frames.Resize(gModManager->getINewPlants().size(), gModManager->getINewLawnMowers().size(),
 			gModManager->getINewZombies().size());
 	});
 	hooks.Add(0x46FED0, [](R& r) { Dispose((ReanimatorCache*)r.eax); });

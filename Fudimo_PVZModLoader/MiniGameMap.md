@@ -57,8 +57,21 @@ bool GetMapDefinition(LawnMapDefinition& d) override
 
 ## 坐标与存档
 
+从 `pvz:ModAPI>=6` 开始，其他 Mod 的关卡事件也能查询当前地图。`IMiniGameMap` 的新增方法需要配套的加载器。已有 `OnMapReady` 指针的代码也应检查 `info->hasBoardExtensions()` 后再调用新方法。
+
+```cpp
+// x、y 是 Board 输入事件中的位置，返回值可与原版对象的 mX、mY 对照。
+bool GetObjectPosition(IModInformation* info, Board* board, int x, int y, int& bx, int& by)
+{
+    auto map = info ? info->getBoardMap(board) : nullptr;
+    return map && map->ScreenToBoard(x, y, bx, by);
+}
+```
+
+`getBoardMap` 在没有绑定自定义地图时返回 `nullptr`。`GetViewRect()` 返回视口矩形。`ScreenToWorld` 和 `ScreenToBoard` 在视口外或缩小后留白处返回 false，此时不要使用输出参数。判断具体格子用 `ScreenToCell`。给场上对象画固定大小的提示时，传对象坐标给 `BoardToScreen`，再用屏幕坐标绘制。框架已处理镜头、居中和倍率，像素取整会带来少量往返误差。
+
 - `OnMapReady` 提供本局的 `IMiniGameMap*`。新局在 `Initialize` 之前调用，续关在恢复玩法数据之前调用，退出时清空缓存的指针。
-- 世界坐标以地图包围盒左上角为原点。调用 `WorldToCell`、`ScreenToCell` 时检查返回值。原版对象的场地坐标等于世界坐标加视口原点，屏幕坐标再减去镜头偏移。
+- 世界坐标以地图包围盒左上角为原点。调用 `WorldToCell`、`ScreenToCell` 时检查返回值。原版对象的场地坐标等于世界坐标加视口原点。屏幕坐标还受镜头位置、缩放和居中影响。
 - 关卡的 `mBackground` 可使用原版场景或注册的背景。用 `DrawMapBackdrop` 绘制完整地表，用 `DrawMap` 叠加局部装饰，框架已按镜头平移，并保留游戏画面的裁剪范围。用 `Draw` 绘制固定界面。点击回调返回 true 会阻止该次点击继续交给游戏。
 - `Board` 保持 1051 的大小和成员偏移。用第 8 版 SDK 重新编译的 Mod 可以直接写 `board->mGridSquareType[col][row]`。格子扩展范围、取值方式和兼容限制见[数组访问说明](../Mod/API_NOTES.md#继续用原成员名读写)。
 - `mGridCelLook` 和 `mGridCelOffset` 采用地图列数与行数，后者的 0、1 分量分别是横向和纵向像素偏移。墓碑绘制读取图案和偏移，出土粒子使用同一份偏移。`mGridCelFog` 额外包含底边一行，浓度为 0 到 255。开启雾时，雾随场地滚动和缩放，路灯花、火炬树桩也会在扩展格驱雾。原版格子内的显示数据仍存放在原数组中。

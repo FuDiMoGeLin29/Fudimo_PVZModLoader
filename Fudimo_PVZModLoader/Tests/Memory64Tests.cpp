@@ -1,0 +1,197 @@
+﻿// Build as Win32. Pass the absolute path to the x64 Fudimo_Memory64.exe.
+#include "../ModManager/SharedMapTiles.h"
+#include <array>
+#include <atomic>
+#include <cstdio>
+#include <cwchar>
+#include <thread>
+#include <vector>
+
+using namespace Memory64;
+static_assert(sizeof(void*) == 4);
+#define CHECK(test) do { if (!(test)) { std::printf("FAIL line %d: %s (error %lu)\n", __LINE__, #test, GetLastError()); return 1; } } while (0)
+
+// Opt-in test. Keep both Mods' blocks resident until every byte has been checked.
+static int FullTransfer(IMemory64* a, IMemory64* b)
+{
+	constexpr unsigned windows = 528;
+	constexpr uint64_t bytes = uint64_t(windows) * WindowSize;
+	MEMORYSTATUSEX status{};
+	status.dwLength = sizeof(status);
+	CHECK(GlobalMemoryStatusEx(&status));
+	CHECK(status.ullAvailPhys > (12ULL << 30) && status.ullAvailPageFile > (12ULL << 30));
+	auto first = a->Allocate(bytes);
+	auto second = b->Allocate(bytes);
+	CHECK(first && second);
+	std::vector<uint32_t> source(WindowSize / 4), dest(WindowSize / 4);
+	for (unsigned pass = 0; pass < 2; ++pass)
+	{
+		for (unsigned i = 0; i < windows * 2; ++i)
+		{
+			if (i % 64 == 0)
+			{
+				CHECK(GlobalMemoryStatusEx(&status));
+				CHECK(status.ullAvailPhys > (5ULL << 30) && status.ullAvailPageFile > (5ULL << 30));
+			}
+			auto storage = i % 2 == 0 ? a : b;
+			auto id = i % 2 == 0 ? first : second;
+			auto offset = uint64_t(i / 2) * WindowSize;
+			std::memset(source.data(), i & 255, WindowSize);
+			for (size_t j = 0; j < source.size(); j += 1024) source[j] = i * 1024 + j / 1024;
+			if (pass == 0) CHECK(storage->Write(id, offset, source.data(), WindowSize));
+			else CHECK(storage->Read(id, offset, dest.data(), WindowSize) && source == dest);
+		}
+		Memory64Stats stats{};
+		CHECK(a->GetStats(stats) && stats.mModBytes == 2 * bytes && stats.mBlockCount == 2);
+		std::printf("PASS: %s %llu bytes, two concurrent blocks, worker PID %u\n",
+			pass ? "verified" : "wrote", stats.mModBytes, stats.mProcessId);
+	}
+	CHECK(a->Release(first) && b->Release(second));
+	return 0;
+}
+
+int wmain(int argc, wchar_t** argv)
+{
+	CHECK(argc == 2 || (argc == 3 && std::wcscmp(argv[2], L"--full") == 0));
+	CHECK(!Create(Kind::Mod, 4096));
+	CHECK(!Start(L""));
+	CHECK(Start(argv[1], [](const char* message, DWORD detail) { std::printf("%s %lu\n", message, detail); }));
+	auto host = gHost.load();
+	CHECK(host && host->Running() && !host->GetAccess(nullptr));
+	int owners[2]{};
+	auto a = host->GetAccess(&owners[0]);
+	auto b = host->GetAccess(&owners[1]);
+	CHECK(a && b && a != b && a == host->GetAccess(&owners[0]));
+	Memory64Stats stats{};
+	CHECK(a->GetStats(stats) && stats.mProcessId != 0 && !stats.mBlockCount);
+	HANDLE process = OpenProcess(SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, stats.mProcessId);
+	BOOL wow64 = TRUE;
+	CHECK(process && IsWow64Process(process, &wow64) && !wow64);
+
+	constexpr uint64_t boundary = 1ULL << 32, size = boundary + (1ULL << 30) + 17;
+	CHECK(!a->Allocate(0) && !a->Allocate(UINT64_MAX));
+	auto id = a->Allocate(size);
+	CHECK(id && a->GetSize(id) == size && !b->GetSize(id) && !b->Release(id));
+	CHECK(a->GetStats(stats) && stats.mModBytes == size && stats.mBlockCount == 1);
+	unsigned char byte = 123;
+	CHECK(!b->Read(id, 0, &byte, 1) && !b->Write(id, 0, &byte, 1));
+	CHECK(!a->Read(id, UINT64_MAX, &byte, 1) && !a->Write(id, size, &byte, 1));
+	CHECK(!a->Read(id, size - 1, &byte, 2) && !a->Write(id, 0, nullptr, 1));
+	CHECK(a->Read(id, size, nullptr, 0) && !a->Write(id, size + 1, nullptr, 0));
+	CHECK(a->Write(id, 0, &byte, 1));
+	CHECK(a->Read(id, size - 1, &byte, 1) && !byte);
+	byte = 42;
+	CHECK(a->Write(id, size - 1, &byte, 1));
+	std::vector<unsigned char> data(WindowSize * 2 + 17), result(data.size());
+	for (size_t i = 0; i < data.size(); ++i) data[i] = static_cast<unsigned char>(i ^ (i >> 11));
+	CHECK(a->Write(id, boundary - 7, data.data(), UINT32(data.size())));
+	CHECK(a->Read(id, boundary - 7, result.data(), UINT32(result.size())) && result == data);
+	CHECK(a->Read(id, size - 1, &byte, 1) && byte == 42);
+	CHECK(a->Read(id, 0, &byte, 1) && byte == 123);
+	std::atomic<bool> ok = true;
+	std::array<std::thread, 4> workers;
+	for (unsigned i = 0; i < workers.size(); i++)
+		workers[i] = std::thread([=, &ok] {
+			for (unsigned j = 0; j < 64; j++)
+			{
+				unsigned value = i * 64 + j + 1, out = 0;
+				auto offset = boundary + 64 * 1024 * 1024 + value * sizeof(value);
+				if (!a->Write(id, offset, &value, sizeof(value)) ||
+					!a->Read(id, offset, &out, sizeof(out)) || value != out) ok = false;
+			}
+		});
+	for (auto& worker : workers) worker.join();
+	CHECK(ok && a->Release(id) && !a->Release(id) && !a->Read(id, 0, &byte, 1));
+	CHECK(a->GetStats(stats) && !stats.mModBytes && !stats.mBlockCount);
+
+	// Simulate exhausted x86 address space by temporarily withholding the local
+	// section handle. The x64 copy path must work across several relay windows.
+	{
+		auto block = Create(Kind::Mod, size);
+		CHECK(block);
+		auto local = std::exchange(block->mSection, nullptr);
+		std::fill(result.begin(), result.end(), uint8_t{});
+		CHECK(block->Transfer(boundary - 123, data.data(), UINT32(data.size()), true));
+		CHECK(block->Transfer(boundary - 123, result.data(), UINT32(result.size()), false) && result == data);
+		CHECK(!host->Relay(block->mId, size, &byte, 1, false));
+		CHECK(!host->Relay(block->mId, 0, &byte, RelaySize + 1, false));
+		block->mSection = local;
+		std::fill(result.begin(), result.end(), uint8_t{});
+		CHECK(block->Transfer(boundary - 123, result.data(), UINT32(result.size()), false) && result == data);
+	}
+	// Independent Mods can collectively exceed the 32-bit address range.
+	{
+		constexpr uint64_t chunk = 128ULL << 20;
+		std::array<Memory64ID, 48> ids{};
+		for (unsigned i = 0; i < ids.size(); ++i)
+		{
+			auto mod = (i & 1) ? a : b;
+			ids[i] = mod->Allocate(chunk);
+			CHECK(ids[i] && mod->Write(ids[i], chunk - sizeof(i), &i, sizeof(i)));
+		}
+		CHECK(a->GetStats(stats) && stats.mModBytes == chunk * ids.size() && stats.mBlockCount == ids.size());
+		for (unsigned i = 0; i < ids.size(); ++i)
+		{
+			unsigned value = 0;
+			auto mod = (i & 1) ? a : b;
+			CHECK(mod->Read(ids[i], chunk - sizeof(value), &value, sizeof(value)) && value == i);
+			CHECK(mod->Release(ids[i]));
+		}
+	}
+
+	if (argc == 3) CHECK(FullTransfer(a, b) == 0);
+
+	// Terrain definitions share one immutable block. Each match owns its edits,
+	// including stable references a Mod retains while scrolling to a distant cell.
+	MapTiles<int> first;
+	first.Reset(65536);
+	for (int i = 0; i < 65536; ++i) first.Edit(i) = i;
+	first.Store();
+	CHECK(a->GetStats(stats) && stats.mMapBytes == 65536 * sizeof(int) && stats.mBlockCount == 1);
+	auto second = first;
+	auto pinned = &second.Edit(41);
+	*pinned = -10;
+	for (int i = 65535; i >= 0; i -= 799) CHECK(second.Read(i) == i);
+	second.Edit(65535) = -1;
+	CHECK(&second.Edit(41) == pinned && first.Read(41) == 41 && second.Read(41) == -10);
+	auto third = second;
+	second.Edit(41) = -20;
+	CHECK(third.Read(41) == -10 && third.Read(65535) == -1 && first.Read(65535) == 65535);
+	second = first;
+	CHECK(second.Read(41) == 41 && second.Read(65535) == 65535);
+	second.Reset(54);
+	CHECK(second.Read(41) == 0 && a->GetStats(stats) && stats.mBlockCount == 1);
+	first.Reset(0);
+	third.Reset(0);
+	CHECK(a->GetStats(stats) && !stats.mMapBytes && !stats.mBlockCount);
+
+	HANDLE archive = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, 123456, nullptr);
+	auto bytes = static_cast<unsigned char*>(MapViewOfFile(archive, FILE_MAP_WRITE, 0, 0, 0));
+	CHECK(bytes);
+	bytes[90001] = 250;
+	auto file = Create(Kind::Archive, 123456, archive);
+	UnmapViewOfFile(bytes);
+	CloseHandle(archive);
+	CHECK(file && file->Transfer(90001, &byte, 1, false) && byte == 250);
+	CHECK(!file->Transfer(0, &byte, 1, true));
+	CHECK(!host->Relay(file->mId, 0, &byte, 1, true));
+	CHECK(host->Relay(file->mId, 90001, &byte, 1, false) && byte == 250);
+	CHECK(a->GetStats(stats) && stats.mArchiveBytes == 123456 && stats.mBlockCount == 1);
+
+	// Existing handles are independent of the server lifetime, even for sparse regions.
+	auto survivor = Create(Kind::Mod, size);
+	CHECK(survivor && survivor->Transfer(boundary + 1, &byte, 1, true));
+	Stop();
+	CHECK(!gHost.load() && WaitForSingleObject(process, 2500) == WAIT_OBJECT_0);
+	CloseHandle(process);
+	CHECK(survivor->Transfer(boundary + 1, &byte, 1, false) && byte == 250);
+	CHECK(survivor->Transfer(boundary + 999999, &byte, 1, true));
+	CHECK(file->Transfer(90001, &byte, 1, false) && byte == 250);
+	CHECK(Start(argv[1]));
+	file.reset();
+	survivor.reset();
+	CHECK(gHost.load()->Stats(stats) && !stats.mBlockCount);
+	Stop();
+	std::puts("PASS Memory64: x86/x64, 5 GiB + 17, 4 GiB crossing, 6 GiB multi-Mod, relay, tiles, concurrency, isolation, archive, shutdown");
+	return 0;
+}

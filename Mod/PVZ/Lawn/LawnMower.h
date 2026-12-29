@@ -14,6 +14,8 @@ namespace Sexy
 };
 enum ReanimationID;
 
+enum LawnMowerID : unsigned int { LAWNMOWERID_NULL };
+
 enum LawnMowerType
 {
 	LAWNMOWER_LAWN,

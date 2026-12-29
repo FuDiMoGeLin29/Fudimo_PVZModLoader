@@ -9,6 +9,7 @@ class TodFoley;
 class FudimoIModResource : public IModResource
 {
 private:
+	IMemory64* QueryMemory64() override;
 	ModAudio::Catalog mCatalog;
 	ModFont::Catalog mFonts;
 	LawnApp* mApp = nullptr;
@@ -33,6 +34,7 @@ public:
 	int GetFoleyCapacity(const TodFoley* theFoley) const;
 	ModFont::Catalog& GetFonts() { return mFonts; }
 	ModAudio::Catalog& GetCatalog() { return mCatalog; }
+	static ModAudio::Catalog& GetAudioCatalog();
 	static bool ValidTune(int theTune);
 	static bool StartGameMusic(Music* theMusic, int theTune);
 

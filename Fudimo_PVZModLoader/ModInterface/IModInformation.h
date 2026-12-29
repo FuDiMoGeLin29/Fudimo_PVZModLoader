@@ -1,9 +1,14 @@
 #pragma once
 #include "Internal/ModInterface.h"
+#include "Internal/SeedBankPage.h"
 #include "Internal/ModType.h"
 #include "Internal/ModTypeQueries.inl"
 #include <Windows.h>
 
+class Board;
+class SeedBank;
+class SeedPacket;
+class IMiniGameMap;
 class IExtraClass;
 class PlantDefinition;
 class ProjectileDefinition;
@@ -15,7 +20,7 @@ class IModInformation : public ModInterface
 {
 private:
 	//请不要随便修改此值！！！
-	constexpr static int VTableVersion = 5;
+	constexpr static int VTableVersion = 6;
 
 	// 用当前 DLL 内的地址定位调用方，内联和尾调用都不会改变归属。
 	// 不缓存 Mod 索引。纯数据包没有模块句柄，未登记的调用方返回 -1。
@@ -281,7 +286,33 @@ public:
 private:
 	virtual int QueryNewType(ModType kind, const char* modId, const char* typeId, bool start) = 0;
 	virtual bool QueryAlmanacDemo() = 0;
+	virtual IMiniGameMap* QueryBoardMap(Board* theBoard) = 0;
+	virtual bool QuerySeedBankPage(SeedBank* theBank, SeedBankPage& thePage) = 0;
+	virtual bool ChangeSeedBankPage(SeedBank* theBank, int thePage) = 0;
+	virtual SeedPacket* QuerySeedPacket(SeedBank* theBank, int theIndex) = 0;
 public:
+	// v6。仅在自定义地图已绑定到这块场地时返回地图，切换场地后重新查询。
+	bool hasBoardExtensions() { return GetVTableVersion() >= 6; }
+	IMiniGameMap* getBoardMap(Board* theBoard)
+	{
+		return theBoard && hasBoardExtensions() ? QueryBoardMap(theBoard) : nullptr;
+	}
+
+	// 适用于选卡和战斗。页号、全局槽号均从 0 开始。查询失败或没有槽位时不返回卡片。
+	bool getSeedBankPage(SeedBank* theBank, SeedBankPage& thePage)
+	{
+		thePage = {};
+		return theBank && hasBoardExtensions() && QuerySeedBankPage(theBank, thePage);
+	}
+	bool setSeedBankPage(SeedBank* theBank, int thePage)
+	{
+		return theBank && thePage >= 0 && hasBoardExtensions() && ChangeSeedBankPage(theBank, thePage);
+	}
+	SeedPacket* getSeedPacket(SeedBank* theBank, int theIndex)
+	{
+		return theBank && theIndex >= 0 && hasBoardExtensions() ? QuerySeedPacket(theBank, theIndex) : nullptr;
+	}
+
 	int getNewStartType(ModType kind, const char* modId = nullptr)
 	{
 		return GetVTableVersion() >= 4 ? QueryNewType(kind, modId, nullptr, true) : -1;

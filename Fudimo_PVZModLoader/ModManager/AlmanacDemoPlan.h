@@ -7,11 +7,7 @@
 
 namespace AlmanacDemo
 {
-	enum class ActorKind
-	{
-		Plant, Zombie, GridItem, Projectile, Coin, LawnMower, GameObject,
-		Reanimation, ParticleSystem, Trail, Attachment, IceTrail, Action
-	};
+	using ActorKind = AlmanacDemoActorKind;
 
 	struct Actor
 	{
@@ -27,6 +23,7 @@ namespace AlmanacDemo
 			Demo::ReanimationSetup, Demo::ParticleSystemSetup, Demo::TrailSetup,
 			Demo::AttachmentSetup, Demo::FrameUpdate> setup;
 		int data = 0;
+		std::string name;
 
 		template<class T>
 		void Initialize(T* object, IExtraClass* extra, int state) const
@@ -50,6 +47,11 @@ namespace AlmanacDemo
 		IAlmanacDemo::FrameDraw draw = nullptr;
 		int data = 0, drawData = 0, card = -1, pickup = -1;
 
+		std::vector<std::pair<IAlmanacDemo::FrameUpdate, int>> updates;
+		std::vector<std::pair<IAlmanacDemo::FrameDraw, int>> draws;
+
+		int FindActor(const char* name) const;
+		bool GetActorInfo(int index, AlmanacDemoActorInfo& info) const;
 		int Left() const { return layout.Enabled() ? layout.mViewX : LAWN_XMIN; }
 		int X() const { return Left() + (layout.Enabled() ? layout.Left(column) : column * 80); }
 		int Column(int x) const;
@@ -146,6 +148,16 @@ namespace AlmanacDemo
 		int GetStateCount() override { return count; }
 		int GetActorCount() override;
 		int AppendState(const char* name) override;
+		int GetState() override { return selected; }
+		const char* GetStateName(int state) override;
+		int GetDuration() override;
+		int FindActor(const char* name) override;
+		bool GetActorInfo(int index, AlmanacDemoActorInfo& info) override;
+		bool SetActorName(const char* name, int index = -1) override;
+		bool SetActorDelay(int delay, int index = -1) override;
+		bool SetDuration(int duration) override;
+		bool AddUpdate(FrameUpdate update, int data = 0) override;
+		bool AddDraw(FrameDraw draw, int data = 0) override;
 		std::vector<Scene> Finish();
 	};
 

@@ -1,6 +1,10 @@
 ﻿#include "SeedBankPages.h"
+#include "ModEventManager.h"
 #include "ExtraClassSyncFuncs.h"
 #include "../HookAsm/HookAsm.h"
+#include "../PVZ/TodParticle.h"
+#include "../PVZ/LawnApp.h"
+#include <cstring>
 #include <vector>
 
 namespace SeedBankPages
@@ -12,6 +16,7 @@ namespace SeedBankPages
 	static Board* gBoard = nullptr;
 	static SeedBank* gBank = nullptr;
 	static std::vector<SeedPacket> gExtra;
+	static std::vector<ParticleSystemID> gPageParticles;
 	static int gPage = 0;
 	static bool gHooksReady = false;
 
@@ -21,6 +26,7 @@ namespace SeedBankPages
 		gBoard = nullptr;
 		gBank = nullptr;
 		gPage = 0;
+		gPageParticles.clear();
 		std::vector<SeedPacket>().swap(gExtra);
 	}
 
@@ -62,17 +68,86 @@ namespace SeedBankPages
 			theIndex < First(theBank) + SEEDBANK_MAX;
 	}
 
+	// 只记录本页卡片实际创建的粒子系统。用带代数的 ID，避免槽位复用后误删其他特效。
+	void TrackParticle(SeedPacket* thePacket, TodParticleSystem* theParticle)
+	{
+		if (!Paged(gBank) || thePacket->mBoard != gBoard || !OnPage(gBank, thePacket->mIndex) ||
+			Packet(gBank, thePacket->mIndex) != thePacket) return;
+		auto& pool = theParticle->mParticleHolder->mParticleSystems;
+		auto id = pool.DataArrayGetID(theParticle);
+		if (!id) return;
+		std::erase_if(gPageParticles, [&](ParticleSystemID old) {
+			auto p = pool.DataArrayTryToGet(old);
+			return !p || p->mDead;
+		});
+		gPageParticles.push_back((ParticleSystemID)id);
+	}
+
+	// 读档后不重播卡槽的瞬时光效。只改存档副本，保留原版格式和正在播放的粒子。
+	// 原版会在读档后还原发射器链，再由删除队列回收。存档块不保证按对象边界对齐。
+	void ExpireSavedParticles(unsigned char* theBlock, unsigned int theCount)
+	{
+		using Item = DataArray<TodParticleSystem>::DataArrayItem;
+		for (auto id : gPageParticles)
+		{
+			unsigned int index = id & DATA_ARRAY_INDEX_MASK;
+			if (index >= theCount) continue;
+			auto slot = theBlock + index * sizeof(Item);
+			unsigned int savedID;
+			memcpy(&savedID, slot + offsetof(Item, mID), sizeof(savedID));
+			if (savedID == (unsigned int)id)
+				slot[offsetof(Item, mItem) + offsetof(TodParticleSystem, mDead)] = 1;
+		}
+	}
+
+	bool GetPage(const SeedBank* theBank, SeedBankPage& thePage)
+	{
+		thePage = {};
+		if (!theBank || !Valid(theBank) || !theBank->mNumPackets) return false;
+		thePage.mTotalSlots = theBank->mNumPackets;
+		thePage.mFirstSlot = First(theBank);
+		thePage.mSlotCount = VisibleCount(theBank);
+		thePage.mPageCount = (theBank->mNumPackets - 1) / SEEDBANK_MAX + 1;
+		thePage.mPage = thePage.mFirstSlot / SEEDBANK_MAX;
+		return true;
+	}
+
+	bool SetPage(SeedBank* theBank, int thePage)
+	{
+		static bool notifying = false;
+		SeedBankPage page;
+		if (notifying || !GetPage(theBank, page) || thePage < 0 || thePage >= page.mPageCount) return false;
+		if (thePage == page.mPage) return true;
+		for (auto id : gPageParticles)
+			gBoard->mApp->RemoveParticle(id);
+		gPageParticles.clear();
+		gPage = thePage;
+
+		// 只在实际翻页时通知，避免多个 Mod 在回调里来回修改页码。
+		struct NotifyScope
+		{
+			NotifyScope() { notifying = true; }
+			~NotifyScope() { notifying = false; }
+		} scope;
+		auto board = gBoard;
+		ModEventManager::ForEach(ModEventManager::gBoardEvents, [=](IBoardEvent* e) {
+			if (e->GetVTableVersion() >= 2 && board == gBoard && theBank == gBank)
+				e->SeedBankPageChanged(board, theBank, page.mPage, thePage);
+			});
+		return true;
+	}
+
 	void ShowSlot(SeedBank* theBank, int theIndex)
 	{
 		if (Paged(theBank) && theIndex >= 0 && theIndex < theBank->mNumPackets)
-			gPage = theIndex / SEEDBANK_MAX;
+			SetPage(theBank, theIndex / SEEDBANK_MAX);
 	}
 
 	void TurnPage(SeedBank* theBank, int theDirection)
 	{
 		if (!Paged(theBank) || !theDirection) return;
 		int aPages = (theBank->mNumPackets - 1) / SEEDBANK_MAX + 1;
-		gPage = (gPage + (theDirection > 0 ? 1 : aPages - 1)) % aPages;
+		SetPage(theBank, (gPage + (theDirection > 0 ? 1 : aPages - 1)) % aPages);
 	}
 
 	// 同一局中 GetNumSeedsInBank 会被布局和选卡界面反复查询，不能重新分配已交给 Mod 的卡片。
@@ -80,7 +155,11 @@ namespace SeedBankPages
 	{
 		if (!theBoard || !ValidCount(theCount)) return false;
 		auto aBank = theBoard->mSeedBank;
-		if (theCount <= SEEDBANK_MAX) return true;
+		if (theCount <= SEEDBANK_MAX)
+		{
+			Clear(theBoard);
+			return true;
+		}
 		if (!gHooksReady || !aBank) return false;
 		if (gBank == aBank && gBoard == theBoard && (int)gExtra.size() == theCount - SEEDBANK_MAX) return true;
 		Clear();

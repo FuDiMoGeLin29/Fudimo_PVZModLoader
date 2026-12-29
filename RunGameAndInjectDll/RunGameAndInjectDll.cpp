@@ -28,8 +28,16 @@ BYTE gByteArr[] = { 0x60,0x68,0x59,0x00,0x99,0x03,0xFF,0x15,0x50,0x21,
 BYTE gJmpByteArr[] = { 0xE9,0x00,0x00,0x00,0x00,0x90 };
 
 // 这是导出函数的一个示例。
+// 兼容旧启动器。临时副本只接受启动器生成的 32 个十六进制字符，路径始终在当前游戏目录。
+static thread_local DWORD gGameProcessId;
+RUNGAMEANDINJECTDLL_API unsigned long GetLaunchedGameProcessId()
+{
+    return gGameProcessId;
+}
+
 RUNGAMEANDINJECTDLL_API bool RunGameAndInjectDll()
 {
+    gGameProcessId = 0;
     //BYTE theByteArr[] = { 0x68,0x3F,0x00,0xC3,0x00,0xFF,0x15,0x50,0x21,0x65,
     //    0x00,0x85,0xC0,0x0F,0x85,0x12,0x00,0x00,0x00,0x6A,0x10,0x6A,0x00,
     //    0x68,0x2F,0x00,0xC3,0x00,0x6A,0x00,0xFF,0x15,0x58,0x23,0x65,0x00,
@@ -46,7 +54,12 @@ RUNGAMEANDINJECTDLL_API bool RunGameAndInjectDll()
     PROCESS_INFORMATION pi = { 0 };
 
     // 要启动的进程命令行
-    std::wstring aAppName = std::wstring(theDir) + L"\\PlantsVsZombies.exe";
+    wchar_t copyId[33] = {};
+    auto length = GetEnvironmentVariableW(L"FUDIMO_PVZ_LAA_COPY", copyId, _countof(copyId));
+    if (length && (length != 32 || wcsspn(copyId, L"0123456789abcdef") != 32)) return false;
+    std::wstring aAppName = std::wstring(theDir) + L"\\PlantsVsZombies";
+    if (length) aAppName += std::wstring(L".Fudimo4G-") + copyId;
+    aAppName += L".exe";
     std::wstring aDllName = std::wstring(theDir) + L"\\Fudimo_PVZModLoader.dll";
 
     // 关键：使用 CREATE_SUSPENDED 标志创建进程，主线程将被挂起
@@ -66,6 +79,7 @@ RUNGAMEANDINJECTDLL_API bool RunGameAndInjectDll()
     if (!bSuccess) {
         return false;
     }
+    gGameProcessId = pi.dwProcessId;
 
     // 获取主线程句柄（即 pi.hThread）[reference:4]
     HANDLE hThread = pi.hThread;

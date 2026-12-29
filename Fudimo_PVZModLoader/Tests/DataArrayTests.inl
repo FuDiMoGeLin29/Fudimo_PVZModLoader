@@ -79,6 +79,142 @@ static void TestDynamicDataArray()
 	puts("PASS: 65535 stable slots, ID reuse, extra data, native allocation and load bounds");
 }
 
+static void TestDataArrayHandles()
+{
+	DataArray<int> pool, other;
+	pool.DataArrayInitialize(2, "one");
+	other.DataArrayInitialize(1, "two");
+	auto a = pool.DataArrayAlloc();
+	auto b = pool.DataArrayAlloc();
+	auto c = other.DataArrayAlloc();
+	auto id = pool.DataArrayGetID(a);
+	auto inside = reinterpret_cast<int*>((char*)a + 1);
+	auto invalid = reinterpret_cast<int*>(-1);
+	for (auto ptr : { (int*)nullptr, c, inside, invalid })
+	{
+		CHECK(!pool.DataArrayGetID(ptr));
+		pool.DataArrayFree(ptr);
+		CHECK(pool.mSize == 2 && pool.mFreeListHead == 2 && pool.DataArrayTryToGet(id) == a);
+		if (ptr) CHECK(!pool.IterateNext(ptr) && ptr == invalid);
+	}
+	CHECK(!pool.DataArrayFreeByID(0) && !pool.DataArrayFreeByID(1));
+	// A corrupt header must not let an ID lookup succeed while its pointer lookup fails.
+	pool.mMaxSize = pool.mMaxUsedCount = DATA_ARRAY_MAX_SIZE;
+	CHECK(!pool.DataArrayTryToGet(id) && !pool.DataArrayFreeByID(id) && !pool.CanAlloc());
+	pool.mMaxSize = pool.mMaxUsedCount = 2;
+	auto key = pool.mNextKey;
+	for (unsigned int bad : { 0U, (unsigned int)DATA_ARRAY_MAX_SIZE })
+	{
+		pool.mNextKey = bad;
+		CHECK(!pool.CanAlloc() && !pool.DataArrayAlloc());
+		CHECK(pool.mSize == 2 && pool.mFreeListHead == 2 && pool.DataArrayTryToGet(id) == a);
+	}
+	pool.mNextKey = key;
+	int* it = nullptr;
+	CHECK(pool.IterateNext(it) && it == a && pool.DataArrayFreeByID(id));
+	CHECK(!pool.DataArrayGetID(a) && !pool.DataArrayTryToGet(id) && !pool.DataArrayFreeByID(id));
+	pool.DataArrayFree(a);
+	CHECK(pool.mSize == 1 && pool.mFreeListHead == 0 && pool.CanAlloc());
+	CHECK(pool.IterateNext(it) && it == b && !pool.IterateNext(it) && it == invalid && !pool.IterateNext(it));
+	pool.mBlock[0].mID = 0;
+	CHECK(!pool.CanAlloc() && !pool.DataArrayAlloc());
+	pool.mBlock[0].mID = 2;
+	CHECK(pool.DataArrayAlloc() == a && !pool.DataArrayFreeByID(id) && pool.mSize == 2);
+	CHECK(pool.DataArrayFreeByID(pool.DataArrayGetID(a)));
+	CHECK(other.DataArrayGetID(c) && other.mSize == 1);
+	pool.DataArrayDispose();
+	CHECK(!pool.DataArrayFreeByID(id) && !pool.DataArrayGetID(b));
+	puts("PASS: checked frees, foreign pointers, iteration after free and stale slot handles");
+}
+
+static void TestRestoredPools()
+{
+	DataArray<int> pool;
+	pool.DataArrayInitialize(4, "Projectile");
+	auto first = pool.DataArrayAlloc();
+	auto second = pool.DataArrayAlloc();
+	auto third = pool.DataArrayAlloc();
+	const auto oldID = pool.DataArrayGetID(first);
+	pool.DataArrayFree(second);
+	unsigned next = pool.mNextKey;
+	pool.mNextKey = oldID >> 16; // a freshly created board, before restoring the saved items
+	Register r = {};
+	SaveGameContext save = {};
+	save.mReading = true;
+	r.ebp = (int)&pool;
+	r.edi = (int)&save;
+	DataArrayHooks::AfterSync<int>(r);
+	CHECK(!save.mFailed && next == pool.mNextKey && pool.DataArrayTryToGet(oldID) == first);
+	pool.DataArrayFree(first);
+	CHECK(pool.DataArrayAlloc() == first && pool.DataArrayGetID(first) != oldID && !pool.DataArrayTryToGet(oldID));
+	CHECK(pool.DataArrayTryToGet(pool.DataArrayGetID(third)) == third);
+
+	// Slots 0 and 3 are alive. Free slots 2 -> 1 -> 4 must reach the sentinel exactly once.
+	using Item = DataArray<int>::DataArrayItem;
+	Item data[4] = {};
+	for (int test = 0; test < 9; ++test)
+	{
+		data[0].mID = 0xFFFF0000;
+		data[1].mID = 4;
+		data[2].mID = 1;
+		data[3].mID = 0x00010003;
+		DataArrayHooks::Pool state{ data, 4, 4, 2, 2, 1 };
+		save.mFailed = false;
+		switch (test)
+		{
+		case 1: data[1].mID = 2; break;    // cycle
+		case 2: data[2].mID = 0; break;    // points at a live slot
+		case 3: data[2].mID = 9999; break;
+		case 4: data[3].mID = 0x10002; break;
+		case 5: state.mSize = 3; break;
+		case 6: state.mFreeListHead = 1; break;
+		case 7: data[1].mID = 1; break;
+		case 8: save.mFailed = true; break;
+		}
+		r.ebp = (int)&state;
+		DataArrayHooks::AfterSync<int>(r);
+		if (!test) CHECK(!save.mFailed && state.mNextKey == 2 && state.mSize == 2);
+		else CHECK(save.mFailed && !state.mSize && !state.mMaxUsedCount && !state.mFreeListHead);
+	}
+	// Coin has trailing padding after its ID.
+	auto coin = (DataArray<Coin>::DataArrayItem*)calloc(1, sizeof(DataArray<Coin>::DataArrayItem));
+	coin->mID = 0xDF690000;
+	DataArrayHooks::Pool coins{ coin, 1, 1, 1, 1, 0xDF69 };
+	save.mFailed = false;
+	r.ebp = (int)&coins;
+	DataArrayHooks::AfterSync<Coin>(r);
+	CHECK(!save.mFailed && coins.mNextKey == 0xDF6A);
+	// A pool with no surviving objects must remember repeated reuse of the slot.
+	coin->mID = 1;
+	coins.mSize = 0;
+	coins.mFreeListHead = 0;
+	coins.mNextKey = 0xE810;
+	unsigned int length = sizeof(*coin);
+	bytes.assign(length + 4, 0);
+	memcpy(bytes.data(), &length, 4);
+	memcpy(bytes.data() + 4, coin, length);
+	save.mBuffer.mDataBitSize = save.mBuffer.mWriteBitPos = (int)bytes.size() * 8;
+	save.mReading = false;
+	DataArrayHooks::AfterSync<Coin>(r);
+	CHECK(!save.mFailed && bytes.size() == length + 4 && coin->mID == 1 && !*(unsigned int*)coin);
+	coins.mNextKey = 0xDF69;
+	memcpy(coin, bytes.data() + 4, length);
+	CHECK(coin->mID == 1);
+	save.mReading = true;
+	DataArrayHooks::AfterSync<Coin>(r);
+	CHECK(!save.mFailed && coins.mNextKey == 0xE810 && !*(unsigned int*)coin && coin->mID == 1);
+	// Ignore malformed tags and older saves. Neither may overwrite the chain or yield key zero.
+	memcpy(coin, bytes.data() + 4, length);
+	((unsigned char*)coin)[6] ^= 1;
+	coins.mNextKey = 0xDF69;
+	DataArrayHooks::AfterSync<Coin>(r);
+	CHECK(!save.mFailed && coins.mNextKey == 0xDF6A && coin->mID == 1);
+	bytes.clear();
+	free(coin);
+	puts("PASS: exact next key in an unused save slot, no extra bytes and no writes to live objects");
+	puts("PASS: restored pool generations, 16-bit wrap, stale IDs, broken free lists and interrupted reads");
+}
+
 bool Board::IteratePlants(Plant*& p) { return mPlants.IterateNext(p); }
 bool Board::IterateCoins(Coin*& p) { return mCoins.IterateNext(p); }
 bool Board::IterateZombies(Zombie*& p) { return mZombies.IterateNext(p); }

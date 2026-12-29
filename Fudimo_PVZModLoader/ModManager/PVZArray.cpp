@@ -47,7 +47,7 @@ namespace PVZArray
 				tile.mGround = (GridSquareType)*value;
 				if (!map->SetTile(x, y, tile)) return nullptr;
 			}
-			return const_cast<GridSquareType*>(&map->Tile(x, y).mGround);
+			return &map->GroundSlot(x, y);
 
 		case Member::GridCelLook:
 			return map ? &map->Look(board, x, y) : &board->mGridCelLook[x][y];
@@ -188,11 +188,11 @@ namespace PVZArray
 			return (unsigned)i < NUM_CHALLENGE_MODES ? &screen->mChallengeButtons[i] : nullptr;
 		}
 		case Member::PlantImages:
-			return ReanimatorCacheHook::GetImage(Owner<ReanimatorCache>(field, offsetof(ReanimatorCache, mPlantImages)), member, i);
+			return ReanimatorCacheHook::GetModImage(Owner<ReanimatorCache>(field, offsetof(ReanimatorCache, mPlantImages)), member, i);
 		case Member::LawnMowerImages:
-			return ReanimatorCacheHook::GetImage(Owner<ReanimatorCache>(field, offsetof(ReanimatorCache, mLawnMowers)), member, i);
+			return ReanimatorCacheHook::GetModImage(Owner<ReanimatorCache>(field, offsetof(ReanimatorCache, mLawnMowers)), member, i);
 		case Member::ZombieImages:
-			return ReanimatorCacheHook::GetImage(Owner<ReanimatorCache>(field, offsetof(ReanimatorCache, mZombieImages)), member, i);
+			return ReanimatorCacheHook::GetModImage(Owner<ReanimatorCache>(field, offsetof(ReanimatorCache, mZombieImages)), member, i);
 		case Member::FoleyTypeData:
 		{
 			auto foley = Owner<TodFoley>(field, offsetof(TodFoley, mFoleyTypeData));

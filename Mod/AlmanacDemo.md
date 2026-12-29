@@ -30,10 +30,10 @@
 | --- | --- | --- |
 | 给自有植物和僵尸配置演示 | `INewPlant`、`INewZombie` | 6 |
 | 追加、修改或禁用已有条目的演示 | `IPlantEvent`、`IZombieEvent` | 4 |
-| 查询支持情况和当前回调是否处于演示 | `IModInformation` | 5 |
-| 构建场景和访问当前帧 | [IAlmanacDemo、IAlmanacDemoFrame](ModInterface/IAlmanacDemo.h) | 2 |
+| 查询支持情况和当前回调是否处于演示 | `IModInformation` | 5 起 |
+| 构建场景和访问当前帧 | [IAlmanacDemo、IAlmanacDemoFrame](ModInterface/IAlmanacDemo.h) | 3 |
 
-新版加载器保留第 1 版虚函数顺序。`pvz:ModAPI>=5` 可以检测图鉴功能，调用下表中的新增方法前还应检查 `demo->GetVTableVersion() >= 2`。只收到帧接口时检查 `frame->GetVTableVersion()`。
+加载器保留已有虚函数顺序。调用第 2 版方法前检查 `demo->GetVTableVersion() >= 2`。按名称访问对象和追加回调需要第 3 版，依赖该功能时声明 `pvz:ModAPI>=6`。只收到帧接口时检查 `frame->GetVTableVersion()`。
 
 在注册对象原有的类中覆写 `ConfigureAlmanacDemo`。新增对象没有配置场景时不显示入口。新增植物和僵尸若缺少名称翻译，会显示注册名。新增条目优先显示作者提供的 `[名称_DESCRIPTION]`，缺少该键时使用第一个有名称的演示标题。旧接口不会被调用新增的虚函数。可参考 [Mod.cpp](Mod.cpp) 中的 `MyPlant`、`MyNewZombie` 和 `MyPlantEvent`。
 
@@ -150,6 +150,41 @@ void ConfigureAlmanacDemo(SeedType type, IAlmanacDemo* demo) override
 
 除子弹外，表中的 `y` 默认都是 0。使用 `SetGridItemSetup`、`SetProjectileSetup`、`SetCoinSetup`、`SetLawnMowerSetup`、`SetGameObjectSetup`、`SetReanimationSetup`、`SetParticleSystemSetup` 或 `SetTrailSetup` 可在对应对象出场时初始化，参数顺序与 `SetPlantSetup` 相同。对象还未出场、已移除、编号错误或类型不匹配时，查询返回 `nullptr`。即使其他对象复用了原槽位，也不会被当成原来的对象。
 
+## 按名称修改和扩展演示
+
+第 3 版让不同 Mod 可以在同一状态里找到目标，调整出场时间并各自追加逻辑。下面的代码假设已经选好一个时长超过 90 帧的状态。把调用放在 `ConfigureAlmanacDemo` 内。
+
+```cpp
+void AddTarget(IAlmanacDemo* demo)
+{
+    if (!demo || demo->GetVTableVersion() < 3 || demo->GetDuration() <= 90) return;
+    if (demo->FindActor("ExampleMod.Target") >= 0) return;
+    if (!demo->AddZombie(ZOMBIE_NORMAL, 0, 320, 60)) return;
+    if (!demo->SetActorName("ExampleMod.Target")) return;
+    demo->AddUpdate([](IAlmanacDemoFrame* frame, int) {
+        if (frame->GetFrame() != 90) return;
+        int id = frame->FindActor("ExampleMod.Target");
+        if (id >= 0 && frame->GetZombie(id)) frame->SetRange(320);
+    });
+}
+```
+
+- `GetState()`、`GetDuration()`、`GetActorCount()` 在配置和运行时都可用。配置时通过 `GetStateName(i)` 查看其他状态标题，无需切换。运行时 `frame->GetStateName()` 返回当前标题。
+- 名称在当前状态内区分大小写。`SetActorName(name, index)` 立即复制名称，空名或其他对象已占用的名称会失败。省略编号时作用于最近成功添加的对象。`FindActor(name)` 找不到时返回 -1，不能直接把 -1 传入设置方法。
+- `AlmanacDemoActorInfo info;` 配合 `GetActorInfo(index, info)` 可以在出场前查询种类、类型、偏移、延迟等配置。`mName` 由框架持有，需要保留时请在修改场景前复制。活着的实际对象仍用 `GetZombie`、`GetLawnMower` 等方法读取。
+- `SetActorDelay(delay, index)` 调整出场帧，传送带主角须晚于拿卡帧出场。`SetDuration(frames)` 会拒绝让已有对象来不及出场的时长。两者失败时保留原配置。要延长或缩短已有状态，先检查返回值。
+- `AddUpdate` 和 `AddDraw` 按追加顺序在对应主回调之后执行。每个绘制回调单独保存和还原绘图状态。`frame->SetAttachmentPosition(index, x, y)` 使用 Board 坐标，只移动 `AddAttachment` 创建的独立附件组，后续帧保持新位置。
+
+完整的兼容写法见 [Mod.cpp](Mod.cpp) 的 `MyPlant` 和 `MyPlantEvent`。第 3 版按 `TestMower` 找到小推车，第 2 版保存添加时的编号。两者都在第 180 帧启动。
+
+<a id="example-mower"></a>
+
+### 让标记跟着小推车移动
+
+[Mod.cpp](Mod.cpp) 中的 `MowerDemo` 扩展了「萤火虫与小推车」。`MyPlant` 给推车和启动动作分别取名 `TestMower` 和 `StartMower`。配置时用 `GetState`、`GetStateName`、`FindActor` 和 `GetActorInfo` 读取当前场景及动作的延迟。用 `SetActorDelay` 将 `MowerMarker` 安排在发车前 60 帧，用 `SetDuration` 将本例缩短到 500 帧。
+
+第 120 帧，`CreateMarker` 在演示场地新建金币动画，交给独立附件组。第 180 帧，原有动作启动推车并留下可收集的加号。金币只用来标记推车。`AddUpdate` 追加的 `Follow` 逐帧获取推车，调用 `SetAttachmentPosition` 移动标记。`AddDraw` 追加的回调用 `DrawPolylineF` 绘制箭头。按空格暂停、按 `R` 重播或切换状态，都不会复用上次演示的对象指针。
+
 ## 地图和演示辅助
 
 `SetMap` 立即复制 [LawnMapDefinition](ModInterface/Internal/LawnMapDefinition.h) 的数组。省略布局时沿用背景自带布局。底栏位于 800 × 600 逻辑画面的下部，从 y = 531 开始。下面的地图将镜头定位在右下区域，给底栏留出空间。
@@ -186,7 +221,7 @@ void SetCherryDemo(IAlmanacDemo* d)
 ```
 
 - `SetHint(text, line2, icon)` 显示一行或两行提示和可选图标。文字立即复制，图片由 Mod 持有并保持有效。传 `nullptr` 关闭提示。`SetMeter(value, max, label)` 显示进度，最大值为 0 时隐藏。`SetRange(radius)` 使用地图像素，传 0 关闭。
-- `SetDraw(callback, data)` 允许在战场上方、控制栏下方绘制。绘制可能在暂停时反复执行，请将推进逻辑放入 `SetUpdate`。每个状态各有一个更新和绘制回调，有对应 Setup 接口的对象各有一个初始化回调。再次设置会替换对应回调。
+- `SetDraw(callback, data)` 允许在战场上方、控制栏下方绘制。绘制可能在暂停时反复执行，请将推进逻辑放入 `SetUpdate`。每个状态各有一个主更新和主绘制回调，有对应 Setup 接口的对象各有一个初始化回调。再次调用 `SetUpdate` 或 `SetDraw` 只替换对应主回调，第 3 版中通过 `AddUpdate` 或 `AddDraw` 追加的回调会保留。
 - `GetPlant(i)`、`GetZombie(i)` 在类型不匹配、未出场、已被移除或编号无效时返回 `nullptr`。`GetBoard()` 和 `GetExtraClass()` 只用于当前演示。不要把配置器、帧接口或游戏对象指针保存到回调之外。
 
 ## 对正式关卡的影响

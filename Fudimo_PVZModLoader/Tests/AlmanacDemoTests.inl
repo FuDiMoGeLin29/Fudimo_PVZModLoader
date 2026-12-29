@@ -114,7 +114,7 @@ namespace AlmanacDemoTests
 		puts("PASS: six boss attacks, three bungee roles and a visible grave before the buster");
 
 		Plan objects(false, SEED_WALLNUT);
-		CHECK(objects.GetVTableVersion() == 2 && objects.SetMap(BACKGROUND_1_DAY, 4, 2, 360));
+		CHECK(objects.GetVTableVersion() == 3 && objects.SetMap(BACKGROUND_1_DAY, 4, 2, 360));
 		CHECK(objects.AddGridItem(GRIDITEM_LADDER, 0, 0, 3));
 		CHECK(objects.SetGridItemSetup([](GridItem*, IExtraClass*, int, int) {}, 27));
 		CHECK(!objects.SetPlantSetup(nullptr) && !objects.SetZombieSetup(nullptr));
@@ -137,6 +137,15 @@ namespace AlmanacDemoTests
 		CHECK(!objects.AddAttachment(nullptr, 0, 0) && !objects.AddIceTrail(0, 0, 0));
 		CHECK(!objects.AddAction(0, nullptr) && !objects.AddAction(360, [](IAlmanacDemoFrame*, int){}));
 		CHECK(objects.GetActorCount() == 12 && !objects.SetCoinSetup(nullptr) && !objects.SetGameObjectSetup(nullptr, 0, 0));
+		AlmanacDemoActorInfo actor;
+		CHECK(objects.GetState() == 0 && objects.GetDuration() == 360 && !objects.GetStateName(-1));
+		CHECK(!objects.SetActorName("failed") && !objects.SetActorDelay(1));
+		CHECK(objects.GetActorInfo(0, actor) && actor.mKind == ActorKind::Plant && actor.mType == SEED_WALLNUT);
+		CHECK(objects.GetActorInfo(4, actor) && actor.mPacketType == SEED_SUNFLOWER && actor.mDelay == 2);
+		CHECK(objects.GetActorInfo(10, actor) && actor.mIceDuration == 120 && actor.mType == -1);
+		CHECK(objects.GetActorInfo(11, actor) && actor.mKind == ActorKind::Action && actor.mType == -1);
+		CHECK(!objects.GetActorInfo(-1, actor) && actor.mKind == ActorKind::None && !actor.mName);
+		CHECK(!objects.GetActorInfo(12, actor) && !objects.SetActorName("", 0));
 		auto field = objects.Finish().front();
 		CHECK(field.actors[1].data == 27 && field.actors[2].yOffset == 14 && field.actors[5].start);
 		CHECK(field.actors[4].type == COIN_USABLE_SEED_PACKET && field.actors[4].packet == SEED_SUNFLOWER);
@@ -188,6 +197,38 @@ namespace AlmanacDemoTests
 		CHECK(std::get<IAlmanacDemo::ZombieSetup>(fuse.setup) && fuse.data > 0 && fuse.data + 100 < fire[0].duration);
 		CHECK(fire[0].actors[1].rowOffset == 0 && fire[0].actors[2].rowOffset == 0 && fire[0].actors[3].rowOffset != 0);
 		puts("PASS: almanac jalapeno fuse fits scene with two targets and an unaffected row");
+
+		Plan named(false, SEED_WALLNUT);
+		char target[] = "Target";
+		CHECK(!named.SetDuration(90) && !named.SetActorName("A") && !named.SetActorDelay(0));
+		CHECK(named.SelectState(0, "one") && named.SetMap(BACKGROUND_1_DAY, 1, 2, 300));
+		CHECK(named.SetSubject(150) && named.SetConveyor(1, 50) && !named.SetActorDelay(50, 0));
+		CHECK(named.SetActorDelay(60, 0) && named.SetActorName("Subject", 0));
+		CHECK(named.AddZombie(ZOMBIE_NORMAL, 0, 240, 120) && named.SetActorName(target));
+		target[0] = 'B';
+		CHECK(named.FindActor("Target") == 1 && named.FindActor("target") == -1 && named.FindActor(nullptr) == -1);
+		CHECK(named.SetActorName("Target") && !named.SetActorName("Subject") && !named.SetActorName(nullptr));
+		CHECK(!named.SetActorDelay(-1) && !named.SetActorDelay(300) && !named.SetActorDelay(1, INT_MAX));
+		CHECK(!named.SetDuration(120) && named.GetDuration() == 300 && named.SetDuration(121));
+		CHECK(named.SetActorDelay(5) && named.AddZombie(ZOMBIE_TRAFFIC_CONE, 1, 340, 9));
+		CHECK(named.GetActorInfo(named.FindActor("Target"), actor) && actor.mDelay == 5 &&
+			actor.mType == ZOMBIE_NORMAL && actor.mOffsetX == 240 && !strcmp(actor.mName, "Target"));
+		auto update = +[](IAlmanacDemoFrame*, int) {};
+		auto draw = +[](IAlmanacDemoFrame*, Sexy::Graphics*, int) {};
+		CHECK(named.AddUpdate(update, 1) && named.AddUpdate(update, 2) && !named.AddUpdate(nullptr));
+		CHECK(named.AddDraw(draw, 3) && named.AddDraw(draw, 4) && !named.AddDraw(nullptr));
+		CHECK(named.SetUpdate(update, 5) && named.SetDraw(draw, 6));
+		CHECK(named.AppendState("two") == 1 && !strcmp(named.GetStateName(0), "one") && named.GetState() == 1);
+		CHECK(!named.GetDuration() && named.FindActor("Target") == -1 && !named.AddUpdate(update));
+		CHECK(named.SetMap(BACKGROUND_2_NIGHT, 1, 1) && named.SetActorName("Target") && named.FindActor("Target") == 0);
+		CHECK(named.SetMap(BACKGROUND_1_DAY, 1, 2) && named.FindActor("Target") == -1);
+		CHECK(named.SelectState(0) && named.FindActor("Target") == 1);
+		auto scenesByName = named.Finish();
+		auto& a = scenesByName.front();
+		CHECK(a.order == std::vector<int>({ 1, 2, 0 }) && a.FindActor("Target") == 1);
+		CHECK(a.data == 5 && a.drawData == 6 && a.updates.size() == 2 && a.draws.size() == 2);
+		CHECK(a.updates[0].second == 1 && a.updates[1].second == 2 && a.draws[0].second == 3 && a.draws[1].second == 4);
+		puts("PASS: scene-scoped names, delayed subjects, timing validation and cooperative callbacks");
 
 		Plan p(false, SEED_IMITATER);
 		CHECK(!p.SetStateCount(0) && p.SetStateCount(12));
