@@ -49,7 +49,7 @@
 - **调试开关**：`FUDIMO_DEBUG_MINIGAMES=N` 会额外注册 N 个测试小游戏，用来在没有大量 Mod 时验证 7 页签窗口的滚动与翻页；不设置时完全不生效。
 - **植物图鉴卡牌修复（实测通过）**：根因是 `DrawSeedPacket`(0x4876F0) 用 ECX 传灰度、8 个栈参数、函数以**普通 `ret` 结束（调用者清栈）**。旧代码用 cdecl 9 参数调用会让灰度取到垃圾、并多压一个参数；本轮先改成 `__fastcall` 模型后发现仍不对（`__fastcall` 认为被调用者清栈，但函数不清，每画一张卡 ESP 漂移 32 字节，第 2 页画到几十张时崩在 `Graphics::PopState`）。最终改为**内联汇编手动 `push` 8 个参数 + `mov ecx, 灰度` + `call` + `add esp,20h`**，实测图鉴第 2 页（Mod 植物）正常显示、翻页与关闭都不崩。
 - **GridItem / LawnMower 还原 + 额外类**：
-  - `PVZ/GridItem.h/.cpp` 补全 18 个成员函数、`PVZ/LawnMower.h/.cpp` 补全 9 个成员函数（地址/寄存器约定全部来自函数表，注释写明）；`GridItem` 增加构造函数。
+  - `PVZ/Lawn/GridItem.h/.cpp` 补全 18 个成员函数、`PVZ/Lawn/LawnMower.h/.cpp` 补全 9 个成员函数（地址/寄存器约定全部来自函数表，注释写明）；`GridItem` 增加构造函数。
   - 新增独立接口 `ModInterface/IModObjectExtraClass.h` + 导出 `FudimoGetModObjectExtraClass()`（不往 GBK 的 `IExtraClass.h` 里追加虚函数）：`RegisterGridItemExtraClass/RegisterLawnMowerExtraClass` + 指针/大小/写入接口。
   - `ModManager/ModObjectExtraClassManager.*`：Board 构造时按 `mLawnMowers.mMaxSize`(0x20)/`mGridItems.mMaxSize`(0x80) 分配，Board 析构时释放；对象索引用 `DataArrayGetID & 0xFFFF`，布局与植物/子弹额外类一致。
 
@@ -69,8 +69,8 @@
 ## 验证状态（第 9 轮，2026-11-15）
 
 - **GridItem / LawnMower / Coin 事件与存档**：`IModObjectExtraClass` 追加 `IGridItemEvent`/`ILawnMowerEvent`/`ICoinEvent` 与 `IGridItemSave`/`ILawnMowerSave`/`ICoinSave` 及注册接口；事件在 GridItem Update/Die/DrawGridItem、LawnMower Update/Die、Coin Update/Die 入口分发（无 SEH 的安全入口）；存档在 `SyncBoard` 的 `SyncDataArray<Coin>`(0x481A2D) / `<LawnMower>`(0x481A3E) / `<GridItem>`(0x481A4F) 之后写入，EBX=SaveGameContext、EBP=Board，带 `'OBJ1'` 魔数，没有 Mod 使用时不写任何字节。Coin 的额外类在 Board 构造函数 0x407D59（`mCoins.mMaxSize` 写入后）分配。
-- **AlmanacDialog 类还原**：`PVZ/AlmanacDialog.h/.cpp` 补全 17 个成员函数（构造/析构、ClearPlantsAndZombies、RemovedFromManager、SetupPlant、SetupZombie、SetPage、Update、DrawIndex、DrawPlants、DrawZombies、Draw、SeedHitTest、ZombieIsShown、ZombieHasDescription、ZombieHitTest、MouseUp、MouseDown）；5 个虚函数按 §8.3 改成 naked 虚表跳转（+0x54/+0x58/+0x68/+0xD8/+0xE0）。
-- **新僵尸第一阶段**：新增 `ModInterface/INewZombie.h`（直接返回 `PVZ/Zombie.h` 的 `ZombieDefinition`、`INewZombieManager`，导出 `FudimoGetNewZombie()`）与 `ModManager/NewZombieManager.*`。首次注册时把 `gZombieDefs`(0x69DA80, stride 0x1C, 33 条) / `gZombieDefeated`(0x6A7178) 扩容为 33+64 条，拷贝原版条目，并把 **22 处 gZombieDefs 引用 + 12 处 gZombieDefeated 引用**（含清零例程 0x44A60F..0x44A637）按原 delta 重定向；没有 Mod 注册时不改任何字节。
+- **AlmanacDialog 类还原**：`PVZ/Lawn/AlmanacDialog.h/.cpp` 补全 17 个成员函数（构造/析构、ClearPlantsAndZombies、RemovedFromManager、SetupPlant、SetupZombie、SetPage、Update、DrawIndex、DrawPlants、DrawZombies、Draw、SeedHitTest、ZombieIsShown、ZombieHasDescription、ZombieHitTest、MouseUp、MouseDown）；5 个虚函数按 §8.3 改成 naked 虚表跳转（+0x54/+0x58/+0x68/+0xD8/+0xE0）。
+- **新僵尸第一阶段**：新增 `ModInterface/INewZombie.h`（直接返回 `PVZ/Lawn/Zombie.h` 的 `ZombieDefinition`、`INewZombieManager`，导出 `FudimoGetNewZombie()`）与 `ModManager/NewZombieManager.*`。首次注册时把 `gZombieDefs`(0x69DA80, stride 0x1C, 33 条) / `gZombieDefeated`(0x6A7178) 扩容为 33+64 条，拷贝原版条目，并把 **22 处 gZombieDefs 引用 + 12 处 gZombieDefeated 引用**（含清零例程 0x44A60F..0x44A637）按原 delta 重定向；没有 Mod 注册时不改任何字节。
   - **出怪**：`Board::StartLevel` 里 `Board::InitZombieWaves` 之后（0x40AD99）把每个新类型写入 `Board::mZombiesInWave` 的空槽（每波 50 个）并置 `mZombieAllowed[type]=true`；`mZombieAllowed` 本身是 `bool[100]`，33+64 个新类型都在范围内。`ZombiePicker`（33 个的临时权重结构）不扩容，新类型绕过权重直接进入最终出怪列表。
   - **注册接口**：按 `RegisterPlant` 的方式挂在 `IObjectRegistry::RegisterNewZombie`，不再有 `INewZombieManager`/`FudimoGetNewZombie` 独立导出；起始类型通过 `IModInformation::getNewZombieStartType()`（当前 Mod / 按 ModId）查询。`IObjectRegistry.h`/`IModInformation.h`/`FudimoObjectRegistry.h` 原本只有中文注释、无 ANSI 中文字符串，已重写为 ASCII（保留原 virtual 顺序，末尾追加新虚函数）。
   - **图鉴分页（僵尸）** 第 2 页起每页最多 25 个可见新类型，绘制、悬停和选中都使用注册编号。植物、僵尸和小推车通过 `GetCachedImage` 自定义游戏缓存帧。
@@ -79,7 +79,7 @@
   - 实测：`FUDIMO_DEBUG_NEWZOMBIE=1` 注册一个 Debug Zombie 后，图鉴僵尸页 33 个原版僵尸显示/详情/动画正常、18 秒无崩溃，证明重定向后的读写路径正确。
   - 待做：新类型的图鉴分页绘制、`ZombieHitTest`/`MouseUp` 选中、`SpawnZombie` 接入。
 - **Coin / SeedPacket / SeedBank / CursorObject 类还原**：
-  - `PVZ/Coin.h/.cpp` 按函数表补全 25 个成员函数；`PVZ/SeedPacket.h/.cpp` 补全 SeedPacket 8 个 + SeedBank 10 个成员函数；新增 `PVZ/CursorObject.cpp` 补全 3 个成员函数。
+  - `PVZ/Lawn/Coin.h/.cpp` 按函数表补全 25 个成员函数；`PVZ/Lawn/SeedPacket.h/.cpp` 补全 SeedPacket 8 个 + SeedBank 10 个成员函数；新增 `PVZ/Lawn/CursorObject.cpp` 补全 3 个成员函数。
   - Coin 的额外类/事件/存档已接入（`ICoinEvent` 的 Update/Die 分发；`Coin::Draw` 入口带 SEH 暂不分发 Draw），Board 构造 0x407D59 分配、SyncBoard 0x481A2D 存档。
   - 逐条注释寄存器/栈/清栈约定；`SeedBank::AddSeed`、`UpdateWidth`、`RefreshAllPackets` 等后续可用于固定选卡/传送带小游戏。
 - **编码清理**：扫描并修掉新增 C++ 文件里的 UTF-8 中文（`ChallengeHook.cpp`、`ModUiStrings.h`、`GridItem.cpp`、`LawnMower.cpp`），现在这些文件全部是纯 ASCII；中文 UI 文案继续走 `ModUiStrings.h` 的 GBK 字节转义。旧版启动器的 C# 源码保持 UTF-8 BOM。
@@ -139,9 +139,9 @@ msbuild Fudimo_PVZModLoader\Fudimo_PVZModLoader.vcxproj /t:Build /p:Configuratio
 
 - **编码规则只管“传给游戏/ANSI A API 的中文字符串”**：这类字面量所在文件必须是 GBK/cp936 无 BOM（如 `MessageBoxA` 中文）；只有中文注释、没有这类调用的文件可以用 UTF-8/ASCII。UTF-8 文件仍建议避免中文注释（MSVC 按 936 读源码）。详见 ARCHITECTURE.md §2.3。
 - 没有 GBK 写工具时：纯注释型 GBK 头文件重写为 ASCII（保留 virtual 顺序）；确有中文 ANSI 调用的文件继续用 cp936 读改写并做往返校验，或让用户用 VS 改。
-- 游戏全局变量/函数通过绝对地址访问（参考 `PVZ/Reanimator.cpp`）。
+- 游戏全局变量/函数通过绝对地址访问（参考 `PVZ/TodLib/Reanimator.cpp`）。
 - 还原源码：`D:\Microsoft Visual Studio\Code\LawnProject\src`（GBK）。
-- **PVZ/ 与 ModInterface/Internal 的分工**：原版游戏类型（`ZombieDefinition`、`ChallengeDefinition` 等）必须先还原到 `PVZ/`；纯 Mod API 数据结构（`MiniGameDefinition`、`NewSpecialSeedCardDefinition`）放 `ModInterface/Internal/`。`MiniGameDefinition` 已从 `PVZ/` 移回 `ModInterface/Internal/MiniGameDefinition.h`（`PVZ/MiniGameDefinition.h` 留转发头兼容旧 include），并登记到两个项目的 `ModInterface\Internal` 筛选器。
-- **已还原类型必须复用 PVZ 头文件定义**：`ZombieDefinition`、`ZombiePicker`、`ChallengeDefinition` 等直接用 `PVZ/*.h` 的原名原布局，禁止在 ModManager/ModInterface 另建同布局复制结构；接口也返回原始类型（`INewZombie::GetZombieDefinition` 返回 `ZombieDefinition`）。新增类型只能放在 `PVZ/` 对应源码文件里。规则详见 ARCHITECTURE.md §8.4。
+- **PVZ/ 与 ModInterface/Internal 的分工**：原版游戏类型（`ZombieDefinition`、`ChallengeDefinition` 等）必须先还原到 `PVZ/`；纯 Mod API 数据结构（`MiniGameDefinition`、`NewSpecialSeedCardDefinition`）放 `ModInterface/Internal/`。`MiniGameDefinition` 已从 `PVZ/` 移回 `ModInterface/Internal/MiniGameDefinition.h`，并登记到两个项目的 `ModInterface\Internal` 筛选器。
+- **已还原类型必须复用 PVZ 头文件定义**：`ZombieDefinition`、`ZombiePicker`、`ChallengeDefinition` 等直接用 `PVZ/**/*.h` 的原名原布局，禁止在 ModManager/ModInterface 另建同布局复制结构；接口也返回原始类型（`INewZombie::GetZombieDefinition` 返回 `ZombieDefinition`）。新增类型只能放在 `PVZ/` 对应源码文件里。规则详见 ARCHITECTURE.md §8.4。
 - **新类实现参照已有风格**：游戏类放 `PVZ/`（ASCII/GBK、成员顺序、`//+0x..` 偏移、地址+寄存器注释）；管理器放 `ModManager/`（匿名 namespace、`Init()` 装 Hook、边界检查）。**注册入口统一挂 `IObjectRegistry`（参照 RegisterPlant），不要新开独立管理器/导出**；起始类型查 `IModInformation`。新增 `.h/.cpp` 必须同时登记到 `.vcxproj` 和 `.vcxproj.filters`。详见 ARCHITECTURE.md §8.4。
-- **SexyAppFramework 虚函数必须走虚表**：框架基类按 `PVZ/*VFunc.asm` 的 `jmp dword ptr [vtable槽]` 实现（新 `.asm` 要登记进 `.vcxproj` 的 `<MASM>`）；游戏类的虚函数重载用 `__declspec(naked)` 的 `mov eax,ecx; mov eax,[eax]; jmp [eax+槽位]`，槽位来自函数表 `【虚函数】` 注释或反汇编 vtable。不要直接 `call` 虚函数的固定地址，否则绕过虚表、Mod 覆盖失效。规则详见 ARCHITECTURE.md §8.3。
+- **SexyAppFramework 虚函数必须走虚表**：框架基类按 `PVZ/**/*VFunc.asm` 的 `jmp dword ptr [vtable槽]` 实现（新 `.asm` 要登记进 `.vcxproj` 的 `<MASM>`）；游戏类的虚函数重载用 `__declspec(naked)` 的 `mov eax,ecx; mov eax,[eax]; jmp [eax+槽位]`，槽位来自函数表 `【虚函数】` 注释或反汇编 vtable。不要直接 `call` 虚函数的固定地址，否则绕过虚表、Mod 覆盖失效。规则详见 ARCHITECTURE.md §8.3。

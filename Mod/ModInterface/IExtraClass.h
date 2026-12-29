@@ -3,8 +3,8 @@
 #include "Internal/ModInterface.h"
 #include "Internal/ExtraClassKey.h"
 #include <cstring>
-#include "../PVZ/Projectile.h"
-#include "../PVZ/Reanimator.h"
+#include "../PVZ/Lawn/Projectile.h"
+#include "../PVZ/TodLib/Reanimator.h"
 
 class GridItem;
 class LawnMower;

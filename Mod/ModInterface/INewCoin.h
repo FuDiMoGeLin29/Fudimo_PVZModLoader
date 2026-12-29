@@ -2,7 +2,7 @@
 #include "Internal/ModInterface.h"
 #include "Internal/CoinDefinition.h"
 #include "IExtraClass.h"
-#include "../PVZ/Coin.h"
+#include "../PVZ/Lawn/Coin.h"
 #include <cmath>
 
 namespace Sexy

@@ -1,8 +1,8 @@
 #pragma once
 #include "ModLoaderAPI.h"
-#include "../../PVZ/LawnMower.h"
-#include "../../PVZ/Reanimator.h"
-#include "../../PVZ/Rect.h"
+#include "../../PVZ/Lawn/LawnMower.h"
+#include "../../PVZ/TodLib/Reanimator.h"
+#include "../../PVZ/SexyAppFramework/Rect.h"
 
 struct LawnMowerDefinition
 {

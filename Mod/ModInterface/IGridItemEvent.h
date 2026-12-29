@@ -1,7 +1,7 @@
 #pragma once
 #include "Internal/ModInterface.h"
 #include "IExtraClass.h"
-#include "../PVZ/GridItem.h"
+#include "../PVZ/Lawn/GridItem.h"
 
 namespace Sexy
 {

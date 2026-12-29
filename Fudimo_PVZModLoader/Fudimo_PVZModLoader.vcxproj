@@ -229,6 +229,7 @@
     <ClInclude Include="GameNewOperator.h" />
     <ClInclude Include="ModInterface\INewReanimation.h" />
     <ClInclude Include="ModInterface\INewSpecialSeedCard.h" />
+    <ClInclude Include="ModInterface\Internal\ModLoaderAPI.h" />
     <ClInclude Include="ModInterface\Internal\IAsmFunc.h" />
     <ClInclude Include="ModInterface\Internal\LawnMowerDefinition.h" />
     <ClInclude Include="ModInterface\Internal\CoinDefinition.h" />

@@ -1,7 +1,7 @@
 #pragma once
-#include "../PVZ/LawnApp.h"
-#include "../PVZ/EffectSystem.h"
-#include "../PVZ/Reanimator.h"
+#include "../PVZ/Lawn/LawnApp.h"
+#include "../PVZ/TodLib/EffectSystem.h"
+#include "../PVZ/TodLib/Reanimator.h"
 
 namespace ObjectAnimation
 {

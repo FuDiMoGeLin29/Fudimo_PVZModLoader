@@ -2,7 +2,7 @@
 #include "Internal/ModInterface.h"
 #include "IExtraClass.h"
 #include "IAlmanacDemo.h"
-#include "../PVZ/Zombie.h"
+#include "../PVZ/Lawn/Zombie.h"
 
 namespace Sexy
 {

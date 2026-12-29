@@ -1,5 +1,5 @@
 ﻿#pragma once
-#include "../PVZ/SeedPacket.h"
+#include "../PVZ/Lawn/SeedPacket.h"
 #include "../ModInterface/Internal/SeedBankPage.h"
 #include <climits>
 

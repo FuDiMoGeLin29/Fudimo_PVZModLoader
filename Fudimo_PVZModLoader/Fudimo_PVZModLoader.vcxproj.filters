@@ -1007,6 +1007,9 @@
     <ClInclude Include="ModInterface\INewSpecialSeedCard.h">
       <Filter>ModInterface</Filter>
     </ClInclude>
+    <ClInclude Include="ModInterface\Internal\ModLoaderAPI.h">
+      <Filter>ModInterface\Internal</Filter>
+    </ClInclude>
     <ClInclude Include="ModInterface\Internal\IAsmFunc.h">
       <Filter>ModInterface\Internal</Filter>
     </ClInclude>

@@ -1,5 +1,5 @@
 #pragma once
-#include "../PVZ/ChallengeScreen.h"
+#include "../PVZ/Lawn/ChallengeScreen.h"
 #include "ModResourceManager.h"
 #include <algorithm>
 #include <map>

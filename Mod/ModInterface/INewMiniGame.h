@@ -5,9 +5,9 @@
 #include "Internal/MiniGameDefinition.h"
 #include "Internal/MiniGameSettings.h"
 #include "Internal/MiniGameWave.h"
-#include "../PVZ/Board.h"
-#include "../PVZ/SeedPacket.h"
-#include "../PVZ/Zombie.h"
+#include "../PVZ/Lawn/Board.h"
+#include "../PVZ/Lawn/SeedPacket.h"
+#include "../PVZ/Lawn/Zombie.h"
 
 class HitResult;
 using IMiniGameSave = IObjectSave<Board>;

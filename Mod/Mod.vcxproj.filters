@@ -329,6 +329,9 @@
     <ClInclude Include="ModInterface\Internal\ColorOverrider.h">
       <Filter>ModInterface\Internal</Filter>
     </ClInclude>
+    <ClInclude Include="ModInterface\Internal\ModLoaderAPI.h">
+      <Filter>ModInterface\Internal</Filter>
+    </ClInclude>
     <ClInclude Include="ModInterface\Internal\IAsmFunc.h">
       <Filter>ModInterface\Internal</Filter>
     </ClInclude>
@@ -952,6 +955,27 @@
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
+    <None Include="Fudimo_PVZModLoader.lib">
+      <Filter>资源文件</Filter>
+    </None>
+    <None Include="main.pak">
+      <Filter>资源文件</Filter>
+    </None>
+    <None Include="images\fudimo_high_ground.png">
+      <Filter>资源文件</Filter>
+    </None>
+    <None Include="images\fudimo_terraces.png">
+      <Filter>资源文件</Filter>
+    </None>
+    <None Include="music\fudimo_marimba.ogg">
+      <Filter>资源文件</Filter>
+    </None>
+    <None Include="properties\LawnStrings.txt">
+      <Filter>资源文件</Filter>
+    </None>
+    <None Include="properties\resources.xml">
+      <Filter>资源文件</Filter>
+    </None>
     <None Include="ModMetadata.xml" />
     <None Include="TypeAndState.md" />
     <None Include="ModMetadata.targets" />

@@ -1,6 +1,6 @@
 #pragma once
 #include "MiniGameDefinition.h"
-#include "../../PVZ/Board.h"
+#include "../../PVZ/Lawn/Board.h"
 
 // mTerrain 选择原版关卡地形或 BACKGROUND_CUSTOM。其余整数为 -1 时沿用原版，关卡显式设置的同名属性优先。
 struct BackgroundSettings

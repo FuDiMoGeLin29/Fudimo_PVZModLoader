@@ -6,7 +6,7 @@
 #include "ModTypeManager.h"
 #include "NewCursorManager.h"
 #include "ExtraClassSyncFuncs.h"
-#include "../PVZ/CursorObject.h"
+#include "../PVZ/Lawn/CursorObject.h"
 #include "../ModInterface/INewPlant.h"
 #include "../ModInterface/INewSpecialSeedCard.h"
 #include "../ModInterface/INewProjectile.h"

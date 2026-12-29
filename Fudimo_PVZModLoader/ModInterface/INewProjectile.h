@@ -2,8 +2,6 @@
 #include "Internal/ModInterface.h"
 #include "Internal/ColorOverrider.h"
 
-//#include "../PVZ/Projectile.h"
-
 class IExtraClass;
 class Projectile;
 class ProjectileDefinition;

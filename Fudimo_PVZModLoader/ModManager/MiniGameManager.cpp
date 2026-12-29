@@ -11,11 +11,11 @@
 #include "NewRenderManager.h"
 #include "GameCalls.h"
 #include "ExtraClassSyncFuncs.h"
-#include "../PVZ/CursorObject.h"
+#include "../PVZ/Lawn/CursorObject.h"
 #include "../ModInterface/INewMiniGame.h"
 #include "../ModInterface/INewBackground.h"
 #include "../PVZ/PVZ.h"
-#include "../PVZ/CutScene.h"
+#include "../PVZ/Lawn/Cutscene.h"
 #include "../HookAsm/HookAsm.h"
 #include <algorithm>
 #include <cmath>

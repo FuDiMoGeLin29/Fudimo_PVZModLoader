@@ -1,7 +1,7 @@
 #pragma once
 #include "Internal/ColorOverrider.h"
 #include "Internal/ModInterface.h"
-#include "../PVZ/Reanimator.h"
+#include "../PVZ/TodLib/Reanimator.h"
 #include "IExtraClass.h"
 
 class INewReanimation : public ModInterface {

@@ -1,7 +1,7 @@
 #pragma once
 #include "ModLoaderAPI.h"
-#include "../../PVZ/Coin.h"
-#include "../../PVZ/Reanimator.h"
+#include "../../PVZ/Lawn/Coin.h"
+#include "../../PVZ/TodLib/Reanimator.h"
 
 struct CoinDefinition
 {

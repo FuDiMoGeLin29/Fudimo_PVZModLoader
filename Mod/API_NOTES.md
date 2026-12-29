@@ -451,7 +451,7 @@ class MyZombie : public INewZombie
 public:
     ZombieDefinition GetZombieDefinition() override
     {
-        ZombieDefinition d = {}; // 直接使用 PVZ/Zombie.h 的原始类型
+        ZombieDefinition d = {}; // 直接使用 PVZ/Lawn/Zombie.h 的原始类型
         d.mReanimationType = myReanimType; // 新动画类型（INewReanimation 注册，或原版类型）
         d.mZombieValue = 1;
         d.mStartingLevel = 1;
@@ -476,7 +476,8 @@ int otherType = registry->getIModInformation()->getNewZombieStartType("OtherMod"
 - Board::mZombieAllowed 仍只有 100 项，Mod 请勿用 100 及以上的类型号直接访问。加载器按场地管理超出部分，随僵尸类型区间存读档。类型总数超过 100 的存档需要支持动态扩容的加载器。极大数量仍受游戏线程可用栈空间限制。
 - `mZombieType` 只记录注册编号，由加载器填写。可用 Initialize、Update、Draw、Die 补充行为，或注册 IZombieEvent、僵尸额外类和 IZombieSave。
 - 僵尸图鉴第 1 页保留原版布局，第 2 页起按注册顺序显示可见的新僵尸，每页 5×5。IsShownInAlmanac() 返回 false 的类型不占格子。头像、悬停和右侧预览使用同一个注册类型。缺少翻译时直接显示 mZombieName，缺失的介绍在有演示标题时显示首个标题，其余留空。
-- **类型定义规则**：必须直接使用 `PVZ/Zombie.h` 的 `ZombieDefinition`，不要另建同布局结构（加载器内部也一样，见 ARCHITECTURE §8.4）。
+- **头文件路径**　请直接包含定义所在的子目录，例如 `PVZ/Lawn/Projectile.h`、`PVZ/SexyAppFramework/Graphics.h` 和 `PVZ/TodLib/Reanimator.h`。小游戏定义使用 `ModInterface/Internal/MiniGameDefinition.h`。旧目录下的转发头已移除，汇总头 `PVZ/PVZ.h` 仍可用。
+- **类型定义规则**：必须直接使用 `PVZ/Lawn/Zombie.h` 的 `ZombieDefinition`，不要另建同布局结构（加载器内部也一样，见 ARCHITECTURE §8.4）。
 
 <a id="almanac-demo"></a>
 #### 植物和僵尸图鉴特性演示

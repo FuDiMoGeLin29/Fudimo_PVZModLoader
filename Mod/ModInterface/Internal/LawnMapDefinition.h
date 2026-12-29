@@ -1,5 +1,5 @@
 #pragma once
-#include "../../PVZ/Board.h"
+#include "../../PVZ/Lawn/Board.h"
 
 struct MiniGameTile
 {

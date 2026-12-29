@@ -1,5 +1,5 @@
 #pragma once
-#include "../PVZ/SeedPacket.h"
+#include "../PVZ/Lawn/SeedPacket.h"
 
 namespace Sexy { class Graphics; }
 class Board;

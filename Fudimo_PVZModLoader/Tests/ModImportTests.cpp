@@ -1,6 +1,6 @@
 // Link this file against the Mod SDK only. These functions execute inside 1051.
 #include "PVZ/PVZ.h"
-#include "PVZ/AlmanacDialog.h"
+#include "PVZ/Lawn/AlmanacDialog.h"
 #include <type_traits>
 
 static_assert(std::is_same<decltype(&Board::IterateGridItems), bool (Board::*)(GridItem*&)>::value);

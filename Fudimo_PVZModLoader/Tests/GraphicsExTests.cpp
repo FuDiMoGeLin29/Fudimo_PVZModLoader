@@ -1,6 +1,6 @@
 ﻿#include "PVZ/TodLib/EffectSystem.h"
-#include "PVZ/TriVertex.h"
-#include "PVZ/Graphics.h"
+#include "PVZ/SexyAppFramework/TriVertex.h"
+#include "PVZ/SexyAppFramework/Graphics.h"
 #include "PVZ/SexyAppFramework/Color.cpp"
 #include <cstdio>
 #include <cstdlib>

@@ -17,7 +17,7 @@
 #include "../ModInterface/INewCoin.h"
 #include "../ModInterface/INewLawnMower.h"
 #include "../ModInterface/INewGridItem.h"
-#include "../PVZ/Resources.h"
+#include "../PVZ/Lawn/Resources.h"
 #include <type_traits>
 #include <deque>
 #include <set>

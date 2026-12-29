@@ -1,6 +1,6 @@
 ﻿#pragma once
 #include "Internal/ModInterface.h"
-#include "../PVZ/SeedPacket.h"
+#include "../PVZ/Lawn/SeedPacket.h"
 
 class Board;
 namespace Sexy { class Graphics; }

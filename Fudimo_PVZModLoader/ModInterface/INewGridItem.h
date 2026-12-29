@@ -2,7 +2,7 @@
 #include "Internal/ModInterface.h"
 #include "Internal/GridItemDefinition.h"
 #include "IExtraClass.h"
-#include "../PVZ/GridItem.h"
+#include "../PVZ/Lawn/GridItem.h"
 
 namespace Sexy
 {

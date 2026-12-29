@@ -2,11 +2,11 @@
 #include <cstddef>
 #include <type_traits>
 #include <utility>
-#include "PVZ/TodStringFile.h"
-#include "PVZ/LawnCommon.h"
+#include "PVZ/TodLib/TodStringFile.h"
+#include "PVZ/Lawn/LawnCommon.h"
 static_assert(NUM_GAME_MODES == 73 && NUM_CHALLENGE_MODES == 72);
 #include "PVZ/PVZ.h"
-#include "PVZ/ChallengeScreen.h"
+#include "PVZ/Lawn/ChallengeScreen.h"
 
 // Check public signatures as well as object sizes. Counts and seed types use all of EAX.
 static_assert(std::is_same_v<decltype(std::declval<Board&>().TotalZombiesHealthInWave(0)), int>);
@@ -112,7 +112,7 @@ void construct(LawnApp* a)
 	new MyChooser;
 }
 
-#include "PVZ/Font.h"
+#include "PVZ/SexyAppFramework/Font.h"
 struct MyFont : Sexy::Font
 {
 	MyFont* Duplicate() override

@@ -1,7 +1,7 @@
 #include "GraphicsEx.h"
-#include "../PVZ/TriVertex.h"
-#include "../PVZ/MemoryImage.h"
-#include "../PVZ/ReanimationLawn.h"
+#include "../PVZ/SexyAppFramework/TriVertex.h"
+#include "../PVZ/SexyAppFramework/MemoryImage.h"
+#include "../PVZ/Lawn/ReanimationLawn.h"
 #include <algorithm>
 #include <cfloat>
 #include <climits>

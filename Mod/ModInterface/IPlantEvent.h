@@ -4,10 +4,10 @@
 #include "IExtraClass.h"
 #include "IAlmanacDemo.h"
 
-#include "../PVZ/Color.h"
-#include "../PVZ/SexyMatrix.h"
-#include "../PVZ/Plant.h"
-#include "../PVZ/Projectile.h"
+#include "../PVZ/SexyAppFramework/Color.h"
+#include "../PVZ/SexyAppFramework/SexyMatrix.h"
+#include "../PVZ/Lawn/Plant.h"
+#include "../PVZ/Lawn/Projectile.h"
 
 class IPlantEvent : public ModInterface
 {

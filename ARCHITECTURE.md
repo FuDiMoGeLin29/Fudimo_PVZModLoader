@@ -86,7 +86,7 @@
 
 ## 4. 调用游戏代码的约定
 
-1. 游戏二进制基址 `0x400000`，全局变量/函数按**绝对地址**访问（参考 `PVZ/Reanimator.cpp`）。地址来源：`pvz_funcs.csv` + `dumpbin /DISASM /SECTION:.text game\PlantsVsZombies.exe`。
+1. 游戏二进制基址 `0x400000`，全局变量/函数按**绝对地址**访问（参考 `PVZ/TodLib/Reanimator.cpp`）。地址来源：`pvz_funcs.csv` + `dumpbin /DISASM /SECTION:.text game\PlantsVsZombies.exe`。
 2. 这个版本的 PvZ 有大量**自定义寄存器约定**（例如 `esi=this`、`eax=this`），**调用/挂钩前必须用反汇编确认序言与 `ret`**，不能按标准 thiscall 假设。
 3. 跨 ABI 传游戏的 `std::string` 用 `PVZ/std_string_PVZ.h`（与游戏 VS2008 布局一致）。
 4. 改 `.rdata` 里的虚表用 `PatchFunction.h` 的 `WriteMemoryType`（内部已 `VirtualProtect`）。
@@ -274,9 +274,9 @@ MouseUp  : if (mButton->mIsDown && mButton->mIsOver) ButtonDepress(mButton->mId)
 ### 8.1 文件命名与归属按源码
 
 - 还原的类、结构体、全局变量要放回**源码里原本所在的文件**，文件名保持一致：
-  - `struct ChallengeDefinition` 和 `gChallengeDefs` 在源码 `Lawn/ChallengeScreen.h` 里 → 放到 `PVZ/ChallengeScreen.h`；
-  - 挑战屏成员（`mPageButton` 等）同样在 `PVZ/ChallengeScreen.h`；
-  - 图片/字体全局按 `Sexy/Resources.h` 的模式放 `PVZ/Resources.h` + `PVZ/Resources.cpp`。
+  - `struct ChallengeDefinition` 和 `gChallengeDefs` 在源码 `Lawn/ChallengeScreen.h` 里 → 放到 `PVZ/Lawn/ChallengeScreen.h`；
+  - 挑战屏成员（`mPageButton` 等）同样在 `PVZ/Lawn/ChallengeScreen.h`；
+  - 图片/字体全局按 `Sexy/Resources.h` 的模式放 `PVZ/Lawn/Resources.h` + `PVZ/Lawn/Resources.cpp`。
 - 不要为同一批内容另起新文件名（例如另建一个 `ChallengeDefinition.h` 再 include 进来），否则和源码结构对不上，后续对照源码会错位。
 
 ### 8.2 偏移必须反汇编验证
@@ -293,20 +293,20 @@ MouseUp  : if (mButton->mIsDown && mButton->mIsOver) ButtonDepress(mButton->mId)
 
 ### 8.3 SexyAppFramework 虚函数必须走虚表
 
-- 还原 `Sexy::Widget` / `Sexy::Dialog` / `Sexy::ButtonWidget` / `Sexy::WidgetContainer` / `Sexy::ListWidget` / `Sexy::Checkbox` / `Sexy::DialogButton` / `Sexy::LawnDialog` / `Sexy::ReanimationWidget` 这些框架类时，**虚函数本体不要写成对固定地址的直接 `call`**，要按 `PVZ/*VFunc.asm` 的方式做**虚表跳转**：
-  - 框架基类：`PVZ/DialogVFunc.asm`、`WidgetVFunc.asm` 等已经用 `jmp dword ptr [0066Fxxxh]` 的形式把每个虚函数转发到游戏里对应 vtable 槽位；新增/补全框架虚函数时沿用这个模式，并在 `.vcxproj` 的 `<MASM>` 列表里登记新的 `.asm`。
+- 还原 `Sexy::Widget` / `Sexy::Dialog` / `Sexy::ButtonWidget` / `Sexy::WidgetContainer` / `Sexy::ListWidget` / `Sexy::Checkbox` / `Sexy::DialogButton` / `Sexy::LawnDialog` / `Sexy::ReanimationWidget` 这些框架类时，**虚函数本体不要写成对固定地址的直接 `call`**，要按 `PVZ/**/*VFunc.asm` 的方式做**虚表跳转**：
+  - 框架基类：`PVZ/SexyAppFramework/DialogVFunc.asm`、`WidgetVFunc.asm` 等已经用 `jmp dword ptr [0066Fxxxh]` 的形式把每个虚函数转发到游戏里对应 vtable 槽位；新增/补全框架虚函数时沿用这个模式，并在 `.vcxproj` 的 `<MASM>` 列表里登记新的 `.asm`。
   - 游戏类自己的虚函数重载（例如 `AlmanacDialog::Update` 的槽位 `+0x58`、`Draw` `+0x68`、`MouseDown` `+0xD8`、`MouseUp` `+0xE0`、`RemovedFromManager` `+0x54`）：用 `__declspec(naked)` 写
     ```cpp
     mov eax, ecx; mov eax, [eax]; jmp dword ptr [eax + 58h];
     ```
-    这样运行时从对象自己的 vptr 取槽位，既和游戏虚表一致，也能被 Mod 替换槽位；**不能**为了省事直接 `call 0x401D30`，否则绕过虚表、Mod 覆盖失效，且和 `PVZ/*VFunc.asm` 的还原风格不一致。
+    这样运行时从对象自己的 vptr 取槽位，既和游戏虚表一致，也能被 Mod 替换槽位；**不能**为了省事直接 `call 0x401D30`，否则绕过虚表、Mod 覆盖失效，且和 `PVZ/**/*VFunc.asm` 的还原风格不一致。
   - 槽位号来源：`pvz1051函数表3.3743.1157.xlsx` 的函数注释（如 `【虚函数】[[[(AlmanacDialog*)]+0]+58]`）或反汇编 vtable；`.h` 里按源码的 `virtual` 顺序声明，`.asm` 里按槽位实现，二者必须能对上。
 - 非虚函数仍可直接按函数表地址调用（本文档其他章节的包装方式不变）；判断依据是函数表/反汇编里是否通过 vtable 槽位调用。
 
 ### 8.4 已还原类型必须复用 PVZ 头文件的定义
 
-- **禁止**在 `ModManager/`、`ModInterface/` 或任何新文件里另建一个“布局相同”的复制结构（例如自己写 `VanillaZombieDefinition` / `MyZombieDefinition`）来替代 `PVZ/*.h` 里已经还原的类型。
-- `ZombieDefinition`、`ZombiePicker`、`ChallengeDefinition`、`PlantDefinition` 等类型一律直接 `#include` 对应的 `PVZ/*.h` 并使用原名；接口（如 `INewZombie::GetZombieDefinition`）也返回原始类型，不能返回一个平行结构再转换。
+- **禁止**在 `ModManager/`、`ModInterface/` 或任何新文件里另建一个“布局相同”的复制结构（例如自己写 `VanillaZombieDefinition` / `MyZombieDefinition`）来替代 `PVZ/**/*.h` 里已经还原的类型。
+- `ZombieDefinition`、`ZombiePicker`、`ChallengeDefinition`、`PlantDefinition` 等类型一律直接 `#include` 对应的 `PVZ/**/*.h` 并使用原名；接口（如 `INewZombie::GetZombieDefinition`）也返回原始类型，不能返回一个平行结构再转换。
 - 这样做的原因：复制结构没有编译期布局校验，字段顺序/类型一改就和游戏内存错位；而且 Mod 与加载器必须共享同一个类型定义，否则 `sizeof`/成员偏移会分叉。
 - 只能在**原始类型确实不存在**时才新增类型；新增时必须放在 `PVZ/` 对应源码文件里，并遵循源码的命名/成员顺序，而不是放到 ModManager 里。
 - **新类/管理器要参照已有实现的代码与文件风格**：
@@ -316,9 +316,9 @@ MouseUp  : if (mButton->mIsDown && mButton->mIsOver) ButtonDepress(mButton->mId)
 - **区分“原版游戏类型”和“Mod API 数据”**：
   - 原版游戏里的类/结构/enum（`ZombieDefinition`、`ChallengeDefinition`、`ZombiePicker` …）必须先还原到 `PVZ/`，不能复制到接口层；详见上一条。
   - 加载器为 Mod 定义的纯 API 数据结构（`MiniGameDefinition`、`NewSpecialSeedCardDefinition` …）放 `ModInterface/Internal/`，不要放 `PVZ/`，也不要放在 `PVZ` 旁边冒充游戏类型。
-  - `MiniGameDefinition` 已从 `IModResource.h`/`PVZ/` 移到 `ModInterface/Internal/MiniGameDefinition.h`（两个项目的副本同步）；`PVZ/MiniGameDefinition.h` 只保留一个转发用的 deprecated 头，旧 include 仍能编译，但新代码不要再引用它。
+  - `MiniGameDefinition` 已从 `IModResource.h`/`PVZ/` 移到 `ModInterface/Internal/MiniGameDefinition.h`（两个项目的副本同步）。两边均直接引用该文件，已删除原位置的转发头。
 - **注册接口统一挂在 IObjectRegistry**：新对象类型一律在 `IObjectRegistry` 末尾追加 `RegisterXxx`（参照 `RegisterPlant` → `ModManager::getINewPlants()`），**不要**为某一种对象单独新建 `IXxxManager` 类或 `FudimoGetXxx()` 导出。类型号/起始号通过 `IModInformation` 的 `getNewXxxStartType()` 查询（当前 Mod 与按 ModId 两个重载），与 `getNewPlantStartType()` 保持一致。
-- 已按此规则修正：`INewZombie` / `NewZombieManager` 使用 `PVZ/Zombie.h` 的 `ZombieDefinition`（`static_assert(sizeof(ZombieDefinition) == 0x1C)`），注册走 `IObjectRegistry::RegisterZombie`，开始类型走 `IModInformation::getNewZombieStartType`；不再有 `INewZombieManager`/`FudimoGetNewZombie`。
+- 已按此规则修正：`INewZombie` / `NewZombieManager` 使用 `PVZ/Lawn/Zombie.h` 的 `ZombieDefinition`（`static_assert(sizeof(ZombieDefinition) == 0x1C)`），注册走 `IObjectRegistry::RegisterZombie`，开始类型走 `IModInformation::getNewZombieStartType`；不再有 `INewZombieManager`/`FudimoGetNewZombie`。
 
 ## 9. 待办与已知限制
 

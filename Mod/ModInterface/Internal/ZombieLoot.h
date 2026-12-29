@@ -1,5 +1,5 @@
 ﻿#pragma once
-#include "../../PVZ/Coin.h"
+#include "../../PVZ/Lawn/Coin.h"
 
 // 在原版确认能掉落后追加。mSkipOriginal 只跳过后续随机掉落，不会跳过关卡奖励和击败记录。
 struct ZombieLoot

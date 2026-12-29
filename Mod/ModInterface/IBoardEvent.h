@@ -1,7 +1,7 @@
 ﻿#pragma once
 #include "Internal/ModInterface.h"
 #include "Internal/MiniGameWave.h"
-#include "../PVZ/LawnMower.h"
+#include "../PVZ/Lawn/LawnMower.h"
 
 class Challenge;
 class SeedBank;

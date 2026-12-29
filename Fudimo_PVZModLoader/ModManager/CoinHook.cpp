@@ -8,7 +8,7 @@
 #include "FudimoIExtraClass.h"
 #include "ExtraClassSyncFuncs.h"
 #include "ObjectAnimation.h"
-#include "../PVZ/Attachment.h"
+#include "../PVZ/TodLib/Attachment.h"
 
 static INewCoin* GetNewCoin(Coin* theCoin)
 {

@@ -1,6 +1,6 @@
 #pragma once
-#include "../PVZ/SeedChooserScreen.h"
-#include "../PVZ/Rect.h"
+#include "../PVZ/Lawn/SeedChooserScreen.h"
+#include "../PVZ/SexyAppFramework/Rect.h"
 #include "../ModInterface/INewPlant.h"
 #include "../ModInterface/INewSpecialSeedCard.h"
 #include <vector>

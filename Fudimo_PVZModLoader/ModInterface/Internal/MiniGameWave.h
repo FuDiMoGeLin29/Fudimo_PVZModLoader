@@ -1,6 +1,6 @@
 #pragma once
-#include "../../PVZ/Board.h"
-#include "../../PVZ/Zombie.h"
+#include "../../PVZ/Lawn/Board.h"
+#include "../../PVZ/Lawn/Zombie.h"
 
 //每波先填入原版选出的僵尸。调用 Clear 后可以完全自己编排。
 struct MiniGameWave

@@ -1,6 +1,6 @@
 #pragma once
-#include "../PVZ/Rect.h"
-#include "../PVZ/SexyVector.h"
+#include "../PVZ/SexyAppFramework/Rect.h"
+#include "../PVZ/SexyAppFramework/SexyVector.h"
 
 namespace Fudimo
 {

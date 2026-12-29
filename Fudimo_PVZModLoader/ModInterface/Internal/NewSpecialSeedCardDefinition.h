@@ -1,6 +1,6 @@
 #pragma once
-#include "../../PVZ/Image.h"
-#include "../../PVZ/SexyVector.h"
+#include "../../PVZ/SexyAppFramework/Image.h"
+#include "../../PVZ/SexyAppFramework/SexyVector.h"
 
 class NewSpecialSeedCardDefinition
 {

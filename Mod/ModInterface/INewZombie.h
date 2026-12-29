@@ -1,6 +1,6 @@
 #pragma once
 #include "Internal/ModInterface.h"
-#include "../PVZ/Zombie.h"
+#include "../PVZ/Lawn/Zombie.h"
 
 #include "IExtraClass.h"
 #include "IAlmanacDemo.h"

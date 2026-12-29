@@ -2,8 +2,8 @@
 #include "ModEventManager.h"
 #include "ExtraClassSyncFuncs.h"
 #include "../HookAsm/HookAsm.h"
-#include "../PVZ/TodParticle.h"
-#include "../PVZ/LawnApp.h"
+#include "../PVZ/TodLib/TodParticle.h"
+#include "../PVZ/Lawn/LawnApp.h"
 #include <cstring>
 #include <vector>
 

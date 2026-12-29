@@ -2,12 +2,12 @@
 #include "Internal/ModInterface.h"
 #include "Internal/ColorOverrider.h"
 
-#include "../PVZ/Color.h"
-#include "../PVZ/SexyMatrix.h"
-#include "../PVZ/SexyVector.h"
-#include "../PVZ/Plant.h"
-#include "../PVZ/Projectile.h"
-#include "../PVZ/Zombie.h"
+#include "../PVZ/SexyAppFramework/Color.h"
+#include "../PVZ/SexyAppFramework/SexyMatrix.h"
+#include "../PVZ/SexyAppFramework/SexyVector.h"
+#include "../PVZ/Lawn/Plant.h"
+#include "../PVZ/Lawn/Projectile.h"
+#include "../PVZ/Lawn/Zombie.h"
 #include "IExtraClass.h"
 #include "IAlmanacDemo.h"
 

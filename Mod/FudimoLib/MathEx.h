@@ -1,6 +1,6 @@
 #pragma once
-#include "../PVZ/SexyVector.h"
-#include "../PVZ/Point.h"
+#include "../PVZ/SexyAppFramework/SexyVector.h"
+#include "../PVZ/SexyAppFramework/Point.h"
 
 class MathEx
 {

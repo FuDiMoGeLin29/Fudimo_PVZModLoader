@@ -1,8 +1,8 @@
 #pragma once
 #include "ModLoaderAPI.h"
-#include "../../PVZ/GridItem.h"
-#include "../../PVZ/GameObject.h"
-#include "../../PVZ/Reanimator.h"
+#include "../../PVZ/Lawn/GridItem.h"
+#include "../../PVZ/Lawn/GameObject.h"
+#include "../../PVZ/TodLib/Reanimator.h"
 
 struct GridItemDefinition
 {

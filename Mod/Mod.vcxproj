@@ -9,14 +9,6 @@
       <Configuration>Release</Configuration>
       <Platform>Win32</Platform>
     </ProjectConfiguration>
-    <ProjectConfiguration Include="Debug|x64">
-      <Configuration>Debug</Configuration>
-      <Platform>x64</Platform>
-    </ProjectConfiguration>
-    <ProjectConfiguration Include="Release|x64">
-      <Configuration>Release</Configuration>
-      <Platform>x64</Platform>
-    </ProjectConfiguration>
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <VCProjectVersion>17.0</VCProjectVersion>
@@ -41,19 +33,6 @@
     <CharacterSet>MultiByte</CharacterSet>
     <UseOfMfc>Static</UseOfMfc>
   </PropertyGroup>
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
-    <ConfigurationType>DynamicLibrary</ConfigurationType>
-    <UseDebugLibraries>true</UseDebugLibraries>
-    <PlatformToolset>v145</PlatformToolset>
-    <CharacterSet>Unicode</CharacterSet>
-  </PropertyGroup>
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
-    <ConfigurationType>DynamicLibrary</ConfigurationType>
-    <UseDebugLibraries>false</UseDebugLibraries>
-    <PlatformToolset>v145</PlatformToolset>
-    <WholeProgramOptimization>true</WholeProgramOptimization>
-    <CharacterSet>Unicode</CharacterSet>
-  </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
   <ImportGroup Label="ExtensionSettings">
     <Import Project="$(VCTargetsPath)\BuildCustomizations\masm.props" />
@@ -66,23 +45,11 @@
   <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
     <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
   </ImportGroup>
-  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
-    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
-  </ImportGroup>
-  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
-    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
-  </ImportGroup>
   <PropertyGroup Label="UserMacros" />
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
     <TargetName>ModTemplete</TargetName>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
-    <TargetName>Mod</TargetName>
-  </PropertyGroup>
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
-    <TargetName>Mod</TargetName>
-  </PropertyGroup>
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
     <TargetName>Mod</TargetName>
   </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
@@ -123,42 +90,6 @@
       <AdditionalOptions>/SAFESEH:NO %(AdditionalOptions)</AdditionalOptions>
     </Link>
   </ItemDefinitionGroup>
-  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
-    <ClCompile>
-      <WarningLevel>Level3</WarningLevel>
-      <SDLCheck>true</SDLCheck>
-      <PreprocessorDefinitions>_DEBUG;MOD_EXPORTS;_WINDOWS;_USRDLL;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-      <ConformanceMode>true</ConformanceMode>
-      <LanguageStandard>stdcpp20</LanguageStandard>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-      <PrecompiledHeader>Use</PrecompiledHeader>
-      <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
-    </ClCompile>
-    <Link>
-      <SubSystem>Windows</SubSystem>
-      <GenerateDebugInformation>true</GenerateDebugInformation>
-      <EnableUAC>false</EnableUAC>
-    </Link>
-  </ItemDefinitionGroup>
-  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
-    <ClCompile>
-      <WarningLevel>Level3</WarningLevel>
-      <FunctionLevelLinking>true</FunctionLevelLinking>
-      <IntrinsicFunctions>true</IntrinsicFunctions>
-      <SDLCheck>true</SDLCheck>
-      <PreprocessorDefinitions>NDEBUG;MOD_EXPORTS;_WINDOWS;_USRDLL;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-      <ConformanceMode>true</ConformanceMode>
-      <LanguageStandard>stdcpp20</LanguageStandard>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-      <PrecompiledHeader>Use</PrecompiledHeader>
-      <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
-    </ClCompile>
-    <Link>
-      <SubSystem>Windows</SubSystem>
-      <GenerateDebugInformation>true</GenerateDebugInformation>
-      <EnableUAC>false</EnableUAC>
-    </Link>
-  </ItemDefinitionGroup>
   <ItemGroup>
     <None Include="cpp.hint" />
   </ItemGroup>
@@ -188,6 +119,7 @@
     <ClInclude Include="ModInterface\INewReanimation.h" />
     <ClInclude Include="ModInterface\INewSpecialSeedCard.h" />
     <ClInclude Include="ModInterface\Internal\ColorOverrider.h" />
+    <ClInclude Include="ModInterface\Internal\ModLoaderAPI.h" />
     <ClInclude Include="ModInterface\Internal\IAsmFunc.h" />
     <ClInclude Include="ModInterface\Internal\IHookAsm.h" />
     <ClInclude Include="ModInterface\Internal\ModInterface.h" />
@@ -377,17 +309,13 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="AsmExtra.cpp" />
-    <ClCompile Include="GameNewOperator.cpp">
-      <ExcludedFromBuild Condition="'$(Platform)'!='Win32'">true</ExcludedFromBuild>
-    </ClCompile>
+    <ClCompile Include="GameNewOperator.cpp" />
     <ClCompile Include="dllmain.cpp" />
     <ClCompile Include="FudimoLib\GraphicsEx.cpp" />
     <ClCompile Include="Mod.cpp" />
     <ClCompile Include="pch.cpp">
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">Create</PrecompiledHeader>
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">Create</PrecompiledHeader>
-      <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Create</PrecompiledHeader>
-      <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Create</PrecompiledHeader>
     </ClCompile>
     <ClCompile Include="PVZ\Lawn\AlmanacDialog.cpp" />
     <ClCompile Include="PVZ\TodLib\Attachment.cpp" />
@@ -480,12 +408,22 @@
     <MASM Include="PVZ\Lawn\AlmanacDialogVFunc.asm" />
     <MASM Include="PVZ\Lawn\BoardVFunc.asm" />
   </ItemGroup>
+  <!-- VS 导出项目模板只收录项目项，导入库和示例资源也要显式列出。 -->
   <ItemGroup>
-    <ModResource Include="main.pak" Condition="Exists('main.pak') And !Exists('$(OutDir)PlantsVsZombies.exe')" />
-    <ModResource Include="properties\LawnStrings.txt" Condition="Exists('properties\LawnStrings.txt') And !Exists('$(OutDir)PlantsVsZombies.exe')" />
-    <ModResource Include="images\fudimo_high_ground.png;images\fudimo_terraces.png;properties\resources.xml;music\*.ogg;music\*.wav;music\*.mp3;music\*.mo3;sounds\*.wav;sounds\*.ogg;sounds\*.au;sounds\*.mp3" />
+    <None Include="Fudimo_PVZModLoader.lib" />
+    <None Include="main.pak" />
+    <None Include="images\fudimo_high_ground.png" />
+    <None Include="images\fudimo_terraces.png" />
+    <None Include="music\fudimo_marimba.ogg" />
+    <None Include="properties\LawnStrings.txt" />
+    <None Include="properties\resources.xml" />
   </ItemGroup>
   <Target Name="CopyModResources" AfterTargets="Build">
+    <ItemGroup>
+      <ModResource Include="main.pak" Condition="Exists('main.pak') And !Exists('$(OutDir)PlantsVsZombies.exe')" />
+      <ModResource Include="properties\LawnStrings.txt" Condition="Exists('properties\LawnStrings.txt') And !Exists('$(OutDir)PlantsVsZombies.exe')" />
+      <ModResource Include="images\fudimo_high_ground.png;images\fudimo_terraces.png;properties\resources.xml;music\*.ogg;music\*.wav;music\*.mp3;music\*.mo3;sounds\*.wav;sounds\*.ogg;sounds\*.au;sounds\*.mp3" />
+    </ItemGroup>
     <Copy SourceFiles="@(ModResource)" DestinationFiles="@(ModResource->'$(OutDir)%(Identity)')" SkipUnchangedFiles="true" />
   </Target>
   <Import Project="ModMetadata.targets" />

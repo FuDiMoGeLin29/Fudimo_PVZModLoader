@@ -1,6 +1,6 @@
 #pragma once
 #include "Internal/ModInterface.h"
-#include "../PVZ/Reanimator.h"
+#include "../PVZ/TodLib/Reanimator.h"
 #include "IExtraClass.h"
 #include "Internal/ColorOverrider.h"
 

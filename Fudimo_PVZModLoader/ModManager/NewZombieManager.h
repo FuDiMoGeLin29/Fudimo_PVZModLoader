@@ -1,6 +1,6 @@
 #pragma once
 #include <vector>
-#include "../PVZ/Zombie.h"
+#include "../PVZ/Lawn/Zombie.h"
 
 class Board;
 class ZombieAllowedLevels;

@@ -7,7 +7,7 @@
 #include "NewTerrainManager.h"
 #include "../ModInterface/INewSpecialSeedCard.h"
 #include "../PVZ/PVZ.h"
-#include "../PVZ/CursorObject.h"
+#include "../PVZ/Lawn/CursorObject.h"
 #include <algorithm>
 #include <new>
 
