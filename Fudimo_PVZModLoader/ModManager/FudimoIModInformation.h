@@ -93,4 +93,5 @@ public:
 	bool QuerySeedBankPage(SeedBank* theBank, SeedBankPage& thePage) override;
 	bool ChangeSeedBankPage(SeedBank* theBank, int thePage) override;
 	SeedPacket* QuerySeedPacket(SeedBank* theBank, int theIndex) override;
+	IMemory64Api* QueryMemory64Api() override;
 };

@@ -130,7 +130,8 @@ msbuild Fudimo_PVZModLoader\Fudimo_PVZModLoader.vcxproj /t:Build /p:Configuratio
 | Hook 框架（新） | `HookAsm/*` + `HookAsm/HookAsmCompat.h` | — |
 | 动画存读档 + 绘制钩子 | `ModManager/ReanimationHook.cpp` | `INewReanimation`/`IReanimationEvent` = 1 |
 | 植物和僵尸图鉴翻页 | `ModManager/AlmanacHook.*` | — |
-| BGM 和音效 | `ModManager/FudimoIModResource.*` | `IModInformation::getIModResource()` |
+| BGM 和音效 | `ModManager/FudimoIModResource.*` | `IObjectRegistry` 注册，原版 `Music`、`LawnApp` 与 `TodFoley` 播放。`IModResource` 第 4 版仅保留 `LoadNewSound` |
+| 64 位内存扩展 | `ModManager/FudimoIModInformation.cpp`、`ModManager/Memory64.*` | `IModInformation` 第 7 版提供 `getIMemory64Api()`，`IMemory64Api::GetMemory64()` 按调用 DLL 取得 `IMemory64` |
 | 背景和小游戏 | `ModManager/ModResourceManager.*` | `IObjectRegistry` |
 | 小游戏选关（扩展关卡定义表 + 原版卡片网格 + 动态页签） | `ModManager/ChallengeHook.*` | — |
 | 选卡翻页（数据层页可见性） | `ModManager/SeedChooserScreenHook.*` | — |
@@ -143,7 +144,7 @@ msbuild Fudimo_PVZModLoader\Fudimo_PVZModLoader.vcxproj /t:Build /p:Configuratio
 
 `ExtendedState` 把新增目标绑定到场地或玩家。`ExtendedStateSave.inl` 通过 `BoardSave` 和 `PlayerSave` 接入 BRD1 和 PSV1。读取时先验证记录，再按效果、独立对象、场地的可用时机恢复。每个阶段先恢复 ExtraClass，再分发相应的 Save 回调。数组对象核对代次，按类型的记录用完整名称重新绑定。
 
-Mod 在 ModInit 中通过 IObjectRegistry 注册对象、事件、额外数据、存档回调、图片、背景和小游戏。通过 getIModInformation() 获取 Mod 信息，再调用 getIExtraClass() 或 getIModResource()。本次移除了独立导出，使用旧接口的 Mod 需要更新源码并重新编译。
+在 `ModInit` 里，Mod 通过 `IObjectRegistry` 注册对象、事件、额外数据、存档回调、图片、背景和小游戏。运行时通过 `getIModInformation()` 取得 `IExtraClass`、`IModResource` 和 `IMemory64Api`。音频注册统一为 `RegisterNewMusic`、`RegisterNewSound`、`RegisterNewFoley`，可用最后一个参数指定稳定标识。原有注册槽位保持顺序，旧版资源接口的已移除槽位仅在加载器内部安全返回。依赖这些功能的 Mod 应更新代码并重新编译。
 
 植物、子弹、动画、僵尸、场地物品、小推车和掉落物各自使用一份 ExtraClassManager，按对象槽位和 Mod 分配空间。植物、子弹和动画沿用原格式。场地物品、小推车和掉落物沿用 OBJ1，未注册数据或存档回调时不写入该块。
 

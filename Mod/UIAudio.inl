@@ -9,6 +9,7 @@ namespace UIAudio
 	int gTap2 = -1;
 	FoleyType gTapFoley = FOLEY_NONE;
 	MusicTune gTune = MUSIC_TUNE_NONE;
+	MusicTune gOnceTune = MUSIC_TUNE_NONE;
 
 	class AudioButton : public IUIExtension, public Sexy::ButtonListener
 	{
@@ -57,11 +58,13 @@ namespace UIAudio
 		aFoley.mSfxID[1] = &gTap2;
 		aFoley.mFoleyFlags = 1u << FOLEYFLAGS_DONT_REPEAT;
 		gTapFoley = registry->RegisterNewFoley(aFoley);
-		// 从头循环播放。实际文件在游戏资源加载完成后读取，此时只保存动态分配的曲目编号。
-		gTune = registry->RegisterNewMusic("music\\fudimo_marimba.ogg", true, 0);
+		// 两种播放方式由原版 Music 按曲目选择。同一文件只加载一次。
+		const char* aFile = "music\\fudimo_marimba.ogg";
+		gTune = registry->RegisterNewMusic(aFile);
+		gOnceTune = registry->RegisterNewMusic(aFile, false, 0, "MarimbaOnce");
 
 		static AudioButton aButton;
-		return gTapFoley != FOLEY_NONE && gTune != MUSIC_TUNE_NONE &&
+		return gTapFoley != FOLEY_NONE && gTune != MUSIC_TUNE_NONE && gOnceTune != MUSIC_TUNE_NONE &&
 			registry->RegisterUI(UIScreen::GameSelectorOverlay, &aButton);
 	}
 }

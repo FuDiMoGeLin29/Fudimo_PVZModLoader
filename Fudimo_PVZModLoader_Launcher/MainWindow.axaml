@@ -2,235 +2,354 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="using:Fudimo_PVZModLoader_Launcher"
         x:Class="Fudimo_PVZModLoader_Launcher.MainWindow"
-        Title="Fudimo  ·  PVZ Mod Launcher" Icon="/Fudimo.ico" Width="1230" Height="780" MinWidth="970" MinHeight="630"
-        Background="#F3F6F3" Foreground="#19352E" FontFamily="Microsoft YaHei UI, Microsoft YaHei, Segoe UI"
-        FontSize="14" WindowStartupLocation="CenterScreen">
-  <Window.Resources>
-    <StreamGeometry x:Key="Folder">M2 4H9L11 6H22V20H2Z M4 8V18H20V8Z</StreamGeometry>
-    <StreamGeometry x:Key="Refresh">M20 5V1L23 1V10H14V7H18A8 8 0 1 0 20 14H23A11 11 0 1 1 20 5Z</StreamGeometry>
-    <StreamGeometry x:Key="Box">M12 0L23 5.6V18L12 24L1 18V5.6Z M5 6L12 9.5L19 6L12 2.5Z M3 8V16.6L11 21V11.5Z M13 11.5V21L21 16.6V8Z</StreamGeometry>
-    <StreamGeometry x:Key="List">M3 2H21V22H3Z M5 4V20H19V4Z M8 7H16V9H8Z M8 11H16V13H8Z M8 15H13V17H8Z</StreamGeometry>
-    <SolidColorBrush x:Key="SystemControlHighlightAccentBrush">#16805A</SolidColorBrush>
-    <Color x:Key="SystemAccentColor">#16805A</Color>
-    <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillChecked">#148555</SolidColorBrush>
-    <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeChecked">#148555</SolidColorBrush>
-  </Window.Resources>
+        Title="Fudimo  ·  PVZ Mod Launcher" Icon="/Fudimo.ico" Width="1120" Height="730" MinWidth="880" MinHeight="470"
+        WindowStartupLocation="CenterScreen">
   <Window.Styles>
-    <Style Selector="Button">
-      <Setter Property="Background" Value="White"/><Setter Property="BorderBrush" Value="#DCE6DF"/>
-      <Setter Property="Foreground" Value="#304E43"/><Setter Property="CornerRadius" Value="8"/>
-      <Setter Property="Padding" Value="13,8"/><Setter Property="Cursor" Value="Hand"/>
-      <Setter Property="HorizontalContentAlignment" Value="Center"/><Setter Property="VerticalContentAlignment" Value="Center"/>
+    <Style Selector="Canvas#Panorama"><Setter Property="Height" Value="144"/></Style>
+    <Style Selector="StackPanel#Sections"><Setter Property="Margin" Value="30,0,0,-2"/></Style>
+    <Style Selector="Border#Footer"><Setter Property="Height" Value="84"/></Style>
+    <Style Selector="Window.compact Canvas#Panorama"><Setter Property="Height" Value="72"/></Style>
+    <Style Selector="Window.compact Image#Landscape"><Setter Property="RenderTransform" Value="scale(0.5)"/></Style>
+    <Style Selector="Window.compact Image#Logo"><Setter Property="RenderTransform" Value="scale(0.666667)"/></Style>
+    <Style Selector="Window.compact Image#Caption"><Setter Property="IsVisible" Value="False"/></Style>
+    <Style Selector="Window.compact StackPanel#Sections"><Setter Property="Margin" Value="208,0,0,-2"/></Style>
+    <Style Selector="Window.compact Border#Footer"><Setter Property="Height" Value="74"/></Style>
+    <Style Selector="Window.narrow TextBlock.commandLabel"><Setter Property="IsVisible" Value="False"/></Style>
+    <Style Selector="Grid.modRow"><Setter Property="Height" Value="59"/></Style>
+    <Style Selector="Window.compact Grid.modRow"><Setter Property="Height" Value="55"/></Style>
+
+    <Style Selector="Button.tab">
+      <Setter Property="FontWeight" Value="Bold"/>
+      <Setter Property="FontSize" Value="15"/>
+      <Setter Property="Foreground" Value="#325D7E"/>
+      <Setter Property="Height" Value="39"/>
+      <Setter Property="VerticalAlignment" Value="Bottom"/>
+      <Setter Property="Background" Value="#BDDEF4"/>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Grid>
+            <local:PixelFrame Edge="#417C9F" Fill="{TemplateBinding Background}" Depth="3"/>
+            <Border Name="Join" Height="8" VerticalAlignment="Bottom" Margin="2,0" IsVisible="False" Background="{StaticResource Paper}"/>
+            <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" Padding="20,1,20,4"
+                              VerticalContentAlignment="Center" HorizontalContentAlignment="Center"/>
+          </Grid>
+        </ControlTemplate>
+      </Setter>
     </Style>
-    <Style Selector="Button:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="#E2F1E9"/><Setter Property="Foreground" Value="#126343"/></Style>
-    <Style Selector="Button:pressed /template/ ContentPresenter"><Setter Property="Background" Value="#CDE7D8"/></Style>
-    <Style Selector="Button.nav">
-      <Setter Property="Background" Value="Transparent"/><Setter Property="BorderThickness" Value="0"/>
-      <Setter Property="Foreground" Value="#D7EAE0"/><Setter Property="Padding" Value="16,13"/>
-      <Setter Property="HorizontalAlignment" Value="Stretch"/><Setter Property="HorizontalContentAlignment" Value="Left"/>
+    <Style Selector="Button.tab:pointerover, Button.tab:focus-visible"><Setter Property="Background" Value="#E3F6FF"/></Style>
+    <Style Selector="Button.tab.active">
+      <Setter Property="Height" Value="44"/>
+      <Setter Property="Foreground" Value="#125682"/>
+      <Setter Property="Background" Value="{StaticResource Paper}"/>
     </Style>
-    <Style Selector="Button.nav.active"><Setter Property="Background" Value="#376251"/><Setter Property="Foreground" Value="#DCFFAB"/><Setter Property="FontWeight" Value="SemiBold"/></Style>
-    <Style Selector="Button.nav:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="#436E60"/><Setter Property="Foreground" Value="White"/></Style>
-    <Style Selector="Button.flat:disabled /template/ ContentPresenter">
+    <Style Selector="Button.tab.active /template/ Border#Join"><Setter Property="IsVisible" Value="True"/></Style>
+    <Style Selector="Button.tab:pressed /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="RenderTransform" Value="translate(0px,1px)"/></Style>
+
+    <Style Selector="Button.column">
+      <Setter Property="Padding" Value="4,0"/>
+      <Setter Property="MinHeight" Value="26"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Foreground" Value="#456A87"/>
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+    </Style>
+    <Style Selector="ListBox#Mods.locked CheckBox.slot"><Setter Property="IsEnabled" Value="False"/></Style>
+    <Style Selector="ListBox#Mods ListBoxItem">
+      <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="Margin" Value="0"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
       <Setter Property="Background" Value="Transparent"/>
-      <Setter Property="Foreground" Value="#92A69D"/>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Grid Background="{TemplateBinding Background}">
+            <ContentPresenter Name="RowContent" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                              HorizontalContentAlignment="Stretch" BorderBrush="#D7EAF6" BorderThickness="0,0,0,1"/>
+            <Border Name="Mark" Background="#2B8BD3" Width="4" HorizontalAlignment="Left" IsVisible="False"/>
+          </Grid>
+        </ControlTemplate>
+      </Setter>
     </Style>
-    <Style Selector="Button.primary"><Setter Property="Background" Value="#11744E"/><Setter Property="Foreground" Value="White"/><Setter Property="BorderThickness" Value="0"/><Setter Property="FontWeight" Value="SemiBold"/></Style>
-    <Style Selector="Button.primary:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="#159362"/><Setter Property="Foreground" Value="White"/></Style>
-    <Style Selector="Button.flat"><Setter Property="Background" Value="Transparent"/><Setter Property="BorderThickness" Value="0"/><Setter Property="Padding" Value="7,6"/><Setter Property="FontSize" Value="13"/></Style>
-    <Style Selector="TextBox"><Setter Property="CornerRadius" Value="8"/><Setter Property="BorderBrush" Value="#DCE6DF"/><Setter Property="VerticalContentAlignment" Value="Center"/><Setter Property="Background" Value="White"/><Setter Property="MinHeight" Value="38"/></Style>
-    <Style Selector="TextBlock.muted"><Setter Property="Foreground" Value="#667B73"/><Setter Property="FontSize" Value="13"/></Style>
-    <Style Selector="TextBlock.section"><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="FontSize" Value="15"/><Setter Property="Margin" Value="0,8,0,2"/></Style>
-    <Style Selector="Border.card"><Setter Property="Background" Value="White"/><Setter Property="CornerRadius" Value="14"/><Setter Property="BorderBrush" Value="#DFE7E1"/><Setter Property="BorderThickness" Value="1"/><Setter Property="ClipToBounds" Value="True"/></Style>
-    <Style Selector="PathIcon"><Setter Property="Width" Value="17"/><Setter Property="Height" Value="17"/></Style>
-    <Style Selector="ListBoxItem"><Setter Property="Margin" Value="6,2"/><Setter Property="Padding" Value="8,13"/><Setter Property="CornerRadius" Value="9"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/></Style>
-    <Style Selector="ListBoxItem:selected /template/ ContentPresenter"><Setter Property="Background" Value="#E4F3E9"/></Style>
-    <Style Selector="Border.badge"><Setter Property="Background" Value="#DDF3E5"/><Setter Property="CornerRadius" Value="6"/><Setter Property="Padding" Value="8,4"/></Style>
-    <Style Selector="Border.badge TextBlock"><Setter Property="Foreground" Value="#137046"/><Setter Property="FontSize" Value="12"/></Style>
-    <Style Selector="Border.badge.off"><Setter Property="Background" Value="#EDF0F1"/></Style>
-    <Style Selector="Border.badge.off TextBlock"><Setter Property="Foreground" Value="#596665"/></Style>
-    <Style Selector="Border.badge.error"><Setter Property="Background" Value="#FCE5E1"/></Style>
-    <Style Selector="Border.badge.error TextBlock"><Setter Property="Foreground" Value="#AB3526"/></Style>
-    <Style Selector="Border.badge.warning"><Setter Property="Background" Value="#FFF0CE"/></Style>
-    <Style Selector="Border.badge.warning TextBlock"><Setter Property="Foreground" Value="#87520E"/></Style>
+    <Style Selector="GridSplitter:pointerover /template/ Border"><Setter Property="BorderBrush" Value="#328AC6"/></Style>
+    <Style Selector="ListBox#Mods ListBoxItem:pointerover"><Setter Property="Background" Value="#E3F5FF"/></Style>
+    <Style Selector="ListBox#Mods ListBoxItem:selected"><Setter Property="Background" Value="#D1EDFF"/></Style>
+    <Style Selector="ListBox#Mods ListBoxItem:selected /template/ Border#Mark"><Setter Property="IsVisible" Value="True"/></Style>
+    <Style Selector="TextBlock.state">
+      <Setter Property="Foreground" Value="#157054"/>
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="HorizontalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="TextBlock.state.off"><Setter Property="Foreground" Value="#496983"/><Setter Property="FontWeight" Value="Normal"/></Style>
+    <Style Selector="TextBlock.warning"><Setter Property="Foreground" Value="#8A4E10"/></Style>
+    <Style Selector="TextBlock.state.error"><Setter Property="Foreground" Value="#AC3928"/></Style>
+    <Style Selector="Button.tiny">
+      <Setter Property="MinHeight" Value="28"/>
+      <Setter Property="Padding" Value="7,4"/>
+      <Setter Property="Foreground" Value="#46789E"/>
+    </Style>
+    <Style Selector="Button.tiny PathIcon"><Setter Property="Width" Value="14"/><Setter Property="Height" Value="14"/></Style>
+    <Style Selector="TextBlock.field">
+      <Setter Property="Foreground" Value="{StaticResource DimInk}"/>
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="SelectableTextBlock.value">
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Border#Report">
+      <Setter Property="Grid.Column" Value="1"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Border#Report TextBlock#CheckResult"><Setter Property="Foreground" Value="#216C65"/></Style>
+    <Style Selector="Border#Report.warning">
+      <Setter Property="Grid.Column" Value="0"/>
+      <Setter Property="Grid.ColumnSpan" Value="2"/>
+      <Setter Property="Grid.Row" Value="2"/>
+      <Setter Property="Background" Value="#FFF1DA"/>
+      <Setter Property="BorderBrush" Value="#F0A945"/>
+      <Setter Property="BorderThickness" Value="3,0,0,0"/>
+      <Setter Property="Padding" Value="10,7"/>
+    </Style>
+    <Style Selector="Border#Report.warning TextBlock#CheckResult"><Setter Property="Foreground" Value="#874515"/></Style>
+    <Style Selector="Button#Launch">
+      <Setter Property="Width" Value="206"/>
+      <Setter Property="Height" Value="58"/>
+      <Setter Property="Padding" Value="13,4,13,8"/>
+    </Style>
   </Window.Styles>
-  <Grid ColumnDefinitions="190,*">
-    <Grid Background="#163E32" RowDefinitions="Auto,*,Auto">
-      <StackPanel Margin="23,30,0,36" Orientation="Horizontal" Spacing="11">
-        <Viewbox Width="39" Height="39">
-          <Canvas Width="40" Height="40">
-            <Path Fill="#C4EF82" Data="M20 25C17 10 27 5 39 4C38 16 34 23 23 24L30 13L20 25Z"/>
-            <Path Fill="#71D09B" Data="M19 26C6 27 2 19 1 10C13 10 21 14 19 26L8 16Z"/>
-            <Path Stroke="#E7F6BD" StrokeThickness="3" Data="M20 37Q18 27 24 20M11 36H29"/>
-          </Canvas>
-        </Viewbox>
-        <StackPanel><TextBlock Text="Fudimo" Foreground="White" FontSize="24" FontWeight="Bold"/><TextBlock Text="PVZ MOD LOADER" Foreground="#A2CDB7" FontSize="10" LetterSpacing="1"/></StackPanel>
-      </StackPanel>
-      <StackPanel Grid.Row="1" Margin="13,0" Spacing="5">
-        <Button x:Name="ModsNav" Classes="nav active"><StackPanel Orientation="Horizontal" Spacing="14"><PathIcon Data="{StaticResource Box}"/><TextBlock Text="模组管理"/></StackPanel></Button>
-        <Button x:Name="LogNav" Classes="nav"><StackPanel Orientation="Horizontal" Spacing="14"><PathIcon Data="{StaticResource List}"/><TextBlock Text="加载器日志"/></StackPanel></Button>
-        <Border Height="1" Background="#345B4D" Margin="14,17"/>
-        <TextBlock Text="快捷访问" Margin="16,2,0,8" FontSize="12" Foreground="#95BBAA"/>
-        <Button x:Name="GameFolder" Classes="nav"><StackPanel Orientation="Horizontal" Spacing="14"><PathIcon Data="M4 5H20L24 19H20L16 15H8L4 19H0Z M5 7L3 16L7 13H17L21 16L19 7Z M6 9H8V8H10V9H12V11H10V12H8V11H6Z M15 9H18V11H15Z"/><TextBlock Text="游戏目录"/></StackPanel></Button>
-        <Button x:Name="ModFolder" Classes="nav"><StackPanel Orientation="Horizontal" Spacing="14"><PathIcon Data="{StaticResource Folder}"/><TextBlock Text="模组目录"/></StackPanel></Button>
-        <Button x:Name="DisableFile" Classes="nav"><StackPanel Orientation="Horizontal" Spacing="14"><PathIcon Data="M12 1A11 11 0 1 1 11.99 1Z M12 3A9 9 0 1 0 12.01 3Z M6 11H18V13H6Z"/><TextBlock Text="编辑禁用清单"/></StackPanel></Button>
-      </StackPanel>
-      <Canvas Grid.Row="2" Width="190" Height="145" ClipToBounds="True">
-        <Ellipse Width="51" Height="51" Canvas.Left="108" Canvas.Top="28" Fill="#D9EE97"/>
-        <Path Fill="#38715B" Data="M0 77Q55 27 139 78L190 80V150H0Z"/>
-        <Path Fill="#58946E" Data="M0 110Q102 90 190 52V150H0Z"/>
-        <Path Fill="#265540" Data="M0 84Q86 86 190 135V150H0Z"/>
-        <Path Fill="#A7D98A" Data="M37 83Q17 83 20 66Q37 67 37 83M38 83Q38 58 56 54Q58 75 38 83M85 113Q76 112 73 102Q85 103 85 113M86 113Q86 99 98 98Q96 110 86 113Z"/>
-        <TextBlock Canvas.Left="24" Canvas.Top="111" Text="PVZ  1.0.0.1051" Foreground="#E4F5E8" FontSize="12" LetterSpacing="0.7"/>
-      </Canvas>
-    </Grid>
-    <Grid Grid.Column="1" Margin="26,22,26,18" RowDefinitions="Auto,Auto,*,Auto">
-      <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,18">
-        <TextBlock x:Name="Heading" Text="模组管理" FontWeight="Bold" FontSize="26" VerticalAlignment="Center"/>
-        <TextBlock x:Name="CountText" Grid.Column="1" Foreground="#587267" VerticalAlignment="Center" Margin="17,6,0,0"/>
-        <Button Grid.Column="2" x:Name="Refresh" ToolTip.Tip="刷新   F5"><StackPanel Orientation="Horizontal" Spacing="8"><PathIcon Data="{StaticResource Refresh}"/><TextBlock Text="刷新"/></StackPanel></Button>
-      </Grid>
-      <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="9" Margin="0,0,0,20" x:Name="LocationBar">
-        <TextBox x:Name="DirectoryBox" PlaceholderText="粘贴游戏目录并按回车确认" ToolTip.Tip="输入后按回车，或点击右侧的浏览按钮">
-          <TextBox.InnerLeftContent><PathIcon Data="{StaticResource Folder}" Margin="12,0,4,0" Foreground="#608271"/></TextBox.InnerLeftContent>
-        </TextBox>
-        <Button x:Name="Browse" Grid.Column="1" Content="浏览…" Height="38"/>
-        <Button x:Name="Detect" Grid.Column="2" Content="自动探测" Height="38"/>
-      </Grid>
-      <Grid x:Name="CatalogView" Grid.Row="2">
-        <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="*" MinWidth="432"/>
-          <ColumnDefinition Width="14"/>
-          <ColumnDefinition Width="295" MinWidth="260"/>
-        </Grid.ColumnDefinitions>
-        <Border Classes="card">
-          <Grid RowDefinitions="Auto,Auto,*,Auto">
-            <Grid Margin="16,16,16,12" ColumnDefinitions="*,Auto" ColumnSpacing="12">
-              <TextBox x:Name="Search" PlaceholderText="搜索模组、作者、ID 或依赖" ToolTip.Tip="按名称、作者、版本、文件夹、ID 或依赖搜索   Ctrl+F">
-                <TextBox.InnerLeftContent><PathIcon Margin="12,0,5,0" Foreground="#799184" Data="M10 1A9 9 0 1 1 9.99 1M10 3A7 7 0 1 0 10.01 3M15 17L17 15L24 22L22 24Z"/></TextBox.InnerLeftContent>
+
+  <Grid RowDefinitions="Auto,*,Auto">
+    <Canvas x:Name="Panorama" Margin="0,0,0,-2" ClipToBounds="True" IsHitTestVisible="False">
+      <Image Classes="pixel" RenderOptions.BitmapInterpolationMode="None" x:Name="Landscape" Source="/Assets/Garden.png" Canvas.Right="0" Canvas.Bottom="0" RenderTransformOrigin="100%,100%" Width="4096" Height="144"/>
+      <Image Classes="pixel" RenderOptions.BitmapInterpolationMode="None" x:Name="Logo" Source="/Assets/Fudimo.png" Canvas.Left="23" Canvas.Top="5" Width="243" Height="78" RenderTransformOrigin="0%,0%"/>
+      <Image Classes="pixel" RenderOptions.BitmapInterpolationMode="None" x:Name="Caption" Source="/Assets/Caption.png" Canvas.Left="48" Canvas.Top="78" Width="184" Height="18"/>
+    </Canvas>
+
+    <Grid Grid.Row="1" Margin="18,0">
+      <local:PixelFrame Edge="#417C9F" Fill="{StaticResource Paper}" Depth="4"/>
+      <Grid RowDefinitions="53,*" Margin="2,2,2,6">
+        <Border BorderThickness="0,0,0,1" BorderBrush="{StaticResource Line}" Padding="10,0">
+          <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="6" VerticalAlignment="Center">
+            <Button x:Name="GameFolder" AutomationProperties.Name="打开游戏目录" Classes="tool" ToolTip.Tip="打开游戏目录">
+              <StackPanel Orientation="Horizontal" Spacing="7">
+                <local:GardenIcon Index="10" Width="20" Height="20"/>
+                <TextBlock Text="游戏目录" FontWeight="SemiBold" VerticalAlignment="Center"/>
+              </StackPanel>
+            </Button>
+            <Grid Grid.Column="1" x:Name="LocationBar" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="7">
+              <TextBox x:Name="DirectoryBox" AutomationProperties.Name="游戏目录" PlaceholderText="粘贴游戏目录并按回车确认" ToolTip.Tip="按回车应用新目录，按 Esc 撤销编辑"/>
+              <Button x:Name="Browse" Classes="bevel" Grid.Column="1" Content="浏览…"/>
+              <Button x:Name="Detect" Classes="bevel" Grid.Column="2" Content="自动探测"/>
+            </Grid>
+            <Border Grid.Column="2" Background="{StaticResource Line}" Width="1" Height="22" Margin="5,0"/>
+            <Button x:Name="ModFolder" AutomationProperties.Name="模组目录" Classes="tool" Grid.Column="3" ToolTip.Tip="打开模组目录">
+              <StackPanel Orientation="Horizontal" Spacing="7">
+                <PathIcon Data="{StaticResource Folder}"/><TextBlock Classes="commandLabel" Text="模组目录"/>
+              </StackPanel>
+            </Button>
+            <Button x:Name="DisableFile" AutomationProperties.Name="禁用清单" Classes="tool" Grid.Column="4" ToolTip.Tip="编辑禁用清单">
+              <StackPanel Orientation="Horizontal" Spacing="7">
+                <PathIcon Data="{StaticResource Document}"/><TextBlock Classes="commandLabel" Text="禁用清单"/>
+              </StackPanel>
+            </Button>
+            <Border Grid.Column="5" Background="{StaticResource Line}" Width="1" Height="22" Margin="1,0"/>
+            <Button x:Name="Refresh" AutomationProperties.Name="刷新" Classes="tool" Grid.Column="6" ToolTip.Tip="刷新   F5">
+              <StackPanel Orientation="Horizontal" Spacing="7">
+                <PathIcon Data="{StaticResource RefreshArrow}"/><TextBlock Classes="commandLabel" Text="刷新"/>
+              </StackPanel>
+            </Button>
+          </Grid>
+        </Border>
+
+        <Grid x:Name="CatalogView" Grid.Row="1">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="3*" MinWidth="480"/>
+            <ColumnDefinition Width="14"/>
+            <ColumnDefinition Width="2*" MinWidth="334"/>
+          </Grid.ColumnDefinitions>
+          <Grid RowDefinitions="56,29,*,50" Background="White">
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="14" Margin="16,0,10,0" VerticalAlignment="Center">
+              <TextBox x:Name="Search" AutomationProperties.Name="搜索模组" PlaceholderText="搜索模组、作者、ID 或依赖" ToolTip.Tip="按名称、作者、版本、文件夹、ID 或依赖搜索   Ctrl+F">
+                <TextBox.InnerLeftContent><PathIcon Margin="11,0,2,0" Foreground="#5486A8" Data="{StaticResource Lens}"/></TextBox.InnerLeftContent>
               </TextBox>
-              <CheckBox x:Name="Issues" Grid.Column="1" Content="仅看异常" FontSize="13"/>
-            </Grid>
-            <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="12,0,16,10">
-              <StackPanel Orientation="Horizontal" Spacing="3">
-                <Button Classes="flat" x:Name="EnableAll" Content="全部启用"/>
-                <Button Classes="flat" x:Name="DisableAll" Content="全部禁用"/>
-              </StackPanel>
-              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
-                <ComboBox BorderBrush="#DCE6DF" Background="#F8FAF8" x:Name="Sort" MinWidth="108" CornerRadius="7" FontSize="13" ToolTip.Tip="选择排序字段"/>
-                <Button x:Name="Direction" Classes="flat" Content="↑" FontSize="17" ToolTip.Tip="切换升序 / 降序"/>
+              <CheckBox x:Name="Issues" Grid.Column="1" Content="仅看异常"/>
+              <StackPanel Grid.Column="2" Orientation="Horizontal">
+                <ComboBox x:Name="Sort" AutomationProperties.Name="排序字段" Width="108" ToolTip.Tip="选择排序字段"/>
+                <Button x:Name="Direction" AutomationProperties.Name="切换升序或降序" Classes="tool" Content="↑" FontSize="17" ToolTip.Tip="切换升序 / 降序"/>
               </StackPanel>
             </Grid>
-            <Grid Grid.Row="2" RowDefinitions="Auto,*">
-              <Border Background="#F5F8F6" Padding="16,4">
-                <Grid ColumnDefinitions="48,*,1.05*,96">
-                  <Button x:Name="ByOn" Classes="flat" Content="启用"/>
-                  <Button x:Name="ByName" Grid.Column="1" Classes="flat" Content="模组名称 / ID"/>
-                  <Button x:Name="ByVersion" Grid.Column="2" Classes="flat" Content="版本 / 作者"/>
-                  <Button x:Name="ByStatus" Grid.Column="3" Classes="flat" Content="状态" HorizontalAlignment="Right"/>
-                </Grid>
-              </Border>
-              <ListBox x:Name="Mods" Grid.Row="1" Background="White" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" Padding="0,5">
-                <ListBox.ItemTemplate>
-                  <DataTemplate x:DataType="local:ModCatalog+ModInfo">
-                    <Grid ColumnDefinitions="48,*,1.05*,96" ToolTip.Tip="{Binding Hint}">
-                      <CheckBox IsChecked="{Binding IsEnabled, Mode=OneWay}" Click="CheckClicked" Margin="6,0,0,0" VerticalAlignment="Center"/>
-                      <StackPanel Grid.Column="1" Margin="7,0" Spacing="5">
-                        <TextBlock FontWeight="SemiBold" Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis"/>
+            <Border Grid.Row="1" Background="#EAF6FF" BorderBrush="#D2E7F6" BorderThickness="0,1">
+              <Grid ColumnDefinitions="56,1.22*,0.78*,90">
+                <Button x:Name="ByOn" Classes="tool column" Content="启用"/>
+                <Button x:Name="ByName" Classes="tool column" Grid.Column="1" HorizontalContentAlignment="Left" Content="模组名称 / ID"/>
+                <Button x:Name="ByVersion" Classes="tool column" Grid.Column="2" HorizontalContentAlignment="Left" Content="版本 / 作者"/>
+                <Button x:Name="ByStatus" Classes="tool column" Grid.Column="3" Content="状态"/>
+              </Grid>
+            </Border>
+            <ListBox x:Name="Mods" Grid.Row="2" Background="White" BorderThickness="0" Padding="0"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="local:ModCatalog+ModInfo">
+                  <Grid Classes="modRow" ColumnDefinitions="56,1.22*,0.78*,90" ToolTip.Tip="{Binding Hint}">
+                    <CheckBox Classes="slot" IsChecked="{Binding IsEnabled, Mode=OneWay}" Click="CheckClicked"
+                              AutomationProperties.Name="{Binding DisplayName}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    <Grid Grid.Column="1" ColumnDefinitions="40,*" ColumnSpacing="12" Margin="2,0,6,0">
+                      <local:ModPicture Height="40" Width="40"/>
+                      <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                        <TextBlock FontWeight="Bold" Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis"/>
                         <TextBlock Classes="muted" Text="{Binding DisplayId}" TextTrimming="CharacterEllipsis"/>
                       </StackPanel>
-                      <StackPanel Grid.Column="2" Margin="7,0" Spacing="5">
-                        <TextBlock Text="{Binding Version}" TextTrimming="CharacterEllipsis"/>
-                        <TextBlock Classes="muted" Text="{Binding Author}" TextTrimming="CharacterEllipsis"/>
-                      </StackPanel>
-                      <Border Grid.Column="3" Classes="badge" Classes.error="{Binding Error}" Classes.warning="{Binding Warning}" Classes.off="{Binding Off}" HorizontalAlignment="Right" VerticalAlignment="Center">
-                        <TextBlock Text="{Binding Label}"/>
-                      </Border>
                     </Grid>
-                  </DataTemplate>
-                </ListBox.ItemTemplate>
-              </ListBox>
-              <StackPanel x:Name="Empty" Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False" Spacing="13">
-                <PathIcon Data="{StaticResource Box}" Width="38" Height="38" Foreground="#81AD91"/>
-                <TextBlock Classes="muted" x:Name="EmptyLabel"/>
-              </StackPanel>
-            </Grid>
-            <Border Grid.Row="3" Padding="18,10" BorderThickness="0,1,0,0" BorderBrush="#E4ECE6">
-              <Grid ColumnDefinitions="*,Auto">
-                <TextBlock x:Name="ResultCount" Classes="muted" VerticalAlignment="Center"/>
-                <Button x:Name="Toggle" Grid.Column="1" Content="启用 / 禁用" FontSize="13"/>
+                    <StackPanel Grid.Column="2" Spacing="3" Margin="4,0" VerticalAlignment="Center">
+                      <TextBlock FontSize="13" Text="{Binding Version}" TextTrimming="CharacterEllipsis"/>
+                      <TextBlock Classes="muted" Text="{Binding Author}" TextTrimming="CharacterEllipsis"/>
+                    </StackPanel>
+                    <TextBlock Grid.Column="3" Classes="state" Text="{Binding Label}" Classes.error="{Binding Error}"
+                               Classes.warning="{Binding Warning}" Classes.off="{Binding Off}"/>
+                  </Grid>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+            <StackPanel x:Name="Empty" Grid.Row="2" VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False" Spacing="12">
+              <local:GardenIcon Index="2" Width="60" Height="60"/>
+              <TextBlock Classes="muted" x:Name="EmptyLabel"/>
+            </StackPanel>
+            <Border Grid.Row="3" Padding="16,0,9,0" Background="{StaticResource Paper}" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0">
+              <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="9">
+                <TextBlock x:Name="CountText" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                <TextBlock x:Name="ResultCount" Grid.Column="1" Classes="muted" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                <Button x:Name="EnableAll" Classes="tool" Grid.Column="2" Content="全部启用"/>
+                <Button x:Name="DisableAll" Classes="tool" Grid.Column="3" Content="全部禁用"/>
               </Grid>
             </Border>
           </Grid>
-        </Border>
-        <GridSplitter Grid.Column="1" Background="Transparent" ResizeDirection="Columns" HorizontalAlignment="Stretch"/>
-        <Border Classes="card" Grid.Column="2">
-          <Grid RowDefinitions="Auto,*,Auto">
-            <Border Padding="18,17" BorderThickness="0,0,0,1" BorderBrush="#E4ECE6">
-              <Grid ColumnDefinitions="Auto,*,Auto">
-                <PathIcon Data="{StaticResource Box}" Foreground="#248158"/>
-                <TextBlock Grid.Column="1" Margin="9,0" Text="模组详情" FontWeight="SemiBold" FontSize="16"/>
-                <TextBlock Grid.Column="2" x:Name="DetailState" Classes="muted" VerticalAlignment="Center"/>
-              </Grid>
-            </Border>
-            <TextBlock x:Name="NoDetail" Grid.Row="1" Classes="muted" HorizontalAlignment="Center" VerticalAlignment="Center" Text="选择模组查看详情"/>
-            <ScrollViewer x:Name="Inspector" Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
-              <StackPanel Margin="18,15,18,18" Spacing="9">
-                <TextBlock x:Name="ModTitle" FontWeight="Bold" FontSize="20" TextWrapping="Wrap"/>
-                <TextBlock x:Name="SubTitle" Classes="muted" TextWrapping="Wrap"/>
-                <Grid ColumnDefinitions="64,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="8" Margin="0,6,0,2">
-                  <TextBlock Classes="muted" Text="Mod ID"/><SelectableTextBlock x:Name="Identity" Grid.Column="1" FontSize="13" TextWrapping="Wrap"/>
-                  <TextBlock Classes="muted" Grid.Row="1" Text="文件夹"/><SelectableTextBlock x:Name="FolderLabel" Grid.Row="1" Grid.Column="1" FontSize="13" TextWrapping="Wrap"/>
-                  <TextBlock Classes="muted" Grid.Row="2" Text="路径"/><TextBlock x:Name="DllPath" Grid.Row="2" Grid.Column="1" FontSize="13" TextTrimming="CharacterEllipsis"/>
-                </Grid>
-                <Button x:Name="Configure" IsVisible="False" HorizontalAlignment="Stretch" Margin="0,4,0,0"
-                        ToolTip.Tip="编辑 FudimoConfig.ini 中的参数和按键" Content="模组配置与键位"/>
-                <TextBlock Classes="section" Text="模组描述"/>
-                <SelectableTextBlock x:Name="Description" TextWrapping="Wrap" Foreground="#4B6157"/>
-                <TextBlock Classes="section" Text="依赖检查"/>
-                <SelectableTextBlock x:Name="Dependencies" TextWrapping="Wrap" FontSize="13"/>
-                <Border x:Name="Report" Padding="12,10" CornerRadius="8">
-                  <SelectableTextBlock x:Name="CheckResult" TextWrapping="Wrap" FontSize="13"/>
+
+          <GridSplitter AutomationProperties.Name="调整列表宽度" Grid.Column="1" Background="#D9EEFA" ResizeDirection="Columns" HorizontalAlignment="Stretch"
+                        ToolTip.Tip="拖动调整列表宽度">
+            <GridSplitter.Template>
+              <ControlTemplate>
+                <Border Background="{TemplateBinding Background}" BorderBrush="#AFD0E4" BorderThickness="1,0">
+                  <StackPanel VerticalAlignment="Center" Spacing="4">
+                    <Border Background="#70A4C3" Width="4" Height="4"/>
+                    <Border Background="#70A4C3" Width="4" Height="4"/>
+                    <Border Background="#70A4C3" Width="4" Height="4"/>
+                  </StackPanel>
                 </Border>
+              </ControlTemplate>
+            </GridSplitter.Template>
+          </GridSplitter>
+
+          <Grid Grid.Column="2" RowDefinitions="*,50" Background="#F2F9FF">
+            <StackPanel x:Name="NoDetail" Grid.RowSpan="2" VerticalAlignment="Center" Spacing="10">
+              <local:GardenIcon Index="9" Width="60" Height="60"/>
+              <TextBlock Classes="muted" HorizontalAlignment="Center" Text="选择模组查看详情"/>
+            </StackPanel>
+            <ScrollViewer x:Name="Inspector" HorizontalScrollBarVisibility="Disabled">
+              <StackPanel Margin="20,15,20,14" Spacing="11">
+                <Grid ColumnDefinitions="76,*,Auto" ColumnSpacing="12">
+                  <Grid Width="76" Height="76">
+                    <Image Classes="pixel" RenderOptions.BitmapInterpolationMode="None" Source="/Assets/Stamp.png"/>
+                    <local:ModPicture x:Name="Portrait" Width="40" Height="40"/>
+                  </Grid>
+                  <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
+                    <TextBlock x:Name="ModTitle" FontSize="20" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock x:Name="SubTitle" Classes="muted" TextWrapping="Wrap"/>
+                  </StackPanel>
+                  <TextBlock x:Name="DetailState" Grid.Column="2" Classes="state" VerticalAlignment="Top" Margin="0,9,0,0"/>
+                </Grid>
+                <local:ModPicture x:Name="Cover" IsCover="True" Height="124" HorizontalAlignment="Stretch"/>
+                <SelectableTextBlock x:Name="Description" TextWrapping="Wrap" LineHeight="22"/>
+                <Border Height="1" Background="{StaticResource Line}"/>
+                <Grid ColumnDefinitions="66,*,Auto" RowDefinitions="Auto,Auto,Auto" RowSpacing="3" ColumnSpacing="6">
+                  <TextBlock Classes="field" Text="Mod ID"/>
+                  <SelectableTextBlock Grid.Column="1" Classes="value" x:Name="Identity"/>
+                  <Button Grid.Column="2" Classes="tool tiny" x:Name="CopyId" ToolTip.Tip="复制 Mod ID" AutomationProperties.Name="复制 Mod ID">
+                    <PathIcon Data="{StaticResource Copy}"/>
+                  </Button>
+                  <TextBlock Grid.Row="1" Classes="field" Text="文件夹"/>
+                  <SelectableTextBlock Grid.Row="1" Grid.Column="1" Classes="value" x:Name="FolderLabel"/>
+                  <Button Grid.Row="1" Grid.Column="2" Classes="tool tiny" x:Name="OpenSelected" ToolTip.Tip="打开所在文件夹" AutomationProperties.Name="打开所在文件夹">
+                    <PathIcon Data="{StaticResource Folder}"/>
+                  </Button>
+                  <TextBlock Grid.Row="2" Classes="field" Text="文件路径"/>
+                  <SelectableTextBlock Grid.Row="2" Grid.Column="1" Classes="value" x:Name="DllPath" TextTrimming="PathSegmentEllipsis"/>
+                  <Button Grid.Row="2" Grid.Column="2" Classes="tool tiny" x:Name="CopyPath" ToolTip.Tip="复制文件路径" AutomationProperties.Name="复制文件路径">
+                    <PathIcon Data="{StaticResource Copy}"/>
+                  </Button>
+                </Grid>
+                <Border Height="1" Background="{StaticResource Line}"/>
+                <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto">
+                  <TextBlock Text="依赖关系" FontSize="14" FontWeight="Bold"/>
+                  <SelectableTextBlock x:Name="Dependencies" Grid.Row="1" Grid.ColumnSpan="2" Margin="0,6,0,6" TextWrapping="Wrap" FontSize="13" LineHeight="21"/>
+                  <Border x:Name="Report">
+                    <TextBlock x:Name="CheckResult" FontSize="13" TextWrapping="Wrap"/>
+                  </Border>
+                </Grid>
               </StackPanel>
             </ScrollViewer>
-            <StackPanel Grid.Row="2" x:Name="DetailTools" Margin="12,10" Orientation="Horizontal" Spacing="5" HorizontalAlignment="Center">
-              <Button x:Name="OpenSelected" Classes="flat" Content="打开文件夹"/>
-              <Button x:Name="CopyId" Classes="flat" Content="复制 ID"/>
-              <Button x:Name="CopyPath" Classes="flat" Content="复制路径"/>
-            </StackPanel>
+            <Border Grid.Row="1" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0">
+              <StackPanel x:Name="DetailTools" Orientation="Horizontal" Spacing="10" Margin="16,0" HorizontalAlignment="Right">
+                <Button x:Name="Configure" Classes="bevel" Content="模组配置与键位" ToolTip.Tip="编辑 FudimoConfig.ini 中的参数和按键"/>
+                <Button x:Name="Toggle" Classes="bevel" Content="启用 / 禁用"/>
+              </StackPanel>
+            </Border>
           </Grid>
-        </Border>
-      </Grid>
-      <Border Grid.Row="2" x:Name="LogView" Classes="card" IsVisible="False" Padding="20">
-        <Grid RowDefinitions="Auto,*,Auto" RowSpacing="14">
-          <Grid ColumnDefinitions="*,Auto">
-            <TextBlock x:Name="LogTitle" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-            <Button x:Name="OpenLog" Grid.Column="1" Content="打开日志文件"/>
+        </Grid>
+
+        <Grid x:Name="LogView" Grid.Row="1" IsVisible="False" Margin="18,12" RowDefinitions="Auto,*,Auto" RowSpacing="12">
+          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+            <local:GardenIcon Index="9" Width="32" Height="32"/>
+            <TextBlock x:Name="LogTitle" Grid.Column="1" FontWeight="Bold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+            <Button x:Name="OpenLog" Grid.Column="2" Classes="bevel" Content="打开日志文件"/>
           </Grid>
-          <TextBox Grid.Row="1" x:Name="Log" AcceptsReturn="True" IsReadOnly="True" FontFamily="Consolas, Microsoft YaHei UI" FontSize="13" TextWrapping="Wrap" VerticalContentAlignment="Top" ScrollViewer.VerticalScrollBarVisibility="Auto" Background="#F5F8F6"/>
+          <TextBox x:Name="Log" Grid.Row="1" AcceptsReturn="True" IsReadOnly="True" FontFamily="Consolas, Microsoft YaHei UI"
+                   FontSize="14" TextWrapping="Wrap" Padding="15,12" VerticalContentAlignment="Top" ScrollViewer.VerticalScrollBarVisibility="Auto"/>
           <TextBlock Grid.Row="2" Text="显示最近 128 KB 日志，按 F5 刷新" Classes="muted"/>
         </Grid>
-      </Border>
-      <Grid Grid.Row="3" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="20" Margin="0,18,0,0">
-        <StackPanel VerticalAlignment="Center" Spacing="3">
-          <TextBlock x:Name="Status" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-          <TextBlock x:Name="Message" Classes="muted" TextTrimming="CharacterEllipsis"/>
-        </StackPanel>
-        <Grid Grid.Column="1" ColumnDefinitions="Auto,Auto" RowDefinitions="Auto,Auto"
-              ColumnSpacing="20" VerticalAlignment="Center">
-          <CheckBox x:Name="LargeAddress" Content="启用大内存" FontSize="13" MinHeight="26"
-                    ToolTip.Tip="使用同目录的临时游戏副本，在 64 位 Windows 上提供最多 4 GB 地址空间。退出后自动清理副本。"/>
-          <CheckBox Grid.Column="1" x:Name="Memory64" Content="64 位内存扩展" FontSize="13" MinHeight="26"
-                    ToolTip.Tip="由加载器在独立的 64 位进程中管理资源、地图和 Mod 共享数据。需要 Fudimo_Memory64.exe。"/>
-          <CheckBox Grid.Row="1" x:Name="Minimize" Content="启动后最小化" FontSize="13" MinHeight="26"/>
-          <CheckBox Grid.Row="1" Grid.Column="1" x:Name="GroupMemory64" Content="合并进程显示" FontSize="13" MinHeight="26"
-                    ToolTip.Tip="在任务管理器中将游戏与 64 位内存助手归为一组。助手使用独立目录下的同名副本。外部工具按名称查找游戏时可关闭此项。"/>
-        </Grid>
-        <Button Grid.Column="2" x:Name="Launch" Classes="primary" MinWidth="180" Height="52" CornerRadius="12">
-          <StackPanel Orientation="Horizontal" Spacing="11"><PathIcon Data="M3 1L21 12L3 23Z"/><TextBlock x:Name="LaunchText" Text="启动游戏" FontSize="17"/></StackPanel>
-        </Button>
       </Grid>
     </Grid>
+
+    <StackPanel x:Name="Sections" VerticalAlignment="Bottom" HorizontalAlignment="Left" Height="44" Orientation="Horizontal" Spacing="4">
+      <Button x:Name="ModsNav" AutomationProperties.Name="模组管理" Classes="tab active">
+        <StackPanel Orientation="Horizontal" Spacing="9">
+          <local:GardenIcon Index="2" Width="24" Height="24"/><TextBlock VerticalAlignment="Center" Text="模组管理"/>
+        </StackPanel>
+      </Button>
+      <Button x:Name="LogNav" AutomationProperties.Name="加载器日志" Classes="tab">
+        <StackPanel Orientation="Horizontal" Spacing="9">
+          <local:GardenIcon Index="9" Width="24" Height="24"/><TextBlock VerticalAlignment="Center" Text="加载器日志"/>
+        </StackPanel>
+      </Button>
+    </StackPanel>
+
+    <Border x:Name="Footer" Grid.Row="2" Padding="24,0,20,2">
+      <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12">
+        <local:GardenIcon Index="8" Width="60" Height="60"/>
+        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
+          <TextBlock x:Name="Status" FontWeight="Bold" FontSize="16" TextTrimming="CharacterEllipsis"/>
+          <TextBlock x:Name="Message" Classes="muted" TextTrimming="CharacterEllipsis"/>
+        </StackPanel>
+        <Grid Grid.Column="2" ColumnDefinitions="Auto,Auto" RowDefinitions="Auto,Auto"
+              ColumnSpacing="26" RowSpacing="3" Margin="0,0,24,0" VerticalAlignment="Center">
+          <CheckBox x:Name="LargeAddress" Content="启用大内存"
+                    ToolTip.Tip="使用同目录的临时游戏副本，在 64 位 Windows 上提供最多 4 GB 地址空间。退出后自动清理副本。"/>
+          <CheckBox Grid.Column="1" x:Name="Memory64" Content="64 位内存扩展"
+                    ToolTip.Tip="由加载器在独立的 64 位进程中管理资源、地图和 Mod 共享数据。需要 Fudimo_Memory64.exe。"/>
+          <CheckBox Grid.Row="1" x:Name="Minimize" Content="启动后最小化"/>
+          <CheckBox Grid.Row="1" Grid.Column="1" x:Name="GroupMemory64" Content="合并进程显示"
+                    ToolTip.Tip="在任务管理器中将游戏与 64 位内存助手归为一组。助手使用独立目录下的同名副本。外部工具按名称查找游戏时可关闭此项。"/>
+        </Grid>
+        <Button x:Name="Launch" AutomationProperties.Name="启动游戏" Classes="bevel primary" Grid.Column="3">
+          <StackPanel Orientation="Horizontal" Spacing="14">
+            <PathIcon Width="19" Height="24" Foreground="#FFE973" Data="{StaticResource Play}"/>
+            <TextBlock x:Name="LaunchText" FontSize="20" FontWeight="Bold" LetterSpacing="2" Text="启动游戏" VerticalAlignment="Center"/>
+          </StackPanel>
+        </Button>
+      </Grid>
+    </Border>
   </Grid>
 </Window>

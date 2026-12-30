@@ -128,13 +128,13 @@ public:
 	{ return index < 0 ? nullptr : StatePointer(ExtraClassKey::Object(ExtraClassTarget::Name, ExtraClassScope::Scope), nullptr, index, 0, modId); } \
 	bool set##Name##ExtraClassData(int index, const void* data, size_t size, const char* modId = nullptr) \
 	{ return CopyState(get##Name##ExtraClassPointer(index, modId), getMod##Name##ExtraClassSize(modId), data, size); }
-#define FUDIMO_TYPE_STATE(Name, Kind, Scope) \
+#define FUDIMO_TYPE_STATE(Name, Scope) \
 	void* get##Name##ExtraClassPointer(int type, const char* modId = nullptr) \
-	{ return getTypeExtraClassPointer(ModType::Kind, type, modId, ExtraClassScope::Scope); } \
+	{ return getTypeExtraClassPointer(ModType::Name, type, modId, ExtraClassScope::Scope); } \
 	size_t getMod##Name##ExtraClassSize(const char* modId = nullptr) \
-	{ return getModTypeExtraClassSize(ModType::Kind, modId, ExtraClassScope::Scope); } \
+	{ return getModTypeExtraClassSize(ModType::Name, modId, ExtraClassScope::Scope); } \
 	bool set##Name##ExtraClassData(int type, const void* data, size_t size, const char* modId = nullptr) \
-	{ return setTypeExtraClassData(ModType::Kind, type, data, size, modId, ExtraClassScope::Scope); }
+	{ return setTypeExtraClassData(ModType::Name, type, data, size, modId, ExtraClassScope::Scope); }
 #define FUDIMO_NAMED_STATE(Name) \
 	void* get##Name##ExtraClassPointer(const char* name, const char* modId = nullptr, ExtraClassScope scope = ExtraClassScope::Player) \
 	{ return StatePointer(ExtraClassKey::Named(ExtraClassTarget::Name, name, scope), nullptr, 0, 0, modId); } \
@@ -148,7 +148,6 @@ public:
 	{ return getMod##Name##ExtraClassSize(name, nullptr, scope); } \
 	bool set##Name##ExtraClassData(const char* name, const void* data, size_t size, ExtraClassScope scope) \
 	{ return set##Name##ExtraClassData(name, data, size, nullptr, scope); }
-	FUDIMO_TYPE_STATE(MiniGame, GameMode, Board)
 	FUDIMO_POINTER_STATE(Board, Board, Board)
 	FUDIMO_POINTER_STATE(Player, PlayerInfo, Player)
 	FUDIMO_FOR_EACH_INSTANCE_STATE(FUDIMO_INSTANCE_STATE)
@@ -178,14 +177,4 @@ public:
 	bool setPlantRowExtraClassData(Board* b, int row, const void* data, size_t size, const char* modId = nullptr)
 	{ return CopyState(getPlantRowExtraClassPointer(b, row, modId), getModPlantRowExtraClassSize(modId), data, size); }
 
-	void* getEmitterExtraClassPointer(TodParticleEmitter* e, const char* modId = nullptr)
-	{ return getParticleEmitterExtraClassPointer(e, modId); }
-	void* getEmitterExtraClassPointer(int index, const char* modId = nullptr)
-	{ return getParticleEmitterExtraClassPointer(index, modId); }
-	size_t getModEmitterExtraClassSize(const char* modId = nullptr)
-	{ return getModParticleEmitterExtraClassSize(modId); }
-	bool setEmitterExtraClassData(TodParticleEmitter* e, const void* data, size_t size, const char* modId = nullptr)
-	{ return setParticleEmitterExtraClassData(e, data, size, modId); }
-	bool setEmitterExtraClassData(int index, const void* data, size_t size, const char* modId = nullptr)
-	{ return setParticleEmitterExtraClassData(index, data, size, modId); }
 };

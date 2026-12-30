@@ -1,5 +1,7 @@
 #include "ExtendedState.h"
 #include "ReanimationHook.h"
+#include "../PatchFunction.h"
+#include "ModLoaderLogger.h"
 #include "NewEffectManager.h"
 #include "SeedBankPages.h"
 #include "MiniGameManager.h"
@@ -30,8 +32,47 @@ static void LoadReanimationDefinition(int theType)
 	ReanimatorEnsureDefinitionLoaded((ReanimationType)theType, true);
 }
 
+// 1051 在 mImage 中混存从 1 开始的图集编号和 Image*。启用 4GB 后，
+// 地址最高位可能为 1，创建图集和解码时必须按无符号值比较。
+static void FixReanimAtlasImageChecks()
+{
+	struct ImageCheck
+	{
+		DWORD mAddress;
+		BYTE mOriginal;
+		BYTE mUnsigned;
+		BYTE mOffset;
+	};
+	constexpr ImageCheck aChecks[] = {
+		{ 0x4707D3, 0x7C, 0x72, 0x37 },  // ReanimAtlasCreate     jl  -> jb
+		{ 0x472682, 0x7E, 0x76, 0x06 },  // DrawTrack             jle -> jbe
+		{ 0x472BE2, 0x7F, 0x77, 0x0E },  // GetCurrentTrackImage  jg  -> ja
+		{ 0x472C9F, 0x7F, 0x77, 0x0E }   // GetTrackMatrix        jg  -> ja
+	};
+
+	for (const auto& aCheck : aChecks)
+	{
+		const DWORD aAddress = aCheck.mAddress;
+		const BYTE aJump = ReadMemoryType<BYTE>(aAddress);
+		if (aJump == aCheck.mUnsigned)
+			continue;
+		// 只替换原版 cmp ..., 1000 后的条件跳转，保留其他补丁已改写的代码。
+		if (aJump != aCheck.mOriginal || ReadMemoryType<DWORD>(aAddress - 4) != 1000 ||
+			ReadMemoryType<BYTE>(aAddress + 1) != aCheck.mOffset)
+		{
+			ModLoaderLogger::GetInstance().Log(LogLevel::WARNING,
+				"ReanimAtlas: unexpected image check at 0x%08lX, skipped", aAddress);
+			continue;
+		}
+		WriteMemoryType(aAddress, aCheck.mUnsigned);
+		FlushInstructionCache(GetCurrentProcess(), reinterpret_cast<const void*>(aAddress), 1);
+	}
+}
+
 void ReanimationHook::InitHooks()
 {
+	FixReanimAtlasImageChecks();
+
 	auto ReanimationInitialize = [](Register& reg) {
 		Reanimation* aReanim = (Reanimation*)reg.ebp;
 		if (aReanim->mReanimationHolder != nullptr)

@@ -15,7 +15,7 @@ int plant = info->getNewPlantType("TestPlant");
 int otherPlant = info->getNewPlantType("OtherMod:TestPlant");
 int zombie = info->getNewZombieType("WaveZombie");
 int firstZombie = info->getNewZombieStartType("OtherMod");
-int level = info->getNewMiniGameType("TerraceHeights");
+int level = info->getNewGameModeType("TerraceHeights");
 int nativePea = info->getNewPlantType("pvz:SEED_PEASHOOTER");
 int nativeMusic = info->getNewMusicType("pvz:MUSIC_TUNE_DAY_GRASSWALK");
 int nativeFoley = info->getNewFoleyType("pvz", "FOLEY_SUN");
@@ -46,22 +46,24 @@ int nativeFoley = info->getNewFoleyType("pvz", "FOLEY_SUN");
 | 装备、动作和外观 | Helm、Shield、MagnetItem、ProjectileMotion、CoinMotion、AttachEffect、FilterEffect、DrawVariation、ScaryPot、PlantingReason |
 | 音频 | Music、Foley、Sound |
 
-同一张表也可以用注册接口的名称查询。`MiniGame` 对应 `GameMode`，`ZenGarden` 对应 `Garden`，`AwardScreen` 对应 `Award`，`ParticleSystem` 对应 `Particle`，`ParticleEmitter` 对应 `Emitter`。完整清单见 [ModTypeQueries.inl](ModInterface/Internal/ModTypeQueries.inl)。
+类型查询和起点查询统一使用 [ModTypeQueries.inl](ModInterface/Internal/ModTypeQueries.inl) 中的名称。旧代码里的 `MiniGame`、`ZenGarden`、`AwardScreen`、`ParticleSystem`、`ParticleEmitter` 查询后缀依次改为 `GameMode`、`Garden`、`Award`、`Particle`、`Emitter`。例如，用 `getNewEmitterType("Spark")` 查发射器类型。实例数据仍按具体对象访问。
 
 ### 命名音频
+
+三个注册函数都接受可选的最后一个参数 `theTypeId`。要按稳定名称查找时传本 Mod 的本地名。
 
 ~~~cpp
 // ModInit 中注册，sample 要一直有效。
 static int sample = -1;
-if (!registry->RegisterNamedSound("ClickSample", "sounds/click.wav", sample))
+if (!registry->RegisterNewSound("sounds/click.wav", sample, "ClickSample"))
     return false;
 FoleyParams params = {};
 params.mSfxID[0] = &sample;
-auto click = registry->RegisterNamedFoley("Click", params);
-auto song = registry->RegisterNamedMusic("Intro", "music/intro.ogg");
+auto click = registry->RegisterNewFoley(params, "Click");
+auto song = registry->RegisterNewMusic("music/intro.ogg", true, 0, "Intro");
 ~~~
 
-`getNewMusicType("Intro")` 返回曲目 `MusicTune`，`getNewFoleyType("Click")` 返回 `FoleyType`。`getNewSoundType("ClickSample")` 返回当前的音效槽号，建议在 `LoadingCompleted` 后查询。尚未加载、加载失败或已释放时返回 `-1`。同一音效的别名共用一份状态。音效换槽后保留自己的数据。音频设备尚未分配槽位时，存档回调可读取 `mName`，此时 `mType` 为 -1。原有 `RegisterNewMusic`、`RegisterNewFoley`、`RegisterNewSound` 仍然可用。
+`getNewMusicType("Intro")` 返回曲目 `MusicTune`，`getNewFoleyType("Click")` 返回 `FoleyType`。`getNewSoundType("ClickSample")` 返回当前的音效槽号，建议在 `LoadingCompleted` 后查询。尚未加载、加载失败或已释放时返回 `-1`。同一音效的别名共用一份状态。音效换槽后保留自己的数据。音频设备尚未分配槽位时，存档回调可读取 `mName`，此时 `mType` 为 -1。
 
 ## 跨帧跟踪场上对象
 
@@ -94,7 +96,7 @@ Projectile* FindShot(Board* board, ProjectileID id)
 
 ## 新增音乐与续关
 
-使用 `registry->RegisterNamedMusic("StageTheme", "music\\stage.ogg", true, 0)` 注册关卡音乐，更新版本时保持 Mod ID 和曲目标识不变。返回的 `MusicTune` 可以赋给关卡的 `mMusicTune`。只在当前进程使用该数值，避免把它写成自定义存档中的永久编号。
+使用 `registry->RegisterNewMusic("music\\stage.ogg", true, 0, "StageTheme")` 注册关卡音乐，更新版本时保持 Mod ID 和曲目标识不变。返回的 `MusicTune` 可以赋给关卡的 `mMusicTune`。只在当前进程使用该数值，避免把它写成自定义存档中的永久编号。
 
 - 第 6 版加载器在保存新增曲目时写入 `MUS1`。续关按名称解析本次运行的曲目和文件编号，恢复循环与暂停状态。未命名的 `RegisterNewMusic` 曲目按 Mod ID、相对路径、默认循环和起始偏移匹配。重命名资源时优先使用命名注册。
 - 原版曲目按曲目重建主音轨和伴奏编号。旧档的新增曲目若只有数字编号，续关时由关卡重新选曲。带 `MUS1` 的存档需要新版加载器读取。
@@ -125,11 +127,11 @@ void CountTrail(Trail* trail, IExtraClass* extra)
 
 | 绑定对象 | X 和取值方式 |
 | --- | --- |
-| 实例 | SeedPacket、ParticleSystem、ParticleEmitter（也可用 Emitter）、Particle、Trail、Attachment、AttachEffect、GameObject、MagnetItem、PottedPlant。可传对象指针，GameObject 的数字参数用完整对象 ID |
+| 实例 | SeedPacket、ParticleSystem、ParticleEmitter、Particle、Trail、Attachment、AttachEffect、GameObject、MagnetItem、PottedPlant。可传对象指针，GameObject 的数字参数用完整对象 ID |
 | 所属对象的部件 | Helm、Shield 传 `Zombie*`。ProjectileMotion、CoinMotion 分别传 `Projectile*` 和 `Coin*`。ScaryPot、ZenTool 传相应的 `GridItem*` |
 | 场地和玩家 | `getBoardExtraClassPointer(board)`、`getPlayerExtraClassPointer(player)`、`getGridSquareExtraClassPointer(board, x, y)`、`getPlantRowExtraClassPointer(board, row)` |
-| 按类型，随本关 | SpecialSeedCard、Background、Cursor、GameMode（也可用 MiniGame）、MessageStyle、ParticleField、Curve、PlantingReason、PoolEffect、CutScene、RenderItem。传实际类型整数 |
-| 按类型，随玩家 | StorePage、StoreItem、ZenGarden（也可用 Garden）、Advice、FilterEffect、DrawVariation、PottedPlantNeed、AlmanacPage、AwardScreen（也可用 Award）、Dialog、ChallengePage、GameScene、Music、Foley、Sound。传实际类型整数 |
+| 按类型，随本关 | SpecialSeedCard、Background、Cursor、GameMode、MessageStyle、ParticleField、Curve、PlantingReason、PoolEffect、CutScene、RenderItem。传实际类型整数 |
+| 按类型，随玩家 | StorePage、StoreItem、Garden、Advice、FilterEffect、DrawVariation、PottedPlantNeed、AlmanacPage、Award、Dialog、ChallengePage、GameScene、Music、Foley、Sound。传实际类型整数 |
 | 自定义名称，默认随玩家 | Named、Font、Image、TypingCheck、UI。注册和访问都要传相同的本地名称，如 `getUIExtraClassPointer("Panel")`。这些资源可以按名保存状态 |
 
 `PottedPlant` 和 `Player` 随玩家保存，其他实例随本关保存。`SeedPacket` 绑定卡槽。`ParticleSystem`、`ParticleEmitter` 和 `Particle` 的实例分别是粒子系统、发射器和单颗粒子。原有植物、僵尸、子弹、动画、小推车、掉落物和场地物品保留旧存档结构和各自的注册接口。
@@ -151,7 +153,7 @@ auto count = static_cast<int*>(extra->getTypeExtraClassPointer(
 
 - `ITrailSave` 等实例回调收到相应的对象指针。格子与行的回调收到 `ModGridSquareState*`、`ModPlantRowState*`。
 - 按类型和按名称的回调收到 `ModTypeState*`，提供 `mKind`、`mType`、`mName` 和当前场地或玩家。命名资源的 `mType` 为 `-1`。回调参数只在本次调用内有效。
-- `RegisterMiniGameSave` 使用 `IGameModeSave`，已有的关卡专用 `IMiniGameSave` 仍随关卡注册。`Board` 和 `Player` 的自定义保存继续用已有的 `RegisterBoardSave`、`RegisterPlayerSave`。
+- `RegisterGameModeSave` 使用 `IGameModeSave`，已有的关卡专用 `IMiniGameSave` 仍随关卡注册。`Board` 和 `Player` 的自定义保存继续用已有的 `RegisterBoardSave`、`RegisterPlayerSave`。
 - 使用 `RegisterFontSave("Title", &handler, 1, "Format")` 等命名接口时，第一个参数与对应 ExtraClass 使用同一个本地名称。完整目标见 [ExtraClassTargets.inl](ModInterface/Internal/ExtraClassTargets.inl)。
 
 植物、僵尸和小推车的自定义图片见 [GetCachedImage](API_NOTES.md#自定义缓存图)。缓存图跟随游戏的图像缓存重建，请把需要长期保留的外观选择保存为稳定标识。

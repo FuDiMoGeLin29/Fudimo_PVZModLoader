@@ -1,12 +1,152 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:Fudimo_PVZModLoader_Launcher"
              x:Class="Fudimo_PVZModLoader_Launcher.App"
              RequestedThemeVariant="Light">
+  <Application.Resources>
+    <ControlTheme x:Key="GardenButton" TargetType="Button">
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </ControlTheme>
+    <SolidColorBrush x:Key="Ink">#1A405F</SolidColorBrush>
+    <SolidColorBrush x:Key="DimInk">#456880</SolidColorBrush>
+    <SolidColorBrush x:Key="Paper">#F9FDFF</SolidColorBrush>
+    <SolidColorBrush x:Key="Sky">#CBEBFE</SolidColorBrush>
+    <SolidColorBrush x:Key="Line">#B8D9ED</SolidColorBrush>
+    <StreamGeometry x:Key="Lens">M4 1H10V2H12V4H13V10H12V11H13V12H14V13H15V14H16V16H13V15H12V14H11V13H10V12H4V11H2V9H1V4H2V2H4Z M4 4V5H3V9H5V10H9V9H11V5H10V4H9V3H5V4Z</StreamGeometry>
+    <StreamGeometry x:Key="Folder">M1 2H7V3H8V4H15V5H16V14H15V15H1V14H0V3H1Z M2 6H14V13H2Z</StreamGeometry>
+    <StreamGeometry x:Key="Copy">M1 0H11V2H2V11H0V1H1Z M5 4H15V5H16V15H15V16H5V15H4V5H5Z M6 6V14H14V6Z</StreamGeometry>
+    <StreamGeometry x:Key="RefreshArrow">M5 1H11V2H13V3H14V1H16V7H10V5H13V4H11V3H5V4H4V5H3V7H1V5H2V3H3V2H5Z M0 9H6V11H3V12H5V13H11V12H12V11H13V9H15V11H14V13H13V14H11V15H5V14H3V13H2V15H0Z</StreamGeometry>
+    <StreamGeometry x:Key="Document">M2 0H11V1H12V2H13V3H14V16H2Z M4 2V14H12V5H9V2Z M5 7H11V9H5Z M5 10H10V12H5Z</StreamGeometry>
+    <StreamGeometry x:Key="Play">M0 0H4V2H7V4H10V6H13V8H16V10H19V14H16V16H13V18H10V20H7V22H4V24H0Z</StreamGeometry>
+  </Application.Resources>
+
   <Application.Styles>
     <FluentTheme>
       <FluentTheme.Palettes>
-        <ColorPaletteResources x:Key="Light" Accent="#16805A" />
+        <ColorPaletteResources x:Key="Light" Accent="#217ECB" />
       </FluentTheme.Palettes>
     </FluentTheme>
+
+    <Style Selector="Window">
+      <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+      <Setter Property="Background" Value="{StaticResource Sky}"/>
+      <Setter Property="FontFamily" Value="Microsoft YaHei UI, Microsoft YaHei, Segoe UI"/>
+      <Setter Property="FontSize" Value="14"/>
+    </Style>
+    <Style Selector="Image.pixel">
+      <Setter Property="IsHitTestVisible" Value="False"/>
+    </Style>
+    <Style Selector="TextBlock.muted">
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Foreground" Value="{StaticResource DimInk}"/>
+    </Style>
+    <Style Selector="TextBlock.error"><Setter Property="Foreground" Value="#B13E29"/></Style>
+    <Style Selector="PathIcon">
+      <Setter Property="Width" Value="16"/>
+      <Setter Property="Height" Value="16"/>
+    </Style>
+    <Style Selector="TextBox, ComboBox">
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="Background" Value="White"/>
+      <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+      <Setter Property="BorderBrush" Value="#93BEDB"/>
+      <Setter Property="CornerRadius" Value="3"/>
+      <Setter Property="MinHeight" Value="34"/>
+    </Style>
+    <Style Selector="TextBox">
+      <Setter Property="Padding" Value="9,5"/>
+      <Setter Property="PlaceholderForeground" Value="#597891"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Button.bevel, Button.tool, Button.tab">
+      <Setter Property="Theme" Value="{StaticResource GardenButton}"/>
+    </Style>
+    <Style Selector="Button.bevel, Button.tool">
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="Foreground" Value="#204D72"/>
+      <Setter Property="MinHeight" Value="34"/>
+    </Style>
+    <Style Selector="Button.bevel">
+      <Setter Property="Background" Value="#E1F3FF"/>
+      <Setter Property="BorderBrush" Value="#639ABE"/>
+      <Setter Property="Padding" Value="14,4,14,6"/>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Grid Background="Transparent">
+            <local:PixelFrame Name="Edge" Edge="{TemplateBinding BorderBrush}" Fill="{TemplateBinding Background}"/>
+            <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                              ContentTemplate="{TemplateBinding ContentTemplate}" Padding="{TemplateBinding Padding}"
+                              HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                              VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"/>
+          </Grid>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="Button.bevel:pointerover, Button.bevel:focus-visible">
+      <Setter Property="Background" Value="#C0E7FF"/>
+      <Setter Property="BorderBrush" Value="#397DAD"/>
+    </Style>
+    <Style Selector="Button.bevel.primary">
+      <Setter Property="Background" Value="#2077BC"/>
+      <Setter Property="BorderBrush" Value="#164C7D"/>
+      <Setter Property="Foreground" Value="White"/>
+      <Setter Property="FontWeight" Value="Bold"/>
+    </Style>
+    <Style Selector="Button.bevel.primary:pointerover, Button.bevel.primary:focus-visible"><Setter Property="Background" Value="#166FB5"/></Style>
+    <Style Selector="Button.bevel.primary /template/ local|PixelFrame#Edge"><Setter Property="Depth" Value="4"/></Style>
+    <Style Selector="Button.bevel:pressed /template/ local|PixelFrame#Edge">
+      <Setter Property="Margin" Value="0,2,0,0"/>
+      <Setter Property="Depth" Value="0"/>
+    </Style>
+    <Style Selector="Button.bevel:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="RenderTransform" Value="translate(0px,2px)"/>
+    </Style>
+    <Style Selector="Button.tool">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Padding" Value="9,4"/>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}" Background="{TemplateBinding Background}"
+                            Padding="{TemplateBinding Padding}" CornerRadius="2"
+                            HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                            VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"/>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="Button.tool:pointerover, Button.tool:focus-visible"><Setter Property="Background" Value="#C4E9FF"/></Style>
+    <Style Selector="Button.tool:pressed"><Setter Property="Background" Value="#A9D9F7"/></Style>
+    <Style Selector="Button.bevel:disabled, Button.tool:disabled"><Setter Property="Opacity" Value="0.54"/></Style>
+    <Style Selector="CheckBox">
+      <Setter Property="MinHeight" Value="26"/>
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Grid ColumnDefinitions="18,Auto" Background="Transparent">
+            <Border Name="Box" Width="18" Height="18" Background="White" BorderBrush="#77A7C7" CornerRadius="3" BorderThickness="2">
+              <Path Name="Tick" IsVisible="False" Width="12" Height="10" Fill="White" HorizontalAlignment="Center"
+                    VerticalAlignment="Center" Data="M0 4H2V6H4V4H6V2H8V0H12V3H10V5H8V7H6V9H3V8H1V6H0Z"/>
+            </Border>
+            <ContentPresenter Name="PART_ContentPresenter" Grid.Column="1" Content="{TemplateBinding Content}"
+                              ContentTemplate="{TemplateBinding ContentTemplate}" Margin="8,0,0,0"
+                              VerticalContentAlignment="Center" RecognizesAccessKey="True"/>
+          </Grid>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="CheckBox.slot /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Margin" Value="0"/></Style>
+    <Style Selector="CheckBox:checked /template/ Border#Box">
+      <Setter Property="Background" Value="#2986CE"/>
+      <Setter Property="BorderBrush" Value="#1E6EB2"/>
+    </Style>
+    <Style Selector="CheckBox:checked /template/ Path#Tick"><Setter Property="IsVisible" Value="True"/></Style>
+    <Style Selector="CheckBox:pointerover /template/ Border#Box, CheckBox:focus-visible /template/ Border#Box"><Setter Property="BorderBrush" Value="#125F9D"/></Style>
+    <Style Selector="CheckBox:disabled"><Setter Property="Opacity" Value="0.5"/></Style>
   </Application.Styles>
 </Application>

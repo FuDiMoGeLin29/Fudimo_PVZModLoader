@@ -8,30 +8,19 @@
 #include "../PVZ/Lawn/GameButton.h"
 #include "../PVZ/TodLib/TodStringFile.h"
 
+#include <memory>
 #include <string>
 #include <vector>
 
 class LawnApp;
 class ModInformation;
 
+class ModListWidget;
+
 namespace Sexy
 {
-    class ButtonWidget;
-    class EditWidget;
-    class Checkbox;
-    class Slider;
-    class DialogButton;
-    class ScrollbuttonWidget;
-    class HyperlinkWidget;
-    class ListWidget;
-    class TextWidget;
+    class MemoryImage;
 }
-
-class GameButton;
-class LawnStoneButton;
-class NewLawnButton;
-class LawnDialog;
-class LawnEditWidget;
 
 class ModListDialogWidget : public Sexy::Dialog, public Sexy::ListListener
 {
@@ -59,7 +48,7 @@ public:
 
 private:
     std::vector<std::string> mLoadedResourceNames;
-    Sexy::ListWidget* mModList;
+    ModListWidget* mModList;
     GameButton* mCloseButton;
 
     // [[[USER_DECLARATIONS]]]
@@ -68,6 +57,8 @@ private:
     SexyString mNameText;
     SexyString mAuthorText;
     SexyString mVersionText;
+    std::unique_ptr<Sexy::MemoryImage> mCover;
+    Sexy::Rect mDescriptionRect;
     TodWrappedText mDescription;
     Sexy::Font* mDetailsFont = nullptr;
     int mDetailsIndex = -1;

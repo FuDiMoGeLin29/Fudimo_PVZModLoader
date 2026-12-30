@@ -22,6 +22,8 @@ DependModCount=1
 DependModId=pvz:ModAPI>=1
 ~~~
 
+需要在模组列表中展示图片时，可在上面的清单中加上 `ModIcon=images/icon.png` 和 `ModCover=images/cover.jpg`，把图片放入 `mods\MyLawn\images`。两项都可省略。图片跟随数据包目录分发，详见[图片规格](../Fudimo_PVZModLoader_Launcher/ModMetadata.md#artwork)。
+
 再建 `mods\MyLawn\data\Fudimo.ini`，同样使用 UTF-8。这个例子使用原版资源，可以直接运行。
 
 ~~~ini

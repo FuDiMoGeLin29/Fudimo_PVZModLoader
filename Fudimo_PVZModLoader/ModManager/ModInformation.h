@@ -13,6 +13,9 @@ public:
 	std::string mModDescription;
 	std::string mModAuthor;
 	std::string mModVersion;
+	// Relative to this Mod folder, or @<RCDATA id> in its DLL. Decoded by the list on demand.
+	std::string mModIcon;
+	std::string mModCover;
 	HMODULE mModuleHandle;
 	bool mDataOnly = false;
 	std::string mDllName;

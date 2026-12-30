@@ -24,9 +24,9 @@ namespace MusicSave
 		bool hasName = false;
 	};
 
-	inline std::string LocalPath(const ModAudio::Song& song)
+	inline std::string LocalPath(const ModAudio::SongFile& file)
 	{
-		return song.mPath.substr(ModResourceFiles::FolderPrefixLength(*song.mMod, song.mPath, 0));
+		return file.mPath.substr(ModResourceFiles::FolderPrefixLength(*file.mMod, file.mPath, 0));
 	}
 
 	inline bool SyncText(SaveGameContext* save, std::string& text, int limit)
@@ -51,8 +51,9 @@ namespace MusicSave
 		if (!save->mReading)
 		{
 			auto song = catalog.FindTune(music->mCurMusicTune);
-			if (!song || !song->mMod || song->mFile != music->mCurMusicFileMain) return false;
-			owner = song->mMod->mModId;
+			auto file = catalog.FindFile(music->mCurMusicFileMain);
+			if (!song || !file || !file->mMod || song->mFile != file->mFile) return false;
+			owner = file->mMod->mModId;
 			flags = song->mPlayingLoop ? PlayingLoop : 0;
 			auto name = ModTypeManager::GetName(ModType::Music, song->mTune);
 			if (name && !strstr(name, ":@") && ModTypeManager::Find(ModType::Music, name) == song->mTune)
@@ -63,7 +64,7 @@ namespace MusicSave
 			else
 			{
 				if (song->mLoop) flags |= DefaultLoop;
-				key = LocalPath(*song);
+				key = LocalPath(*file);
 				offset = song->mOffset;
 			}
 		}
@@ -84,16 +85,20 @@ namespace MusicSave
 		else
 		{
 			for (auto& item : catalog.mSongs)
-				if (item.mMod && item.mMod->mModId == owner && item.mOffset == offset &&
-					item.mLoop == !!(flags & DefaultLoop) && !_stricmp(LocalPath(item).c_str(), key.c_str()))
+			{
+				if (item.mOffset != offset || item.mLoop != !!(flags & DefaultLoop)) continue;
+				auto file = catalog.FindFile(item.mFile);
+				if (file && file->mMod && file->mMod->mModId == owner && !_stricmp(LocalPath(*file).c_str(), key.c_str()))
 				{
 					song = &item;
 					break;
 				}
+			}
 		}
 		pending.hasName = true;
 		pending.loop = !!(flags & PlayingLoop);
-		if (!song || !song->mMod || song->mMod->mModId != owner) return HasWarning::ConfirmCleanup();
+		auto file = song ? catalog.FindFile(song->mFile) : nullptr;
+		if (!file || !file->mMod || file->mMod->mModId != owner) return HasWarning::ConfirmCleanup();
 		pending.tune = song->mTune;
 		return true;
 	}
@@ -127,8 +132,8 @@ namespace MusicSave
 		if (unavailable) state.mCurMusicTune = MUSIC_TUNE_NONE;
 		else if (pending.hasName || state.mCurMusicTune >= NUM_MUSIC_TUNES)
 		{
-			auto song = catalog.FindTune(pending.tune);
-			if (song && song->mLoaded)
+			auto song = catalog.FindLoadedTune(pending.tune);
+			if (song)
 			{
 				state.mCurMusicTune = song->mTune;
 				state.mCurMusicFileMain = song->mFile;

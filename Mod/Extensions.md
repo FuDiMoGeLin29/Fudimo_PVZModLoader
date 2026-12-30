@@ -6,7 +6,7 @@
 
 ## 先跑一个例子
 
-1. 用同一套源码编译 Win32 加载器和模板，安装到测试游戏副本。模板声明 `pvz:ModAPI>=5`，通过 `hasAlmanacDemos()` 查询[图鉴特性演示](AlmanacDemo.md)，通过 `hasStateExtensions()` 确认支持[类型查询与扩展存档](TypeAndState.md)。`IObjectRegistry` 第 9 版、`IModInformation` 第 6 版和 `IExtraClass` 第 2 版把新增虚函数追加在旧表末尾。使用[影子偏移、缩放与横向拉伸](API_NOTES.md#shadows)时声明 `pvz:ModAPI>=4`。只用早期功能时可保留相应的最低依赖。
+1. 用同一套源码编译 Win32 加载器和模板，安装到测试游戏副本。模板声明 `pvz:ModAPI>=5`，通过 `hasAlmanacDemos()` 查询[图鉴特性演示](AlmanacDemo.md)，通过 `hasStateExtensions()` 确认支持[类型查询与扩展存档](TypeAndState.md)。`IObjectRegistry` 第 9 版、`IModInformation` 第 7 版和 `IExtraClass` 第 2 版把新增虚函数追加在旧表末尾。使用[影子偏移、缩放与横向拉伸](API_NOTES.md#shadows)时声明 `pvz:ModAPI>=4`。只用早期功能时可保留相应的最低依赖。
 2. 任选一关，种一株豌豆射手，按 F7，观察射击次数和累计阳光。按 F7 启用过面板后中途退出再读档，可检查本局统计。可一同启用 [PeaWorkshop](../Examples/PeaWorkshop)，它的晶豆仙人掌也加入了 `shared:peas`。
 3. 在 Launcher 的「模组配置与键位」将 `BonusEvery` 改为 3，保存后在局内按 F8。之后每三次符合条件的普通掉落追加一个加号。点击后飞到阳光槽，到达才结算。设为 0 关闭。开启 `TrackPlayerShots` 会按玩家累计，不影响其他玩家。
 4. 在已启用的 [LawnPatrol](../Examples/LawnPatrol/data/Fudimo.ini) 中解除末尾数值示例的注释，按 F9。再注释掉并按 F9，检查恢复原值。关卡、类型、标签和地图结构需要重启。按键全都来自模板，其他 Mod 可以另行注册。
@@ -242,13 +242,15 @@ static char title[32] = "Pea shots";
 <a id="memory64"></a>
 ## 64 位共享存储
 
-新版 [IModResource](ModInterface/IModResource.h) 的虚表版本为 3。调用 `getIModResource()->GetMemory64()` 取得本 Mod 的 [IMemory64](ModInterface/IMemory64.h)。旧版加载器、未启用扩展或辅助进程不可用时会返回空指针。若扩展可选，可退回小缓存或从磁盘分段读取。
+从 `IModInformation::getIMemory64Api()` 取得 [IMemory64Api](ModInterface/IMemory64Api.h)，再调用 `GetMemory64()` 取得当前 Mod 的 [IMemory64](ModInterface/IMemory64.h)。同一个入口可缓存，所属 Mod 由发起 `GetMemory64()` 调用的 DLL 决定。不要向其他 Mod 传递已取得的块接口或块 ID。
+
+第 7 版之前的加载器会在第一步返回空指针。未启用扩展、辅助进程不可用或调用方未登记时，第二步返回空指针。若依赖此接口，在 `ModMetadata.xml` 里声明 `<DependModId>pvz:ModAPI&gt;=7</DependModId>`，并处理玩家关闭扩展的情况。可选功能可以退回小缓存或从磁盘分段读取。
 
 ```cpp
 bool TestSharedData(IModInformation* info)
 {
-    auto resource = info->getIModResource();
-    auto memory = resource ? resource->GetMemory64() : nullptr;
+    auto api = info->getIMemory64Api();
+    auto memory = api ? api->GetMemory64() : nullptr;
     if (!memory) return false;
 
     // 64 位长度和偏移。此处仅触碰 4 GiB 边界附近的页面。

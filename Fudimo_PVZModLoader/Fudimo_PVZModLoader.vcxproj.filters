@@ -339,6 +339,9 @@
     <ClCompile Include="ModManager\LoadImageHook.cpp">
       <Filter>ModManager</Filter>
     </ClCompile>
+    <ClCompile Include="ModManager\ModArtwork.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
     <ClCompile Include="ModManager\ModListDialogWidget.cpp">
       <Filter>ModManager</Filter>
     </ClCompile>
@@ -1121,6 +1124,9 @@
     <ClInclude Include="ModInterface\IMemory64.h">
       <Filter>ModInterface</Filter>
     </ClInclude>
+    <ClInclude Include="ModInterface\IMemory64Api.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
     <ClInclude Include="ModInterface\IUIExtension.h">
       <Filter>ModInterface</Filter>
     </ClInclude>
@@ -1272,6 +1278,9 @@
       <Filter>ModManager</Filter>
     </ClInclude>
     <ClInclude Include="ModManager\ModResourceFiles.h">
+      <Filter>ModManager</Filter>
+    </ClInclude>
+    <ClInclude Include="ModManager\ModArtwork.h">
       <Filter>ModManager</Filter>
     </ClInclude>
     <ClInclude Include="ModManager\ModListDialogWidget.h">
@@ -1941,6 +1950,7 @@
       <Filter>ModManager</Filter>
     </ClInclude>
     <ResourceCompile Include="Fudimo_PVZModLoader.rc" />
+    <Image Include="ModManager\DefaultModIcon.png" />
     <ClInclude Include="ModManager\ModApi.h">
       <Filter>ModManager</Filter>
     </ClInclude>

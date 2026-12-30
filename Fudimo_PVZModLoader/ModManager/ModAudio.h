@@ -9,22 +9,29 @@
 #include <string>
 #include <vector>
 #include <deque>
+#include <memory>
 
 // 1051 的 MusicTune 表示曲目，MusicFile 是音乐接口中真正加载的文件。
-// 新曲目一首对应一个文件。两组编号的起点不同，均只在本次启动中有效。
+// 同一 Mod、同一路径的不同播放方式共用一个文件。两组编号只在本次启动中有效。
 namespace ModAudio
 {
-	struct Song
+	// 文件由音频系统加载一次。曲目只存播放设置和对应的文件编号。
+	struct SongFile
 	{
 		ModInformation* mMod;
 		std::string mPath;
+		MusicFile mFile;
+		bool mLoaded = false;
+		std::unique_ptr<unsigned char[]> mStreamData;
+	};
+
+	struct Song
+	{
 		MusicTune mTune;
 		MusicFile mFile;
 		bool mLoop;
 		int mOffset;
-		bool mLoaded = false;
 		bool mPlayingLoop = false;
-		unsigned char* mStreamData = nullptr;
 	};
 
 	struct Sample
@@ -43,6 +50,7 @@ namespace ModAudio
 	class Catalog
 	{
 	public:
+		std::vector<SongFile> mFiles;
 		std::vector<Song> mSongs;
 		// LoadNewSound 可以在游戏中继续添加。GetSoundRefById 返回的引用必须保持有效。
 		std::deque<Sample> mSounds;
@@ -56,11 +64,18 @@ namespace ModAudio
 			return anIndex < mSongs.size() ? &mSongs[anIndex] : nullptr;
 		}
 
-		Song* FindFile(int theFile)
+		SongFile* FindFile(int theFile)
 		{
 			if (theFile < NUM_MUSIC_FILES) return nullptr;
 			size_t anIndex = theFile - NUM_MUSIC_FILES;
-			return anIndex < mSongs.size() ? &mSongs[anIndex] : nullptr;
+			return anIndex < mFiles.size() ? &mFiles[anIndex] : nullptr;
+		}
+
+		Song* FindLoadedTune(int theTune)
+		{
+			auto aSong = FindTune(theTune);
+			auto aFile = aSong ? FindFile(aSong->mFile) : nullptr;
+			return aFile && aFile->mLoaded ? aSong : nullptr;
 		}
 
 		bool ValidTune(int theTune) const
@@ -68,22 +83,30 @@ namespace ModAudio
 			return theTune == MUSIC_TUNE_NONE || (theTune > 0 && (size_t)theTune < NUM_MUSIC_TUNES + mSongs.size());
 		}
 
-		Song* AddMusic(ModInformation* theMod, const char* theName, bool theLoop, int theOffset, bool theRuntime)
+		Song* AddMusic(ModInformation* theMod, const char* theName, bool theLoop, int theOffset)
 		{
-			if (!theMod || theOffset < 0 || mClosed != theRuntime) return nullptr;
+			if (!theMod || theOffset < 0 || mClosed) return nullptr;
 			auto aPath = ResourcePath(*theMod, theName, false);
 			if (aPath.empty()) return nullptr;
-			for (auto& aSong : mSongs)
+			MusicFile aFile = MUSIC_FILE_NONE;
+			for (const auto& aSource : mFiles)
 			{
-				if (aSong.mMod == theMod && !_stricmp(aSong.mPath.c_str(), aPath.c_str()) &&
-					(theRuntime || theLoop == aSong.mLoop) && theOffset == aSong.mOffset)
-					return &aSong;
+				if (aSource.mMod != theMod || _stricmp(aSource.mPath.c_str(), aPath.c_str())) continue;
+				aFile = aSource.mFile;
+				for (auto& aSong : mSongs)
+					if (aSong.mFile == aFile && aSong.mLoop == theLoop && aSong.mOffset == theOffset)
+						return &aSong;
+				break;
 			}
 
 			if (mSongs.size() >= INT_MAX - NUM_MUSIC_TUNES) return nullptr;
+			if (aFile == MUSIC_FILE_NONE)
+			{
+				aFile = static_cast<MusicFile>(NUM_MUSIC_FILES + mFiles.size());
+				mFiles.push_back({ theMod, std::move(aPath), aFile });
+			}
 			auto aTune = static_cast<MusicTune>(NUM_MUSIC_TUNES + mSongs.size());
-			auto aFile = static_cast<MusicFile>(NUM_MUSIC_FILES + mSongs.size());
-			mSongs.push_back({ theMod, aPath, aTune, aFile, theLoop, theOffset });
+			mSongs.push_back({ aTune, aFile, theLoop, theOffset });
 			return &mSongs.back();
 		}
 

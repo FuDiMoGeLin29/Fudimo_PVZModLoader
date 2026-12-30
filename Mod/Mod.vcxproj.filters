@@ -404,6 +404,9 @@
     <ClInclude Include="ModInterface\IMemory64.h">
       <Filter>ModInterface</Filter>
     </ClInclude>
+    <ClInclude Include="ModInterface\IMemory64Api.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
     <ClInclude Include="ModInterface\IUIExtension.h">
       <Filter>ModInterface</Filter>
     </ClInclude>
@@ -959,6 +962,12 @@
       <Filter>资源文件</Filter>
     </None>
     <None Include="main.pak">
+      <Filter>资源文件</Filter>
+    </None>
+    <None Include="images\fudimo_mod_icon.png">
+      <Filter>资源文件</Filter>
+    </None>
+    <None Include="images\fudimo_mod_cover.png">
       <Filter>资源文件</Filter>
     </None>
     <None Include="images\fudimo_high_ground.png">

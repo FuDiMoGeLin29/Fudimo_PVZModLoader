@@ -103,6 +103,26 @@ void ModManager::ReadDisableMods(std::set<std::string>& OUT theDisableMods)
 	ReadDisabledFolders(file, theDisableMods);
 }
 
+// 清单只覆盖显式写出的图片字段。没有对应字段时再询问已启用的 DLL。
+static void ReadModArtwork(ModInformation& theMod)
+{
+	std::vector<ModIni::Entry> aLines;
+	if (ModIni::Read(theMod.mDllDirectory + "\\FudimoMod.ini", aLines, 65536, true) != ModIni::Result::Ok)
+		aLines.clear();
+
+	auto aRead = [&](const char* theField) -> std::string
+	{
+		for (const auto& aLine : aLines)
+			if (!_stricmp(aLine.mKey.c_str(), theField)) return aLine.mValue;
+		using Getter = const char* (*)();
+		auto aGet = (Getter)GetProcAddress(theMod.mModuleHandle, theField);
+		auto aValue = aGet ? aGet() : nullptr;
+		return aValue ? aValue : "";
+	};
+	theMod.mModIcon = aRead("ModIcon");
+	theMod.mModCover = aRead("ModCover");
+}
+
 void ModManager::LoadMods()
 {
 	char currentDir[MAX_PATH];
@@ -204,6 +224,7 @@ void ModManager::LoadMods()
 		modInfo.mModDescription = text(ModDescription());
 		modInfo.mModAuthor = text(ModAuthor());
 		modInfo.mModVersion = text(ModVersion());
+		ReadModArtwork(modInfo);
 		const char** aModIds = nullptr;
 		int aModIdsCount = 0;
 		DependModIds(&aModIds, &aModIdsCount);

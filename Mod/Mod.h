@@ -34,5 +34,8 @@ extern "C" MOD_API const char* ModName();
 extern "C" MOD_API const char* ModDescription();
 extern "C" MOD_API const char* ModAuthor();
 extern "C" MOD_API const char* ModVersion();
+// 可选导出，返回图片相对路径或 @数字（DLL 的 RCDATA 资源）。同名清单字段优先。
+extern "C" MOD_API const char* ModIcon();
+extern "C" MOD_API const char* ModCover();
 extern "C" MOD_API void DependModIds(const char*** outIds,int* outCount);
 extern "C" MOD_API bool ModInit(IObjectRegistry* registry);

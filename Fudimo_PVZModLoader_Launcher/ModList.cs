@@ -62,6 +62,8 @@ internal sealed partial class ModCatalog
         public string ModVersion;
         public string ModAuthor;
         public string ModDescription;
+        public string ModIcon = string.Empty;
+        public string ModCover = string.Empty;
         public List<DependencyRef> Dependencies;
         public List<ModIssue> Issues;
         public List<string> DependencyLines;
@@ -142,6 +144,8 @@ internal sealed partial class ModCatalog
             info.ModId = metadata.Id;
             info.ModName = metadata.Name;
             info.ModDescription = metadata.Description;
+            info.ModIcon = metadata.Icon ?? string.Empty;
+            info.ModCover = metadata.Cover ?? string.Empty;
             info.ModAuthor = metadata.Author;
             info.ModVersion = metadata.Version;
 

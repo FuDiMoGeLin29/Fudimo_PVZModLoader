@@ -21,6 +21,8 @@ dotnet publish .\Fudimo_PVZModLoader_Launcher.csproj -c Release -r win-x86
 
 ## 使用
 
+主窗口和配置窗口采用淡蓝色像素花园主题。窗口较矮时，横幅会缩小，页签移到标志右侧。窄窗口中的模组目录、禁用清单和刷新按钮仅显示图标，悬停可查看用途。列表和详情邮票显示模组自己的图标，介绍上方可显示封面。没有图标时使用默认盆栽。详见[图标和封面配置](ModMetadata.md#artwork)。
+
 - 启动时按原配置、当前目录、程序目录及上级目录查找游戏。可直接粘贴路径并按回车，或浏览选择目录。游戏目录中应有 PlantsVsZombies.exe、Fudimo_PVZModLoader.dll、RunGameAndInjectDll.dll 以及 mods 文件夹。
 - Ctrl+F 搜索，F5 刷新当前页。下拉框提供全部七个排序字段。拖动列表和详情之间的分隔条可调节宽度。单击复选框、双击行或使用右键菜单启停。批量操作作用于全部模组，包含被筛选隐藏的项。
 - [元信息格式](ModMetadata.md)见项目内说明。有 FudimoPack.ini 时按纯数据包处理。DLL 模组优先读取有效 Win32 模组旁的 FudimoMod.ini，缺失时只解析支持的常量导出。扫描过程不执行 DLL。启动游戏后会执行启用的模组，请只使用可信来源。
@@ -50,9 +52,9 @@ dotnet publish .\Fudimo_PVZModLoader_Launcher.csproj -c Release -r win-x86
 
 ~~~bat
 cl /nologo /LD /MT /O2 Tests\Probe.cpp /Fo"%TEMP%\Probe.obj" /link /OUT:"%TEMP%\Probe.dll" /IMPLIB:"%TEMP%\Probe.lib"
-dotnet run --project Tests\LauncherTests.csproj -c Release -- "%TEMP%\Probe.dll" "..\Release\ModTemplete.dll"
+dotnet run --project Tests\LauncherTests.csproj -c Release -- "%TEMP%\Probe.dll" "..\Release\ModTemplete.dll" "..\Release\Fudimo_PVZModLoader.dll"
 dotnet run --project Tests\ConfigWindow\ConfigWindowTests.csproj -c Release
 ~~~
 
 测试使用独立临时目录，不启动游戏。Probe 会在被加载时设置进程环境变量，测试会检查该变量没有改变。
-配置窗口测试用 Avalonia Headless 检查两种宽度下的布局、搜索、改绑、恢复默认、跨页保存和取消。
+窗口测试通过 Avalonia Headless 加载实际界面和主题，检查 100%、125%、150% 缩放、分栏拖动、启停、依赖筛选、日志与快捷键、偏好恢复，以及配置窗口的搜索、改绑、恢复默认、跨页保存和取消。

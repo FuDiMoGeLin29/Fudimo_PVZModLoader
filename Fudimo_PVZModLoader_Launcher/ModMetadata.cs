@@ -16,6 +16,9 @@ namespace Fudimo_PVZModLoader_Launcher
         internal string Author = string.Empty;
         internal string Version = string.Empty;
         internal string Description = string.Empty;
+        // null 表示清单未提供该字段，空字符串表示显式清除 DLL 的图片。
+        internal string Icon;
+        internal string Cover;
         internal readonly List<string> Dependencies = new List<string>();
 
         internal static ModMetadata Read(string dllPath, Encoding encoding)
@@ -25,7 +28,9 @@ namespace Fudimo_PVZModLoader_Launcher
             using (var reader = new BinaryReader(stream))
             {
                 var exports = new ModFile(reader, encoding);
-                ModMetadata info = File.Exists(manifest) ? ReadManifest(manifest) : exports.ReadConstants();
+                ModMetadata info = File.Exists(manifest) ? ReadManifest(manifest, exports) : exports.ReadConstants();
+                info.Icon ??= exports.ReadOptionalString("ModIcon");
+                info.Cover ??= exports.ReadOptionalString("ModCover");
                 info.Id = info.Id.Trim();
                 info.Version = info.Version.Trim();
                 if (info.Id.Length == 0)
@@ -34,14 +39,20 @@ namespace Fudimo_PVZModLoader_Launcher
             }
         }
 
-        private static string Unescape(string text)
+        internal static byte[] ReadResource(string dllPath, ushort id, int maxBytes)
+        {
+            using var reader = new BinaryReader(File.OpenRead(dllPath));
+            return new ModFile(reader, Encoding.ASCII, readExports: false).ReadResource(id, maxBytes);
+        }
+
+        private static string Unescape(string text, bool allowNewLine)
         {
             var result = new StringBuilder();
             for (int i = 0; i < text.Length; i++)
             {
                 if (text[i] == '\\' && i + 1 < text.Length)
                 {
-                    if (text[i + 1] == '\\' || text[i + 1] == 'n')
+                    if (text[i + 1] == '\\' || (allowNewLine && text[i + 1] == 'n'))
                     {
                         result.Append(text[++i] == 'n' ? Environment.NewLine : "\\");
                         continue;
@@ -69,7 +80,7 @@ namespace Fudimo_PVZModLoader_Launcher
             return info;
         }
 
-        private static ModMetadata ReadManifest(string path)
+        private static ModMetadata ReadManifest(string path, ModFile dll = null)
         {
             var fileName = Path.GetFileName(path);
             const int limit = 65536;
@@ -99,7 +110,7 @@ namespace Fudimo_PVZModLoader_Launcher
                     if (separator <= 0)
                         throw new InvalidDataException(fileName + " 需要使用 键=值 格式。");
                     string key = line.Substring(0, separator).Trim().ToLowerInvariant();
-                    string value = Unescape(line.Substring(separator + 1).Trim());
+                    string value = Unescape(line.Substring(separator + 1).Trim(), key is not ("modicon" or "modcover"));
                     if (key != "dependmodid" && !seen.Add(key))
                         throw new InvalidDataException(fileName + " 中存在重复字段。");
                     switch (key)
@@ -109,6 +120,8 @@ namespace Fudimo_PVZModLoader_Launcher
                         case "modversion": info.Version = value; break;
                         case "modauthor": info.Author = value; break;
                         case "moddescription": info.Description = value; break;
+                        case "modicon": info.Icon = value; break;
+                        case "modcover": info.Cover = value; break;
                         case "dependmodcount":
                             if (!int.TryParse(value, out expected) || expected < 0 || expected > 4096)
                                 throw new InvalidDataException("DependModCount 无效。");
@@ -124,6 +137,14 @@ namespace Fudimo_PVZModLoader_Launcher
             }
             if (expected >= 0 && expected != info.Dependencies.Count)
                 throw new InvalidDataException("声明的依赖数量与清单不符。");
+            // 老 DLL 可单独补一份只指定图片的清单。含其他字段时仍严格校验原有信息。
+            if (dll != null && seen.Count > 0 && info.Dependencies.Count == 0 && seen.All(k => k is "modicon" or "modcover"))
+            {
+                var original = dll.ReadConstants();
+                original.Icon = info.Icon;
+                original.Cover = info.Cover;
+                return original;
+            }
             return info;
         }
 
@@ -137,6 +158,8 @@ namespace Fudimo_PVZModLoader_Launcher
             private readonly BinaryReader reader;
             private readonly Encoding encoding;
             private readonly long imageBase;
+            private readonly long resourceStart;
+            private readonly long resourceSize;
             private readonly byte[] sections;
             private readonly Dictionary<string, long> exports = new Dictionary<string, long>();
 
@@ -182,7 +205,7 @@ namespace Fudimo_PVZModLoader_Launcher
                 return charset.GetString(data, 0, length);
             }
 
-            internal ModFile(BinaryReader file, Encoding textEncoding)
+            internal ModFile(BinaryReader file, Encoding textEncoding, bool readExports = true)
             {
                 reader = file;
                 encoding = textEncoding;
@@ -203,6 +226,15 @@ namespace Fudimo_PVZModLoader_Launcher
                     throw new InvalidDataException("缺少有效的 PE32 导出目录。");
                 imageBase = UInt(optional, 28);
                 sections = ReadAt(pe + 24 + optionalSize, count * 40);
+                if (!readExports)
+                {
+                    if (optionalSize < 120 || UInt(optional, 92) < 3)
+                        throw new InvalidDataException("缺少 DLL 资源目录。");
+                    byte[] resource = ReadAt(pe + 24 + 112, 8);
+                    resourceStart = UInt(resource, 0);
+                    resourceSize = UInt(resource, 4);
+                    return;
+                }
                 long start = UInt(optional, 96);
                 long end = start + UInt(optional, 100);
                 byte[] directory = ReadRva(start, 40);
@@ -214,7 +246,7 @@ namespace Fudimo_PVZModLoader_Launcher
                 byte[] addresses = ReadRva(UInt(directory, 28), (int)functions * 4);
                 byte[] pointers = ReadRva(UInt(directory, 32), (int)names * 4);
                 byte[] ordinals = ReadRva(UInt(directory, 36), (int)names * 2);
-                for (int i = 0; i < names && exports.Count < Fields.Length; i++)
+                for (int i = 0; i < names && exports.Count < Fields.Length + 2; i++)
                 {
                     // 只匹配短的元信息导出名，忽略其他 C++ 修饰名。
                     byte[] name = ReadRva(UInt(pointers, i * 4), 32, true);
@@ -222,19 +254,67 @@ namespace Fudimo_PVZModLoader_Launcher
                     if (size <= 0)
                         continue;
                     string key = Encoding.ASCII.GetString(name, 0, size);
-                    if (Array.IndexOf(Fields, key) < 0)
+                    bool optionalField = key is "ModIcon" or "ModCover";
+                    if (!optionalField && Array.IndexOf(Fields, key) < 0)
                         continue;
                     int ordinal = BitConverter.ToUInt16(ordinals, i * 2);
-                    if (ordinal >= functions)
-                        throw new InvalidDataException("DLL 导出序号无效。");
-                    long address = UInt(addresses, ordinal * 4);
+                    long address = ordinal < functions ? UInt(addresses, ordinal * 4) : 0;
                     if (address == 0 || (address >= start && address < end))
+                    {
+                        if (optionalField) continue;
                         throw new InvalidDataException("元信息导出无效或被转发：" + key);
+                    }
                     exports.Add(key, address);
                 }
                 foreach (string field in Fields)
                     if (!exports.ContainsKey(field))
                         throw new InvalidDataException("缺少导出函数：" + field);
+            }
+
+            internal string ReadOptionalString(string field)
+            {
+                if (!exports.ContainsKey(field)) return string.Empty;
+                try { return ReadString(field); }
+                catch (Exception e) when (e is InvalidDataException or IOException or ArgumentException)
+                {
+                    // 动态返回值需要作者另附清单。图片读取失败不影响 Mod 加载。
+                    return string.Empty;
+                }
+            }
+
+            // 仅从文件的资源目录读 RT_RCDATA，依次查找类型、编号、第一种语言。
+            internal byte[] ReadResource(ushort id, int maxBytes)
+            {
+                byte[] Read(long offset, int count)
+                {
+                    if (resourceStart == 0 || offset < 0 || offset > resourceSize - count)
+                        throw new InvalidDataException("图片资源超出目录范围。");
+                    return ReadRva(resourceStart + offset, count);
+                }
+
+                long Find(long directory, int key)
+                {
+                    byte[] header = Read(directory, 16);
+                    int named = BitConverter.ToUInt16(header, 12);
+                    int count = BitConverter.ToUInt16(header, 14);
+                    byte[] entries = Read(directory + 16 + named * 8, count * 8);
+                    for (int i = 0; i < entries.Length; i += 8)
+                    {
+                        if (key >= 0 && UInt(entries, i) != key) continue;
+                        uint target = UInt(entries, i + 4);
+                        if ((target >= 0x80000000u) != (key >= 0)) break;
+                        return target & 0x7FFFFFFFu;
+                    }
+                    throw new InvalidDataException("找不到指定的 DLL 图片资源。");
+                }
+
+                long type = Find(0, 10); // RT_RCDATA
+                long language = Find(type, id);
+                byte[] entry = Read(Find(language, -1), 16);
+                uint size = UInt(entry, 4);
+                if (size < 8 || size > maxBytes)
+                    throw new InvalidDataException("图片资源大小无效。");
+                return Read(UInt(entry, 0) - resourceStart, (int)size);
             }
 
             private static InvalidDataException NeedsManifest(string field)

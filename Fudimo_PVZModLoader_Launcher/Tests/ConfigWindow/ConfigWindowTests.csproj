@@ -9,11 +9,6 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia.Headless" Version="12.1.2" />
-    <PackageReference Include="Avalonia.Win32" Version="12.1.2" />
-    <PackageReference Include="Avalonia.Skia" Version="12.1.2" />
-    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.2" />
-    <Compile Include="../../ModConfigFile.cs;../../ModConfigWindow.axaml.cs" />
-    <AvaloniaXaml Include="../../ModConfigWindow.axaml" Link="ModConfigWindow.axaml" />
-    <AvaloniaResource Include="../../Fudimo.ico" Link="Fudimo.ico" />
+    <ProjectReference Include="../../Fudimo_PVZModLoader_Launcher.csproj" />
   </ItemGroup>
 </Project>

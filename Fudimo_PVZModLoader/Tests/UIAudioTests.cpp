@@ -122,9 +122,11 @@ void Music::StopAllMusic()
 void Music::PlayFromOffset(MusicFile file, int offset, double volume)
 {
 	CHECK(volume == 1.0);
-	auto song = resources.GetCatalog().FindFile(file);
+	auto source = resources.GetCatalog().FindFile(file);
+	auto song = resources.GetCatalog().FindTune(mCurMusicTune);
+	CHECK(source && song && song->mFile == file);
 	bool noLoop = false;
-	if (!song->mStreamData)
+	if (!source->mStreamData)
 	{
 		Register r = {};
 		r.ecx = r.ebp = file;
@@ -139,6 +141,15 @@ void Music::PlayFromOffset(MusicFile file, int offset, double volume)
 	}
 	mMusicInterface->PlayMusic(file, offset, noLoop);
 }
+void Music::PlayMusic(MusicTune tune, int offset, int)
+{
+	Register r{};
+	r.esi = (int)this;
+	r.ecx = tune;
+	r.edx = offset;
+	callbacks.at(0x45ADB0)(r);
+	CHECK(r.eip == 100);
+}
 void Music::MakeSureMusicIsPlaying(MusicTune tune) { nextSong = tune; }
 bool Music::TodLoadMusic(MusicFile file, const std_string_PVZ& path)
 {
@@ -151,7 +162,7 @@ bool Music::TodLoadMusic(MusicFile file, const std_string_PVZ& path)
 		r.ecx = file;
 		r.edi = (int)new unsigned char[32];
 		callbacks.at(0x45A62B)(r);
-		CHECK(r.eip == 0x45A632 && resources.GetCatalog().FindFile(file)->mStreamData == (void*)r.edi);
+		CHECK(r.eip == 0x45A632 && resources.GetCatalog().FindFile(file)->mStreamData.get() == (void*)r.edi);
 	}
 	++loaded;
 	return true;
@@ -161,25 +172,35 @@ static void TestCatalog()
 {
 	ModAudio::Catalog c;
 	int click = 87, other = 5, missing = -1, invalid = 256;
-	CHECK(!c.AddMusic(nullptr, "a.ogg", true, 0, false));
+	CHECK(!c.AddMusic(nullptr, "a.ogg", true, 0));
 	for (auto path : { "", "./", "C:\\a", "\\foo", "../x.wav", "sub\\..\\foo", "sub/..", "sub/" })
 	{
-		CHECK(!c.AddMusic(&first, path, true, 0, false));
+		CHECK(!c.AddMusic(&first, path, true, 0));
 		CHECK(!c.AddSound(&first, path, &click));
 	}
-	CHECK(!c.AddMusic(&first, "a.ogg", true, -1, false));
+	CHECK(!c.AddMusic(&first, "a.ogg", true, -1));
 	CHECK(c.AddSound(&first, "./sounds/click.WAV", &click) && click == -1);
 	CHECK(c.AddSound(&first, "SOUNDS\\CLICK", &click) && c.mSounds[0].mOutputs.size() == 1);
 	CHECK(!c.AddSound(&first, "other", &click));
 	CHECK(c.AddSound(&first, "mods\\First\\sounds\\click.ogg", &other));
 	CHECK(c.mSounds.size() == 1 && c.mSounds[0].mOutputs.size() == 2);
-	CHECK(c.AddMusic(&first, "a.ogg", true, 0, false)->mTune == NUM_MUSIC_TUNES);
-	CHECK(c.AddMusic(&first, "A.OGG", true, 0, false)->mFile == NUM_MUSIC_FILES);
-	CHECK(c.AddMusic(&second, "a.ogg", true, 0, false)->mTune == NUM_MUSIC_TUNES + 1);
-	CHECK(c.AddMusic(&first, "a.ogg", false, 8, false)->mTune == NUM_MUSIC_TUNES + 2);
+	CHECK(c.AddMusic(&first, "a.ogg", true, 0)->mTune == NUM_MUSIC_TUNES);
+	CHECK(c.AddMusic(&first, "A.OGG", true, 0)->mFile == NUM_MUSIC_FILES);
+	CHECK(c.AddMusic(&second, "a.ogg", true, 0)->mTune == NUM_MUSIC_TUNES + 1);
+	CHECK(c.AddMusic(&first, "a.ogg", false, 8)->mTune == NUM_MUSIC_TUNES + 2);
+	CHECK(c.mSongs[2].mFile == c.mSongs[0].mFile && c.mSongs[1].mFile != c.mSongs[0].mFile);
+	CHECK(c.mFiles.size() == 2 && !c.FindFile(NUM_MUSIC_FILES + 2) && c.FindFile(NUM_MUSIC_FILES) == &c.mFiles.front());
 	CHECK(c.ValidTune(-1) && c.ValidTune(1) && !c.ValidTune(0) && !c.ValidTune(-2));
 	CHECK(c.ValidTune(NUM_MUSIC_TUNES + 2) && !c.ValidTune(NUM_MUSIC_TUNES + 3));
-	CHECK(!c.FindFile(-1) && !c.FindTune(INT_MAX));
+	CHECK(!c.FindFile(-1) && !c.FindTune(INT_MAX) && !c.FindLoadedTune(-1));
+	CHECK(c.AddMusic(&first, "a.ogg", true, 8)->mFile == NUM_MUSIC_FILES);
+	CHECK(c.AddMusic(&first, "other.ogg", true, 0)->mFile == NUM_MUSIC_FILES + 2);
+	CHECK(c.mFiles.size() == 3 && c.mSongs.size() == 5);
+	c.mFiles[0].mLoaded = true;
+	CHECK(c.FindLoadedTune(c.mSongs[0].mTune) && c.FindLoadedTune(c.mSongs[2].mTune) &&
+		c.FindLoadedTune(c.mSongs[3].mTune) && !c.FindLoadedTune(c.mSongs[1].mTune));
+	c.mFiles[0].mLoaded = false;
+	CHECK(!c.FindLoadedTune(c.mSongs[2].mTune));
 	FoleyParams f;
 	CHECK(c.AddFoley(f) == FOLEY_NONE);
 	f.mSfxID[0] = &missing;
@@ -296,12 +317,20 @@ static void TestAudio()
 	f.mFoleyFlags = 1u << FOLEYFLAGS_DONT_REPEAT;
 	for (int i = 1; i <= 32; ++i)
 		CHECK(c.AddFoley(f) == NUM_FOLEY + i);
-	auto song = c.AddMusic(&first, "music/loop.ogg", true, 10, false)->mTune;
-	auto bad = c.AddMusic(&first, "missing.mp3", false, 0, false)->mTune;
-	auto single = c.AddMusic(&second, "once.ogg", false, 0, false)->mTune;
-	CHECK(resources.GetMusicFile(song) == MUSIC_FILE_NONE && resources.LoadNewSound("x") == -1);
+	auto song = c.AddMusic(&first, "music/loop.ogg", true, 10)->mTune;
+	auto bad = c.AddMusic(&first, "missing.mp3", false, 0)->mTune;
+	auto single = c.AddMusic(&second, "once.ogg", false, 0)->mTune;
+	auto demo = c.AddMusic(&second, "new.ogg", true, 0)->mTune;
+	auto demoOnce = c.AddMusic(&second, "NEW.ogg", false, 0)->mTune;
+	auto module = c.AddMusic(&second, "tracker.mo3", false, 0)->mTune;
+	auto moduleLoop = c.AddMusic(&second, "tracker.mo3", true, 0)->mTune;
+	auto badLoop = c.AddMusic(&first, "missing.mp3", true, 0)->mTune;
+	CHECK(c.mFiles.size() == 5 && badLoop != bad && c.FindTune(badLoop)->mFile == c.FindTune(bad)->mFile);
+	CHECK(!c.FindLoadedTune(song) && resources.LoadNewSound("x") == -1);
+	CHECK(demo != demoOnce && c.FindTune(demo)->mFile == c.FindTune(demoOnce)->mFile);
+	CHECK(module != moduleLoop && c.FindTune(module)->mFile == c.FindTune(moduleLoop)->mFile);
 	CHECK(resources.Init() && !resources.Init() && capacity == NUM_FOLEY + 33);
-	CHECK(!c.AddSound(&first, "sounds/c", &b) && !c.AddMusic(&first, "x", true, 0, false));
+	CHECK(!c.AddSound(&first, "sounds/c", &b) && !c.AddMusic(&first, "x", true, 0));
 	CHECK(c.AddFoley(f) == FOLEY_NONE);
 	Register r = {};
 	TodFoley* foleyArgs[] = { nullptr, (TodFoley*)1 };
@@ -330,8 +359,8 @@ static void TestAudio()
 	callbacks.at(0x452CB0)(r);
 	callbacks.at(0x452CB0)(r);
 	CHECK(a == 255 && alias == a && b == 256 && missing == -1);
-	CHECK(paths.size() == 6 && paths[0] == "mods\\First\\sounds\\a" && paths[5] == "mods\\Second\\once.ogg");
-	CHECK(!ModResourceFiles::gOwner && loaded == 2 && warnings == 4);
+	CHECK(paths.size() == 8 && paths[0] == "mods\\First\\sounds\\a" && paths[5] == "mods\\Second\\once.ogg");
+	CHECK(!ModResourceFiles::gOwner && loaded == 4 && warnings == 4);
 	CheckFonts();
 	CHECK(resources.GetFoleyCapacity(app->mSoundSystem) == capacity);
 	CHECK(resources.GetFoleyCapacity((TodFoley*)2) == MAX_FOLEY_TYPES);
@@ -339,26 +368,25 @@ static void TestAudio()
 	CHECK(table[count - 1].mFoleyType == count - 1 && table[count - 1].mSfxID[0] == &a);
 	CHECK(table[count - 1].mSfxID[1] == &b && table[count - 1].mFoleyFlags == f.mFoleyFlags);
 	CheckAlmanacAudio();
-	resources.PlayNewSound(-1);
-	resources.PlayNewSound(257);
-	CHECK(sampleId == -1);
-	resources.PlayNewSound(alias);
+	CHECK(!ModSoundManager::IsValid(manager, -1) && !ModSoundManager::IsValid(manager, 257));
+	app->PlaySample(alias);
 	CHECK(sampleId == a && resources.LoadNewSound("sounds/a.OGG") == a);
 	noIds = true;
 	CHECK(resources.LoadNewSound("extra.wav") == -1 && c.mSounds.size() == 3);
 	noIds = false;
-	resources.PlayNewSound(b);
+	app->PlaySample(b);
 	CHECK(sampleId == 256);
 	manager->ReleaseSound(b);
 	CHECK(b == -1 && !table[count - 1].mSfxID[1] && !table[count - 1].mFoleyFlags);
-	resources.PlayNewSound(a);
+	app->PlaySample(a);
 	haveMissingSound = true;
 	CHECK(resources.LoadNewSound("sounds/missing.ogg") == 256 && missing == 256);
 	CHECK(resources.LoadNewSound("sounds/b.WAV") == 257 && b == 257);
 	CHECK(table[NUM_FOLEY].mSfxID[0] == &missing && table[count - 1].mSfxID[2] == &b);
 
-	CHECK(resources.GetMusicFile(song) == NUM_MUSIC_FILES && resources.GetMusicFile(bad) == MUSIC_FILE_NONE);
+	CHECK(c.FindTune(song)->mFile == NUM_MUSIC_FILES && c.FindLoadedTune(song) && !c.FindLoadedTune(bad));
 	CHECK(!resources.StartGameMusic(music, bad) && !resources.StartGameMusic(music, -1) && nextSong == -1);
+	CHECK(!resources.StartGameMusic(music, badLoop) && !c.FindLoadedTune(badLoop) && nextSong == -1);
 	CHECK(resources.StartGameMusic(music, 4) && nextSong == 4);
 	CHECK(resources.StartGameMusic(music, song) && nextSong == song);
 	music->mCurMusicTune = MUSIC_TUNE_TITLE_CRAZY_DAVE_MAIN_THEME;
@@ -380,22 +408,21 @@ static void TestAudio()
 	r.edx = 789;
 	callbacks.at(0x45ADB0)(r);
 	CHECK(stopped == 1 && !music->mPaused && !once && offsetPlayed == 789);
-	resources.StopNewMusic(single);
-	CHECK(playing);
-	resources.PlayNewMusic(song, false);
+	music->PlayMusic(single);
+	r.ecx = single;
 	CHECK(playing && once);
 	music->mPaused = true;
 	callbacks.at(0x45ADB0)(r);
 	CHECK(playing && once && offsetPlayed == 789 && !music->mPaused);
 	r.eax = (int)music;
-	r.edi = song;
+	r.edi = single;
 	r.eip = 0;
 	callbacks.at(0x45B750)(r);
-	CHECK(!r.eip && music->mCurMusicTune == song);
+	CHECK(!r.eip && music->mCurMusicTune == single);
 	playing = false;
 	music->mPaused = true;
 	callbacks.at(0x45B750)(r);
-	CHECK(music->mCurMusicTune == song);
+	CHECK(music->mCurMusicTune == single);
 	music->mPaused = false;
 	callbacks.at(0x45B750)(r);
 	CHECK(music->mCurMusicTune == MUSIC_TUNE_NONE);
@@ -407,34 +434,22 @@ static void TestAudio()
 	r.eip = 0;
 	callbacks.at(0x45ADB0)(r);
 	CHECK(!r.eip && !playing && music->mCurMusicTune == MUSIC_TUNE_NONE);
-	device = false;
-	CHECK(resources.LoadNewMusic("no_device.ogg") == -1);
-	device = true;
-	CHECK(resources.LoadNewMusic("missing.ogg") == -1 && c.mSongs.size() == 3);
-	std::thread worker([&] {
-		CHECK(resources.LoadNewSound("sounds/a") == -1 && resources.LoadNewMusic("once.ogg") == -1);
-		CHECK(resources.GetMusicFile(song) == MUSIC_FILE_NONE);
-		resources.PlayNewMusic(song, true);
-		resources.PlayNewSound(b);
-	});
+	// Registering another file after initialization must leave the catalog unchanged.
+	CHECK(!c.AddMusic(&first, "late.ogg", true, 0) && c.mSongs.size() == 8);
+	std::thread worker([&] { CHECK(resources.LoadNewSound("sounds/a") == -1); });
 	worker.join();
 	CHECK(!playing && sampleId == a);
 	TestSoundPages(manager, missing, a, alias);
 	caller = &second;
-	CHECK(resources.LoadNewMusic("ONCE.OGG") == single && loaded == 2);
-	auto demo = resources.LoadNewMusic("new.ogg");
-	CHECK(demo == NUM_MUSIC_TUNES + 3 && loaded == 3);
-	TestMusicLevel((MusicTune)demo, bad, single);
-	auto module = resources.LoadNewMusic("tracker.mo3");
-	CHECK(module == NUM_MUSIC_TUNES + 4 && loaded == 4);
-	resources.PlayNewMusic(module, false);
+	TestMusicLevel(demo, demoOnce, bad, single);
+	music->PlayMusic(module);
 	CHECK(once);
 	music->mPaused = true;
 	r.ecx = module;
 	r.edx = 0x59000B;
 	callbacks.at(0x45ADB0)(r);
 	CHECK(once && offsetPlayed == 0x59000B && !music->mPaused);
-	resources.PlayNewMusic(module, true);
+	music->PlayMusic(moduleLoop);
 	CHECK(!once);
 	unsigned flags = 0x8204;
 	r.ebp = MUSIC_FILE_MAIN_MUSIC;
@@ -445,16 +460,32 @@ static void TestAudio()
 	r.ecx = MUSIC_FILE_MAIN_MUSIC;
 	callbacks.at(0x45A6C0)(r);
 	CHECK(r.eip == 0);
-	resources.PlayNewMusic(single, true);
+	music->PlayMusic(single);
 	r.ecx = (int)app;
 	callbacks.at(0x44F200)(r);
 	callbacks.at(0x44F200)(r);
-	CHECK(!playing && unloaded == loaded && resources.GetMusicFile(song) == MUSIC_FILE_NONE);
+	CHECK(!playing && unloaded == loaded && !c.FindLoadedTune(song));
 	CHECK(demoResetCount == 1 && table == stock && count == NUM_FOLEY);
 	CHECK(resources.GetFoleyCapacity(app->mSoundSystem) == MAX_FOLEY_TYPES);
 	CheckReleasedFonts();
-	for (auto& entry : c.mSongs) CHECK(!entry.mStreamData && !entry.mLoaded);
+	for (auto& entry : c.mFiles) CHECK(!entry.mStreamData && !entry.mLoaded);
 	puts("PASS: native sample slots, extended Foley table, music fallback, offsets, replay and shutdown");
+
+	// Retry the same music catalog against the game's silent interface, without sound or font registrations.
+	c.mSounds.clear();
+	resources.GetFonts() = {};
+	device = false;
+	auto loadedBefore = loaded;
+	auto warningsBefore = warnings;
+	callbacks.at(0x452CB0)(r);
+	CHECK(loaded == loadedBefore && warnings == warningsBefore + (int)c.mFiles.size());
+	CHECK(!resources.StartGameMusic(music, demo) && !resources.StartGameMusic(music, demoOnce));
+	music->PlayMusic(demoOnce);
+	CHECK(!playing && music->mCurMusicTune == MUSIC_TUNE_NONE);
+	callbacks.at(0x44F200)(r);
+	CHECK(unloaded == loadedBefore && demoResetCount == 2 && table == stock);
+	device = true;
+	puts("PASS: silent device and failed file shared by several tunes, one load attempt per file");
 }
 
 using Sexy::Widget;

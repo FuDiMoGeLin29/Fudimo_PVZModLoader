@@ -1,27 +1,40 @@
 ﻿#pragma once
 
-// 独立的试听关卡。RegisterNewMusic 只在 UIAudio::Register 中调用一次，两关共用同一个 MusicTune。
+// 循环播放与「守住左三列」共用曲目，单次播放使用同一文件的另一种设置。
 class MusicTestGame : public INewMiniGame, public IMiniGameSave
 {
-	IModResource* mResource;
-	MusicTune mTune;
+	MusicTune mLoopTune;
+	MusicTune mOnceTune;
 	enum Playback : uint8_t { Stopped, Loop, Once, Ended };
 	Playback mPlayback = Loop;
 	bool mCanResumeMusic;
 	bool mRestartOnUpdate = false;
 	bool mFinished = false;
 
-	void Play(Playback theMode)
+	bool IsTestTune(const Music* theMusic) const
+	{
+		return theMusic && theMusic->mCurMusicTune != MUSIC_TUNE_NONE &&
+			(theMusic->mCurMusicTune == mLoopTune || theMusic->mCurMusicTune == mOnceTune);
+	}
+
+	void Play(Music* theMusic, Playback theMode)
 	{
 		mRestartOnUpdate = false;
-		if (mResource->GetMusicFile(mTune) == MUSIC_FILE_NONE) return;
-		mPlayback = theMode;
-		mResource->PlayNewMusic(mTune, theMode == Loop);
+		if (!theMusic || theMusic->mMusicDisabled || !theMusic->mMusicInterface) return;
+		MusicTune aTune = theMode == Once ? mOnceTune : mLoopTune;
+		if (aTune == MUSIC_TUNE_NONE) return;
+		theMusic->PlayMusic(aTune);
+		if (theMusic->mCurMusicTune == aTune) mPlayback = theMode;
+	}
+
+	void Stop(Music* theMusic)
+	{
+		if (IsTestTune(theMusic)) theMusic->StopAllMusic();
 	}
 
 public:
-	MusicTestGame(IModResource* theResource, MusicTune theTune, bool canResumeMusic) :
-		mResource(theResource), mTune(theTune), mCanResumeMusic(canResumeMusic) {}
+	MusicTestGame(MusicTune theLoop, MusicTune theOnce, bool canResumeMusic) :
+		mLoopTune(theLoop), mOnceTune(theOnce), mCanResumeMusic(canResumeMusic) {}
 
 	const char* GetLevelId() override { return "MusicTest"; }
 
@@ -43,7 +56,7 @@ public:
 		theSettings.mSeedSlots = 0;
 		theSettings.mShowShovel = 0;
 		// 由 1051 的 StartGameMusic 选曲。无需在 Update 里反复播放，否则单次播放结束后会再次响起。
-		theSettings.mMusicTune = mTune;
+		theSettings.mMusicTune = mLoopTune;
 	}
 
 	void Initialize(Board* theBoard) override
@@ -75,16 +88,15 @@ public:
 		// ModAPI 6 已按当前注册表还原曲目、播放模式和暂停位置。让原版继续，重复 Play 会从头开始。
 		auto aMusic = theBoard->mApp->mMusic;
 		mRestartOnUpdate = mPlayback == Loop || mPlayback == Once;
-		if (mCanResumeMusic && mRestartOnUpdate && aMusic && aMusic->mPaused && aMusic->mCurMusicTune == mTune &&
-			aMusic->mCurMusicFileMain != MUSIC_FILE_NONE && aMusic->mCurMusicFileMain == mResource->GetMusicFile(mTune))
+		if (mCanResumeMusic && mRestartOnUpdate && IsTestTune(aMusic) && aMusic->mPaused &&
+			aMusic->mCurMusicFileMain != MUSIC_FILE_NONE)
 		{
 			mRestartOnUpdate = false;
 			return;
 		}
 
-		// 旧版或无法还原位置的存档，等玩家确认继续后按保存的播放模式重播。
-		if (aMusic && aMusic->mCurMusicTune >= NUM_MUSIC_TUNES)
-			aMusic->StopAllMusic();
+		// 旧存档没有播放位置，等玩家确认继续后按保存的模式重播。
+		Stop(aMusic);
 	}
 
 	bool KeyDown(Board* theBoard, int theKey) override
@@ -96,13 +108,13 @@ public:
 		{
 		case '1': case Sexy::KEYCODE_NUMPAD1:
 		case '2': case Sexy::KEYCODE_NUMPAD2:
-			// 仍由原版 Music 管理音量和暂停位置。这里只改变本次播放方式，保留曲目注册时的默认值。
-			Play(theKey == '1' || theKey == Sexy::KEYCODE_NUMPAD1 ? Loop : Once);
+			// 音量和暂停位置由原版 Music 管理。
+			Play(theBoard->mApp->mMusic, theKey == '1' || theKey == Sexy::KEYCODE_NUMPAD1 ? Loop : Once);
 			return true;
 		case '3': case Sexy::KEYCODE_NUMPAD3:
 			mRestartOnUpdate = false;
 			mPlayback = Stopped;
-			mResource->StopNewMusic(mTune);
+			Stop(theBoard->mApp->mMusic);
 			return true;
 		case Sexy::KEYCODE_RETURN:
 			mFinished = true;
@@ -115,15 +127,15 @@ public:
 	MiniGameResult Update(Board* theBoard) override
 	{
 		if (mFinished) return MINIGAME_WIN;
-		if (mRestartOnUpdate) Play(mPlayback);
+		if (mRestartOnUpdate) Play(theBoard->mApp->mMusic, mPlayback);
 
 		// 单次流到达结尾后，原版仍记着曲目编号。清除它，避免之后暂停再恢复又开始播放。
 		auto aMusic = theBoard->mApp->mMusic;
-		if (mPlayback == Once && aMusic && aMusic->mCurMusicTune == mTune && !aMusic->mPaused &&
+		if (mPlayback == Once && IsTestTune(aMusic) && aMusic->mCurMusicFileMain != MUSIC_FILE_NONE && !aMusic->mPaused &&
 			aMusic->mMusicInterface && !aMusic->mMusicInterface->IsPlaying(aMusic->mCurMusicFileMain))
 		{
 			mPlayback = Ended;
-			mResource->StopNewMusic(mTune);
+			Stop(aMusic);
 		}
 		return MINIGAME_PLAYING;
 	}
@@ -133,16 +145,18 @@ public:
 		auto aFont = Sexy::FONT_BRIANNETOD12;
 		if (!aFont) return;
 		auto aMusic = theBoard->mApp->mMusic;
-		MusicFile aFile = mResource->GetMusicFile(mTune);
+		bool aCurrent = IsTestTune(aMusic);
+		MusicTune aTune = aCurrent ? aMusic->mCurMusicTune : (mPlayback == Once || mPlayback == Ended ? mOnceTune : mLoopTune);
+		MusicFile aFile = aCurrent ? aMusic->mCurMusicFileMain : MUSIC_FILE_NONE;
 		const char* aState;
 		if (!aMusic || aMusic->mMusicDisabled || !aMusic->mMusicInterface)
 			aState = "音乐不可用";
-		else if (aFile == MUSIC_FILE_NONE)
-			aState = "曲目加载失败";
 		else if (mPlayback == Ended)
 			aState = "播放结束";
-		else if (aMusic->mCurMusicTune != mTune)
+		else if (mPlayback == Stopped)
 			aState = "已停止";
+		else if (aFile == MUSIC_FILE_NONE)
+			aState = "曲目未播放";
 		else if (aMusic->mPaused)
 			aState = "已暂停";
 		else
@@ -151,7 +165,7 @@ public:
 		char aTitle[96];
 		sprintf_s(aTitle, "音乐测试    %s", aState);
 		char aInfo[96];
-		sprintf_s(aInfo, "fudimo_marimba.ogg    MusicTune %d    MusicFile %d", (int)mTune, (int)aFile);
+		sprintf_s(aInfo, "fudimo_marimba.ogg    MusicTune %d    MusicFile %d", (int)aTune, (int)aFile);
 		g->SetColor(Sexy::Color(24, 43, 25, 220));
 		g->FillRect(154, 236, 492, 116);
 		auto aTitleFont = Sexy::FONT_BRIANNETOD16 ? Sexy::FONT_BRIANNETOD16 : aFont;
@@ -161,9 +175,9 @@ public:
 			aFont, Sexy::Color(255, 248, 208), DS_ALIGN_CENTER);
 	}
 
-	void EndLevel(Board*, bool) override
+	void EndLevel(Board* theBoard, bool) override
 	{
 		// 仅停止本曲。若原版已切回菜单音乐，保留当前播放。
-		mResource->StopNewMusic(mTune);
+		Stop(theBoard->mApp->mMusic);
 	}
 };

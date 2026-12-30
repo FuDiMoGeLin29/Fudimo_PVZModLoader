@@ -74,12 +74,6 @@ int FudimoIModResource::LoadSound(ModAudio::Sample& theSound)
 	return anId;
 }
 
-__declspec(noinline) IMemory64* FudimoIModResource::QueryMemory64()
-{
-	auto host = Memory64::gHost.load();
-	return host ? host->GetAccess(gModManager->getCurrentMod(_ReturnAddress())) : nullptr;
-}
-
 void FudimoIModResource::SoundReleased(Sexy::SoundManager* theManager, int theId)
 {
 	if (!mApp || theManager != mApp->mSoundManager) return;
@@ -111,15 +105,9 @@ int FudimoIModResource::LoadNewSound(const char* theFilename)
 	return -1;
 }
 
-void FudimoIModResource::PlayNewSound(int theSoundId)
+bool FudimoIModResource::LoadMusic(ModAudio::SongFile& theFile)
 {
-	if (OnAudioThread() && ModSoundManager::IsValid(mApp->mSoundManager, theSoundId))
-		mApp->PlaySample(theSoundId);
-}
-
-bool FudimoIModResource::LoadMusic(ModAudio::Song& theSong)
-{
-	if (theSong.mLoaded) return true;
+	if (theFile.mLoaded) return true;
 	auto aMusic = mApp->mMusic;
 	if (!mMusicReady || !aMusic || aMusic->mMusicDisabled || !aMusic->mMusicInterface)
 		return false;
@@ -128,43 +116,25 @@ bool FudimoIModResource::LoadMusic(ModAudio::Song& theSong)
 	if (!NativeAudio::HasBass(*aMusic))
 		return false;
 
-	ModResourceFiles::Scope aScope(*theSong.mMod);
-	theSong.mLoaded = aMusic->TodLoadMusic(theSong.mFile, std_string_PVZ(theSong.mPath.c_str()));
-	return theSong.mLoaded;
+	ModResourceFiles::Scope aScope(*theFile.mMod);
+	theFile.mLoaded = aMusic->TodLoadMusic(theFile.mFile, std_string_PVZ(theFile.mPath.c_str()));
+	return theFile.mLoaded;
 }
 
-int FudimoIModResource::LoadNewMusic(const char* theFilename)
-{
-	if (!OnAudioThread()) return -1;
-	auto aMod = gModManager->getCurrentMod(_ReturnAddress());
-	size_t aCount = mCatalog.mSongs.size();
-	auto aSong = mCatalog.AddMusic(aMod, theFilename, true, 0, true);
-	if (aSong && LoadMusic(*aSong))
-		return aSong->mTune;
-	if (mCatalog.mSongs.size() > aCount)
-		mCatalog.mSongs.pop_back();
-	return -1;
-}
-
-MusicFile FudimoIModResource::GetMusicFile(int theMusicTune)
-{
-	if (!OnAudioThread()) return MUSIC_FILE_NONE;
-	auto aSong = mCatalog.FindTune(theMusicTune);
-	return aSong && aSong->mLoaded ? aSong->mFile : MUSIC_FILE_NONE;
-}
-
-void FudimoIModResource::PlayTune(Music* theMusic, int theTune, int theOffset, const bool* theLoop)
+void FudimoIModResource::PlayTune(Music* theMusic, int theTune, int theOffset)
 {
 	auto aSong = mCatalog.FindTune(theTune);
-	if (!aSong || !aSong->mLoaded || !theMusic || theMusic->mMusicDisabled || !theMusic->mMusicInterface)
+	if (!aSong || !theMusic || theMusic->mMusicDisabled || !theMusic->mMusicInterface)
 		return;
+	auto aFile = mCatalog.FindFile(aSong->mFile);
+	if (!aFile || !aFile->mLoaded) return;
 
 	// GameMusicPause 恢复时会再次进入 PlayMusic，保留原版取得的位置和本次播放的循环方式。
-	bool aResume = theMusic->mPaused && theMusic->mCurMusicTune == theTune && theOffset >= 0 && !theLoop;
+	bool aResume = theMusic->mPaused && theMusic->mCurMusicTune == theTune && theOffset >= 0;
 	if (!aResume)
 	{
 		theMusic->StopAllMusic();
-		aSong->mPlayingLoop = theLoop ? *theLoop : aSong->mLoop;
+		aSong->mPlayingLoop = aSong->mLoop;
 	}
 
 	theMusic->mCurMusicTune = aSong->mTune;
@@ -175,28 +145,17 @@ void FudimoIModResource::PlayTune(Music* theMusic, int theTune, int theOffset, c
 	int anOffset = theOffset < 0 ? aSong->mOffset : theOffset;
 	// 1051 的 PlayFromOffset 只给片尾流设置单次播放。流式文件的单次播放仍交给同一个音乐接口。
 	// 模块音乐的位置包含段号和行号，必须经过 PlayFromOffset 才能保留高 16 位。
-	if (aSong->mStreamData && !aSong->mPlayingLoop)
+	if (aFile->mStreamData && !aSong->mPlayingLoop)
 		theMusic->mMusicInterface->PlayMusic(aSong->mFile, anOffset, true);
 	else
 		theMusic->PlayFromOffset(aSong->mFile, anOffset, 1.0);
 }
 
-void FudimoIModResource::PlayNewMusic(int theMusicId, bool theLoop)
-{
-	if (OnAudioThread()) PlayTune(mApp->mMusic, theMusicId, -1, &theLoop);
-}
-
-void FudimoIModResource::StopNewMusic(int theMusicId)
-{
-	if (OnAudioThread() && mApp->mMusic && mApp->mMusic->mCurMusicTune == theMusicId && mCatalog.FindTune(theMusicId))
-		mApp->mMusic->StopAllMusic();
-}
-
 bool FudimoIModResource::StartGameMusic(Music* theMusic, int theTune)
 {
 	// 资源缺失时让原版 StartGameMusic 按关卡选择默认曲目。
-	if (!theMusic || theTune <= 0 || (theTune >= NUM_MUSIC_TUNES && Audio()->GetMusicFile(theTune) == MUSIC_FILE_NONE))
-		return false;
+	if (!theMusic || theTune <= 0) return false;
+	if (theTune >= NUM_MUSIC_TUNES && !Audio()->mCatalog.FindLoadedTune(theTune)) return false;
 	theMusic->MakeSureMusicIsPlaying(static_cast<MusicTune>(theTune));
 	return true;
 }
@@ -233,9 +192,9 @@ void FudimoIModResource::LoadingCompleted(LawnApp* theApp)
 			ModLoaderLogger::GetInstance().Log(LogLevel::WARNING, "Foley 原版定义表异常，已禁用新增 Foley");
 	}
 
-	for (auto& aSong : mCatalog.mSongs)
-		if (!LoadMusic(aSong))
-			LoadFailed(aSong.mMod, aSong.mPath);
+	for (auto& aFile : mCatalog.mFiles)
+		if (!LoadMusic(aFile))
+			LoadFailed(aFile.mMod, aFile.mPath);
 
 	// 以原版 LoadingCompleted 所在线程为准，加载器的初始化线程可能早已退出。
 	mAudioThread.store(GetCurrentThreadId());
@@ -253,19 +212,15 @@ void FudimoIModResource::Shutdown(LawnApp* theApp)
 	mAudioThread.store(0);
 	mFonts.Release();
 	auto aMusic = mApp->mMusic;
-	if (aMusic && aMusic->mMusicInterface)
+	auto anInterface = aMusic ? aMusic->mMusicInterface : nullptr;
+	if (anInterface && mCatalog.FindTune(aMusic->mCurMusicTune))
+		aMusic->StopAllMusic();
+	for (auto& aFile : mCatalog.mFiles)
 	{
-		if (mCatalog.FindTune(aMusic->mCurMusicTune))
-			aMusic->StopAllMusic();
-		for (auto& aSong : mCatalog.mSongs)
-		{
-			if (!aSong.mLoaded) continue;
-			// BASS 直到 UnloadMusic 仍可能读取流式缓冲区。
-			aMusic->mMusicInterface->UnloadMusic(aSong.mFile);
-			delete[] aSong.mStreamData;
-			aSong.mStreamData = nullptr;
-			aSong.mLoaded = false;
-		}
+		// BASS 直到 UnloadMusic 仍可能读取流式缓冲区。
+		if (anInterface && aFile.mLoaded) anInterface->UnloadMusic(aFile.mFile);
+		aFile.mStreamData.reset();
+		aFile.mLoaded = false;
 	}
 	if (mOriginalFoley && NativeAudio::FoleyTable() == mFoleyTable.data())
 	{
@@ -284,8 +239,8 @@ bool FudimoIModResource::InitMusic()
 	// 只改写新增文件的缓存去向，原版流、文件读取和音乐播放列表仍走 TodLoadMusic。
 	if (HookBegin((LPVOID)0x45A62B, [](Register& r) {
 		if ((unsigned)r.ecx < NUM_MUSIC_FILES) return;
-		if (auto aSong = Audio()->mCatalog.FindFile(r.ecx))
-			aSong->mStreamData = (unsigned char*)r.edi;
+		if (auto aFile = Audio()->mCatalog.FindFile(r.ecx))
+			aFile->mStreamData.reset((unsigned char*)r.edi);
 		r.eip = 0x45A632;
 		}) != ErrorOk) return false;
 
@@ -298,8 +253,9 @@ bool FudimoIModResource::InitMusic()
 	// PlayFromOffset 的模块分支固定 push 0x8204。保留其余标志，仅按本次播放方式清除循环位。
 	if (HookBegin((LPVOID)0x45AD63, [](Register& r) {
 		if (r.ebp < NUM_MUSIC_FILES) return;
-		auto aSong = Audio()->mCatalog.FindFile(r.ebp);
-		if (aSong && !aSong->mPlayingLoop)
+		auto aApp = Audio()->mApp;
+		auto aSong = aApp && aApp->mMusic ? Audio()->mCatalog.FindTune(aApp->mMusic->mCurMusicTune) : nullptr;
+		if (aSong && aSong->mFile == r.ebp && !aSong->mPlayingLoop)
 			*reinterpret_cast<unsigned int*>(r.esp) &= ~4u;
 		}, OriginalCodeLocation_Front) != ErrorOk) return false;
 
@@ -314,7 +270,7 @@ bool FudimoIModResource::InitMusic()
 		}
 		else if (r.ecx >= NUM_MUSIC_TUNES)
 		{
-			Audio()->PlayTune(aMusic, r.ecx, r.edx, nullptr);
+			Audio()->PlayTune(aMusic, r.ecx, r.edx);
 			r.eip = Asm_Ret();
 		}
 		else if (aMusic->mCurMusicTune >= NUM_MUSIC_TUNES)
@@ -328,8 +284,8 @@ bool FudimoIModResource::InitMusic()
 		if (r.edi > 0 && r.edi < NUM_MUSIC_TUNES)
 			return;
 		auto aMusic = (Music*)r.eax;
-		auto aSong = Audio()->mCatalog.FindTune(r.edi);
-		if (!aSong || !aSong->mLoaded || aMusic->mMusicDisabled || !aMusic->mMusicInterface)
+		auto aSong = Audio()->mCatalog.FindLoadedTune(r.edi);
+		if (!aSong || aMusic->mMusicDisabled || !aMusic->mMusicInterface)
 		{
 			if (r.edi == MUSIC_TUNE_NONE)
 				aMusic->StopAllMusic();

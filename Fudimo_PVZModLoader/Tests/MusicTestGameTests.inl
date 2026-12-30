@@ -21,7 +21,7 @@ void TodDrawStringFix(Sexy::Graphics*, const std_string_PVZ& text, int x, int y,
 	musicLabels.emplace_back(text.c_str());
 }
 
-static void TestMusicLevel(MusicTune tune, MusicTune missing, MusicTune other)
+static void TestMusicLevel(MusicTune tune, MusicTune onceTune, MusicTune missing, MusicTune other)
 {
 	Fixture<Board> boardData;
 	Fixture<SeedBank> bankData;
@@ -33,10 +33,10 @@ static void TestMusicLevel(MusicTune tune, MusicTune missing, MusicTune other)
 	board->mSeedBank->mVisible = true;
 	app->mGameScene = SCENE_PLAYING;
 	auto music = app->mMusic;
-	auto file = resources.GetMusicFile(tune);
+	auto file = resources.GetCatalog().FindTune(tune)->mFile;
 	CHECK(tune > NUM_MUSIC_TUNES && file > NUM_MUSIC_FILES && (int)file != (int)tune);
-	CHECK(resources.GetVTableVersion() >= 3 && !resources.GetMemory64());
-	MusicTestGame level(&resources, tune, true);
+	CHECK(resources.GetCatalog().FindTune(onceTune)->mFile == file);
+	MusicTestGame level(tune, onceTune, true);
 	MiniGameSettings settings{};
 	level.GetLevelSettings(settings);
 	CHECK(settings.mMusicTune == tune && !strcmp(level.GetLevelId(), "MusicTest"));
@@ -64,13 +64,24 @@ static void TestMusicLevel(MusicTune tune, MusicTune missing, MusicTune other)
 	CHECK(musicLabels[1].find("MusicFile " + std::to_string(file)) != std::string::npos);
 	CHECK(!level.KeyDown(board, Sexy::KEYCODE_ESCAPE) && !level.KeyDown(board, Sexy::KEYCODE_F7));
 	CHECK(level.KeyDown(board, '2') && once && playing && filePlayed == file);
+	CHECK(music->mCurMusicTune == onceTune);
 	auto onceLabel = status(level);
+	CHECK(musicLabels[1].find("MusicTune " + std::to_string(onceTune)) != std::string::npos);
 	CHECK(onceLabel != loopLabel);
+	// The current tune can still be set while the native file is unavailable.
+	music->mCurMusicFileMain = MUSIC_FILE_NONE;
+	CHECK(level.Update(board) == MINIGAME_PLAYING && playing && status(level) != onceLabel);
+	music->mCurMusicFileMain = file;
+	CHECK(status(level) == onceLabel);
 	int stops = stopped;
 	board->mPaused = music->mPaused = true;
 	CHECK(!level.KeyDown(board, '1') && !level.KeyDown(board, Sexy::KEYCODE_RETURN));
 	CHECK(status(level) != onceLabel && stopped == stops);
 	board->mPaused = false;
+	// A saved track already restored by the loader must keep its offset.
+	level.OnLoaded(board);
+	CHECK(level.Update(board) == MINIGAME_PLAYING && music->mPaused && stopped == stops);
+	r.ecx = onceTune;
 	r.edx = 1234;
 	callbacks.at(0x45ADB0)(r);
 	CHECK(playing && once && offsetPlayed == 1234 && stopped == stops && status(level) == onceLabel);
@@ -86,9 +97,9 @@ static void TestMusicLevel(MusicTune tune, MusicTune missing, MusicTune other)
 	app->mGameScene = SCENE_PLAYING;
 
 	// A missing file or leaving after the game has changed tunes must not stop other music.
-	resources.PlayNewMusic(other, true);
+	music->PlayMusic(other);
 	stops = stopped;
-	MusicTestGame absent(&resources, missing, false);
+	MusicTestGame absent(missing, missing, false);
 	CHECK(absent.KeyDown(board, '1') && status(absent) != loopLabel);
 	CHECK(musicLabels[1].find("MusicFile -1") != std::string::npos);
 	CHECK(absent.KeyDown(board, '3') && absent.KeyDown(board, Sexy::KEYCODE_RETURN));
@@ -114,15 +125,15 @@ static void TestMusicLevel(MusicTune tune, MusicTune missing, MusicTune other)
 		level.Initialize(board);
 		board->mSeedBank->mVisible = true;
 		music->mCurMusicTune = other;
-		music->mCurMusicFileMain = resources.GetMusicFile(other);
+		music->mCurMusicFileMain = resources.GetCatalog().FindTune(other)->mFile;
 		music->mPaused = true;
 		save->ReadingData(data, size, board, nullptr);
 		save->SavingDataFree(data);
 		level.OnLoaded(board);
-		CHECK(!board->mSeedBank->mVisible && !playing && music->mCurMusicTune == MUSIC_TUNE_NONE);
+		CHECK(!board->mSeedBank->mVisible && !playing && music->mCurMusicTune == other);
 		CHECK(level.Update(board) == MINIGAME_PLAYING && playing == expectPlayback);
 		if (playing)
-			CHECK(music->mCurMusicTune == tune && filePlayed == file && offsetPlayed == 0 && once == expectOnce);
+			CHECK(music->mCurMusicTune == (expectOnce ? onceTune : tune) && filePlayed == file && offsetPlayed == 0 && once == expectOnce);
 		int count = stopped;
 		CHECK(level.Update(board) == MINIGAME_PLAYING && stopped == count);
 	};

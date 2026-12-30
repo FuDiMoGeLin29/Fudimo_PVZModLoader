@@ -1,6 +1,8 @@
 #include <winver.h>
 #include "ModManager/ModApi.h"
 
+101 RCDATA "ModManager\\DefaultModIcon.png"
+
 // This is a test build. SpecialBuild describes the extension API, not a product release.
 1 VERSIONINFO
  FILEVERSION 0,0,0,0

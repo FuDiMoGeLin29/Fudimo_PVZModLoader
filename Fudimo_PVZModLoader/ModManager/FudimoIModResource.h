@@ -9,7 +9,6 @@ class TodFoley;
 class FudimoIModResource : public IModResource
 {
 private:
-	IMemory64* QueryMemory64() override;
 	ModAudio::Catalog mCatalog;
 	ModFont::Catalog mFonts;
 	LawnApp* mApp = nullptr;
@@ -22,13 +21,13 @@ private:
 	bool InitMusic();
 	void LoadingCompleted(LawnApp* theApp);
 	void Shutdown(LawnApp* theApp);
-	bool LoadMusic(ModAudio::Song& theSong);
+	bool LoadMusic(ModAudio::SongFile& theFile);
 	int LoadSound(ModAudio::Sample& theSound);
 	void SoundReleased(Sexy::SoundManager* theManager, int theId);
 	bool OnAudioThread() const { return mAudioThread.load() == GetCurrentThreadId(); }
 	void UpdateFoleyDefinitions();
 	bool CanPlayFoley(int theType, const TodFoley* theSystem) const;
-	void PlayTune(Music* theMusic, int theTune, int theOffset, const bool* theLoop);
+	void PlayTune(Music* theMusic, int theTune, int theOffset);
 public:
 	bool Init();
 	int GetFoleyCapacity(const TodFoley* theFoley) const;
@@ -39,9 +38,14 @@ public:
 	static bool StartGameMusic(Music* theMusic, int theTune);
 
 	int LoadNewSound(const char* theFilename) override;
-	void PlayNewSound(int theSoundId) override;
-	int LoadNewMusic(const char* theFilename) override;
-	void PlayNewMusic(int theMusicId, bool theLoop) override;
-	void StopNewMusic(int theMusicId) override;
-	MusicFile GetMusicFile(int theMusicTune) override;
+
+private:
+	// Keep v1-v3 slots 2 through 7 private to the loader. Old Win32 DLLs
+	// still expect the callee to pop each method's original arguments.
+	virtual void Reserved2(int) {}
+	virtual int Reserved3(const char*) { return -1; }
+	virtual void Reserved4(int, bool) {}
+	virtual void Reserved5(int) {}
+	virtual MusicFile Reserved6(int) { return MUSIC_FILE_NONE; }
+	virtual void* Reserved7() { return nullptr; }
 };

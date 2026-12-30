@@ -3,7 +3,6 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Themes.Fluent;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using System;
@@ -11,11 +10,6 @@ using System.IO;
 using System.Linq;
 
 namespace Fudimo_PVZModLoader_Launcher;
-
-public sealed class TestApp : Application
-{
-    public override void Initialize() => Styles.Add(new FluentTheme());
-}
 
 internal static class Program
 {
@@ -31,12 +25,204 @@ internal static class Program
     [STAThread]
     public static void Main()
     {
-        AppBuilder.Configure<TestApp>().UseSkia()
+        AppBuilder.Configure<App>().UseSkia()
             .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
             .SetupWithoutStarting();
-        var temp = Directory.CreateTempSubdirectory("FudimoConfig-");
-        try { Verify(temp.FullName); }
+        var temp = Directory.CreateTempSubdirectory("FudimoLauncher-");
+        try
+        {
+            VerifyLauncher(temp.FullName);
+            Verify(temp.FullName);
+        }
         finally { temp.Delete(true); }
+    }
+
+    private static void WaitFor(Func<bool> test)
+    {
+        var timer = System.Diagnostics.Stopwatch.StartNew();
+        while (!test())
+        {
+            if (timer.Elapsed.TotalSeconds > 10) throw new TimeoutException("Launcher scan");
+            Dispatch();
+            System.Threading.Thread.Yield();
+        }
+        Dispatch();
+    }
+
+    private static void VerifyLauncher(string root)
+    {
+        // 主窗口的扫描、启停和设置只访问测试用的游戏目录。
+        var game = Directory.CreateDirectory(Path.Combine(root, "Game")).FullName;
+        foreach (var file in new[] { "PlantsVsZombies.exe", "Fudimo_PVZModLoader.dll", "RunGameAndInjectDll.dll" })
+            File.WriteAllBytes(Path.Combine(game, file), []);
+        const string missing = "MissingCore";
+        for (int i = 1; i <= 5; i++)
+        {
+            var dir = Directory.CreateDirectory(Path.Combine(game, "mods", "Test" + i)).FullName;
+            File.WriteAllText(Path.Combine(dir, "FudimoPack.ini"),
+                $"ModId=Test{i}\nModName=Test {i}\nModVersion=1.0\nModAuthor=Garden\nModDescription=Description {i}\n" +
+                (i == 5 ? $"DependModCount=1\nDependModId={missing}>=2\n" : "DependModCount=0\n"));
+            if (i == 2 || i == 3)
+            {
+                File.AppendAllText(Path.Combine(dir, "FudimoPack.ini"), "ModIcon=art.png\nModCover=art.png\n");
+                using var file = File.Create(Path.Combine(dir, "art.png"));
+                if (i == 2)
+                {
+                    using var stream = Avalonia.Platform.AssetLoader.Open(
+                        new Uri("avares://Fudimo_PVZModLoader_Launcher/Assets/Stamp.png"));
+                    stream.CopyTo(file);
+                }
+                else file.Write(new byte[40]);
+            }
+            if (i == 1)
+                File.WriteAllText(Path.Combine(dir, "FudimoConfig.ini"), "[Config]\nCount=10\n");
+        }
+        var settings = Path.Combine(root, "launcher.ini");
+        File.WriteAllText(settings, $"GameDirectory={game}\nWindowWidth=1120\nWindowHeight=730\nSplitterDistance=604");
+        var model = new ModCatalog(settings);
+        var window = new MainWindow(model);
+        window.Show();
+        WaitFor(() => model.GameDirectory == game);
+        T Get<T>(string name) where T : Control => window.FindControl<T>(name)!;
+        var list = Get<ListBox>("Mods");
+        var columns = Get<Grid>("CatalogView").ColumnDefinitions;
+        Point Center(Control c) => c.TranslatePoint(new Point(c.Bounds.Width / 2, c.Bounds.Height / 2), window)!.Value;
+        void Press(Control control)
+        {
+            var pos = Center(control);
+            window.MouseMove(pos);
+            window.MouseDown(pos, MouseButton.Left);
+            window.MouseUp(pos, MouseButton.Left);
+            Dispatch();
+        }
+        void Key(PhysicalKey key, RawInputModifiers modifiers = RawInputModifiers.None)
+        {
+            window.KeyPressQwerty(key, modifiers);
+            window.KeyReleaseQwerty(key, modifiers);
+            Dispatch();
+        }
+
+        Check(list.ItemCount == 5 && model.ProblemCount == 1 && Get<Button>("Launch").IsEnabled, "launcher catalog");
+        Check(Math.Abs(columns[0].ActualWidth - 604) < 1 && Get<Button>("Configure").IsVisible, "restored columns and configuration");
+        Check(Get<ScrollViewer>("Inspector").Extent.Height <= Get<ScrollViewer>("Inspector").Viewport.Height, "ordinary detail fits without scrolling");
+        var portrait = Get<ModPicture>("Portrait");
+        var cover = Get<ModPicture>("Cover");
+        Check(!portrait.HasPicture && portrait.Index == 2 && !cover.IsVisible, "default icon and collapsed cover");
+        list.SelectedIndex = 1;
+        WaitFor(() => portrait.HasPicture && cover.HasPicture && cover.IsVisible);
+        Check(list.GetVisualDescendants().OfType<ModPicture>().Count(c => c.HasPicture) == 1,
+            "visible row and selected pack artwork");
+        var mod = (ModCatalog.ModInfo)list.SelectedItem!;
+        foreach (string path in new[] { "../Test2/art.png", @"..\Test2\art.png", Path.Combine(Path.GetDirectoryName(mod.DllPath)!, "art.png"),
+            "@101", "missing.png", "art.png:stream", "art.png." })
+        {
+            var invalid = new ModCatalog.ModInfo { IsPack = true, DllPath = mod.DllPath, ModIcon = path };
+            Check(ModArtwork.Load(invalid, false) == null, "reject " + path);
+        }
+        list.SelectedIndex = 2;
+        Dispatch();
+        Check(!portrait.HasPicture && !cover.IsVisible && Get<SelectableTextBlock>("Description").Text == "Description 3",
+            "clear previous art on broken image");
+        Check(ModArtwork.Load((ModCatalog.ModInfo)list.SelectedItem!, true) == null, "invalid image fallback");
+        list.SelectedIndex = 1;
+        list.SelectedIndex = 0;
+        Dispatch();
+        Check(!portrait.HasPicture && !cover.IsVisible && Get<SelectableTextBlock>("Description").Text == "Description 1",
+            "quick selection does not retain artwork");
+        list.SelectedIndex = 1;
+        WaitFor(() => portrait.HasPicture && cover.IsVisible);
+        list.SelectedIndex = 0;
+        Dispatch();
+        var splitter = window.GetVisualDescendants().OfType<GridSplitter>().Single();
+        var origin = Center(splitter);
+        var target = origin + new Point(40, 0);
+        window.MouseMove(origin);
+        window.MouseDown(origin, MouseButton.Left);
+        window.MouseMove(target, RawInputModifiers.LeftMouseButton);
+        window.MouseUp(target, MouseButton.Left);
+        Dispatch();
+        Check(columns[0].ActualWidth > 624, "resize catalog");
+        Press(list.GetVisualDescendants().OfType<CheckBox>().First());
+        Check(model.EnabledCount == 4 && File.ReadAllText(model.DisableModsFilePath).Contains("Test1"), "click row checkbox");
+        Press(Get<Button>("Toggle"));
+        Check(model.EnabledCount == 5, "toggle selected");
+        Press(Get<Button>("DisableAll"));
+        Check(model.EnabledCount == 0, "disable all");
+        Press(Get<Button>("EnableAll"));
+        Check(model.EnabledCount == 5, "enable all");
+
+        Press(Get<CheckBox>("Issues"));
+        Check(list.ItemCount == 1 && Get<TextBlock>("CheckResult").Text!.Contains(missing), "dependency warning");
+        Press(Get<CheckBox>("Issues"));
+        var search = Get<TextBox>("Search");
+        search.Text = "not-in-list";
+        Dispatch();
+        Check(list.ItemCount == 0 && Get<StackPanel>("Empty").IsVisible && !Get<Button>("Toggle").IsEnabled, "no results");
+        search.Text = "";
+        Dispatch();
+        Press(Get<Button>("ByVersion"));
+        Check(model.SortColumn == 2 && Get<ComboBox>("Sort").SelectedIndex == 2, "column sorting");
+        bool direction = model.Ascending;
+        Press(Get<Button>("Direction"));
+        Check(model.Ascending != direction, "reverse sorting");
+
+        File.WriteAllText(model.LogFilePath, "Test log line 1");
+        Press(Get<Button>("LogNav"));
+        Check(!list.IsEffectivelyVisible && Get<TextBox>("Log").Text!.Contains("line 1"), "log tab");
+        File.AppendAllText(model.LogFilePath, "\nTest log line 2");
+        Key(PhysicalKey.F5);
+        Check(Get<TextBox>("Log").Text!.Contains("line 2"), "F5 refresh log");
+        Key(PhysicalKey.F, RawInputModifiers.Control);
+        Check(list.IsEffectivelyVisible && search.IsKeyboardFocusWithin, "Ctrl+F returns to search");
+        var address = Get<TextBox>("DirectoryBox");
+        address.Text = game + "2";
+        Dispatch();
+        Check(!Get<Button>("Launch").IsEnabled && !Get<Button>("Toggle").IsEnabled &&
+            !list.GetVisualDescendants().OfType<CheckBox>().First().IsEnabled, "pending game path");
+        address.Focus();
+        Key(PhysicalKey.Escape);
+        Check(address.Text == game && Get<Button>("Launch").IsEnabled, "cancel edit");
+        var group = Get<CheckBox>("GroupMemory64");
+        Check(!group.IsEnabled, "memory group initially disabled");
+        Press(Get<CheckBox>("Memory64"));
+        Check(group.IsEnabled, "enable 64-bit memory group");
+
+        window.Width = 970;
+        window.Height = 630;
+        Dispatch();
+        foreach (double scale in new[] { 1.0, 1.25, 1.5 })
+        {
+            window.SetRenderScaling(scale);
+            Dispatch();
+            using var bitmap = window.CaptureRenderedFrame();
+            var last = (ListBoxItem)list.ContainerFromIndex(4)!;
+            var viewport = list.GetVisualDescendants().OfType<ScrollViewer>().First();
+            var start = Get<Button>("Launch");
+            Check(bitmap != null && last.TranslatePoint(new Point(0, last.Bounds.Height), list)!.Value.Y <= viewport.Bounds.Height + 1
+                && Center(start).Y + start.Bounds.Height / 2 <= window.Bounds.Height, $"five visible rows and launch at {scale:P0}");
+        }
+        window.SetRenderScaling(1);
+        Dispatch();
+        window.Close();
+        Dispatch();
+
+        var saved = new ModCatalog(settings);
+        Check(saved.Setting("Memory64") == "1" && saved.Setting("WindowWidth") == "970", "launcher preferences");
+        window = new MainWindow(saved);
+        window.Show();
+        WaitFor(() => saved.Count == 5);
+        Check(Get<CheckBox>("Memory64").IsChecked == true && Get<CheckBox>("GroupMemory64").IsEnabled, "restore memory controls");
+        window.Width = window.MinWidth;
+        window.Height = window.MinHeight;
+        Dispatch();
+        using (var frame = window.CaptureRenderedFrame())
+        {
+            var start = Get<Button>("Launch");
+            Check(frame != null && Get<Button>("Configure").IsVisible && Center(start).Y + start.Bounds.Height / 2 <= window.Bounds.Height
+                && Center(Get<Button>("Toggle")).X < window.Bounds.Width, "controls reachable at minimum size");
+        }
+        window.Close();
+        Dispatch();
     }
 
     private static void Verify(string root)
@@ -91,6 +277,12 @@ internal static class Program
         number.Text = "50";
         Dispatch();
         Check(save.IsEnabled, "valid int");
+        window.Width = window.MinWidth;
+        Dispatch();
+        Check(number.Bounds.Width > 0 && save.TranslatePoint(new Point(save.Bounds.Width, 0), window)!.Value.X <= window.Bounds.Width,
+            "configuration at minimum width");
+        window.Width = 656;
+        Dispatch();
 
         options.GetVisualDescendants().OfType<ToggleSwitch>().First().IsChecked = true;
         Dispatch();

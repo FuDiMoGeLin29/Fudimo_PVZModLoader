@@ -3,7 +3,8 @@ using System.Text;
 using System.Reflection.PortableExecutable;
 
 if (args.Length is < 2 or > 3) throw new ArgumentException("需要 Probe.dll、ModTemplete.dll 和可选的加载器路径。");
-var root = Directory.CreateDirectory(Path.Combine(AppContext.BaseDirectory, "Fudimo-Launcher-" + Guid.NewGuid().ToString("N")));
+// 助手分组需要短路径。避免测试输出目录的深度触发 260 字符回退。
+var root = Directory.CreateTempSubdirectory("Fudimo-Launcher-");
 var catalog = new ModCatalog();
 var mods = Path.Combine(root.FullName, "mods");
 var cp = CodePagesEncodingProvider.Instance.GetEncoding(936)!;
@@ -162,7 +163,7 @@ try
     Check(!catalog.ValidateLaunchEnvironment(out var reason) && reason.Contains("PlantsVsZombies.exe"), "启动前检查");
     Check(Environment.GetEnvironmentVariable(marker) == null, "扫描执行了 Mod DLL");
 
-    // 同一份模板在有清单和无清单两种情况下，六个导出字段应保持一致。
+    // 同一份模板在有清单和无清单两种情况下，基础信息和可选图片都应保持一致。
     var generated = Add("Generated", args[1], null);
     File.Copy(Path.Combine(Path.GetDirectoryName(args[1])!, ModMetadata.ManifestName), generated);
     var enabled = Add("EnabledProbe", args[0], null);
@@ -179,6 +180,29 @@ try
           current.ModDescription == legacy.ModDescription && current.ModAuthor == legacy.ModAuthor &&
           current.ModVersion == legacy.ModVersion && current.Dependencies.Count == legacy.Dependencies.Count,
           "生成的清单与常量导出不一致");
+    Check(current.ModIcon == "images/fudimo_mod_icon.png" && current.ModCover == "images/fudimo_mod_cover.png" &&
+          current.ModIcon == legacy.ModIcon && current.ModCover == legacy.ModCover, "静态图片导出与生成清单不一致");
+    var originalManifest = File.ReadAllBytes(generated);
+    File.WriteAllText(generated, @"ModIcon=images\new.png");
+    var partial = ModMetadata.Read(current.DllPath, cp);
+    Check(partial.Id == legacy.ModId && partial.Icon == @"images\new.png" && partial.Cover == legacy.ModCover,
+        "仅补图标时保留 DLL 的封面和身份");
+    File.WriteAllText(generated, "ModId=ExampleMod\nModCover=\n");
+    partial = ModMetadata.Read(current.DllPath, cp);
+    Check(partial.Cover == "" && partial.Icon == legacy.ModIcon, "显式清空封面与未填写字段的差异");
+    File.WriteAllBytes(generated, originalManifest);
+    if (args.Length == 3)
+    {
+        var icon = ModMetadata.ReadResource(args[2], 101, 8 * 1024 * 1024);
+        Check(icon.AsSpan(0, 8).SequenceEqual(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }), "静态读取 RCDATA 图标");
+        foreach (var (id, size) in new[] { (101, 8), (65535, 8 * 1024 * 1024) })
+        {
+            bool invalid = false;
+            try { ModMetadata.ReadResource(args[2], (ushort)id, size); }
+            catch (InvalidDataException) { invalid = true; }
+            Check(invalid, "缺失或超限的资源编号");
+        }
+    }
     foreach (var template in new[] { current, legacy })
         Check(template.Dependencies.Any(d => d.ModId == "pvz:ModAPI" && d.Operator == ">=" && d.Version == "5"),
               "新版模板的类型查询依赖");
@@ -193,6 +217,7 @@ try
     var probe = catalog.Visible("", false).Single(mod => mod.FolderName == "EnabledProbe");
     Check(!probe.LoadFailed && probe.ModName == "清单" &&
           probe.ModDescription == "A=B" + Environment.NewLine + "C\\D", "刷新或清单转义失败");
+    Check(probe.ModIcon.Length == 0 && probe.ModCover.Length == 0, "兼容没有图片导出的 DLL");
     Check(probe.Dependencies.Count == 2 && probe.Dependencies[0].ModId == "ExampleMod" &&
           probe.Dependencies[0].Operator == ">=" && probe.Dependencies[0].Version == "1.0", "依赖格式");
     Check(Environment.GetEnvironmentVariable(marker) == null && Environment.CurrentDirectory == cwd,
@@ -200,12 +225,13 @@ try
     using (File.Open(probe.DllPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) { }
     var pack = Directory.CreateDirectory(Path.Combine(mods, "Sprout")).FullName;
     var manifest = Path.Combine(pack, ModMetadata.PackName);
-    File.WriteAllText(manifest, "ModId=Sprout\nModName=萌芽\nDependModCount=3\n" +
+    File.WriteAllText(manifest, "ModId=Sprout\nModName=萌芽\nModIcon=i.png\nModCover=images/c.jpg\nDependModCount=3\n" +
         "DependModId=Core>=1.2\nDependModId=?Probe>=8\nDependModId=?Other\n", Encoding.UTF8);
     File.WriteAllText(child, "ModId=Child\nModVersion=2\nDependModId=Core>=1.10.0\n");
     File.WriteAllText(disabled, "Broken\r\n");
     await catalog.ScanAsync(root.FullName);
     ModCatalog.ModInfo Pack() => catalog.Visible("", false).Single(m => m.FolderName == "Sprout");
+    Check(Pack().ModIcon == "i.png" && Pack().ModCover == "images/c.jpg", "数据包清单图片字段");
     Check(Pack().IsPack && Pack().DllPath == manifest && Pack().ModName == "萌芽" && !Pack().HasProblem, "纯数据包、版本与可选依赖");
     Check(catalog.Visible("数据包", false).Any(m => m.IsPack), "数据包搜索");
     Check(!catalog.Visible("", false).Single(m => m.FolderName == "Child").HasProblem, "兼容版本约束被误判");
@@ -232,24 +258,15 @@ try
     await catalog.ScanAsync(root.FullName);
     Check(!Pack().HasProblem, "可选依赖相互引用");
     Check(Environment.GetEnvironmentVariable(marker) == null, "数据包扫描执行了 DLL");
-    File.WriteAllText(manifest, "ModId=Sprout\nDependModId=pvz:ModAPI>=1\nDependModId=?pvz:ModAPI>=999\n");
-    await catalog.ScanAsync(root.FullName);
-    Check(!Pack().HasProblem && Pack().DependencyLines[0].Contains("加载器 API 6"), "兼容 API 1 的依赖");
-    File.WriteAllText(manifest, "ModId=Sprout\nDependModId=pvz:ModAPI>=2\n");
-    await catalog.ScanAsync(root.FullName);
-    Check(!Pack().HasProblem && Pack().DependencyLines[0].Contains("加载器 API 6"), "对象扩展依赖");
-    File.WriteAllText(manifest, "ModId=Sprout\nDependModId=pvz:ModAPI>=3\n");
-    await catalog.ScanAsync(root.FullName);
-    Check(!Pack().HasProblem && Pack().DependencyLines[0].Contains("加载器 API 6"), "类型查询与存档扩展依赖");
-    File.WriteAllText(manifest, "ModId=Sprout\nDependModId=pvz:ModAPI>=4\n");
-    await catalog.ScanAsync(root.FullName);
-    Check(!Pack().HasProblem && Pack().DependencyLines[0].Contains("加载器 API 6"), "阴影扩展依赖");
-    File.WriteAllText(manifest, "ModId=Sprout\nDependModId=pvz:ModAPI>=5\n");
-    await catalog.ScanAsync(root.FullName);
-    Check(!Pack().HasProblem && Pack().DependencyLines[0].Contains("加载器 API 6"), "图鉴特性展示依赖");
-    File.WriteAllText(manifest, "ModId=Sprout\nDependModId=pvz:ModAPI>=6\n");
-    await catalog.ScanAsync(root.FullName);
-    Check(!Pack().HasProblem && Pack().DependencyLines[0].Contains("加载器 API 6"), "地图、卡槽和图鉴扩展依赖");
+    const int currentApi = 7;
+    for (var required = 1; required <= currentApi; ++required)
+    {
+        var optional = required == 1 ? "DependModId=?pvz:ModAPI>=999\n" : "";
+        File.WriteAllText(manifest, $"ModId=Sprout\nDependModId=pvz:ModAPI>={required}\n{optional}");
+        await catalog.ScanAsync(root.FullName);
+        Check(!Pack().HasProblem && Pack().DependencyLines[0].Contains($"加载器 API {currentApi}"),
+            $"第 {currentApi} 版加载器满足 API {required} 的最低依赖");
+    }
     File.WriteAllText(manifest, "ModId=Sprout\nDependModId=pvz:ModAPI>=999\n");
     await catalog.ScanAsync(root.FullName);
     Check(Pack().Issues.Any(x => x.Kind == ModCatalog.IssueKind.VersionMismatch), "未来 API");

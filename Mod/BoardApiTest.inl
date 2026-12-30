@@ -118,8 +118,8 @@ namespace BoardApiTest
 	// 不要把 64 位偏移转换成指针。测试只提交边界附近的页面，结束后释放两块数据。
 	const char* TestMemory64()
 	{
-		auto resource = gIModInformation->getIModResource();
-		auto memory = resource ? resource->GetMemory64() : nullptr;
+		auto api = gIModInformation->getIMemory64Api();
+		auto memory = api ? api->GetMemory64() : nullptr;
 		if (!memory) return "64 位内存扩展未启用或不可用";
 
 		constexpr uint64_t boundary = 1ULL << 32;

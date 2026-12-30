@@ -292,6 +292,7 @@
     <ClInclude Include="ModManager\ModDataLayout.inl" />
     <ClInclude Include="ModManager\ModDataMap.inl" />
     <ClInclude Include="ModManager\ModDependencies.h" />
+    <Image Include="ModManager\DefaultModIcon.png" />
     <ResourceCompile Include="Fudimo_PVZModLoader.rc" />
     <ClInclude Include="ModManager\ModApi.h" />
     <ClInclude Include="ModManager\NativeTypeNames.inl" />
@@ -336,6 +337,7 @@
     <ClInclude Include="ModManager\NewZombieManager.h" />
     <ClInclude Include="ModInterface\IModResource.h" />
     <ClInclude Include="ModInterface\IMemory64.h" />
+    <ClInclude Include="ModInterface\IMemory64Api.h" />
     <ClInclude Include="ModInterface\IUIExtension.h" />
     <ClInclude Include="ModInterface\IModEvent.h" />
     <ClInclude Include="ModInterface\ICustomEvent.h" />
@@ -402,6 +404,7 @@
     <ClInclude Include="ModManager\HasWarning.h" />
     <ClInclude Include="ModManager\LoadImageHook.h" />
     <ClInclude Include="ModManager\ModResourceFiles.h" />
+    <ClInclude Include="ModManager\ModArtwork.h" />
     <ClInclude Include="ModManager\ModListDialogWidget.h" />
     <ClInclude Include="ModManager\ModLoaderLogger.h" />
     <ClInclude Include="main.h" />
@@ -686,6 +689,7 @@
     <ClCompile Include="ModManager\FudimoObjectRegistry.cpp" />
     <ClCompile Include="ModManager\HasWarning.cpp" />
     <ClCompile Include="ModManager\LoadImageHook.cpp" />
+    <ClCompile Include="ModManager\ModArtwork.cpp" />
     <ClCompile Include="ModManager\ModListDialogWidget.cpp" />
     <ClCompile Include="ModManager\ModLoaderLogger.cpp" />
     <ClCompile Include="main.cpp" />

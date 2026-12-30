@@ -43,6 +43,8 @@ namespace ModDataManager
 			else if (k == "moddescription") theMod.mModDescription = e.mValue;
 			else if (k == "modauthor") theMod.mModAuthor = e.mValue;
 			else if (k == "modversion") theMod.mModVersion = e.mValue;
+			else if (k == "modicon") theMod.mModIcon = e.mValue;
+			else if (k == "modcover") theMod.mModCover = e.mValue;
 			else if (k == "dependmodcount")
 			{
 				if (!ModIni::ParseInt(e.mValue, aCount) || aCount < 0 || aCount > 4096) return ModIni::Result::Invalid;

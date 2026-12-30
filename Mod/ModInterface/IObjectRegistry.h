@@ -332,17 +332,38 @@ public:
 	// 可对同一界面注册多个工厂。工厂由 Mod 保管，生命周期覆盖整个游戏。
 	virtual bool RegisterUI(UIScreen theScreen, IUIExtension* theExtension) = 0;
 
-	// 返回可传给 Music::MakeSureMusicIsPlaying 或 mMusicTune 的运行时曲目，失败返回 MUSIC_TUNE_NONE。
-	// 文件在游戏音频系统就绪后加载。theOffset 沿用 1051 的播放偏移，0 表示从头开始。
-	virtual MusicTune RegisterNewMusic(const char* theFilename, bool theLoop = true, int theOffset = 0) = 0;
+private:
+	// 保持旧 DLL 的三个注册槽位。新代码统一走 v9 带可选标识的实现。
+	virtual MusicTune RegisterMusicFile(const char* filename, bool loop, int offset)
+	{ return RegisterMusicType(nullptr, filename, loop, offset); }
+	virtual bool RegisterSoundFile(const char* filename, int& soundId)
+	{ return RegisterSoundType(nullptr, filename, soundId); }
+	virtual FoleyType RegisterFoleyParams(const FoleyParams& params)
+	{ return RegisterFoleyType(nullptr, params); }
 
-	// 注册普通音效。theSoundId 必须一直有效，加载完成后回填 PlaySample 编号，失败或释放后为 -1。
-	// 音效源按需扩容，编号可超过 255。请用 int 保存，通过 SoundManager 的方法访问。
-	virtual bool RegisterNewSound(const char* theFilename, int& theSoundId) = 0;
+public:
+	// 音频统一在 ModInit 注册。最后一个参数可选，传入本 Mod 的稳定标识后可按名查询。
+	// 原版 Music 直接使用返回的 MusicTune。偏移 0 表示从头播放，注册失败返回 MUSIC_TUNE_NONE。
+	MusicTune RegisterNewMusic(const char* theFilename, bool theLoop = true, int theOffset = 0, const char* theTypeId = nullptr)
+	{
+		if (GetVTableVersion() >= 9) return RegisterMusicType(theTypeId, theFilename, theLoop, theOffset);
+		return theTypeId ? (MusicTune)-1 : RegisterMusicFile(theFilename, theLoop, theOffset);
+	}
+
+	// 音效源按需扩容。编号变量必须一直有效，加载完成后回填 PlaySample 编号，失败或释放后为 -1。
+	bool RegisterNewSound(const char* theFilename, int& theSoundId, const char* theTypeId = nullptr)
+	{
+		if (GetVTableVersion() >= 9) return RegisterSoundType(theTypeId, theFilename, theSoundId);
+		return !theTypeId && RegisterSoundFile(theFilename, theSoundId);
+	}
 
 	// 复制原版 FoleyParams，自动分配 mFoleyType。mSfxID 使用长期有效的音效编号地址。
 	// 失败返回 FOLEY_NONE。播放、变调、停止和查询直接使用 LawnApp 和 TodFoley 的成员函数。
-	virtual FoleyType RegisterNewFoley(const FoleyParams& theParams) = 0;
+	FoleyType RegisterNewFoley(const FoleyParams& theParams, const char* theTypeId = nullptr)
+	{
+		if (GetVTableVersion() >= 9) return RegisterFoleyType(theTypeId, theParams);
+		return theTypeId ? (FoleyType)-1 : RegisterFoleyParams(theParams);
+	}
 
 	// 战场光标从 NUM_CURSOR_TYPES 起分配。仅限 ModInit 注册，失败返回 CURSOR_TYPE_INVALID。
 	virtual CursorType RegisterNewCursor(INewCursor* theCursor) = 0;
@@ -487,12 +508,11 @@ public:
 	// 绘制队列中的额外图层。注册失败返回 -1。
 	virtual RenderObjectType RegisterRenderItem(INewRenderItem* theItem) = 0;
 
-	// v9：音频提供稳定 TypeId。普通音效继续在音频系统就绪时回填实际编号。
-	virtual MusicTune RegisterNamedMusic(const char* typeId, const char* filename, bool loop = true, int offset = 0) = 0;
-	virtual FoleyType RegisterNamedFoley(const char* typeId, const FoleyParams& params) = 0;
-	virtual bool RegisterNamedSound(const char* typeId, const char* filename, int& soundId) = 0;
-
 private:
+	virtual MusicTune RegisterMusicType(const char* typeId, const char* filename, bool loop, int offset) = 0;
+	virtual FoleyType RegisterFoleyType(const char* typeId, const FoleyParams& params) = 0;
+	virtual bool RegisterSoundType(const char* typeId, const char* filename, int& soundId) = 0;
+
 	// v9. Keep the existing virtual slots, pass only checked, typed handlers below.
 	virtual bool RegisterExtendedState(const ExtraClassKey& key, size_t size, ModInterface* handler,
 		int version, const char* saveName) = 0;
@@ -517,11 +537,11 @@ public:
 	{ return RegisterExtra(ExtraClassKey::Object(ExtraClassTarget::Name, ExtraClassScope::Scope), size); } \
 	bool Register##Name##Save(I##Name##Save* handler, int version = 1, const char* saveName = nullptr) \
 	{ return RegisterSave(ExtraClassKey::Object(ExtraClassTarget::Name, ExtraClassScope::Scope), handler, version, saveName); }
-#define FUDIMO_TYPE_STATE(Name, Kind, Scope) \
+#define FUDIMO_TYPE_STATE(Name, Scope) \
 	bool Register##Name##ExtraClass(size_t size) \
-	{ return RegisterTypeExtraClass(ModType::Kind, size, ExtraClassScope::Scope); } \
+	{ return RegisterTypeExtraClass(ModType::Name, size, ExtraClassScope::Scope); } \
 	bool Register##Name##Save(I##Name##Save* handler, int version = 1, const char* saveName = nullptr) \
-	{ return RegisterTypeSave(ModType::Kind, handler, version, saveName, ExtraClassScope::Scope); }
+	{ return RegisterTypeSave(ModType::Name, handler, version, saveName, ExtraClassScope::Scope); }
 #define FUDIMO_NAMED_STATE(Name) \
 	bool Register##Name##ExtraClass(const char* name, size_t size, ExtraClassScope scope = ExtraClassScope::Player) \
 	{ return RegisterExtra(ExtraClassKey::Named(ExtraClassTarget::Name, name, scope), size); } \
@@ -537,11 +557,4 @@ public:
 #undef FUDIMO_TYPE_STATE
 #undef FUDIMO_INSTANCE_STATE
 
-	// 每个游戏模式的共享数据。当前场地的 IMiniGameSave 仍由 INewMiniGame 提供。
-	bool RegisterMiniGameExtraClass(size_t size) { return RegisterGameModeExtraClass(size); }
-	bool RegisterMiniGameSave(IGameModeSave* handler, int version = 1, const char* saveName = nullptr)
-	{ return RegisterGameModeSave(handler, version, saveName); }
-	bool RegisterEmitterExtraClass(size_t size) { return RegisterParticleEmitterExtraClass(size); }
-	bool RegisterEmitterSave(IEmitterSave* handler, int version = 1, const char* saveName = nullptr)
-	{ return RegisterParticleEmitterSave(handler, version, saveName); }
 };

@@ -164,7 +164,7 @@ namespace StateTests
 		*(int*)x->getTrailExtraClassPointer(&trail, "OtherMod") = 102;
 		*(int*)x->getParticleSystemExtraClassPointer(&system) = 103;
 		*(int*)x->getParticleExtraClassPointer(&particle) = 104;
-		*(int*)x->getEmitterExtraClassPointer(&emitter) = 105;
+		*(int*)x->getParticleEmitterExtraClassPointer(&emitter) = 105;
 		*(int*)x->getAttachmentExtraClassPointer(&attachment) = 106;
 		*(int*)x->getAttachEffectExtraClassPointer(&attachment.mEffectArray[0]) = 107;
 		*(int*)x->getAttachEffectExtraClassPointer(&attachment.mEffectArray[1]) = 108;

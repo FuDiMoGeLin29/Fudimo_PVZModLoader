@@ -29,6 +29,7 @@
 #include "Internal/GridItemDefinition.h"
 #include "Internal/NewSpecialSeedCardDefinition.h"
 #include "IMemory64.h"
+#include "IMemory64Api.h"
 #include "IModResource.h"
 #include "Internal/UIScreenContext.h"
 #include "IUIExtension.h"

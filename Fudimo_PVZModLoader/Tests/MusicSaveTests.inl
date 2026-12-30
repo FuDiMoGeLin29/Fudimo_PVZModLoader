@@ -46,10 +46,10 @@ static void TestMusicSave()
 		gNames = names;
 		testAudio = {};
 		mod.mDllDirectory = "mods\\Original";
-		auto song = testAudio.AddMusic(&mod, "folder/theme.ogg", false, 22, false);
+		auto song = testAudio.AddMusic(&mod, "folder/theme.ogg", false, 22);
 		CHECK(song);
 		if (named) Add(ModType::Music, "SongTest:Main", song->mTune);
-		song->mLoaded = true;
+		testAudio.FindFile(song->mFile)->mLoaded = true;
 		song->mPlayingLoop = true;
 		music->mCurMusicTune = song->mTune;
 		music->mCurMusicFileMain = song->mFile;
@@ -69,9 +69,9 @@ static void TestMusicSave()
 		gTypes = types;
 		gNames = names;
 		mod.mDllDirectory = "mods\\Renamed";
-		auto wrong = testAudio.AddMusic(&other, "folder/theme.ogg", false, 22, false);
+		auto wrong = testAudio.AddMusic(&other, "folder/theme.ogg", false, 22);
 		CHECK(wrong);
-		wrong->mLoaded = true;
+		testAudio.FindFile(wrong->mFile)->mLoaded = true;
 		music->mCurMusicTune = MUSIC_TUNE_TITLE_CRAZY_DAVE_MAIN_THEME;
 		for (bool yes : { false, true })
 		{
@@ -92,9 +92,13 @@ static void TestMusicSave()
 			CHECK(resumeDefault == 1 && r.eip == 0);
 		}
 		acceptCleanup = false;
-		auto right = testAudio.AddMusic(&mod, named ? "new/theme.ogg" : "folder/theme.ogg", false, 22, false);
-		CHECK(right && right->mTune != music->mCurMusicTune);
-		right->mLoaded = true;
+		// The first tune of this file has a different loop setting and the same offset.
+		auto path = named ? "new/theme.ogg" : "folder/theme.ogg";
+		auto otherMode = testAudio.AddMusic(&mod, path, true, 22)->mTune;
+		auto right = testAudio.AddMusic(&mod, path, false, 22);
+		CHECK(right && right->mTune != music->mCurMusicTune && right->mTune != otherMode);
+		CHECK(testAudio.FindTune(otherMode)->mFile == right->mFile && testAudio.mFiles.size() == 2);
+		testAudio.FindFile(right->mFile)->mLoaded = true;
 		if (named) Add(ModType::Music, "SongTest:Main", right->mTune);
 		CHECK(load());
 		fire(0x44F851);
@@ -103,7 +107,7 @@ static void TestMusicSave()
 		fire(0x482073);
 		CHECK(music->mCurMusicTune == right->mTune && music->mCurMusicFileMain == right->mFile);
 		CHECK(music->mPauseOffset == 456 && music->mPaused && right->mPlayingLoop);
-		CHECK(!testAudio.mSongs.front().mPlayingLoop);
+		CHECK(!testAudio.mSongs.front().mPlayingLoop && !testAudio.FindTune(otherMode)->mPlayingLoop);
 		// Legacy saves cannot prove ownership of their numeric Mod tune.
 		bytes.assign(saved.end() - sizeof(Music) - 4, saved.end());
 		CHECK(load());

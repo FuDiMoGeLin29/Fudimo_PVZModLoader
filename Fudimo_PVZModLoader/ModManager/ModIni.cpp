@@ -34,12 +34,12 @@ namespace ModIni
 			nullptr, aUtf8 ? nullptr : &aLoss) == aSize && !aLoss;
 	}
 
-	static std::string Unescape(const std::string& theText)
+	static std::string Unescape(const std::string& theText, bool theAllowNewLine)
 	{
 		std::string aResult;
 		for (size_t i = 0; i < theText.size(); ++i)
 		{
-			if (theText[i] == '\\' && i + 1 < theText.size() && (theText[i + 1] == '\\' || theText[i + 1] == 'n'))
+			if (theText[i] == '\\' && i + 1 < theText.size() && (theText[i + 1] == '\\' || (theAllowNewLine && theText[i + 1] == 'n')))
 				aResult += theText[++i] == 'n' ? '\n' : '\\';
 			else aResult += theText[i];
 		}
@@ -90,9 +90,15 @@ namespace ModIni
 				return Result::Invalid;
 			}
 			Entry e{ aSection, Trim(aLine.substr(0, anEqual)), Trim(aLine.substr(anEqual + 1)), aNumber };
-			if (theManifest) e.mValue = Unescape(e.mValue);
-			if (e.mKey.empty() || e.mKey.size() > 2048 || !Convert(e.mKey, CP_UTF8, CP_ACP) ||
-				!Convert(e.mValue, CP_UTF8, CP_ACP)) return Result::Invalid;
+			// 图片路径中的 \new.png 不是换行。非本机编码的可选图片不影响数据包加载。
+			bool aPicture = theManifest && (!_stricmp(e.mKey.c_str(), "ModIcon") || !_stricmp(e.mKey.c_str(), "ModCover"));
+			if (theManifest) e.mValue = Unescape(e.mValue, !aPicture);
+			if (e.mKey.empty() || e.mKey.size() > 2048 || !Convert(e.mKey, CP_UTF8, CP_ACP)) return Result::Invalid;
+			if (!Convert(e.mValue, CP_UTF8, CP_ACP))
+			{
+				if (!aPicture) return Result::Invalid;
+				e.mValue.clear();
+			}
 			theEntries.push_back(std::move(e));
 		}
 		return Result::Ok;

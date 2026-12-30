@@ -2,6 +2,7 @@
 #include "ModManager.h"
 #include "FudimoIExtraClass.h"
 #include "FudimoIModResource.h"
+#include "Memory64.h"
 #include "ModTypeManager.h"
 #include "ModDependencies.h"
 #include "../PVZ/PVZ.h"
@@ -190,6 +191,22 @@ int FudimoIModInformation::getNewZombieStartType(const char* modId)
 IModResource* FudimoIModInformation::getIModResource()
 {
 	return gModManager->getIModResource();
+}
+
+IMemory64Api* FudimoIModInformation::QueryMemory64Api()
+{
+	class FudimoIMemory64Api final : public IMemory64Api
+	{
+		IMemory64* QueryMemory64(void* theCaller) override
+		{
+			auto aHost = Memory64::gHost.load();
+			if (!aHost || !gModManager) return nullptr;
+			auto aMod = gModManager->getModByAddress(theCaller);
+			return aMod ? aHost->GetAccess(aMod) : nullptr;
+		}
+	};
+	static FudimoIMemory64Api aMemory64Api;
+	return &aMemory64Api;
 }
 
 int FudimoIModInformation::getNewLawnMowerStartType()

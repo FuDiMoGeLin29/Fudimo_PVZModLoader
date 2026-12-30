@@ -9,7 +9,6 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
-using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -19,19 +18,23 @@ namespace Fudimo_PVZModLoader_Launcher;
 
 public partial class MainWindow : Window
 {
-    private readonly ModCatalog catalog = new();
+    private readonly ModCatalog catalog;
     private ModInfo? Selected => Mods.SelectedItem as ModInfo;
     private bool scanning, updatingSort;
     private int normalWidth, normalHeight;
     private bool Busy => scanning || clock.IsRunning;
 
-    public MainWindow()
+    public MainWindow() : this(new ModCatalog()) { }
+
+    internal MainWindow(ModCatalog model)
     {
+        catalog = model;
         InitializeComponent();
         int ReadSize(string key, int fallback) =>
             int.TryParse(catalog.Setting(key), out int n) && n > 0 ? n : fallback;
         Width = normalWidth = Math.Max((int)MinWidth, ReadSize("WindowWidth", (int)Width));
         Height = normalHeight = Math.Max((int)MinHeight, ReadSize("WindowHeight", (int)Height));
+        UpdateLayoutMode(Width, Height);
         Minimize.IsChecked = catalog.Setting("MinimizeAfterLaunch") == "" || IsTrue(catalog.Setting("MinimizeAfterLaunch"));
         LargeAddress.IsChecked = IsTrue(catalog.Setting("LargeAddressAware"));
         Memory64.IsChecked = IsTrue(catalog.Setting("Memory64"));
@@ -56,14 +59,19 @@ public partial class MainWindow : Window
                 Height = Math.Min(Height, screen.WorkingArea.Height / screen.Scaling - 40);
             }
             var columns = CatalogView.ColumnDefinitions;
-            int available = (int)Width - 256;
-            double list = Math.Clamp(ReadSize("SplitterDistance", available - 306), 432, available - 260);
-            columns[0].Width = new GridLength(list, GridUnitType.Star);
-            columns[2].Width = new GridLength(available - list, GridUnitType.Star);
+            int available = (int)(CatalogView.Bounds.Width - columns[1].Width.Value);
+            if (available >= columns[0].MinWidth + columns[2].MinWidth)
+            {
+                double list = Math.Clamp(ReadSize("SplitterDistance", available * 3 / 5),
+                    columns[0].MinWidth, available - columns[2].MinWidth);
+                columns[0].Width = new GridLength(list, GridUnitType.Star);
+                columns[2].Width = new GridLength(available - list, GridUnitType.Star);
+            }
             await Scan(catalog.DetectGameDirectory());
         };
         SizeChanged += (_, e) =>
         {
+            UpdateLayoutMode(e.NewSize.Width, e.NewSize.Height);
             if (WindowState != WindowState.Normal || e.NewSize.Width < MinWidth) return;
             normalWidth = (int)e.NewSize.Width;
             normalHeight = (int)e.NewSize.Height;
@@ -139,6 +147,12 @@ public partial class MainWindow : Window
         Rebuild();
     }
 
+    private void UpdateLayoutMode(double width, double height)
+    {
+        Classes.Set("compact", height < 722);
+        Classes.Set("narrow", width < 1050);
+    }
+
     private void InstallMenu()
     {
         var menu = new ContextMenu();
@@ -191,7 +205,7 @@ public partial class MainWindow : Window
         try
         {
             int split = (int)CatalogView.ColumnDefinitions[0].ActualWidth;
-            if (split <= 0) split = normalWidth - 550;
+            if (split <= 0) split = int.TryParse(catalog.Setting("SplitterDistance"), out var saved) ? saved : normalWidth * 3 / 5;
             catalog.SaveSettings(Minimize.IsChecked == true, normalWidth, normalHeight, split,
                 LargeAddress.IsChecked == true, Memory64.IsChecked == true, GroupMemory64.IsChecked == true);
         }
@@ -215,6 +229,7 @@ public partial class MainWindow : Window
         {
             await catalog.ScanAsync(directory);
             DirectoryBox.Text = catalog.GameDirectory;
+            ToolTip.SetTip(DirectoryBox, catalog.GameDirectory + "\n按回车应用新目录，按 Esc 撤销编辑");
             Rebuild(selected);
             if (catalog.GameDirectory != catalog.Setting("GameDirectory")) SavePreferences();
             Notify($"上次刷新   {DateTime.Now:HH:mm:ss}");
@@ -245,6 +260,7 @@ public partial class MainWindow : Window
         DisableAll.IsEnabled = editable && catalog.EnabledCount > 0;
         Toggle.IsEnabled = editable && Selected != null;
         Mods.IsEnabled = !scanning;
+        Mods.Classes.Set("locked", !editable);
         Configure.IsEnabled = !scanning && !PendingPath;
         bool valid = catalog.ValidateLaunchEnvironment(out var reason);
         Launch.IsEnabled = valid && editable;
@@ -273,8 +289,10 @@ public partial class MainWindow : Window
         Mods.SelectedItem = list.FirstOrDefault(m => m.FolderName == folder) ?? list.FirstOrDefault();
         Empty.IsVisible = list.Count == 0;
         EmptyLabel.Text = catalog.Count == 0 ? "模组目录中暂无内容" : "没有符合条件的模组";
-        CountText.Text = $"已启用 {catalog.EnabledCount}   /   共 {catalog.Count} 个模组";
-        ResultCount.Text = $"显示 {list.Count} 项    ·    {catalog.ProblemCount} 项异常";
+        CountText.Text = $"已启用 {catalog.EnabledCount} / {catalog.Count}";
+        ResultCount.Text = (list.Count < catalog.Count ? $"显示 {list.Count} 项   " : "") +
+            (catalog.ProblemCount > 0 ? $"{catalog.ProblemCount} 项异常" : "");
+        ResultCount.Classes.Set("warning", catalog.ProblemCount > 0);
         ShowDetails();
     }
 
@@ -308,6 +326,7 @@ public partial class MainWindow : Window
     {
         var mod = Selected;
         Configure.IsVisible = mod != null && !string.IsNullOrEmpty(mod.DllPath) && File.Exists(ModConfigFile.FileName(mod.DllPath));
+        Portrait.DataContext = Cover.DataContext = mod;
         Inspector.IsVisible = DetailTools.IsVisible = mod != null;
         NoDetail.IsVisible = mod == null;
         DetailState.IsVisible = mod != null;
@@ -317,8 +336,10 @@ public partial class MainWindow : Window
         if (mod == null) return;
         Inspector.Offset = default;
         ModTitle.Text = mod.DisplayName;
+        ToolTip.SetTip(ModTitle, mod.DisplayName);
         SubTitle.Text = $"{mod.Kind}   ·   {mod.Author}   ·   {mod.Version}";
         DetailState.Text = mod.Enabled ? "已启用" : "已禁用";
+        DetailState.Classes.Set("off", !mod.Enabled);
         Identity.Text = mod.Id;
         FolderLabel.Text = @"mods\" + mod.FolderName;
         DllPath.Text = mod.DllPath;
@@ -326,9 +347,11 @@ public partial class MainWindow : Window
         Description.Text = BuildDescriptionText(mod);
         Dependencies.Text = BuildDependencyText(mod);
         Dependencies.IsVisible = mod.Dependencies.Count > 0;
-        CheckResult.Text = BuildIssueText(mod);
-        Report.Background = Brush.Parse(mod.HasProblem ? "#FFF1DB" : "#E8F6EC");
-        CheckResult.Foreground = Brush.Parse(mod.HasProblem ? "#875315" : "#176440");
+        CheckResult.Text = mod.HasProblem ? BuildIssueText(mod) :
+            mod.Dependencies.Count == 0 ? "未声明依赖" : "依赖检查通过";
+        Report.Classes.Set("warning", mod.HasProblem);
+        ToolTip.SetTip(Identity, mod.Id);
+        ToolTip.SetTip(FolderLabel, FolderLabel.Text);
     }
 
     private async Task ConfigureSelected()
@@ -350,8 +373,6 @@ public partial class MainWindow : Window
         LogView.IsVisible = visible;
         ModsNav.Classes.Set("active", !visible);
         LogNav.Classes.Set("active", visible);
-        Heading.Text = visible ? "加载器日志" : "模组管理";
-        CountText.IsVisible = !visible;
         if (visible) ReadLog();
         UpdateButtons();
     }

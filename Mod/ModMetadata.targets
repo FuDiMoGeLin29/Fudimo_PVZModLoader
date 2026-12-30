@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
-  <!-- 从同一份数据生成六个导出函数的返回值和启动器清单。整个过程不加载刚编译的 DLL。 -->
+  <!-- 从同一份数据生成六个基础导出和两个可选图片导出的返回值及启动器清单。整个过程不加载刚编译的 DLL。 -->
   <UsingTask TaskName="GenerateFudimoMetadata" TaskFactory="CodeTaskFactory"
              AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
     <ParameterGroup>
@@ -17,7 +17,7 @@
       <Using Namespace="System.Xml.Linq" />
       <Code Type="Fragment" Language="cs"><![CDATA[
         var root = XDocument.Load(Source).Root;
-        string[] fields = { "ModId", "ModName", "ModDescription", "ModAuthor", "ModVersion" };
+        string[] fields = { "ModId", "ModName", "ModDescription", "ModAuthor", "ModVersion", "ModIcon", "ModCover" };
         if (root.Name != "Mod" || root.Elements().Any(e => e.HasElements ||
             (e.Name != "DependModId" && !fields.Any(f => e.Name == f))))
             throw new InvalidDataException("Invalid ModMetadata.xml field.");
@@ -30,6 +30,11 @@
 
         foreach (string field in fields)
         {
+            if ((field == "ModIcon" || field == "ModCover") && root.Element(field) == null)
+            {
+                cpp.AppendLine("    constexpr char " + field + "[] = \"\";");
+                continue;
+            }
             if (root.Elements(field).Count() != 1)
                 throw new InvalidDataException("Expected exactly one " + field);
             string value = root.Element(field).Value.Trim().Replace("\r\n", "\n").Replace('\r', '\n');

@@ -308,7 +308,7 @@ namespace ExtendedState
 	{
 		switch (kind)
 		{
-#define FUDIMO_TYPE_QUERY(Name, Kind) case ModType::Kind: return #Kind;
+#define FUDIMO_TYPE_QUERY(Name) case ModType::Name: return #Name;
 			FUDIMO_FOR_EACH_MOD_TYPE(FUDIMO_TYPE_QUERY, FUDIMO_TYPE_QUERY, FUDIMO_TYPE_QUERY)
 #undef FUDIMO_TYPE_QUERY
 		default: return nullptr;

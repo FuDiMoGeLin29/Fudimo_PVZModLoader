@@ -225,7 +225,7 @@ static void TestSoundPages(Sexy::DSoundManager* manager, int& missing, int& a, i
 		CHECK(instance->mBaseVolume == 0.75 && instance->mBasePan == -id);
 		delete instance;
 		manager->mPlayingSounds[0] = nullptr;
-		resources.PlayNewSound(id);
+		app->PlaySample(id);
 		CHECK(sampleId == id);
 	}
 	auto source = (TestSource*)firstPage->mSourceSounds[0];

@@ -232,8 +232,7 @@ bool FudimoIModResource::ValidTune(int tune) { return testAudio.ValidTune(tune);
 bool FudimoIModResource::StartGameMusic(Music* music, int tune)
 {
 	requestedMusic = tune;
-	auto song = testAudio.FindTune(tune);
-	return music && tune > 0 && (tune < NUM_MUSIC_TUNES || (song && song->mLoaded));
+	return music && tune > 0 && (tune < NUM_MUSIC_TUNES || testAudio.FindLoadedTune(tune));
 }
 #include "ModManager/ChallengeDefinitions.h"
 #include "ModManager/GameCalls.h"
@@ -1423,7 +1422,7 @@ static void TestBackgroundRules(ModManager& mgr)
 	CHECK(ModResourceManager::RegisterBackground(&invalid, &mod) == -1);
 	invalid.settings.mMusicTune = NUM_MUSIC_TUNES;
 	CHECK(ModResourceManager::RegisterBackground(&invalid, &mod) == -1);
-	auto song = testAudio.AddMusic(&mod, "music/run.ogg", true, 0, false);
+	auto song = testAudio.AddMusic(&mod, "music/run.ogg", true, 0);
 	CHECK(song && song->mTune == NUM_MUSIC_TUNES);
 	TestBackground types[6];
 	for (int i = 0; i < 6; ++i)
@@ -1503,7 +1502,7 @@ static void TestBackgroundRules(ModManager& mgr)
 			registered.at(0x45B770)(music);
 			CHECK(requestedMusic == (i == 0 ? song->mTune : MUSIC_TUNE_CONVEYER));
 			CHECK(music.eip == (i == 0 ? 0 : 100)); // Missing file leaves the native fallback intact.
-			song->mLoaded = true;
+			testAudio.FindFile(song->mFile)->mLoaded = true;
 			registered.at(0x45B770)(music);
 			CHECK(music.eip == 100);
 			app->mGameMode = GAMEMODE_ADVENTURE;

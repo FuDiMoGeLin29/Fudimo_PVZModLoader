@@ -144,6 +144,7 @@
     <ClInclude Include="ModInterface\IObjectSave.h" />
     <ClInclude Include="ModInterface\IModResource.h" />
     <ClInclude Include="ModInterface\IMemory64.h" />
+    <ClInclude Include="ModInterface\IMemory64Api.h" />
     <ClInclude Include="ModInterface\IUIExtension.h" />
     <ClInclude Include="ModInterface\IModEvent.h" />
     <ClInclude Include="ModInterface\ICustomEvent.h" />
@@ -428,6 +429,8 @@
   <ItemGroup>
     <None Include="Fudimo_PVZModLoader.lib.in" />
     <None Include="main.pak" />
+    <None Include="images\fudimo_mod_icon.png" />
+    <None Include="images\fudimo_mod_cover.png" />
     <None Include="images\fudimo_high_ground.png" />
     <None Include="images\fudimo_terraces.png" />
     <None Include="music\fudimo_marimba.ogg" />
@@ -438,7 +441,7 @@
     <ItemGroup>
       <ModResource Include="main.pak" Condition="Exists('main.pak') And !Exists('$(OutDir)PlantsVsZombies.exe')" />
       <ModResource Include="properties\LawnStrings.txt" Condition="Exists('properties\LawnStrings.txt') And !Exists('$(OutDir)PlantsVsZombies.exe')" />
-      <ModResource Include="images\fudimo_high_ground.png;images\fudimo_terraces.png;properties\resources.xml;music\*.ogg;music\*.wav;music\*.mp3;music\*.mo3;sounds\*.wav;sounds\*.ogg;sounds\*.au;sounds\*.mp3" />
+      <ModResource Include="images\**\*.png;images\**\*.jpg;images\**\*.jpeg;properties\resources.xml;music\*.ogg;music\*.wav;music\*.mp3;music\*.mo3;sounds\*.wav;sounds\*.ogg;sounds\*.au;sounds\*.mp3" />
     </ItemGroup>
     <Copy SourceFiles="@(ModResource)" DestinationFiles="@(ModResource->'$(OutDir)%(Identity)')" SkipUnchangedFiles="true" />
   </Target>

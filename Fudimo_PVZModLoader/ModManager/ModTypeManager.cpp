@@ -332,8 +332,8 @@ namespace ModTypeManager
 		{
 			switch (kind)
 			{
-#define FUDIMO_EXISTING_START(Name, Kind) case ModType::Kind: return mod->mNew##Name##StartType;
-#define FUDIMO_SKIP_TYPE(Name, Kind)
+#define FUDIMO_EXISTING_START(Name) case ModType::Name: return mod->mNew##Name##StartType;
+#define FUDIMO_SKIP_TYPE(Name)
 				FUDIMO_FOR_EACH_MOD_TYPE(FUDIMO_EXISTING_START, FUDIMO_EXISTING_START, FUDIMO_SKIP_TYPE)
 #undef FUDIMO_SKIP_TYPE
 #undef FUDIMO_EXISTING_START

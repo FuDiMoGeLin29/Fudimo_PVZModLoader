@@ -2,7 +2,9 @@
 #include <algorithm>
 #include "../PVZ/Lawn/LawnApp.h"
 #include "../PVZ/Lawn/Resources.h"
-//#include "../../GameConstants.h"
+#include "../PVZ/Lawn/ReanimationLawn.h"
+#include "../PVZ/SexyAppFramework/MemoryImage.h"
+#include "ModArtwork.h"
 #include "../PVZ/TodLib/TodCommon.h"
 #include "../PVZ/SexyAppFramework/Graphics.h"
 #include "../PVZ/SexyAppFramework/WidgetManager.h"
@@ -12,6 +14,136 @@
 #include "../GameNewOperator.h"
 
 using namespace Sexy;
+
+namespace
+{
+    constexpr int ICON_SIZE = 40;
+    constexpr int COVER_TOP = 142;
+    constexpr int SCROLL_MARGIN = 10;
+
+    std::unique_ptr<MemoryImage> MakeImage(const ModArtwork::Picture& thePicture)
+    {
+        std::unique_ptr<MemoryImage> anImage(ReanimatorCache::MakeBlankMemoryImage(thePicture.mWidth, thePicture.mHeight));
+        if (!anImage) return nullptr;
+        auto aBits = anImage->GetBits();
+        if (!aBits) return nullptr;
+        std::copy(thePicture.mPixels.begin(), thePicture.mPixels.end(), aBits);
+        anImage->BitsChanged();
+        return anImage;
+    }
+
+    int LabelBaseline(Font* theFont, int theMiddle)
+    {
+        // TodDrawStringFix 接收的是基线坐标。
+        return theMiddle + (theFont->GetAscent() - theFont->GetAscentPadding() - theFont->GetDescent()) / 2;
+    }
+
+    void DrawLabel(Graphics* g, const SexyString& theText, Font* theFont, const Color& theColor, const Rect& r)
+    {
+        GraphicsAutoState aState(g);
+        g->ClipRect(r.mX, r.mY, r.mWidth, r.mHeight);
+        TodDrawStringFix(g, theText, r.mX, LabelBaseline(theFont, r.mY + r.mHeight / 2), theFont, theColor, DS_ALIGN_LEFT);
+    }
+}
+
+// 保留原版列表的悬停和点击处理，绘制时只读取进入可视区域的图标。
+class ModListWidget final : public ListWidget
+{
+    struct Icon
+    {
+        bool mTried = false;
+        std::unique_ptr<MemoryImage> mImage;
+    };
+
+    std::vector<Icon> mIcons;
+    std::unique_ptr<MemoryImage> mDefaultIcon;
+
+public:
+    explicit ModListWidget(ListListener* theListener) : ListWidget(500, FONT_BRIANNETOD16, theListener)
+    {
+        mItemHeight = ICON_SIZE + 4;
+        Resize(24, 93, 232, 10 * mItemHeight + 8);
+        mMouseInsets.mTop = mMouseInsets.mBottom = 4;
+        mDoFingerWhenHilited = true;
+        mWantsFocus = false;
+
+        auto& aMods = gModManager->getMods();
+        mIcons.resize(aMods.size());
+        for (const auto& aMod : aMods)
+            AddLine(aMod.mModName.c_str(), false);
+        mSelectIdx = aMods.empty() ? -1 : 0;
+        ModArtwork::Picture aPicture;
+        if (ModArtwork::LoadDefaultIcon(aPicture))
+            mDefaultIcon = MakeImage(aPicture);
+    }
+
+    void DrawIcon(Graphics* g, int theIndex, int x, int y)
+    {
+        auto& anIcon = mIcons[theIndex];
+        if (!anIcon.mTried)
+        {
+            const auto& aMod = gModManager->getMods()[theIndex];
+            ModArtwork::Picture aPicture;
+            if (ModArtwork::Load(aMod, aMod.mModIcon, ICON_SIZE, ICON_SIZE, aPicture))
+                anIcon.mImage = MakeImage(aPicture);
+            anIcon.mTried = true;
+        }
+        auto anImage = anIcon.mImage ? anIcon.mImage.get() : mDefaultIcon.get();
+        if (anImage)
+            g->DrawImage(anImage, x + (ICON_SIZE - anImage->GetWidth()) / 2, y + (ICON_SIZE - anImage->GetHeight()) / 2);
+    }
+
+    void Draw(Graphics* g) override
+    {
+        GraphicsAutoState aState(g);
+        g->SetColor(Color(109, 56, 23, 30));
+        g->FillRect(0, 0, mWidth, mHeight);
+        g->SetColor(Color(133, 81, 49));
+        g->DrawRect(0, 0, mWidth - 1, mHeight - 1);
+
+        const auto& aMods = gModManager->getMods();
+        int aStart = (int)mPosition;
+        int aCount = (int)aMods.size();
+        for (int i = aStart; i < aCount && i < aStart + (int)mPageSize; ++i)
+        {
+            int y = 4 + (i - aStart) * mItemHeight;
+            bool isSelected = i == mSelectIdx;
+            if (isSelected || i == mHiliteIdx)
+            {
+                g->SetColor(isSelected ? Color(108, 66, 42) : Color(255, 235, 173));
+                g->FillRect(3, y, mWidth - 10, mItemHeight);
+            }
+            DrawIcon(g, i, 7, y + 2);
+            DrawLabel(g, aMods[i].mModName.c_str(), mFont, isSelected ? Color(255, 244, 199) : Color(56, 34, 23),
+                Rect(54, y, mWidth - 64, mItemHeight));
+        }
+        if (aCount > (int)mPageSize)
+        {
+            int aHeight = (std::max)(12, (int)((mHeight - 8) * mPageSize / aCount));
+            int y = 4 + (int)((mHeight - 8 - aHeight) * mPosition / (aCount - mPageSize));
+            g->SetColor(Color(113, 62, 34, 166));
+            g->FillRect(mWidth - 6, y, 4, aHeight);
+        }
+    }
+
+    void MouseWheel(int theDelta) override
+    {
+        double aMax = (std::max)(0.0, (double)mIcons.size() - mPageSize);
+        mPosition = std::clamp(mPosition - theDelta, 0.0, aMax);
+        if (mWidgetManager && mIsOver)
+        {
+            auto aPos = GetAbsPos();
+            MouseMove(mWidgetManager->mLastMouseX - aPos.mX, mWidgetManager->mLastMouseY - aPos.mY);
+        }
+        MarkDirty();
+    }
+
+    void MouseDown(int x, int y, int theBtnNum, int theClickCount) override
+    {
+        MouseMove(x, y);
+        ListWidget::MouseDown(x, y, theBtnNum, theClickCount);
+    }
+};
 
 ModListDialogWidget::ModListDialogWidget(LawnApp* theApp, int theId, bool isModal, const SexyString& theDialogHeader, const SexyString& theDialogLines, const SexyString& theDialogFooter, int theButtonMode)
     : Dialog( theId, isModal, theDialogHeader, theDialogLines, theDialogFooter, theButtonMode), Sexy::ListListener()
@@ -25,32 +157,14 @@ ModListDialogWidget::ModListDialogWidget(LawnApp* theApp, int theId, bool isModa
     for (std::string& resource : mLoadedResourceNames)
         TodLoadResources(resource.c_str());
 
-    mModList = new ListWidget(500, FONT_BRIANNETOD16, this);
-    mModList->mItemHeight = 20;
-    mModList->Resize(30, 93, 218, 449);
-    mModList->mVisible = true;
-    mModList->mDisabled = false;
-    mModList->mHasTransparencies = false;
-    mModList->mClip = false;
-    mModList->mHasAlpha = false;
-    mModList->mDoFinger = false;
-    mModList->mWantsFocus = false;
-    mModList->mJustify = ListWidget::JUSTIFY_LEFT;
-    mModList->mHiliteIdx = -1;
-    mModList->mSelectIdx = -1;
-
-    std::vector<ModInformation>& aMods = gModManager->getMods();
-    for (size_t i = 0; i < aMods.size(); i++)
-    {
-        mModList->AddLine(aMods[i].mModName.c_str(), false);
-    }
+    mModList = new ModListWidget(this);
 
     mCloseButton = new GameButton(501);
     mCloseButton->mApp = mApp;
     mCloseButton->mParentWidget = this;
     mCloseButton->Resize(20, 560, Sexy::IMAGE_ALMANAC_INDEXBUTTON->GetWidth(), Sexy::IMAGE_ALMANAC_INDEXBUTTON->GetHeight());
     mCloseButton->mLabel = "关闭";
-    mCloseButton->mFont = Sexy::FONT_BRIANNETOD16;
+    mCloseButton->SetFont(Sexy::FONT_BRIANNETOD16);
     mCloseButton->mButtonImage = Sexy::IMAGE_ALMANAC_INDEXBUTTON;
     mCloseButton->mOverImage = Sexy::IMAGE_ALMANAC_INDEXBUTTONHIGHLIGHT;
     mCloseButton->mDownImage = Sexy::IMAGE_ALMANAC_INDEXBUTTONHIGHLIGHT;
@@ -64,24 +178,24 @@ ModListDialogWidget::ModListDialogWidget(LawnApp* theApp, int theId, bool isModa
 
 ModListDialogWidget::~ModListDialogWidget()
 {
-    if (mModList) delete mModList;
-
-    // [[[USER_DESTROY]]]
-    // 在此添加清理代码
-    // [[[END_USER_DESTROY]]]
-}
-
-namespace
-{
-    const Rect DESCRIPTION_RECT(280, 130, 500, 380);
-    constexpr int SCROLL_MARGIN = 10;
+    delete mModList;
+    delete mCloseButton;
 }
 
 void ModListDialogWidget::UpdateDetails(int theIndex, const ModInformation& theMod, Font* theFont)
 {
     if (mDetailsIndex == theIndex && mDetailsFont == theFont) return;
 
-    mNameText = ("Mod名称：" + theMod.mModName).c_str();
+    if (mDetailsIndex != theIndex)
+    {
+        mCover.reset();
+        ModArtwork::Picture aPicture;
+        if (ModArtwork::Load(theMod, theMod.mModCover, 490, 164, aPicture))
+            mCover = MakeImage(aPicture);
+    }
+    int aTop = mCover ? COVER_TOP + mCover->GetHeight() + 10 : COVER_TOP;
+    mDescriptionRect = Rect(280, aTop, 500, 510 - aTop);
+    mNameText = theMod.mModName.c_str();
     mAuthorText = ("Mod作者：" + theMod.mModAuthor).c_str();
     mVersionText = ("Mod版本：" + theMod.mModVersion).c_str();
     mDetailsIndex = theIndex;
@@ -89,13 +203,18 @@ void ModListDialogWidget::UpdateDetails(int theIndex, const ModInformation& theM
     mDescriptionTop = 0;
 
     int aHeight = mDescription.SetText(("Mod介绍：" + theMod.mModDescription).c_str(),
-        DESCRIPTION_RECT.mWidth - SCROLL_MARGIN, theFont, Color::Black);
-    mDescriptionMax = (std::max)(0, aHeight - DESCRIPTION_RECT.mHeight);
+        mDescriptionRect.mWidth - SCROLL_MARGIN, theFont, Color::Black);
+    // 封面高度随宽高比变化。正文只显示完整的行，滚到末尾也对齐行首。
+    int aStep = (std::max)(1, theFont->GetLineSpacing());
+    if (aStep <= mDescriptionRect.mHeight)
+        mDescriptionRect.mHeight -= mDescriptionRect.mHeight % aStep;
+    int anOverflow = (std::max)(0, aHeight - mDescriptionRect.mHeight);
+    mDescriptionMax = ((anOverflow + aStep - 1) / aStep) * aStep;
 }
 
 void ModListDialogWidget::DrawDescription(Graphics* g)
 {
-    const auto& r = DESCRIPTION_RECT;
+    const auto& r = mDescriptionRect;
     GraphicsAutoState aState(g);
     g->ClipRect(r.mX, r.mY, r.mWidth, r.mHeight);
 
@@ -125,13 +244,20 @@ void ModListDialogWidget::Draw(Graphics* g)
     const auto& aMods = gModManager->getMods();
     int aIndex = mModList->mSelectIdx;
     auto aFont = FONT_BRIANNETOD16;
-    if (aFont && (size_t)aIndex < aMods.size())
+    if (!aFont) return;
+    TodDrawStringFix(g, "模组列表", 400, LabelBaseline(aFont, 48), aFont, Color::Black, DS_ALIGN_CENTER);
+    if (aMods.empty())
+        TodDrawStringFix(g, "当前没有已加载的模组", 520, LabelBaseline(aFont, 295), aFont, Color(104, 64, 41), DS_ALIGN_CENTER);
+    if ((size_t)aIndex < aMods.size())
     {
         UpdateDetails(aIndex, aMods[aIndex], aFont);
-        TodDrawStringFix(g, mNameText, 280, 110, aFont, Color::Black, DrawStringJustification::DS_ALIGN_LEFT_VERTICAL_MIDDLE);
+        mModList->DrawIcon(g, aIndex, 280, 92);
+        DrawLabel(g, mNameText, aFont, Color(69, 37, 19), Rect(330, 92, 440, ICON_SIZE));
+        if (mCover)
+            g->DrawImage(mCover.get(), 280 + (490 - mCover->GetWidth()) / 2, COVER_TOP);
         DrawDescription(g);
-        TodDrawStringFix(g, mAuthorText, 280, 530, aFont, Color::Black, DrawStringJustification::DS_ALIGN_LEFT_VERTICAL_MIDDLE);
-        TodDrawStringFix(g, mVersionText, 540, 530, aFont, Color::Black, DrawStringJustification::DS_ALIGN_LEFT_VERTICAL_MIDDLE);
+        DrawLabel(g, mAuthorText, aFont, Color::Black, Rect(280, 514, 250, 32));
+        DrawLabel(g, mVersionText, aFont, Color::Black, Rect(540, 514, 232, 32));
     }
 
     // [[[USER_DRAW]]]
@@ -189,7 +315,7 @@ void ModListDialogWidget::MouseWheel(int theDelta)
     if (mWidgetManager && mDescriptionMax > 0 && mDetailsIndex == mModList->mSelectIdx)
     {
         auto aPos = GetAbsPos();
-        if (DESCRIPTION_RECT.Contains(mWidgetManager->mLastMouseX - aPos.mX, mWidgetManager->mLastMouseY - aPos.mY))
+        if (mDescriptionRect.Contains(mWidgetManager->mLastMouseX - aPos.mX, mWidgetManager->mLastMouseY - aPos.mY))
         {
             int aStep = (std::max)(1, mDetailsFont->GetLineSpacing());
             mDescriptionTop = (int)std::clamp<long long>(mDescriptionTop - (long long)theDelta * aStep, 0, mDescriptionMax);
@@ -197,17 +323,7 @@ void ModListDialogWidget::MouseWheel(int theDelta)
             return;
         }
     }
-    mModList->mPosition -= theDelta / 2.0;
-    std::vector<ModInformation>& aMods = gModManager->getMods();
-    double aMaxPosition = (double)aMods.size() - ((double)mModList->mHeight / (double)mModList->mItemHeight);
-    if (mModList->mPosition > aMaxPosition)
-    {
-        mModList->mPosition = aMaxPosition;
-    }
-    if (mModList->mPosition < 0)
-    {
-        mModList->mPosition = 0;
-    }
+    mModList->MouseWheel(theDelta);
 }
 
 void ModListDialogWidget::AddedToManager(WidgetManager* theWidgetManager)

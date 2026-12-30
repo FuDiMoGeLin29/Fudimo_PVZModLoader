@@ -24,6 +24,10 @@ API const char* ModName() { return ModId(); }
 API const char* ModAuthor() { return "Tests"; }
 API const char* ModDescription() { return ""; }
 API const char* ModVersion() { return "1.1.2"; }
+#ifdef TEST_PROVIDER
+API const char* ModIcon() { return "icon-from-dll.png"; }
+API const char* ModCover() { return "@101"; }
+#endif
 API void DependModIds(const char*** ids, int* count)
 {
 	static const char* required[] = { "Provider>=1.1", "?LawnPatrol", "?NotInstalled" };
@@ -32,6 +36,10 @@ API void DependModIds(const char*** ids, int* count)
 }
 
 static IObjectRegistry* registry;
+static IMemory64Api* memoryApi;
+static IMemory64* memory;
+
+API IMemory64* ProbeMemory() { return memoryApi ? memoryApi->GetMemory64() : nullptr; }
 static bool ok = true;
 #define PROBE(expr) do { if (!(expr)) { ok = false; std::fprintf(stderr, "FAIL %s:%d %s\n", ModId(), __LINE__, #expr); } } while (0)
 // Both DLLs share the interface object. The loader can call this with no active callback owner.
@@ -67,7 +75,8 @@ public:
 	// Customer calls the Provider DLL during Customer::ModInit. Its local names still belong to Provider.
 	virtual bool CheckLocalStats(IModInformation* info)
 	{
-		return info->getModInterface("Stats") == this &&
+		return memory && memoryApi == info->getIMemory64Api() && ProbeMemory() == memory &&
+			info->getModInterface("Stats") == this &&
 			info->getNewCursorType("Ruler") == info->getNewCursorType(ModId(), "Ruler");
 	}
 	int value = 5;
@@ -122,7 +131,7 @@ static void RegisterStates(IObjectRegistry* r)
 	PROBE(extra->getMod##Name##ExtraClassSize() == before + 1); \
 	PROBE(r->Register##Name##Save(&save, 1, #Name)); \
 } while (0);
-#define FUDIMO_TYPE_STATE(Name, Kind, Scope) FUDIMO_INSTANCE_STATE(Name, ModTypeState, Scope)
+#define FUDIMO_TYPE_STATE(Name, Scope) FUDIMO_INSTANCE_STATE(Name, ModTypeState, Scope)
 #define FUDIMO_NAMED_STATE(Name) do { \
 	static ProbeSave<ModTypeState> save; \
 	PROBE(r->Register##Name##ExtraClass("SDK", 4)); \
@@ -133,18 +142,14 @@ static void RegisterStates(IObjectRegistry* r)
 } while (0);
 	FUDIMO_INSTANCE_STATE(GridSquare, ModGridSquareState, Board)
 	FUDIMO_INSTANCE_STATE(PlantRow, ModPlantRowState, Board)
-	FUDIMO_INSTANCE_STATE(Emitter, TodParticleEmitter, Board)
-	FUDIMO_TYPE_STATE(MiniGame, GameMode, Board)
 	FUDIMO_FOR_EACH_INSTANCE_STATE(FUDIMO_INSTANCE_STATE)
 	FUDIMO_FOR_EACH_TYPE_STATE(FUDIMO_TYPE_STATE)
 	FUDIMO_FOR_EACH_NAMED_STATE(FUDIMO_NAMED_STATE)
 #undef FUDIMO_NAMED_STATE
 #undef FUDIMO_TYPE_STATE
 #undef FUDIMO_INSTANCE_STATE
-	PROBE(extra->getModGameModeExtraClassSize() == extra->getModMiniGameExtraClassSize());
-	PROBE(extra->getModParticleEmitterExtraClassSize() == extra->getModEmitterExtraClassSize());
-	PROBE(extra->getModZenGardenExtraClassSize() == extra->getModGardenExtraClassSize());
-	PROBE(extra->getModAwardScreenExtraClassSize() == extra->getModAwardExtraClassSize());
+	PROBE(extra->getModGameModeExtraClassSize() == 1 && extra->getModParticleEmitterExtraClassSize() == 1);
+	PROBE(extra->getModGardenExtraClassSize() == 1 && extra->getModAwardExtraClassSize() == 1);
 	static ProbeSave<ModTypeState> generic;
 	for (int i = 0; i < (int)ModType::Count; ++i)
 	{
@@ -276,10 +281,13 @@ API bool ModInit(IObjectRegistry* r)
 	static Handler handler;
 	static First plant;
 	auto info = r->getIModInformation();
+	memoryApi = info->getIMemory64Api();
+	memory = ProbeMemory();
+	PROBE(memoryApi && memoryApi->GetVTableVersion() == 1 && memory);
 	CheckCaller(info);
 	int payload = provider ? 63 : 57;
 	PROBE(r->SendModMessage("Self", &payload, sizeof(payload)));
-	PROBE(r->GetVTableVersion() >= 9 && info->GetVTableVersion() >= 4 &&
+	PROBE(r->GetVTableVersion() >= 9 && info->GetVTableVersion() >= 7 &&
 		info->hasModExtensions() && info->hasStateExtensions());
 	PROBE(info->getNewPlantType("pvz:SEED_PEASHOOTER") == SEED_PEASHOOTER);
 	PROBE(info->getNewCursorType("pvz", "CURSOR_TYPE_NORMAL") == CURSOR_TYPE_NORMAL);
@@ -299,13 +307,13 @@ API bool ModInit(IObjectRegistry* r)
 	PROBE(cursor >= NUM_CURSOR_TYPES && cursor == info->getNewCursorStartType() &&
 		info->getNewCursorType("Ruler") == cursor);
 	PROBE(r->RegisterTypeAlias(ModType::Cursor, "OldRuler", "Ruler"));
-	tune = r->RegisterNamedMusic("Song", "song.ogg");
+	tune = r->RegisterNewMusic("song.ogg", true, 0, "Song");
 	PROBE(tune >= NUM_MUSIC_TUNES && info->getNewMusicType("Song") == tune);
-	PROBE(r->RegisterNamedMusic("Song", "two.ogg") == MUSIC_TUNE_NONE);
-	PROBE(r->RegisterNamedSound("Sample", "sample.wav", sound) && sound == -1);
+	PROBE(r->RegisterNewMusic("two.ogg", true, 0, "Song") == MUSIC_TUNE_NONE);
+	PROBE(r->RegisterNewSound("sample.wav", sound, "Sample") && sound == -1);
 	FoleyParams params = {};
 	params.mSfxID[0] = &sound;
-	foley = r->RegisterNamedFoley("Click", params);
+	foley = r->RegisterNewFoley(params, "Click");
 	PROBE(foley >= NUM_FOLEY && info->getNewFoleyType("Click") == foley);
 	PROBE(info->getNewSpecialSeedCardStartType() == -1);
 	if (provider)

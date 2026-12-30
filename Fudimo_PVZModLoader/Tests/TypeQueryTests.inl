@@ -64,10 +64,10 @@ static void TestTypeQueries()
 	CHECK(ModTypeManager::AudioName(ModType::Foley, &self, "invalid:key").empty());
 	CHECK(ModTypeManager::AudioName(ModType::Sound, &self, "other").empty());
 
-#define FUDIMO_EXISTING_START(Name, Kind) \
-	self.mNew##Name##StartType = id(ModType::Kind); \
-	other.mNew##Name##StartType = id(ModType::Kind) + 3;
-#define FUDIMO_SKIP_TYPE(Name, Kind)
+#define FUDIMO_EXISTING_START(Name) \
+	self.mNew##Name##StartType = id(ModType::Name); \
+	other.mNew##Name##StartType = id(ModType::Name) + 3;
+#define FUDIMO_SKIP_TYPE(Name)
 	FUDIMO_FOR_EACH_MOD_TYPE(FUDIMO_EXISTING_START, FUDIMO_SKIP_TYPE, FUDIMO_SKIP_TYPE)
 #undef FUDIMO_SKIP_TYPE
 #undef FUDIMO_EXISTING_START
@@ -81,21 +81,20 @@ static void TestTypeQueries()
 	for (int i = 0; i < NUM_FOLEY; ++i)
 		CHECK(info.getNewFoleyType(info.getTypeName(ModType::Foley, i)) == i);
 	int checked = 0;
-#define FUDIMO_CURSOR_QUERY(Name, Kind) \
+#define FUDIMO_CURSOR_QUERY(Name) \
 	CHECK(info.getNewCursorType("ruler") == NUM_CURSOR_TYPES); \
 	CHECK(info.getNewCursorType("ExampleMod2", "ruler") == NUM_CURSOR_TYPES + 1); ++checked;
-#define FUDIMO_TYPE_QUERY(Name, Kind) \
-	CHECK(info.getNew##Name##Type("item") == id(ModType::Kind) + 1); \
-	CHECK(info.getNew##Name##Type("ExampleMod2", "item") == id(ModType::Kind) + 3); \
-	CHECK(info.getNew##Name##StartType() == id(ModType::Kind)); \
-	CHECK(info.getNew##Name##StartType("ExampleMod2") == id(ModType::Kind) + 3); \
-	CHECK(info.getNew##Name##Type("ExampleMod2:item") == id(ModType::Kind) + 3); \
+#define FUDIMO_TYPE_QUERY(Name) \
+	CHECK(info.getNew##Name##Type("item") == id(ModType::Name) + 1); \
+	CHECK(info.getNew##Name##Type("ExampleMod2", "item") == id(ModType::Name) + 3); \
+	CHECK(info.getNew##Name##StartType() == id(ModType::Name)); \
+	CHECK(info.getNew##Name##StartType("ExampleMod2") == id(ModType::Name) + 3); \
+	CHECK(info.getNew##Name##Type("ExampleMod2:item") == id(ModType::Name) + 3); \
 	CHECK(info.getNew##Name##Type("unknown") == -1); ++checked;
 	FUDIMO_FOR_EACH_MOD_TYPE(FUDIMO_TYPE_QUERY, FUDIMO_CURSOR_QUERY, FUDIMO_TYPE_QUERY)
-	FUDIMO_FOR_EACH_MOD_TYPE_ALIAS(FUDIMO_TYPE_QUERY)
 #undef FUDIMO_TYPE_QUERY
 #undef FUDIMO_CURSOR_QUERY
-	CHECK(checked == (int)ModType::Count + 5);
+	CHECK(checked == (int)ModType::Count);
 	CHECK(info.getNewPlantType("pvz:SEED_PEASHOOTER") == SEED_PEASHOOTER);
 	CHECK(info.getNewPlantType("pvz", "SEED_PEASHOOTER") == SEED_PEASHOOTER);
 	CHECK(info.getNewCursorType("pvz", "CURSOR_TYPE_NORMAL") == CURSOR_TYPE_NORMAL);
@@ -110,5 +109,5 @@ static void TestTypeQueries()
 	NewCursorManager::gCursors.clear();
 	ModTypeManager::Init();
 	gModManager = nullptr;
-	printf("PASS: %d type tables, 5 alternate names, current/other Mod and pending IDs\n", (int)ModType::Count);
+	printf("PASS: %d type tables, current/other Mod and pending IDs\n", (int)ModType::Count);
 }

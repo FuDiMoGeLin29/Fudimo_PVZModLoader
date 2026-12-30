@@ -49,6 +49,8 @@
         ├── FudimoMod.ini
         ├── main.pak
         ├── images/
+        │   ├── fudimo_mod_icon.png
+        │   └── fudimo_mod_cover.png
         ├── music/
         │   └── fudimo_marimba.ogg
         └── properties/
@@ -103,7 +105,7 @@
 
 ### 验证场地接口和图鉴附件
 
-在 **小游戏 → Mod 页 → 场地接口测试** 打开 [BoardApiTest.inl](Mod/BoardApiTest.inl) 对应的关卡。需要第 6 版加载器，模板仍能在第 5 版加载。
+在 **小游戏 → Mod 页 → 场地接口测试** 打开 [BoardApiTest.inl](Mod/BoardApiTest.inl) 对应的关卡。该关需要第 6 版或更新的加载器，`M` 键测试需要第 7 版和已启用的 64 位内存扩展。
 
 | 操作 | 预期效果 |
 | --- | --- |
@@ -129,7 +131,7 @@
 | `3` | 立即停止。按 `1` 或 `2` 可重新播放。 |
 | `Enter` | 完成关卡。即使曲目加载失败也可以结束测试。 |
 
-**暂停**后恢复会从原位置继续。**保存退出再续关**时，第 6 版加载器会恢复已保存的曲目、播放模式和暂停位置。第 5 版或无法恢复位置的旧存档按记录的模式从头播放。已停止或播完的曲目保持静音。
+**暂停**后恢复会从原位置继续。**保存退出再续关**时，第 6 版及以上加载器会恢复已保存的曲目、播放模式和暂停位置。第 5 版或无法恢复位置的旧存档按记录的模式从头播放。已停止或播完的曲目保持静音。
 
 <a id="build"></a>
 
@@ -162,7 +164,19 @@ dotnet publish .\Fudimo_PVZModLoader_Launcher\Fudimo_PVZModLoader_Launcher.cspro
 
 修改 C++ 源文件时请保留原有编码。`ModMetadata.xml` 使用 UTF-8，其中要导出给游戏的文字须能用 GBK（代码页 936）表示。
 
-本版加载器提供 `pvz:ModAPI` 第 6 版，满足第 1 至 5 版的最低依赖。模板保留 `pvz:ModAPI>=5`，在第 6 版上会注册[场地接口测试](Mod/BoardApiTest.inl)，并按名称给图鉴推车追加跟随标记。
+游戏的模组列表与启动器共用 `ModIcon` 和 `ModCover`。模板在 `ModMetadata.xml` 中填写，数据包在 `FudimoPack.ini` 中填写。也可在 DLL 旁用 `FudimoMod.ini` 分别覆盖图标和封面。详见[图片规格、优先级及 DLL 内嵌资源示例](Fudimo_PVZModLoader_Launcher/ModMetadata.md#artwork)。
+
+本版加载器提供 `pvz:ModAPI` 第 7 版。模板保留 `pvz:ModAPI>=5`，第 6 版起会注册[场地接口测试](Mod/BoardApiTest.inl)，并按名称给图鉴推车追加跟随标记。
+
+第 7 版把 [64 位内存入口](Mod/Extensions.md#memory64) 移到 `IModInformation`。需要此入口时声明 `<DependModId>pvz:ModAPI&gt;=7</DependModId>`。旧加载器、关闭扩展或助手不可用时，请处理空指针。
+
+```cpp
+auto info = registry->getIModInformation();
+auto api = info->getIMemory64Api();
+auto memory = api ? api->GetMemory64() : nullptr;
+```
+
+**[迁移旧 Mod](Mod/API_NOTES.md#api7)**　请更新 SDK 并重新编译使用过旧版资源接口的 Mod。`IModResource` 仅保留 `LoadNewSound` 用来补载普通音效，播放用 `app->PlaySample(id)`。音乐统一用 [RegisterNewMusic 和原版 Music](#给小游戏添加背景音乐)。音频注册的稳定标识放在最后一个参数。类型查询和扩展存档的统一命名见[类型与状态](Mod/TypeAndState.md)。
 
 如果 Mod 必须使用第 6 版的功能，在 `ModMetadata.xml` 中写 `<DependModId>pvz:ModAPI&gt;=6</DependModId>`。详见[卡槽翻页与滚轮事件](Mod/Extensions.md#读写当前页和监听翻页)、[自定义地图坐标换算](Fudimo_PVZModLoader/MiniGameMap.md#坐标与存档)、[图鉴演示对象和回调](Mod/AlmanacDemo.md#按名称修改和扩展演示)及[场上对象编号和音乐续关](Mod/TypeAndState.md#跨帧跟踪场上对象)。
 
@@ -226,7 +240,7 @@ void DrawIntroduction(Sexy::Graphics* g, Sexy::Font* font, const SexyString& tex
 
 ### 给小游戏添加背景音乐
 
-[音乐测试](Mod/MusicTest.inl)和「守住左三列」共用一首曲目。[UIAudio.inl](Mod/UIAudio.inl) 在 `ModInit` 期间注册一次，[Mod.cpp](Mod/Mod.cpp) 再注册关卡。**直接修改模板时，请在已有的 `GetLevelSettings` 中写入 `theSettings.mMusicTune = UIAudio::gTune;`。**
+[音乐测试](Mod/MusicTest.inl)和「守住左三列」共用循环曲目。[UIAudio.inl](Mod/UIAudio.inl) 在 `ModInit` 期间为同一文件注册循环与单次两种播放方式，[Mod.cpp](Mod/Mod.cpp) 再注册关卡。**直接修改模板时，请在已有的 `GetLevelSettings` 中写入 `theSettings.mMusicTune = UIAudio::gTune;`。**
 
 在自己的 Mod 中，把音频放进 `music` 目录，使用相对路径注册。[模板工程](Mod/Mod.vcxproj) 会将该目录下的 `.ogg`、`.wav`、`.mp3` 和 `.mo3` 文件复制到输出目录。下面以模板自带的曲目为例。在 `ModInit` 里先调用 `if (!RegisterLevelMusic(registry)) return false;`，再注册关卡。
 
@@ -240,7 +254,7 @@ static bool RegisterLevelMusic(IObjectRegistry* registry)
 }
 ```
 
-`true` 表示默认循环，`0` 表示从头播放。注册成功后，在小游戏类的 `GetLevelSettings` 中指定曲目。已有这个函数时只需加入赋值语句。
+`true` 表示循环，`0` 表示从头播放。需要按名称查询或在文件改名后继续读档时，可以把稳定的曲目标识作为第四个参数。注册成功后，在小游戏类的 `GetLevelSettings` 中指定曲目。已有这个函数时只需加入赋值语句。
 
 ```cpp
 void GetLevelSettings(MiniGameSettings& theSettings) override
@@ -249,17 +263,17 @@ void GetLevelSettings(MiniGameSettings& theSettings) override
 }
 ```
 
-原版 `Music` 会在进关时选曲，并处理音量、暂停和恢复。请勿在 `Update` 中每帧调用 `PlayNewMusic`，否则会反复重播开头。关卡的 `mMusicTune` 默认为 `-1`，此时继承背景的 `BackgroundSettings::mMusicTune`。两处都未指定或指定的文件加载失败时，游戏按原版规则选曲。
+原版 `Music` 会在进关时选曲，并处理音量、暂停和恢复。请勿在 `Update` 中每帧调用 `Music::PlayMusic`，否则会反复重播开头。关卡的 `mMusicTune` 默认为 `-1`，此时继承背景的 `BackgroundSettings::mMusicTune`。两处都未指定或指定的文件加载失败时，游戏按原版规则选曲。
 
-- **检查加载结果**　`RegisterNewMusic` 返回本次启动的 `MusicTune`，注册失败返回 `MUSIC_TUNE_NONE`。实际文件在音频系统就绪后加载。在 `ModInit` 中用 `registry->getIModInformation()->getIModResource()` 取得 [IModResource](Mod/ModInterface/IModResource.h) 并保存指针。接口版本至少为 2 时，在加载完成后从游戏主线程调用 `GetMusicFile(gLevelTune)` 可查询文件编号。未加载或加载失败返回 `MUSIC_FILE_NONE`。
-- **控制播放**　用 `PlayNewMusic(gLevelTune, false)` 单次播放，传 `true` 循环播放。`StopNewMusic(gLevelTune)` 只停止当前匹配的曲目。调用这些接口时传入 `MusicTune`，不要传 `MusicFile`。
-- **处理续关**　Mod 加载顺序改变时，两个编号都可能变化。示例用 `IMiniGameSave` 保存播放模式。第 6 版已还原当前曲目和文件时，由原版继续播放。再次调用 `PlayNewMusic` 会丢失原位置。按键处理见 `KeyDown`，读档处理见 `OnLoaded` 和 `Update`。
+- **曲目与文件**　`RegisterNewMusic` 返回本次启动的 `MusicTune`，注册失败返回 `MUSIC_TUNE_NONE`。实际文件在音频系统就绪后加载。第 7 版中，同一 Mod 用同一路径注册不同的循环设置或起始偏移时，共用一个 `MusicFile`。
+- **切换与停止**　在主线程用 `app->mMusic->PlayMusic(tune)` 从头或注册的偏移播放。希望同一首继续播放时用 `MakeSureMusicIsPlaying(tune)`。先核对 `mCurMusicTune == tune`，再读取 `mCurMusicFileMain` 或调用 `StopAllMusic()`，避免误停其他曲目。
+- **处理续关**　Mod 加载顺序改变时，两个编号都可能变化。示例用 `IMiniGameSave` 保存播放模式。加载器还原当前曲目和位置后，由原版继续播放。示例见 `KeyDown`、`OnLoaded` 和 `Update`。
 
 ## 排查与反馈
 
 - **找不到模组**　确认选择了包含 `PlantsVsZombies.exe` 的目录，检查 `mods\目录名\目录名.dll` 或 `mods\目录名\FudimoPack.ini` 是否存在，再按 `F5`。
 - **模组未生效**　查看 Launcher 的「加载器日志」或游戏目录中的 `Fudimo_PVZModLoader_latest.log`。禁用清单 `Fudimo_PVZModLoader_DisableMods.txt` 每行记录一个 Mod 文件夹名。
-- **音乐测试没有声音**　显示「曲目加载失败」时，检查 `mods\ModTemplete\music\fudimo_marimba.ogg`，并在加载器日志中搜索「音频加载失败」。显示「音乐不可用」或播放中听不到声音时，检查游戏音乐音量和音频设备。
+- **音乐测试没有声音**　显示「曲目未播放」时，检查 `mods\ModTemplete\music\fudimo_marimba.ogg`，并在加载器日志中搜索「音频加载失败」。显示「音乐不可用」或播放中听不到声音时，检查游戏音乐音量和音频设备。
 - **旧版模板在火炬树桩附近崩溃**　如果同时启用了「测试模组」，请更新 `mods\ModTemplete\ModTemplete.dll`。旧版[豌豆事件](Mod/Mod.cpp)会让解冻后的散射子弹再次分裂，耗尽子弹池并触发 `0x8`。更新后可直接尝试续关，无需清理存档。
 - **更新后无法续关**　如需保留原档，在清理或重开提示中选「否」，恢复保存时使用的框架和 Mod 版本后再尝试读取。
 

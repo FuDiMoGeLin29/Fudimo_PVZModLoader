@@ -11,12 +11,14 @@
   <ModDescription>测试说明</ModDescription>
   <ModAuthor>Author</ModAuthor>
   <ModVersion>1.0</ModVersion>
+  <ModIcon>images/icon.png</ModIcon>
+  <ModCover>images/cover.jpg</ModCover>
   <DependModId>BaseMod</DependModId>
   <DependModId>Other</DependModId>
 </Mod>
 ```
 
-ModMetadata.targets 在编译前生成 ModMetadata.generated.h 和 FudimoMod.ini。前者供六个 DLL 导出函数使用，后者在链接后复制到 DLL 输出目录。生成过程无需执行 DLL。导出字符串沿用代码页 936，请使用该编码可表示的字符。不要直接修改生成的头文件或 INI，下次编译可能覆盖。
+ModMetadata.targets 在编译前生成 ModMetadata.generated.h 和 FudimoMod.ini。前者供六个基础导出函数及两个可选图片导出函数使用，后者在链接后复制到 DLL 输出目录。生成过程无需执行 DLL。导出字符串沿用代码页 936，请使用该编码可表示的字符。不要直接修改生成的头文件或 INI，下次编译可能覆盖。
 
 发布时将 DLL 和 FudimoMod.ini 一起放入游戏的 mods/目录名/，DLL 文件名应为 目录名.dll。每个 Mod 使用独立目录。
 
@@ -30,6 +32,8 @@ ModName=示例
 ModDescription=测试说明
 ModAuthor=Author
 ModVersion=1.0
+ModIcon=images/icon.png
+ModCover=images/cover.jpg
 DependModCount=2
 DependModId=BaseMod
 DependModId=Other
@@ -38,6 +42,30 @@ DependModId=Other
 每个依赖单独一行，填写依赖 Mod 的完整 ModId。依赖名区分大小写，可带版本要求和可选前缀。说明中的换行写为 `\n`，反斜杠写为 `\\`。无法读取时会显示读取失败，仍可在启动器中禁用。启动器不会尝试调用 Mod 的函数来补全元信息。
 
 清单由 Mod 作者提供，不能证明 DLL 安全。启动游戏后，游戏仍会加载已启用的 Mod，只应启用可信来源的 Mod。
+
+<a id="artwork"></a>
+## 模组图标与封面
+
+游戏主菜单的「模组」和启动器都使用 `ModIcon` 与 `ModCover`。前者显示在列表和详情标题旁，后者显示在介绍上方。推荐正方形透明图标和 3∶1 横幅，例如 100×100 和 720×240。图片等比缩放，缺失或损坏时显示默认盆栽图标，封面位置自动收起。图片字段可单独省略，旧 DLL 无需重编。
+
+- 用模板时修改 [ModMetadata.xml](../Mod/ModMetadata.xml)。把图片放在模板的 `images` 目录，编译时会把其中的 PNG 和 JPEG 按原目录结构复制到输出目录。发布时带上这些文件。
+- 用纯数据包时将相同字段写入 `FudimoPack.ini`。图片放在本包的目录内。可参考 [草坪巡逻](../Examples/LawnPatrol/FudimoPack.ini)。
+- 用手写的 DLL 时，可以保留现有六个导出，按需添加下面的函数。返回值是长期有效、以空字符结尾的字符串。游戏只在已启用且已加载的 DLL 上调用它们。启动器只解析能识别的常量返回值，动态计算的路径请在清单中写明。
+
+```cpp
+extern "C" __declspec(dllexport) const char* ModIcon()  { return "images/icon.png"; }
+extern "C" __declspec(dllexport) const char* ModCover() { return "@102"; }
+```
+
+上例的图标跟随 Mod 文件夹，封面嵌在 DLL 内。把下列资源项加入该 DLL 项目的 `.rc` 文件即可。`@` 后面写十进制资源编号，范围 1 到 65535。数据包只使用文件路径。
+
+```rc
+102 RCDATA "images\\cover.jpg"
+```
+
+`FudimoMod.ini` 逐项覆盖 DLL。只写 `ModIcon=images/new.png` 会替换图标，仍使用 DLL 的封面。写 `ModCover=` 可主动隐藏封面。能静态读取基础信息的旧 DLL 可只附这两个字段中的一项或两项。其他字段仍按原有清单规则校验。
+
+文件路径相对于当前 Mod 目录，建议用 `/` 分隔。图片不从游戏根目录、其他 Mod 或 PAK 中查找。请使用能由游戏系统代码页表示的文件名，避免绝对路径、`..` 和符号链接。单张 PNG 或 JPEG 最大 8 MiB，每边最多 4096 像素，宽乘高最多 8,388,608。更换文件后在启动器按 F5，游戏中重新打开模组列表。更改清单或 DLL 后需重启游戏。
 
 ## 依赖与纯数据包
 

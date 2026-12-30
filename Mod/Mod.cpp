@@ -67,6 +67,16 @@ MOD_API const char* ModVersion()
 	return ModMetadata::ModVersion;
 }
 
+MOD_API const char* ModIcon()
+{
+	return ModMetadata::ModIcon;
+}
+
+MOD_API const char* ModCover()
+{
+	return ModMetadata::ModCover;
+}
+
 MOD_API void DependModIds(const char*** outIds, int* outCount)
 {
 	*outIds = ModMetadata::DependModIds;
@@ -892,7 +902,6 @@ public:
 
 namespace ExampleHooks
 {
-	IModResource* gModResource = nullptr;
 	// ModInit 时只登记图片和背景定义，图片指针由加载器在资源加载后回填。
 	class MyNewBackground : public INewBackground
 	{
@@ -1089,25 +1098,18 @@ namespace ExampleHooks
 		}
 		void UpdateAbilities(Plant* thePlant, IExtraClass* theIExtraClass) override
 		{
-			// 旧接口仍支持运行时加载。可放入 sounds\example.ogg 测试首次种植时的音效。
+			// 可选的运行时音效。预先登记的音效见 UIAudio::Register。
 			static bool sSoundTried = false;
-			if (sSoundTried || gModResource == nullptr)
-			{
-				return;
-			}
+			if (sSoundTried || !thePlant || !thePlant->mApp) return;
 			sSoundTried = true;
-			int aSoundId = gModResource->LoadNewSound("sounds\\example.ogg");
-			if (aSoundId >= 0)
-			{
-				gModResource->PlayNewSound(aSoundId);
-			}
+			auto aResource = gIModInformation->getIModResource();
+			int aSoundId = aResource ? aResource->LoadNewSound("sounds\\example.ogg") : -1;
+			if (aSoundId >= 0) thePlant->mApp->PlaySample(aSoundId);
 		}
 	};
 
 	bool Register(IObjectRegistry* registry)
 	{
-		gModResource = registry->getIModInformation()->getIModResource();
-
 		// 测试包位于游戏的 mods\ModTemplete 下，复用游戏目录已有图片。
 		// 分别注册六种地形的背景，保留背景类型顺序。
 		gNewBackgroundStartType = registry->getIModInformation()->getNewBackgroundStartType();
@@ -1160,7 +1162,7 @@ MOD_API bool ModInit(IObjectRegistry* registry)
 	}
 	if (!UIAudio::Register(registry) || !CursorExample::Register(registry)) return false;
 	gObjectRegistry = registry;
-	gIModInformation = registry->getIModInformation();
+	gIModInformation = aModInfo;
 	// 每次加载都重新获取本 Mod 的起始类型。只注册一种时，起始类型就是该对象的类型。
 	gNewProjectileStartType = gIModInformation->getNewProjectileStartType();
 	gNewReaimationStartType = gIModInformation->getNewReanimationStartType();
@@ -1209,9 +1211,7 @@ MOD_API bool ModInit(IObjectRegistry* registry)
 	}
 	// 在现有关卡后追加，保持前面各关在选关页的位置。
 	if (!ExampleHooks::Register(registry)) return false;
-	auto aResource = aModInfo->getIModResource();
-	if (!aResource || aResource->GetVTableVersion() < 2) return false;
 	bool canResumeMusic = aModInfo->isModLoaded("pvz:ModAPI>=6");
-	if (registry->RegisterNewMiniGame(new MusicTestGame(aResource, UIAudio::gTune, canResumeMusic)) < 0) return false;
+	if (registry->RegisterNewMiniGame(new MusicTestGame(UIAudio::gTune, UIAudio::gOnceTune, canResumeMusic)) < 0) return false;
 	return ObjectExamples::Register(registry) && ExampleEvents::Register(registry) && BoardApiTest::Register(registry);
 }

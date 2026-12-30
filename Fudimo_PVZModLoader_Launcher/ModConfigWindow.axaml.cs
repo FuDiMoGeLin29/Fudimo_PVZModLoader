@@ -24,6 +24,7 @@ public partial class ModConfigWindow : Window
     internal ModConfigWindow(string name, ModConfigFile file) : this()
     {
         Heading.Text = name;
+        ToolTip.SetTip(Heading, name);
         config = file;
         Search.PropertyChanged += (_, e) =>
         {
@@ -36,7 +37,7 @@ public partial class ModConfigWindow : Window
         Cancel.Click += (_, _) => Close(false);
         Apply.Click += (_, _) => Save();
         AddHandler(KeyDownEvent, HandleKey, RoutingStrategies.Tunnel);
-        Height = Math.Clamp(210 + Math.Min(PageSize, file.Fields.Count) * 65, MinHeight, 740);
+        Height = Math.Clamp(240 + Math.Min(PageSize, file.Fields.Count) * 61, MinHeight, 740);
         Opened += (_, _) =>
         {
             if (Screens.ScreenFromWindow(this) is { } screen)
@@ -112,6 +113,7 @@ public partial class ModConfigWindow : Window
         if (field.Kind == "key")
         {
             var button = new Button { Content = KeyName(field.Value), HorizontalAlignment = HorizontalAlignment.Stretch };
+            button.Classes.Add("bevel");
             button.Click += (_, _) =>
             {
                 StopListening();
@@ -150,7 +152,7 @@ public partial class ModConfigWindow : Window
         Next.IsEnabled = (page + 1) * PageSize < matches.Count;
         foreach (var field in matches.Skip(page * PageSize).Take(PageSize))
         {
-            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,160"), ColumnSpacing = 16, Margin = new Thickness(0, 13) };
+            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,160"), ColumnSpacing = 16, Margin = new Thickness(0, 10) };
             var label = new StackPanel { Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
             label.Children.Add(new TextBlock { Text = field.Label.Length == 0 ? field.Name : field.Label, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap });
             var detail = new TextBlock { Text = (field.Label.Length == 0 ? "" : field.Name + "    ·    ") + field.Hint, TextWrapping = TextWrapping.Wrap };
@@ -164,7 +166,7 @@ public partial class ModConfigWindow : Window
             Grid.SetColumn(editor, 1);
             row.Children.Add(editor);
             if (Options.Children.Count > 0)
-                Options.Children.Add(new Border { Height = 1, Background = Brush.Parse("#E6EEE8") });
+                Options.Children.Add(new Border { Height = 1, Background = Brush.Parse("#D5E9F5") });
             Options.Children.Add(row);
         }
         Scroller.Offset = default;

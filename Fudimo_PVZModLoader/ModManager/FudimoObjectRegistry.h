@@ -170,9 +170,6 @@ public:
 	int RegisterBackground(INewBackground* theNewBackground) override;
 
 	bool RegisterUI(UIScreen theScreen, IUIExtension* theExtension) override;
-	MusicTune RegisterNewMusic(const char* theFilename, bool theLoop, int theOffset) override;
-	bool RegisterNewSound(const char* theFilename, int& theSoundId) override;
-	FoleyType RegisterNewFoley(const FoleyParams& theParams) override;
 	CursorType RegisterNewCursor(INewCursor* theCursor) override;
 	bool SetCursorType(Board* theBoard, CursorType theType) override;
 	bool RegisterNewFont(const char* theFontId, Sexy::Font*& theFont) override;
@@ -256,10 +253,10 @@ public:
 	virtual GameScenes RegisterGameScene(INewGameScene* theScene) override;
 	virtual RenderObjectType RegisterRenderItem(INewRenderItem* theItem) override;
 
-	MusicTune RegisterNamedMusic(const char* typeId, const char* filename, bool loop, int offset) override;
-	FoleyType RegisterNamedFoley(const char* typeId, const FoleyParams& params) override;
-	bool RegisterNamedSound(const char* typeId, const char* filename, int& soundId) override;
 private:
+	MusicTune RegisterMusicType(const char* typeId, const char* filename, bool loop, int offset) override;
+	FoleyType RegisterFoleyType(const char* typeId, const FoleyParams& params) override;
+	bool RegisterSoundType(const char* typeId, const char* filename, int& soundId) override;
 	bool RegisterExtendedState(const ExtraClassKey& key, size_t size, ModInterface* handler,
 		int version, const char* saveName) override;
 };

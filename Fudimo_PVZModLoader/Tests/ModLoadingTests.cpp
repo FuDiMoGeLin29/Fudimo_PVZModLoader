@@ -5,6 +5,7 @@
 #include "ModManager/ModManager.h"
 #include "ModManager/FudimoIExtraClass.h"
 #include "ModManager/FudimoIModInformation.h"
+#include "ModManager/Memory64.h"
 #include "ModManager/FudimoIModResource.h"
 #include "ModManager/ModEventManager.h"
 #include "ModManager/ModResourceManager.h"
@@ -14,6 +15,7 @@
 #include "ModManager/BoardEvents.h"
 #include "ModManager/AlmanacDemoPlan.h"
 #include "ModManager/ModIni.h"
+#include "ModManager/ModArtwork.h"
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -64,6 +66,7 @@ static void Text(const fs::path& path, const char* text)
 static void CopyPack(const fs::path& source, const fs::path& dest)
 {
 	fs::create_directories(dest / "data");
+	fs::copy(source / "images", dest / "images", fs::copy_options::recursive);
 	fs::copy_file(source / "FudimoPack.ini", dest / "FudimoPack.ini");
 	fs::copy_file(source / "data" / "Fudimo.ini", dest / "data" / "Fudimo.ini");
 }
@@ -163,6 +166,7 @@ static void Template(const fs::path& here, const fs::path& examples, bool expect
 	IModInformation* info = manager.getIModInformation();
 	auto mod = manager.getModInformation("ExampleMod");
 	CHECK(mod && mod->mModuleHandle && info->getModCount() == 4 && info->hasModExtensions());
+	CHECK(mod->mModIcon == "images/fudimo_mod_icon.png" && mod->mModCover == "images/fudimo_mod_cover.png");
 	CheckTypeQueries(info);
 	CHECK(info->getType(ModType::Plant, "ExampleMod:TestPlant") == mod->mNewPlantStartType);
 	int boundPea = info->getType(ModType::Plant, "ExampleMod:BoundPea");
@@ -184,6 +188,9 @@ static void Template(const fs::path& here, const fs::path& examples, bool expect
 	};
 	CHECK(info->hasObjectExtensions() && info->isModLoaded("pvz:ModAPI>=2"));
 	CHECK(info->hasBoardExtensions() && info->isModLoaded("pvz:ModAPI>=6"));
+	CHECK(info->isModLoaded("pvz:ModAPI>=7") && !info->isModLoaded("pvz:ModAPI>=8"));
+	CHECK(info->GetVTableVersion() == 7 && info->getIMemory64Api() && !info->getIMemory64Api()->GetMemory64());
+	CHECK(info->getIModResource() && info->getIModResource()->GetVTableVersion() == 4);
 	SeedBankPage page;
 	CHECK(!info->getBoardMap(nullptr) && !info->getSeedBankPage(nullptr, page) && page.mPage == -1);
 	CHECK(!info->setSeedBankPage(nullptr, 0) && !info->getSeedPacket(nullptr, 0));
@@ -194,7 +201,7 @@ static void Template(const fs::path& here, const fs::path& examples, bool expect
 	CHECK(info->getNewZombieType("ExampleMod:WaveZombie") >= NUM_ZOMBIE_TYPES);
 	CHECK(info->getNewPlantType("ExampleMod", "TestPlant") == mod->mNewPlantStartType);
 	CHECK(info->getNewSpecialSeedCardType("ExampleMod", "TestSpecialCard") == mod->mNewSpecialSeedCardStartType);
-	CHECK(info->getNewMiniGameType("ExampleMod:TerraceHeights") == info->getType(ModType::GameMode, "ExampleMod:TerraceHeights"));
+	CHECK(info->getNewGameModeType("ExampleMod:TerraceHeights") == info->getType(ModType::GameMode, "ExampleMod:TerraceHeights"));
 	const auto& fireflies = level("ExampleMod:FireflyLawn");
 	CHECK(fireflies.mRegisteredPage && fireflies.mPage == info->getType(ModType::ChallengePage, "ExampleMod:Objects"));
 	CHECK(fireflies.mSettings.mSeedSlots == 6 && fireflies.mSeedTypes.size() == 6);
@@ -223,10 +230,14 @@ static void Template(const fs::path& here, const fs::path& examples, bool expect
 	CHECK(music.mFlags == (MINIGAME_MANUAL_SPAWN | MINIGAME_NO_SUN | MINIGAME_NO_MOWERS));
 	auto& catalog = manager.getIModResource()->GetCatalog();
 	auto song = catalog.FindTune(music.mSettings.mMusicTune);
-	CHECK(song && song->mMod == mod && song->mLoop && song->mOffset == 0 && catalog.mSongs.size() == 1);
-	CHECK(fs::equivalent(song->mPath, "mods/ModTemplete/music/fudimo_marimba.ogg"));
+	CHECK(song && song->mLoop && song->mOffset == 0 && catalog.mSongs.size() == 2);
+	auto once = catalog.FindTune(info->getNewMusicType("ExampleMod:MarimbaOnce"));
+	CHECK(once && !once->mLoop && once->mTune != song->mTune && once->mFile == song->mFile);
+	auto file = catalog.FindFile(once->mFile);
+	CHECK(file && file->mMod == mod && catalog.mFiles.size() == 1);
+	CHECK(fs::equivalent(file->mPath, "mods/ModTemplete/music/fudimo_marimba.ogg"));
 	char header[4]{};
-	CHECK(std::ifstream(song->mPath, std::ios::binary).read(header, sizeof(header)) && !memcmp(header, "OggS", 4));
+	CHECK(std::ifstream(file->mPath, std::ios::binary).read(header, sizeof(header)) && !memcmp(header, "OggS", 4));
 	const auto& choose = level("SeedBankPages:Choose");
 	CHECK(choose.mSettings.mSeedSlots == 12 && choose.mSettings.mChooseSeeds == 1 && choose.mSeedTypes.empty());
 	CHECK(level("SeedBankPages:All").mSettings.mSeedSlots == 64);
@@ -318,6 +329,7 @@ int main(int argc, char** argv)
 		else fs::copy_file(here / "ShouldNotLoad.dll", dir / dll);
 	}
 	Text("Fudimo_PVZModLoader_DisableMods.txt", "disabled\n");
+	Text("mods/ZProvider/FudimoMod.ini", "ModIcon=images\\new.png\n");
 	Text("mods/Invalid/FudimoPack.ini", "ModId=bad:id\n");
 	fs::create_directory("mods/BadFolder/FudimoPack.ini");
 	CopyPack(examples / "LawnPatrol", "mods/LawnPatrol");
@@ -335,6 +347,7 @@ int main(int argc, char** argv)
 	{
 		ModManager manager;
 		gModManager = &manager;
+		CHECK(Memory64::Start((here / "out" / "Fudimo_Memory64.exe").c_str()));
 		manager.LoadMods();
 		char buf[16] = {};
 		CHECK(!GetEnvironmentVariableA("FUDIMO_TEST_UNEXPECTED_DLL", buf, sizeof(buf)));
@@ -355,6 +368,42 @@ int main(int argc, char** argv)
 		auto b = manager.getModInformation("Customer");
 		CHECK(a && b && a->mModuleHandle && b->mModuleHandle && a->mNewPlantCount == 1 && b->mNewPlantCount == 1);
 		CHECK(a->mNewPlantStartType < b->mNewPlantStartType);
+		CHECK(a->mModIcon == "images\\new.png" && a->mModCover == "@101");
+		CHECK(b->mModIcon.empty() && b->mModCover.empty());
+		ModArtwork::Picture icon, picture;
+		CHECK(ModArtwork::LoadDefaultIcon(icon) && icon.mWidth == 40 && icon.mHeight == 40);
+		CHECK(icon.mPixels.front() == 0 && std::any_of(icon.mPixels.begin(), icon.mPixels.end(), [](auto pixel) { return pixel >> 24; }));
+		CHECK(ModArtwork::Load(*a, a->mModCover, 40, 40, picture) && picture.mPixels == icon.mPixels);
+		auto pack = manager.getModInformation("LawnPatrol");
+		CHECK(pack && pack->mModIcon == "images/lawnpatrol_icon.png" && pack->mModCover == "images/lawnpatrol_cover.png");
+		CHECK(ModArtwork::Load(*pack, pack->mModIcon, 40, 40, picture) && picture.mPixels != icon.mPixels);
+		CHECK(ModArtwork::Load(*pack, pack->mModCover, 490, 164, picture) && picture.mWidth == 490 && picture.mHeight == 163);
+		CHECK(!ModArtwork::Load(*pack, "@101", 40, 40, picture));
+		Text("mods/ZProvider/corrupt.png", "\x89PNG\r\n\x1a\ninvalid");
+		Text("mods/ZProvider/huge.png", "test");
+		fs::resize_file("mods/ZProvider/huge.png", 8 * 1024 * 1024 + 1);
+		for (auto bad : { "", "corrupt.png", "huge.png", "missing.png", "../LawnPatrol/images/lawnpatrol_icon.png",
+			"@0", "@-1", "@999", "@65536", "@101extra" })
+			CHECK(!ModArtwork::Load(*a, bad, 40, 40, picture));
+		puts("PASS: optional Mod artwork, manifest override, PNG scaling, resource IDs, alpha and invalid input");
+		// Both DLLs receive the same API. Identify each caller even with /O2 and no active ModInit.
+		auto api = info->getIMemory64Api();
+		CHECK(api && !api->GetMemory64());
+		auto firstMemory = (IMemory64*(*)())GetProcAddress(a->mModuleHandle, "ProbeMemory");
+		auto secondMemory = (IMemory64*(*)())GetProcAddress(b->mModuleHandle, "ProbeMemory");
+		CHECK(firstMemory && secondMemory);
+		auto first = firstMemory();
+		auto second = secondMemory();
+		CHECK(first && second && first != second && first == Memory64::gHost.load()->GetAccess(a));
+		CHECK(second == Memory64::gHost.load()->GetAccess(b));
+		auto id = first->Allocate(32);
+		unsigned value = 42, copy = 0;
+		CHECK(id && first->Write(id, 4, &value, sizeof(value)));
+		CHECK(!second->GetSize(id) && !second->Release(id) && !second->Read(id, 4, &copy, sizeof(copy)));
+		CHECK(firstMemory()->Read(id, 4, &copy, sizeof(copy)) && copy == value && first->Release(id));
+		Memory64::Stop();
+		CHECK(!firstMemory() && !secondMemory() && !first->Allocate(4));
+		puts("PASS: IMemory64Api ownership across two DLLs, unregistered host, isolated IDs and shutdown");
 		CHECK(!strcmp(ModResourceFiles::Folder(*b), "ACustomer"));
 		CHECK(info->getType(ModType::Plant, "Provider:First") == a->mNewPlantStartType);
 		CHECK(info->getType(ModType::Plant, "Customer:Nut") == b->mNewPlantStartType);
@@ -369,7 +418,7 @@ int main(int argc, char** argv)
 		CHECK(info->getNewCursorType(nullptr, "Ruler") == CURSOR_TYPE_INVALID);
 		CHECK(info->getNewCursorType("Provider", nullptr) == CURSOR_TYPE_INVALID);
 		auto& catalog = manager.getIModResource()->GetCatalog();
-		CHECK(catalog.mSongs.size() == 2 && catalog.mFoley.size() == 2 && catalog.mSounds.size() == 2);
+		CHECK(catalog.mSongs.size() == 2 && catalog.mFiles.size() == 2 && catalog.mFoley.size() == 2 && catalog.mSounds.size() == 2);
 		auto& sample = catalog.mSounds.front();
 		CHECK(info->getNewSoundType("Provider:Sample") == -1);
 		sample.mId = 107;

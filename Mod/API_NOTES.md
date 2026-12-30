@@ -4,6 +4,27 @@
 
 跨 Mod 注册表、事件优先级、按键、玩家存档及升级方式见 [扩展接口](Extensions.md)。不需要 C++ 的对象、关卡、布阵和数值示例见 [数据包](../Examples/README.md)。
 
+模组列表的图标和封面通过 [ModMetadata.xml](ModMetadata.xml) 的 `ModIcon`、`ModCover` 设置。两个可选导出函数与 INI 由同一份配置生成。详见[清单覆盖与 DLL 内嵌图片](../Fudimo_PVZModLoader_Launcher/ModMetadata.md#artwork)。小游戏选择界面的封面仍由关卡的 `mCoverImage` 设置。
+
+<a id="api7"></a>
+## 第 7 版接口迁移
+
+同步模板里的 `ModInterface` 目录并重新编译。下表中 `info` 来自 `registry->getIModInformation()`，`music` 来自 `app->mMusic`。使用前检查指针，播放和停止请在游戏主线程执行。
+
+| 旧写法 | 新写法 |
+| --- | --- |
+| `resource->GetMemory64()` | 用 `auto api = info->getIMemory64Api()` 取得入口，再用 `api ? api->GetMemory64() : nullptr` 取得本 Mod 的块接口。详见[可选扩展和回退](Extensions.md#memory64)。 |
+| `resource->LoadNewMusic(path)` | 在 `ModInit` 中用 `registry->RegisterNewMusic(path)` 取得 `MusicTune`，关卡自动播放可直接赋给 `mMusicTune`。 |
+| `resource->PlayNewMusic(tune, loop)` | 注册时传入循环选项，播放时调用 `music->PlayMusic(tune)`。需要切换循环与单次时，按两种设置分别注册。见[音乐测试](MusicTest.inl)。 |
+| `resource->StopNewMusic(tune)` | `if (music->mCurMusicTune == tune) music->StopAllMusic();` |
+| `resource->GetMusicFile(tune)` | 当前曲目可用 `music->mCurMusicTune == tune ? music->mCurMusicFileMain : MUSIC_FILE_NONE`。框架不再提供查询任意未播放曲目文件编号的接口。 |
+| `resource->PlayNewSound(id)` | `if (id >= 0) app->PlaySample(id);`。运行时补载仍用 `resource->LoadNewSound(path)`。 |
+| `RegisterNamedMusic(id, path, loop, offset)` | `RegisterNewMusic(path, loop, offset, id)` |
+| `RegisterNamedSound(id, path, soundId)` | `RegisterNewSound(path, soundId, id)` |
+| `RegisterNamedFoley(id, params)` | `RegisterNewFoley(params, id)` |
+
+[类型查询](TypeAndState.md#查询实际编号)统一使用表名。`ExtraClass` 和 `Save` 中，按类型的 `MiniGame`、`ZenGarden`、`AwardScreen` 入口分别改用 `GameMode`、`Garden`、`Award`。发射器实例用 `ParticleEmitter`，例如 `IParticleEmitterSave`。关卡自己的 `IMiniGameSave` 保留，按类型保存用 `IGameModeSave`。这些改名不会改变已有存档的类型键。
+
 ## 导出 Visual Studio 项目模板
 
 VS 导出向导会跳过 `.lib` 文件。工程用 `Fudimo_PVZModLoader.lib.in` 携带导入库，新项目链接前会将它复制为 `$(IntDir)Fudimo_PVZModLoader.lib`。保留 `.lib.in` 即可再次导出，无需把它复制到游戏目录。
@@ -122,11 +143,11 @@ bool RegisterSounds(IObjectRegistry* registry)
 
 ### 2.2 关卡音乐
 
-启用 ModTemplete 后，进入「小游戏」的 Mod 页，选择「音乐测试」。[UIAudio.inl](UIAudio.inl) 注册一次 `music/fudimo_marimba.ogg`，[MusicTest.inl](MusicTest.inl) 通过 `mMusicTune` 让原版进入关卡时自动播放。「守住左三列」继续共用这次注册得到的编号。
+启用 ModTemplete 后，进入「小游戏」的 Mod 页，选择「音乐测试」。[UIAudio.inl](UIAudio.inl) 为 `music/fudimo_marimba.ogg` 注册循环和单次两个曲目，[MusicTest.inl](MusicTest.inl) 通过 `mMusicTune` 让原版进入关卡时自动播放。「守住左三列」共用循环曲目。
 
-这关没有选卡和出怪。按 **1** 从头循环，按 **2** 从头播放一次，按 **3** 停止，数字小键盘也可以使用。暂停和恢复沿用原版菜单，按 **回车** 完成关卡。屏幕中间显示当前状态和本次启动的两个编号。若显示「曲目加载失败」，请检查 `mods/ModTemplete/music/fudimo_marimba.ogg` 是否存在，再查看加载器日志。加载失败时依然可以按回车结束。
+这关没有选卡和出怪。按 **1** 从头循环，按 **2** 从头播放一次，按 **3** 停止，数字小键盘也可以使用。暂停和恢复沿用原版菜单，按 **回车** 完成关卡。屏幕中间显示当前状态和本次启动的两个编号。若显示「曲目未播放」，请检查 `mods/ModTemplete/music/fudimo_marimba.ogg` 是否存在，再查看加载器日志。加载失败时依然可以按回车结束。
 
-暂停后恢复会从原位置继续播放。退出这关再读档时，`IMiniGameSave` 只保存试听模式。确认继续后，循环和单次模式都用本次注册的曲目从头试听，停止和播完的曲目保持安静。
+暂停后恢复会从原位置继续播放。退出这关再读档时，`IMiniGameSave` 只保存试听模式。第 6 版及以上加载器会按曲目恢复可用的播放位置。没有位置记录时，确认继续后按保存的模式从头试听。已停止或播完的曲目保持静音。
 
 ```cpp
 static MusicTune tune = MUSIC_TUNE_NONE;
@@ -142,11 +163,13 @@ if (tune != MUSIC_TUNE_NONE)
     app->mMusic->MakeSureMusicIsPlaying(tune);
 ```
 
-每首新增曲目对应一个 `MusicTune` 与一个 `MusicFile`。前者传给关卡或 `Music::PlayMusic`、`Music::MakeSureMusicIsPlaying`，后者是底层音频文件编号。两者都按本次启动分配，不能跨启动写死。注册失败返回 `MUSIC_TUNE_NONE`。注册成功只代表分配了编号，实际加载发生在原版完成加载时。关卡指定的音乐优先，-1 时继承背景，资源缺失时交回游戏按关卡选曲。
+`MusicTune` 是曲目编号，`MusicFile` 是文件编号。第 7 版中，同一 Mod 同一路径的曲目即使循环方式或起始偏移不同，也共用一个 `MusicFile`。关卡和 `Music::PlayMusic`、`Music::MakeSureMusicIsPlaying` 接收 `MusicTune`。两者都按本次启动分配，不能跨启动写死。注册失败返回 `MUSIC_TUNE_NONE`。注册成功只代表分配了编号，实际加载发生在原版完成加载时。关卡指定的音乐优先，-1 时继承背景，资源缺失时交回游戏按关卡选曲。
 
-参数依次为文件名、是否循环、起始偏移。OGG、WAV、MP3 走原版流式播放，偏移以解码后的字节计，默认从头播放。MO3 模块用低 16 位表示段序号，高 16 位表示段内行号。切歌、暂停、恢复、音乐音量与停止都通过原版 `Music` 对象处理。新增曲目使用一条主音轨，鼓点与镲片分轨留空。
+参数依次为文件名、是否循环、起始偏移和可选的本地标识。传入标识后可按名称查询并在文件更名时保持[存档兼容](TypeAndState.md#新增音乐与续关)。OGG、WAV、MP3 走原版流式播放，偏移以解码后的字节计，默认从头播放。MO3 模块用低 16 位表示段序号，高 16 位表示段内行号。切歌、暂停、恢复、音乐音量与停止都通过原版 `Music` 对象处理。新增曲目使用一条主音轨，鼓点与镲片分轨留空。
 
-旧版运行时接口仍可使用。通过 `registry->getIModInformation()->getIModResource()` 取得 `IModResource*`，在游戏加载完成后由主线程调用 `LoadNewSound` 或 `LoadNewMusic`，失败返回 -1。`PlayNewSound` 播放普通音效。`PlayNewMusic` 使用同一个原版音乐对象，`StopNewMusic` 仅停止当前匹配的曲目。版本 2 的 `GetMusicFile(tune)` 可查询已加载的新增曲目，未加载或不可用时返回 `MUSIC_FILE_NONE`。
+`Music::PlayMusic(tune)` 从指定曲目的默认位置开始播放。只想在切歌时播放，可用 `Music::MakeSureMusicIsPlaying(tune)`。在游戏主线程检查 `music->mCurMusicTune == tune` 后，可读取 `music->mCurMusicFileMain` 或调用 `music->StopAllMusic()`。先检查可以避免停止已经切换的菜单音乐。
+
+[IModResource](ModInterface/IModResource.h) 第 4 版只保留普通音效补载。游戏加载完成后，在主线程用 `info->getIModResource()->LoadNewSound(filename)` 取得音效编号，失败返回 -1。播放请使用 `app->PlaySample(id)`。旧版资源接口的虚表已变，使用已移除方法的 Mod 必须迁移并重新编译。
 
 ### 2.2.1 文件夹资源和高地防线
 
@@ -659,7 +682,7 @@ const char* GetTypeId() override { return "IcePea"; }
 
 ### 可选的 64 位内存扩展
 
-`IModResource` 第 3 版增加了 `GetMemory64()`。通过块 ID 管理 64 位偏移的共享数据，读写只需本地缓冲区。旧版加载器或未开启扩展时返回空。详见[使用说明](Extensions.md#memory64)及[模板中的 M 键测试](BoardApiTest.inl)。
+第 7 版从 `info->getIMemory64Api()` 取得 `IMemory64Api`，再用 `GetMemory64()` 获取当前 Mod 的块接口。先后检查两个指针。读写时传入块 ID、64 位偏移和本地缓冲区。详见[使用说明](Extensions.md#memory64)及[模板中的 M 键测试](BoardApiTest.inl)。
 
 ## 3. 已知限制
 

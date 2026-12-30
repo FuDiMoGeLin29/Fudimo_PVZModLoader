@@ -1,7 +1,6 @@
 #pragma once
 
 // Expand in the owning enum, class or function. Keep instance and named ID order stable.
-// The Garden and Award spellings share their state with ZenGarden and AwardScreen.
 #define FUDIMO_FOR_EACH_INSTANCE_STATE(Emit) \
 	Emit(SeedPacket, SeedPacket, Board) \
 	Emit(ParticleSystem, TodParticleSystem, Board) \
@@ -21,34 +20,32 @@
 	Emit(PottedPlant, PottedPlant, Player)
 
 #define FUDIMO_FOR_EACH_TYPE_STATE(Emit) \
-	Emit(SpecialSeedCard, SpecialSeedCard, Board) \
-	Emit(Background, Background, Board) \
-	Emit(Cursor, Cursor, Board) \
-	Emit(GameMode, GameMode, Board) \
-	Emit(StorePage, StorePage, Player) \
-	Emit(StoreItem, StoreItem, Player) \
-	Emit(ZenGarden, Garden, Player) \
-	Emit(MessageStyle, MessageStyle, Board) \
-	Emit(Advice, Advice, Player) \
-	Emit(FilterEffect, FilterEffect, Player) \
-	Emit(DrawVariation, DrawVariation, Player) \
-	Emit(PottedPlantNeed, PottedPlantNeed, Player) \
-	Emit(AlmanacPage, AlmanacPage, Player) \
-	Emit(AwardScreen, Award, Player) \
-	Emit(Dialog, Dialog, Player) \
-	Emit(ChallengePage, ChallengePage, Player) \
-	Emit(ParticleField, ParticleField, Board) \
-	Emit(Curve, Curve, Board) \
-	Emit(PlantingReason, PlantingReason, Board) \
-	Emit(PoolEffect, PoolEffect, Board) \
-	Emit(CutScene, CutScene, Board) \
-	Emit(GameScene, GameScene, Player) \
-	Emit(RenderItem, RenderItem, Board) \
-	Emit(Music, Music, Player) \
-	Emit(Foley, Foley, Player) \
-	Emit(Sound, Sound, Player) \
-	Emit(Garden, Garden, Player) \
-	Emit(Award, Award, Player)
+	Emit(SpecialSeedCard, Board) \
+	Emit(Background, Board) \
+	Emit(Cursor, Board) \
+	Emit(GameMode, Board) \
+	Emit(StorePage, Player) \
+	Emit(StoreItem, Player) \
+	Emit(MessageStyle, Board) \
+	Emit(Advice, Player) \
+	Emit(FilterEffect, Player) \
+	Emit(DrawVariation, Player) \
+	Emit(PottedPlantNeed, Player) \
+	Emit(AlmanacPage, Player) \
+	Emit(Dialog, Player) \
+	Emit(ChallengePage, Player) \
+	Emit(ParticleField, Board) \
+	Emit(Curve, Board) \
+	Emit(PlantingReason, Board) \
+	Emit(PoolEffect, Board) \
+	Emit(CutScene, Board) \
+	Emit(GameScene, Player) \
+	Emit(RenderItem, Board) \
+	Emit(Music, Player) \
+	Emit(Foley, Player) \
+	Emit(Sound, Player) \
+	Emit(Garden, Player) \
+	Emit(Award, Player)
 
 #define FUDIMO_FOR_EACH_NAMED_STATE(Emit) \
 	Emit(Named) \

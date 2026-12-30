@@ -1,5 +1,6 @@
 #pragma once
 #include "Internal/ModInterface.h"
+#include "IMemory64Api.h"
 #include "Internal/SeedBankPage.h"
 #include "Internal/ModType.h"
 #include "Internal/ModTypeQueries.inl"
@@ -20,7 +21,7 @@ class IModInformation : public ModInterface
 {
 private:
 	//请不要随便修改此值！！！
-	constexpr static int VTableVersion = 6;
+	constexpr static int VTableVersion = 7;
 
 	// 用当前 DLL 内的地址定位调用方，内联和尾调用都不会改变归属。
 	// 不缓存 Mod 索引。纯数据包没有模块句柄，未登记的调用方返回 -1。
@@ -188,7 +189,7 @@ public:
 	/// </summary>
 	virtual int getNewZombieStartType(const char* modId) = 0;
 	/// <summary>
-	/// 获取音效和背景音乐接口
+	/// 获取运行时音效补载接口
 	/// </summary>
 	virtual IModResource* getIModResource() = 0;
 	//获取当前 Mod 或指定 Mod 的新小推车起始类型
@@ -290,7 +291,14 @@ private:
 	virtual bool QuerySeedBankPage(SeedBank* theBank, SeedBankPage& thePage) = 0;
 	virtual bool ChangeSeedBankPage(SeedBank* theBank, int thePage) = 0;
 	virtual SeedPacket* QuerySeedPacket(SeedBank* theBank, int theIndex) = 0;
+	virtual IMemory64Api* QueryMemory64Api() = 0;
 public:
+	// v7。旧加载器没有此入口。是否启用扩展由 IMemory64Api::GetMemory64 判断。
+	IMemory64Api* getIMemory64Api()
+	{
+		return GetVTableVersion() >= 7 ? QueryMemory64Api() : nullptr;
+	}
+
 	// v6。仅在自定义地图已绑定到这块场地时返回地图，切换场地后重新查询。
 	bool hasBoardExtensions() { return GetVTableVersion() >= 6; }
 	IMiniGameMap* getBoardMap(Board* theBoard)
@@ -326,17 +334,16 @@ public:
 		return modId && typeId && GetVTableVersion() >= 4 ? QueryNewType(kind, modId, typeId, false) : -1;
 	}
 
-#define FUDIMO_EXISTING_START(Name, Kind) \
-	int getNew##Name##Type(const char* typeId) { return getNewType(ModType::Kind, typeId); } \
-	int getNew##Name##Type(const char* modId, const char* typeId) { return getNewType(ModType::Kind, modId, typeId); }
-#define FUDIMO_TYPE_QUERY(Name, Kind) \
-	int getNew##Name##StartType() { return getNewStartType(ModType::Kind); } \
-	int getNew##Name##StartType(const char* modId) { return modId ? getNewStartType(ModType::Kind, modId) : -1; } \
-	FUDIMO_EXISTING_START(Name, Kind)
-#define FUDIMO_CURSOR_QUERY(Name, Kind) \
+#define FUDIMO_EXISTING_START(Name) \
+	int getNew##Name##Type(const char* typeId) { return getNewType(ModType::Name, typeId); } \
+	int getNew##Name##Type(const char* modId, const char* typeId) { return getNewType(ModType::Name, modId, typeId); }
+#define FUDIMO_TYPE_QUERY(Name) \
+	int getNew##Name##StartType() { return getNewStartType(ModType::Name); } \
+	int getNew##Name##StartType(const char* modId) { return modId ? getNewStartType(ModType::Name, modId) : -1; } \
+	FUDIMO_EXISTING_START(Name)
+#define FUDIMO_CURSOR_QUERY(Name) \
 	CursorType getNewCursorType(const char* typeId) { return (CursorType)getNewType(ModType::Cursor, typeId); }
 	FUDIMO_FOR_EACH_MOD_TYPE(FUDIMO_EXISTING_START, FUDIMO_CURSOR_QUERY, FUDIMO_TYPE_QUERY)
-	FUDIMO_FOR_EACH_MOD_TYPE_ALIAS(FUDIMO_TYPE_QUERY)
 #undef FUDIMO_CURSOR_QUERY
 #undef FUDIMO_TYPE_QUERY
 #undef FUDIMO_EXISTING_START

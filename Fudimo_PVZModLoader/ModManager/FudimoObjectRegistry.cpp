@@ -485,31 +485,21 @@ bool FudimoObjectRegistry::RegisterUI(UIScreen theScreen, IUIExtension* theExten
 	return ModUIManager::Register(theScreen, theExtension, gModManager->getCurrentMod(nullptr));
 }
 
-MusicTune FudimoObjectRegistry::RegisterNewMusic(const char* filename, bool loop, int offset)
-{
-	return RegisterNamedMusic(nullptr, filename, loop, offset);
-}
-
-MusicTune FudimoObjectRegistry::RegisterNamedMusic(const char* typeId, const char* filename, bool loop, int offset)
+MusicTune FudimoObjectRegistry::RegisterMusicType(const char* typeId, const char* filename, bool loop, int offset)
 {
 	auto mod = gModManager->getCurrentMod(nullptr);
 	auto name = ModTypeManager::AudioName(ModType::Music, mod, typeId);
 	if (!mod || (typeId && name.empty())) return MUSIC_TUNE_NONE;
 	auto& catalog = gModManager->getIModResource()->GetCatalog();
 	auto count = catalog.mSongs.size();
-	auto song = catalog.AddMusic(mod, filename, loop, offset, false);
+	auto song = catalog.AddMusic(mod, filename, loop, offset);
 	if (!song) return MUSIC_TUNE_NONE;
 	if (!name.empty() && (typeId || catalog.mSongs.size() != count))
 		ModTypeManager::gRegisteredTypes.emplace(ModTypeManager::TypeName(ModType::Music, name), song->mTune);
 	return song->mTune;
 }
 
-bool FudimoObjectRegistry::RegisterNewSound(const char* filename, int& soundId)
-{
-	return RegisterNamedSound(nullptr, filename, soundId);
-}
-
-bool FudimoObjectRegistry::RegisterNamedSound(const char* typeId, const char* filename, int& soundId)
+bool FudimoObjectRegistry::RegisterSoundType(const char* typeId, const char* filename, int& soundId)
 {
 	auto mod = gModManager->getCurrentMod(nullptr);
 	auto name = ModTypeManager::AudioName(ModType::Sound, mod, typeId);
@@ -522,12 +512,7 @@ bool FudimoObjectRegistry::RegisterNamedSound(const char* typeId, const char* fi
 	return true;
 }
 
-FoleyType FudimoObjectRegistry::RegisterNewFoley(const FoleyParams& params)
-{
-	return RegisterNamedFoley(nullptr, params);
-}
-
-FoleyType FudimoObjectRegistry::RegisterNamedFoley(const char* typeId, const FoleyParams& params)
+FoleyType FudimoObjectRegistry::RegisterFoleyType(const char* typeId, const FoleyParams& params)
 {
 	auto mod = gModManager->getCurrentMod(nullptr);
 	auto name = ModTypeManager::AudioName(ModType::Foley, mod, typeId);
