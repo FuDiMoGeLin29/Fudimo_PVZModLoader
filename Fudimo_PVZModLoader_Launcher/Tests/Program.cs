@@ -5,7 +5,8 @@ using System.Reflection.PortableExecutable;
 if (args.Length is < 2 or > 3) throw new ArgumentException("需要 Probe.dll、ModTemplete.dll 和可选的加载器路径。");
 // 助手分组需要短路径。避免测试输出目录的深度触发 260 字符回退。
 var root = Directory.CreateTempSubdirectory("Fudimo-Launcher-");
-var catalog = new ModCatalog();
+var catalog = new ModCatalog(Path.Combine(root.FullName, "catalog.ini"));
+const int currentApi = 8;
 var mods = Path.Combine(root.FullName, "mods");
 var cp = CodePagesEncodingProvider.Instance.GetEncoding(936)!;
 
@@ -136,16 +137,31 @@ try
         catalog.SortBy(i);
         Check(first.SequenceEqual(catalog.Visible("", false).AsEnumerable().Reverse()), "排序方向");
     }
-    catalog.SaveDisabled(false, catalog.Visible("Tester", false).Single());
+    var core = catalog.Visible("Tester", false).Single();
+    var dependent = catalog.Visible("Child", false).Single();
+    var coreChanges = new List<string>();
+    var childChanges = new List<string>();
+    int unrelated = 0;
+    core.PropertyChanged += (_, e) => coreChanges.Add(e.PropertyName!);
+    dependent.PropertyChanged += (_, e) => childChanges.Add(e.PropertyName!);
+    catalog.Visible("Legacy", false).Single().PropertyChanged += (_, _) => ++unrelated;
+    catalog.SaveDisabled(false, core);
+    Check(coreChanges.Order().SequenceEqual(new[] { "Hint", "IsEnabled", "Label", "Off" }) &&
+          childChanges.Order().SequenceEqual(new[] { "Hint", "Label", "Warning" }) && unrelated == 0,
+        "仅通知被修改的模组和受影响的依赖项");
     Check(catalog.Visible("Child", true).Single().Label == "依赖被禁用", "禁用依赖");
     Check(File.ReadAllBytes(disabled).SequenceEqual(cp.GetBytes("Broken\r\nMissing\r\n基础\r\n")), "禁用清单编码及保留条目");
     catalog.SaveDisabled(true);
     Check(catalog.EnabledCount == 4 && File.ReadAllText(disabled) == "Missing\r\n", "全部启用");
     catalog.SaveDisabled(false);
     Check(catalog.EnabledCount == 0, "全部禁用");
+    coreChanges.Clear();
+    childChanges.Clear();
+    unrelated = 0;
     File.WriteAllText(disabled, "external\r\n");
     try { catalog.SaveDisabled(true); throw new Exception("覆盖了外部修改"); }
     catch (IOException) { Check(catalog.EnabledCount == 0, "保存失败回滚"); }
+    Check(coreChanges.Count == 0 && childChanges.Count == 0 && unrelated == 0, "保存冲突不会发送错误的状态变更通知");
     File.WriteAllText(child, "ModId=Child\nDependModId=core\n");
     await catalog.ScanAsync(root.FullName);
     Check(catalog.Visible("Child", true).Single().Label == "缺少依赖", "依赖 ID 大小写");
@@ -204,8 +220,8 @@ try
         }
     }
     foreach (var template in new[] { current, legacy })
-        Check(template.Dependencies.Any(d => d.ModId == "pvz:ModAPI" && d.Operator == ">=" && d.Version == "5"),
-              "新版模板的类型查询依赖");
+        Check(template.Dependencies.Any(d => d.ModId == "pvz:ModAPI" && d.Operator == ">=" && d.Version == currentApi.ToString()),
+              "新版模板的加载器 API 依赖");
     Check(byFolder["EnabledProbe"].Enabled && !byFolder["Broken"].Enabled, "探针启用状态");
     foreach (var name in new[] { "EnabledProbe", "Broken", "InvalidManifest", "Truncated" })
         Check(byFolder[name].LoadFailed, $"异常文件未被识别 {name}");
@@ -258,7 +274,6 @@ try
     await catalog.ScanAsync(root.FullName);
     Check(!Pack().HasProblem, "可选依赖相互引用");
     Check(Environment.GetEnvironmentVariable(marker) == null, "数据包扫描执行了 DLL");
-    const int currentApi = 7;
     for (var required = 1; required <= currentApi; ++required)
     {
         var optional = required == 1 ? "DependModId=?pvz:ModAPI>=999\n" : "";

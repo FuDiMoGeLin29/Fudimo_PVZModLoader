@@ -1091,6 +1091,9 @@
     <ClInclude Include="ModManager\MiniGameMapHooks.inl">
       <Filter>ModManager</Filter>
     </ClInclude>
+    <ClInclude Include="ModManager\BoardEventStages.inl">
+      <Filter>ModManager</Filter>
+    </ClInclude>
     <ClInclude Include="ModManager\AlmanacDemoObjects.inl">
       <Filter>ModManager</Filter>
     </ClInclude>
@@ -1253,6 +1256,9 @@
     <ClInclude Include="ModInterface\INewCutScene.h">
       <Filter>ModInterface</Filter>
     </ClInclude>
+    <ClInclude Include="ModInterface\INewCrazyDaveDialog.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
     <ClInclude Include="ModInterface\INewGameScene.h">
       <Filter>ModInterface</Filter>
     </ClInclude>
@@ -1323,6 +1329,12 @@
       <Filter>ModInterface\Internal</Filter>
     </ClInclude>
     <ClInclude Include="ModInterface\Internal\SceneEffectTypes.h">
+      <Filter>ModInterface\Internal</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\Internal\CrazyDaveDialog.h">
+      <Filter>ModInterface\Internal</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\Internal\EventStages.h">
       <Filter>ModInterface\Internal</Filter>
     </ClInclude>
     <ClInclude Include="ModInterface\Internal\ModType.h">
@@ -1832,6 +1844,12 @@
     <ClCompile Include="ModManager\NewSceneManager.cpp">
       <Filter>ModManager</Filter>
     </ClCompile>
+    <ClCompile Include="ModManager\NewCrazyDaveManager.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
+    <ClCompile Include="ModManager\EventStages.cpp">
+      <Filter>ModManager</Filter>
+    </ClCompile>
     <ClCompile Include="ModManager\NewRenderManager.cpp">
       <Filter>ModManager</Filter>
     </ClCompile>
@@ -2039,6 +2057,12 @@
       <Filter>ModManager</Filter>
     </ClInclude>
     <ClInclude Include="ModManager\NewSceneManager.h">
+      <Filter>ModManager</Filter>
+    </ClInclude>
+    <ClInclude Include="ModManager\NewCrazyDaveManager.h">
+      <Filter>ModManager</Filter>
+    </ClInclude>
+    <ClInclude Include="ModManager\EventStages.h">
       <Filter>ModManager</Filter>
     </ClInclude>
     <ClInclude Include="ModManager\NewRenderManager.h">

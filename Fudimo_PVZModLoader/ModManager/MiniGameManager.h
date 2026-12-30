@@ -3,6 +3,7 @@
 
 namespace Sexy { class Graphics; }
 class Board;
+class INewMiniGame;
 class Coin;
 class MiniGameMap;
 enum PlantingReason;
@@ -14,6 +15,7 @@ class MiniGameManager
 {
 public:
 	static bool NeedsBoardHooks();
+	static INewMiniGame* GetStageListener(Board* theBoard);
 	static void SwapAlmanacMap();
 	static void BindAlmanacMap(Board* board, const MiniGameMap& layout);
 	static void UpdateAlmanacMap(Board* board);

@@ -1,3 +1,4 @@
+#include "EventStages.h"
 #include "ExtendedState.h"
 #include "ReanimationHook.h"
 #include "../PatchFunction.h"
@@ -71,14 +72,72 @@ static void FixReanimAtlasImageChecks()
 
 void ReanimationHook::InitHooks()
 {
+	static auto ClearExtra = [](Reanimation* animation) {
+		if (animation && animation->mReanimationHolder)
+			gModManager->getReanimationExtraClass().Clear(animation->mReanimationHolder->mReanimations, animation);
+	};
+	HookBegin((LPVOID)0x471A60, [](Register& reg) {
+		ClearExtra((Reanimation*)reg.edi);
+		if (EventStages::TakeAnimationInitialization((Reanimation*)reg.edi, { .mStage = ReanimationEventStage::InitializeBegin,
+			.mReanimationType = (ReanimationType)reg.esi, .mX = *(float*)(reg.esp + 4), .mY = *(float*)(reg.esp + 8) }))
+			reg.eip = Asm_Ret(8);
+		});
+	HookBegin((LPVOID)0x471B00, [](Register& reg) {
+		// 1051 大量内联按类型加载的部分，直接以定义调用本重载。仅显式重载转发时已通知过。
+		if (*(int*)reg.esp == 0x471A8B) return;
+		auto aReanim = *(Reanimation**)(reg.esp + 4);
+		ClearExtra(aReanim);
+		if (EventStages::TakeAnimationInitialization(aReanim, { .mStage = ReanimationEventStage::InitializeBegin,
+			.mReanimationType = aReanim->mReanimationType, .mX = *(float*)(reg.esp + 8), .mY = *(float*)(reg.esp + 12),
+			.mDefinition = (ReanimatorDefinition*)reg.eax }))
+			reg.eip = Asm_Ret(12);
+		});
+	// 定义及图集已就绪，尚未分配轨道。两种入口从这里共用同一条初始化路径。
+	HookBegin((LPVOID)0x471B12, [](Register& reg) {
+		auto aReanim = (Reanimation*)reg.ebp;
+		if (EventStages::TakeAnimationInitialization(aReanim, { .mStage = ReanimationEventStage::InitializeAfterLoad,
+			.mReanimationType = aReanim->mReanimationType, .mX = *(float*)(reg.esp + 0x18),
+			.mY = *(float*)(reg.esp + 0x1C), .mDefinition = (ReanimatorDefinition*)reg.esi }))
+		{
+			EventStages::gInitializationExit = aReanim;
+			reg.eip = 0x471BA0;
+		}
+		});
+	// 动画计时后浮点栈还保留一个数，使用原版空轨道路径弹出。轨道内则已弹出。
+	HookBegin((LPVOID)0x471D36, [](Register& reg) {
+		if (EventStages::Dispatch((Reanimation*)reg.esi, { ReanimationEventStage::UpdateAfterTime }))
+			reg.eip = 0x471E3B;
+		});
+	HookBegin((LPVOID)0x471DFD, [](Register& reg) {
+		if (EventStages::Dispatch((Reanimation*)reg.esi, { .mStage = ReanimationEventStage::UpdateBeforeAttachment, .mTrackIndex = reg.ebp }))
+			reg.eip = 0x471E33;
+		});
+	HookBegin((LPVOID)0x472E8F, [](Register& reg) {
+		if (EventStages::Dispatch((Reanimation*)reg.ebx, { .mStage = ReanimationEventStage::DrawBeforeTrack, .mGraphics = *(Sexy::Graphics**)(reg.ebp + 8),
+			.mRenderGroup = *(int*)(reg.ebp + 12), .mTrackIndex = *(int*)(reg.esp + 0x14) }))
+			reg.eip = 0x472F0B;
+		});
+	HookBegin((LPVOID)0x472EB3, [](Register& reg) {
+		if (EventStages::Dispatch((Reanimation*)reg.ebx, { .mStage = ReanimationEventStage::DrawBeforeAttachment, .mGraphics = *(Sexy::Graphics**)(reg.ebp + 8),
+			.mRenderGroup = *(int*)(reg.ebp + 12), .mTrackIndex = *(int*)(reg.esp + 0x14) }))
+			reg.eip = 0x472F18;
+		});
+	HookBegin((LPVOID)0x4733F0, [](Register& reg) {
+		if (EventStages::TakeAnimationDeath((Reanimation*)reg.ecx))
+			reg.eip = Asm_Ret(0);
+		});
+	HookBegin((LPVOID)0x473403, [](Register& reg) {
+		if (EventStages::Dispatch((Reanimation*)reg.edi, { ReanimationEventStage::DieAfterMark }))
+			reg.eip = 0x47346B;
+		});
 	FixReanimAtlasImageChecks();
 
 	auto ReanimationInitialize = [](Register& reg) {
-		Reanimation* aReanim = (Reanimation*)reg.ebp;
-		if (aReanim->mReanimationHolder != nullptr)
-		{
-			gModManager->getReanimationExtraClass().Clear(aReanim->mReanimationHolder->mReanimations, aReanim);
-		}
+		auto aReanim = (Reanimation*)reg.ebp;
+		if (EventStages::ConsumeInitializationExit(aReanim)) return;
+		if (EventStages::TakeAnimationInitialization(aReanim, { .mStage = ReanimationEventStage::InitializeAfterTracks,
+			.mReanimationType = aReanim->mReanimationType, .mX = *(float*)(reg.esp + 0x18),
+			.mY = *(float*)(reg.esp + 0x1C), .mDefinition = aReanim->mDefinition })) return;
 		auto& aINewReanims = gModManager->getINewReanimations();
 		auto& aIReanimEvents = gModManager->getIReanimationEvents();
 		if (aReanim->mReanimationType >= NUM_REANIMS &&
@@ -97,6 +156,11 @@ void ReanimationHook::InitHooks()
 	HookBegin((LPVOID)0x00471BA0, ReanimationInitialize);
 	HookBegin((LPVOID)0x00471BAE, ReanimationInitialize);
 	HookBegin((LPVOID)0x471BC0, [](Register& reg) {
+		if (EventStages::Dispatch((Reanimation*)reg.ecx, { ReanimationEventStage::UpdateBegin }))
+		{
+			reg.eip = Asm_Ret(0);
+			return;
+		}
 		Reanimation* aReanim = (Reanimation*)reg.ecx;
 		auto& aINewReanims = gModManager->getINewReanimations();
 		auto& aIReanimEvents = gModManager->getIReanimationEvents();
@@ -114,6 +178,11 @@ void ReanimationHook::InitHooks()
 		}
 		});
 	HookBegin((LPVOID)0x472E40, [](Register& reg) {
+		if (EventStages::Dispatch((Reanimation*)reg.ecx, { ReanimationEventStage::DrawBegin, ((Sexy::Graphics**)reg.esp)[1], ((int*)reg.esp)[2] }))
+		{
+			reg.eip = Asm_Ret(8);
+			return;
+		}
 		Reanimation* aReanim = (Reanimation*)reg.ecx;
 		if (aReanim == nullptr)
 		{

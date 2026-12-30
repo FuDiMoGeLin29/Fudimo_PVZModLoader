@@ -15,6 +15,7 @@
 - **让多个 Mod 协作**　通过[扩展接口](Mod/Extensions.md)按稳定名称查询对象，组合标签，按优先级订阅事件，交换消息和接口，分别保存本局与玩家进度。
 - **扩展游戏对象**　新增植物、僵尸、子弹、动画、特殊卡牌、小推车、掉落物和场地物品，也可以监听原版对象的事件。可用[独立场上对象](#object-types)制作有点击区域、绘制顺序和存档的交互物品。
 - **制作小游戏**　设置卡组、出怪波次、旗帜和胜负条件，保存并恢复自定义玩法进度。
+- **戴夫教程与分段事件**　用[戴夫的第一课](Mod/DaveLesson.inl)引导玩家收阳光、选卡、种植和铲除。可以接管整次发射，也可以保留原版起手和音效，只替换实际发出的子弹。详见[分段事件与教程示例](Mod/EventStages.md)。
 - **图鉴特性演示**　在已解锁的植物或僵尸条目中点击「相关指南」。用列表和按钮切换状态，按空格暂停，按 R 重播。[配置地图、多目标、相对位置和状态回调](Mod/AlmanacDemo.md)
 - **设计地图**　注册背景，自定义行列数、格子尺寸、高地和斜坡，在大地图上移动和缩放镜头。
 - **自定义工具与字体**　注册战场光标，从资源清单、位图字体描述文件、系统字体或自定义工厂获取 `Sexy::Font`。
@@ -166,7 +167,9 @@ dotnet publish .\Fudimo_PVZModLoader_Launcher\Fudimo_PVZModLoader_Launcher.cspro
 
 游戏的模组列表与启动器共用 `ModIcon` 和 `ModCover`。模板在 `ModMetadata.xml` 中填写，数据包在 `FudimoPack.ini` 中填写。也可在 DLL 旁用 `FudimoMod.ini` 分别覆盖图标和封面。详见[图片规格、优先级及 DLL 内嵌资源示例](Fudimo_PVZModLoader_Launcher/ModMetadata.md#artwork)。
 
-本版加载器提供 `pvz:ModAPI` 第 7 版。模板保留 `pvz:ModAPI>=5`，第 6 版起会注册[场地接口测试](Mod/BoardApiTest.inl)，并按名称给图鉴推车追加跟随标记。
+本版加载器提供 `pvz:ModAPI` 第 8 版。当前模板使用了第 8 版的 [戴夫教程和分段事件](Mod/EventStages.md)，清单声明 `<DependModId>pvz:ModAPI&gt;=8</DependModId>`。更新模板时一起更新加载器、头文件、导入库和生成的 `FudimoMod.ini`。
+
+在 **小游戏 → Mod 页 → 戴夫的第一课** 体验教程。在 [DaveLesson.inl](Mod/DaveLesson.inl) 中，`Guide` 负责九个步骤，`IcePea` 在 `FireBeforeProjectile` 接管发射，`Game` 限制防守期间的铲子输入并保存通关状态。其他关卡的豌豆射手仍走原版流程。
 
 第 7 版把 [64 位内存入口](Mod/Extensions.md#memory64) 移到 `IModInformation`。需要此入口时声明 `<DependModId>pvz:ModAPI&gt;=7</DependModId>`。旧加载器、关闭扩展或助手不可用时，请处理空指针。
 
@@ -196,13 +199,14 @@ auto memory = api ? api->GetMemory64() : nullptr;
 
 完整示例见 [ObjectExamples.inl](Mod/ObjectExamples.inl)。在「萤火草坪」点掉一只萤火后退出并续关，另外两只和它们所在的格子会一起恢复。主菜单输入 `FUDIMO` 可以打开说明页，按 Enter 选关，Esc 返回。也可以直接进入「扩展示例」页。
 
-在 `ModInit` 中用 [IObjectRegistry](Mod/ModInterface/IObjectRegistry.h) 注册。下面列出本版新增的 36 个入口。带 `GetTypeId()` 的 33 类对象按 `ModId:TypeId` 查找，同一名称可在不同类别分别使用。文本和格式返回标记，口令按输入字符匹配。
+在 `ModInit` 中用 [IObjectRegistry](Mod/ModInterface/IObjectRegistry.h) 注册。下面列出常用入口。带 `GetTypeId()` 的对象按 `ModId:TypeId` 查找，同一名称可在不同类别分别使用。文本和格式返回标记，口令按输入字符匹配。
 
 | 用途 | 注册函数 |
 | --- | --- |
 | 场上交互对象、额外绘制层 | `RegisterGameObject`、`RegisterRenderItem` |
 | 格子、行、禁止种植的原因 | `RegisterGridSquare`、`RegisterPlantRow`、`RegisterPlantingReason` |
 | 水面、开场和僵尸进家过场 | `RegisterPoolEffect`、`RegisterCutScene` |
+| [戴夫对话和关卡教程](Mod/EventStages.md) | `RegisterCrazyDaveDialog` |
 | 子弹弹道、掉落物运动 | `RegisterProjectileMotion`、`RegisterCoinMotion` |
 | 头盔、护盾、磁力菇吸附物、罐子内容 | `RegisterHelm`、`RegisterShield`、`RegisterMagnetItem`、`RegisterScaryPot` |
 | 粒子、发射器、粒子场、插值曲线 | `RegisterParticle`、`RegisterEmitter`、`RegisterParticleField`、`RegisterCurve` |

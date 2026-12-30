@@ -1,6 +1,7 @@
 #pragma once
 #include "../../ModInterface/Internal/PVZArray.h"
 #include "../../ModInterface/Internal/SceneEffectTypes.h"
+#include "../../ModInterface/Internal/CrazyDaveDialog.h"
 #include "../PVZForward.h"
 #include "Plant.h"
 #include "Zombie.h"
@@ -602,6 +603,13 @@ public:
 	MODLOADOR_API bool SetPoolEffectType(PoolEffectType theType);
 	MODLOADOR_API CutSceneType GetCutSceneType() const;
 	MODLOADOR_API bool SetCutSceneType(CutSceneType theType);
+	// 选卡、过场期间调用时排队到进入战斗。已有脚本运行时 Start 返回 false。
+	MODLOADOR_API bool StartCrazyDaveDialog(CrazyDaveDialogType theType, int theStep = 0);
+	MODLOADOR_API bool AdvanceCrazyDaveDialog();
+	MODLOADOR_API bool StopCrazyDaveDialog();
+	MODLOADOR_API CrazyDaveDialogType GetCrazyDaveDialogType() const;
+	MODLOADOR_API int GetCrazyDaveDialogStep() const; // 空闲返回 -1
+
 	void LoadBackgroundImages();
 	GridItem* AddACrater(int theGridX, int theGridY);
 	bool							TakeSunMoney(int theAmount);

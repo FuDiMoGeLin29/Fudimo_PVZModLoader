@@ -1,3 +1,4 @@
+#include "EventStages.h"
 #include "CoinHook.h"
 #include "NewMotionManager.h"
 #include "MiniGameManager.h"
@@ -33,15 +34,61 @@ static void NotifyCollect(Coin* theCoin, INewCoin* theNewCoin)
 
 void CoinHook::InitHooks()
 {
+	HookBegin((LPVOID)0x42FF60, [](Register& reg) {
+		auto aCoin = *(Coin**)(reg.esp + 4);
+		if (aCoin && aCoin->mBoard != nullptr)
+		{
+			gModManager->getCoinExtraClass().Clear(aCoin->mBoard->mCoins, aCoin);
+		}
+		auto aStack = (int*)reg.esp;
+		if (EventStages::Dispatch((Coin*)aStack[1], { .mStage = CoinEventStage::InitializeBegin,
+			.mCoinType = (CoinType)reg.eax, .mMotion = (CoinMotion)reg.ecx, .mX = aStack[2], .mY = aStack[3] }))
+			reg.eip = Asm_Ret(12);
+		});
+	HookBegin((LPVOID)0x42FFDA, [](Register& reg) {
+		if (EventStages::CoinInitialization((Coin*)reg.ebp, CoinEventStage::InitializeAfterPlacement)) reg.eip = 0x43093C;
+		});
+	HookBegin((LPVOID)0x4308F2, [](Register& reg) {
+		if (EventStages::CoinInitialization((Coin*)reg.ebp, CoinEventStage::InitializeAfterMotion)) reg.eip = 0x43093C;
+		});
+	HookBegin((LPVOID)0x430921, [](Register& reg) {
+		if (EventStages::CoinInitialization((Coin*)reg.ebp, CoinEventStage::InitializeBeforeArrow)) reg.eip = 0x43093C;
+		});
+	HookBegin((LPVOID)0x4315A0, [](Register& reg) {
+		if (EventStages::Dispatch((Coin*)reg.ebx, { CoinEventStage::UpdateAfterMotion }))
+			reg.eip = 0x4316DD;
+		});
+	HookBegin((LPVOID)0x431810, [](Register& reg) {
+		if (EventStages::Dispatch((Coin*)((int*)reg.esp)[1], { CoinEventStage::DrawBegin, ((Sexy::Graphics**)reg.esp)[2] }))
+			reg.eip = Asm_Ret(8);
+		});
+	HookBegin((LPVOID)0x432060, [](Register& reg) {
+		if (EventStages::Dispatch((Coin*)reg.ecx, { CoinEventStage::CollectBegin }))
+			reg.eip = Asm_Ret(0);
+		});
+	HookBegin((LPVOID)0x430F5D, [](Register& reg) {
+		if (EventStages::Dispatch((Coin*)reg.esi, { .mStage = CoinEventStage::UpdateCollectedAfterTarget, .mTargetX = (float)*(int*)(reg.esp + 0xC),
+			.mTargetY = (float)*(int*)(reg.esp + 0x10) }))
+			reg.eip = 0x43145E;
+		});
+	HookBegin((LPVOID)0x4313F6, [](Register& reg) {
+		if (EventStages::Dispatch((Coin*)reg.esi, { CoinEventStage::UpdateCollectedBeforeScore }))
+			reg.eip = 0x43145E;
+		});
+	HookBegin((LPVOID)0x4309D8, [](Register& reg) {
+		if (EventStages::Dispatch((Coin*)reg.esi, { CoinEventStage::ScoreAfterDie }))
+			reg.eip = 0x430AB3;
+		});
+	HookBegin((LPVOID)0x432E09, [](Register& reg) {
+		if (EventStages::Dispatch((Coin*)reg.esi, { CoinEventStage::DieBeforeAttachment }))
+			reg.eip = 0x432E19;
+		});
 	HookBegin((LPVOID)0x43093C, [](Register& reg) {
+		if (EventStages::ConsumeInitializationExit((Coin*)reg.ebp)) return;
 		Coin* aCoin = (Coin*)reg.ebp;
 		if (aCoin == nullptr)
 		{
 			return;
-		}
-		if (aCoin->mBoard != nullptr)
-		{
-			gModManager->getCoinExtraClass().Clear(aCoin->mBoard->mCoins, aCoin);
 		}
 		if (aCoin->mType == COIN_TROPHY || aCoin->mType == COIN_AWARD_MONEY_BAG)
 			MiniGameManager::PlaceLevelAward(aCoin);
@@ -99,6 +146,11 @@ void CoinHook::InitHooks()
 		reg.eip = Asm_Ret();
 		});
 	HookBegin((LPVOID)0x431500, [](Register& reg) {
+		if (EventStages::Dispatch((Coin*)reg.eax, { CoinEventStage::UpdateBegin }))
+		{
+			reg.eip = Asm_Ret(0);
+			return;
+		}
 		Coin* aCoin = (Coin*)reg.eax;
 		if (aCoin == nullptr)
 		{
@@ -151,6 +203,11 @@ void CoinHook::InitHooks()
 		}
 		});
 	HookBegin((LPVOID)0x4319DC, [](Register& reg) {
+		if (EventStages::Dispatch((Coin*)reg.ebp, { CoinEventStage::DrawAfterAttachment, *(Sexy::Graphics**)(reg.esp + 0xAC) }))
+		{
+			reg.eip = 0x431F0F;
+			return;
+		}
 		if (GetNewCoin((Coin*)reg.ebp)) reg.eip = 0x431F0F;
 		});
 	// 原版在此已保存寄存器，但尚未记录拾取起点。重复拾取不能重置飞行。
@@ -163,6 +220,11 @@ void CoinHook::InitHooks()
 			if (aNewCoin) reg.eip = 0x432986;
 			return;
 		}
+		if (EventStages::Dispatch(aCoin, { CoinEventStage::CollectAfterChecks }))
+		{
+			reg.eip = 0x432986;
+			return;
+		}
 		if (aNewCoin && aNewCoin->GetVTableVersion() >= 3) return;
 
 		// 旧版 Mod 在 Collect 中直接发奖，不访问新增的虚函数。
@@ -172,6 +234,11 @@ void CoinHook::InitHooks()
 		});
 	// 大地图已换算屏幕坐标，原版已写入 mCollectX/Y 和 mIsBeingCollected。
 	HookBegin((LPVOID)0x4320A6, [](Register& reg) {
+		if (EventStages::Dispatch((Coin*)reg.ebp, { CoinEventStage::CollectAfterMark }))
+		{
+			reg.eip = 0x432986;
+			return;
+		}
 		Coin* aCoin = (Coin*)reg.ebp;
 		INewCoin* aNewCoin = GetNewCoin(aCoin);
 		if (!aNewCoin || aNewCoin->GetVTableVersion() < 3) return;
@@ -183,6 +250,11 @@ void CoinHook::InitHooks()
 		});
 	// 从原版 UpdateCollected 入口接管，保留 Update 的场景检查和附件更新。
 	HookBegin((LPVOID)0x430E40, [](Register& reg) {
+		if (EventStages::Dispatch((Coin*)reg.ecx, { CoinEventStage::UpdateCollectedBegin }))
+		{
+			reg.eip = Asm_Ret(0);
+			return;
+		}
 		Coin* aCoin = (Coin*)reg.ecx;
 		INewCoin* aNewCoin = GetNewCoin(aCoin);
 		if (!aNewCoin || aNewCoin->GetVTableVersion() < 3) return;
@@ -194,13 +266,21 @@ void CoinHook::InitHooks()
 		aCoin->mDisappearCounter++;
 		aNewCoin->GetCollectTarget(aCoin, aExtra, aX, aY);
 		if (aCoin->mDead || !aCoin->mIsBeingCollected) return;
-		if (aNewCoin->UpdateCollected(aCoin, aExtra, aX, aY) && !aCoin->mDead && aCoin->mIsBeingCollected)
+		if (EventStages::Dispatch(aCoin, { .mStage = CoinEventStage::UpdateCollectedAfterTarget,
+			.mTargetX = aX, .mTargetY = aY })) return;
+		if (aNewCoin->UpdateCollected(aCoin, aExtra, aX, aY) && !aCoin->mDead && aCoin->mIsBeingCollected &&
+			!EventStages::Dispatch(aCoin, { CoinEventStage::UpdateCollectedBeforeScore }))
 		{
 			aCoin->ScoreCoin();
 		}
 		});
 	// 过关时 Board 也会直接调用 ScoreCoin，统一在这里结算。
 	HookBegin((LPVOID)0x4309D0, [](Register& reg) {
+		if (EventStages::Dispatch((Coin*)reg.eax, { CoinEventStage::ScoreBegin }))
+		{
+			reg.eip = Asm_Ret(0);
+			return;
+		}
 		Coin* aCoin = (Coin*)reg.eax;
 		INewCoin* aNewCoin = GetNewCoin(aCoin);
 		if (!aNewCoin || aNewCoin->GetVTableVersion() < 3) return;
@@ -208,9 +288,15 @@ void CoinHook::InitHooks()
 		if (aCoin->mDead || !aCoin->mIsBeingCollected) return;
 		aCoin->mIsBeingCollected = false;
 		aCoin->Die();
-		aNewCoin->ScoreCoin(aCoin, gModManager->getIExtraClass());
+		if (!EventStages::Dispatch(aCoin, { CoinEventStage::ScoreAfterDie }))
+			aNewCoin->ScoreCoin(aCoin, gModManager->getIExtraClass());
 		});
 	HookBegin((LPVOID)0x432DD0, [](Register& reg) {
+		if (EventStages::Dispatch((Coin*)reg.esi, { CoinEventStage::DieBegin }))
+		{
+			reg.eip = Asm_Ret(0);
+			return;
+		}
 		Coin* aCoin = (Coin*)reg.esi;
 		if (aCoin == nullptr)
 		{

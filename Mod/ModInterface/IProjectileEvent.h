@@ -1,5 +1,6 @@
 ﻿#pragma once
 #include "Internal/ModInterface.h"
+#include "Internal/EventStages.h"
 #include "Internal/ColorOverrider.h"
 
 class IExtraClass;
@@ -14,7 +15,7 @@ namespace Sexy {
 class IProjectileEvent : public ModInterface {
 private:
 	//请不要随便修改此值！！！
-	constexpr static int VTableVersion = 2;
+	constexpr static int VTableVersion = 3;
 public:
 	virtual int GetVTableVersion() override { return VTableVersion; }
 public:
@@ -43,4 +44,8 @@ public:
 	virtual bool DoSplashDamage(Projectile* theProjectile, IExtraClass* theIExtraClass, Zombie* theZombie) { return false; }
 	virtual bool ConvertToFireball(Projectile* theProjectile, IExtraClass* theIExtraClass, int theGridX) { return false; }
 	virtual bool ConvertToPea(Projectile* theProjectile, IExtraClass* theIExtraClass, int theGridX) { return false; }
+
+	// v3。返回 true 接管当前阶段及其后续处理，详见 Internal/EventStages.h。
+	static constexpr int StageVersion = 3;
+	virtual bool OnProjectileStage(Projectile* theProjectile, IExtraClass* theIExtraClass, const ProjectileEventContext& theEvent) { return false; }
 };

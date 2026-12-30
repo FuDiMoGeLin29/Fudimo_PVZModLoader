@@ -23,6 +23,7 @@ enum class ModType : int
 	GameScene,
 	RenderItem,
 	Music, Foley, Sound,
+	CrazyDaveDialog,
 	Count
 };
 

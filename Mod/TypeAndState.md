@@ -2,7 +2,7 @@
 
 [示例 Mod](Mod.cpp) 用 `getNewZombieType("WaveZombie")` 查到出怪用的僵尸。调换注册顺序或在前面插入其他僵尸后，代码仍会指向它。
 
-在 `ModMetadata.xml` 的 `<Mod>` 内声明 `<DependModId>pvz:ModAPI&gt;=3</DependModId>`。用新版 SDK 编译 Win32 Mod，同时更新加载器、Mod DLL 和生成的 `FudimoMod.ini`。`IObjectRegistry` 第 9 版、`IModInformation` 第 4 版和 `IExtraClass` 第 2 版共同提供以下接口。需要兼容旧版加载器时，先调用 `info->hasStateExtensions()` 判断支持情况。
+在 `ModMetadata.xml` 的 `<Mod>` 内声明 `<DependModId>pvz:ModAPI&gt;=3</DependModId>`。用新版 SDK 编译 Win32 Mod，同时更新加载器、Mod DLL 和生成的 `FudimoMod.ini`。`IObjectRegistry` 第 9 版、`IModInformation` 第 4 版和 `IExtraClass` 第 2 版起提供基础查询。新增的[戴夫对话](EventStages.md)需要 `pvz:ModAPI>=8` 和第 10 版注册器。需要兼容旧版加载器时，先调用 `info->hasStateExtensions()` 判断支持情况。
 
 ## 查询实际编号
 
@@ -18,6 +18,7 @@ int firstZombie = info->getNewZombieStartType("OtherMod");
 int level = info->getNewGameModeType("TerraceHeights");
 int nativePea = info->getNewPlantType("pvz:SEED_PEASHOOTER");
 int nativeMusic = info->getNewMusicType("pvz:MUSIC_TUNE_DAY_GRASSWALK");
+int guide = info->getNewCrazyDaveDialogType("FirstLesson"); // 第 8 版，注册戴夫教程后查询
 int nativeFoley = info->getNewFoleyType("pvz", "FOLEY_SUN");
 ~~~
 
@@ -42,7 +43,7 @@ int nativeFoley = info->getNewFoleyType("pvz", "FOLEY_SUN");
 | --- | --- |
 | 植物、僵尸和战场 | Plant、SpecialSeedCard、Projectile、Zombie、Reanimation、LawnMower、Coin、GridItem、Background、Cursor、GameMode |
 | 效果和场地 | Particle、Trail、GridSquare、PlantRow、GameObject、Emitter、ParticleField、Curve、PoolEffect、CutScene、GameScene、RenderItem |
-| 商店、花园和界面 | StorePage、StoreItem、Garden、MessageStyle、Advice、AlmanacPage、Award、Dialog、ChallengePage、PottedPlantNeed、ZenTool |
+| 商店、花园和界面 | StorePage、StoreItem、Garden、MessageStyle、Advice、AlmanacPage、Award、Dialog、ChallengePage、PottedPlantNeed、ZenTool、CrazyDaveDialog |
 | 装备、动作和外观 | Helm、Shield、MagnetItem、ProjectileMotion、CoinMotion、AttachEffect、FilterEffect、DrawVariation、ScaryPot、PlantingReason |
 | 音频 | Music、Foley、Sound |
 
@@ -130,13 +131,13 @@ void CountTrail(Trail* trail, IExtraClass* extra)
 | 实例 | SeedPacket、ParticleSystem、ParticleEmitter、Particle、Trail、Attachment、AttachEffect、GameObject、MagnetItem、PottedPlant。可传对象指针，GameObject 的数字参数用完整对象 ID |
 | 所属对象的部件 | Helm、Shield 传 `Zombie*`。ProjectileMotion、CoinMotion 分别传 `Projectile*` 和 `Coin*`。ScaryPot、ZenTool 传相应的 `GridItem*` |
 | 场地和玩家 | `getBoardExtraClassPointer(board)`、`getPlayerExtraClassPointer(player)`、`getGridSquareExtraClassPointer(board, x, y)`、`getPlantRowExtraClassPointer(board, row)` |
-| 按类型，随本关 | SpecialSeedCard、Background、Cursor、GameMode、MessageStyle、ParticleField、Curve、PlantingReason、PoolEffect、CutScene、RenderItem。传实际类型整数 |
+| 按类型，随本关 | SpecialSeedCard、Background、Cursor、GameMode、MessageStyle、ParticleField、Curve、PlantingReason、PoolEffect、CutScene、RenderItem、CrazyDaveDialog。传实际类型整数 |
 | 按类型，随玩家 | StorePage、StoreItem、Garden、Advice、FilterEffect、DrawVariation、PottedPlantNeed、AlmanacPage、Award、Dialog、ChallengePage、GameScene、Music、Foley、Sound。传实际类型整数 |
 | 自定义名称，默认随玩家 | Named、Font、Image、TypingCheck、UI。注册和访问都要传相同的本地名称，如 `getUIExtraClassPointer("Panel")`。这些资源可以按名保存状态 |
 
 `PottedPlant` 和 `Player` 随玩家保存，其他实例随本关保存。`SeedPacket` 绑定卡槽。`ParticleSystem`、`ParticleEmitter` 和 `Particle` 的实例分别是粒子系统、发射器和单颗粒子。原有植物、僵尸、子弹、动画、小推车、掉落物和场地物品保留旧存档结构和各自的注册接口。
 
-若需要让相同类型的所有实例共享数据，所有 47 类都能用 `RegisterTypeExtraClass` 和 `RegisterTypeSave`。下面给每种植物保存一份玩家统计。注册与访问使用同一作用域。
+若需要让相同类型的所有实例共享数据，所有 48 类都能用 `RegisterTypeExtraClass` 和 `RegisterTypeSave`。下面给每种植物保存一份玩家统计。注册与访问使用同一作用域。
 
 ~~~cpp
 // ModInit

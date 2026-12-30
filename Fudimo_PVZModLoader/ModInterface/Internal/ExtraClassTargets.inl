@@ -45,7 +45,8 @@
 	Emit(Foley, Player) \
 	Emit(Sound, Player) \
 	Emit(Garden, Player) \
-	Emit(Award, Player)
+	Emit(Award, Player) \
+	Emit(CrazyDaveDialog, Board)
 
 #define FUDIMO_FOR_EACH_NAMED_STATE(Emit) \
 	Emit(Named) \

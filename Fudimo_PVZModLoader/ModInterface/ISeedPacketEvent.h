@@ -1,5 +1,6 @@
 ﻿#pragma once
 #include "Internal/ModInterface.h"
+#include "Internal/EventStages.h"
 #include "../PVZ/Lawn/SeedPacket.h"
 
 class Board;
@@ -9,7 +10,7 @@ namespace Sexy { class Graphics; }
 class ISeedPacketEvent : public ModInterface
 {
 private:
-	constexpr static int VTableVersion = 1;
+	constexpr static int VTableVersion = 2;
 public:
 	virtual int GetVTableVersion() override { return VTableVersion; }
 
@@ -28,4 +29,8 @@ public:
 	virtual void Update(SeedPacket* thePacket) {}
 	// 已成功使用，在原版开始冷却或移除传送带卡片之前调用。
 	virtual void WasPlanted(SeedPacket* thePacket) {}
+
+	// v2。返回 true 接管当前阶段及其后续处理，详见 Internal/EventStages.h。
+	static constexpr int StageVersion = 2;
+	virtual bool OnSeedPacketStage(SeedPacket* theSeedPacket, const SeedPacketEventContext& theEvent) { return false; }
 };

@@ -310,7 +310,8 @@ void InstallBoardWheel(Installer install)
 		int delta = *(int*)(r.esp + 4);
 		if (!delta) return;
 		int x = manager->mLastMouseX - b->mX, y = manager->mLastMouseY - b->mY;
-		if (BoardEvents::Input(b, [=](IBoardEvent* e) {
+		BoardEventContext aWheel{ .mStage = BoardEventStage::MouseWheelBegin, .mX = x, .mY = y, .mWheelDelta = delta };
+		if (EventStages::Dispatch(b, aWheel) || BoardEvents::Input(b, [=](IBoardEvent* e) {
 			return e->GetVTableVersion() >= 2 && e->MouseWheel(b, x, y, delta);
 			}))
 		{
@@ -321,7 +322,9 @@ void InstallBoardWheel(Installer install)
 		if (!map || !gGame.mStarted || gGame.mWon || b->mPaused || b->mLevelComplete ||
 			b->mApp->mGameScene != SCENE_PLAYING || !map->InView(x, y)) return;
 		auto game = gGame.mInfo->mMapCallbacks;
-		if (game && game->GetVTableVersion() >= 5 && game->MapMouseWheel(b, map, x, y, delta))
+		aWheel.mStage = BoardEventStage::MouseWheelBeforeMap;
+		if (EventStages::Dispatch(b, aWheel) ||
+			(game && game->GetVTableVersion() >= 5 && game->MapMouseWheel(b, map, x, y, delta)))
 			r.eip = Asm_Ret(4);
 	});
 }
@@ -610,6 +613,7 @@ void InstallMapHooks(Installer install)
 	// 位置和阴影已经初始化，尚未进入 Mod 的 Initialize 事件。斜坡上的弹影从实际出生点开始。
 	install((LPVOID)0x46CA88, [](Register& r) {
 		auto shot = (Projectile*)r.ebp;
+		if (EventStages::gInitializationExit == shot) return;
 		if (auto map = ActiveMap(shot->mBoard); map && map->HasRelief() && map->Contains(0, shot->mRow))
 		{
 			float x = shot->mPosX - map->mViewX;

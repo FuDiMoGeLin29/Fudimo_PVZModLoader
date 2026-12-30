@@ -6,6 +6,15 @@
 
 模组列表的图标和封面通过 [ModMetadata.xml](ModMetadata.xml) 的 `ModIcon`、`ModCover` 设置。两个可选导出函数与 INI 由同一份配置生成。详见[清单覆盖与 DLL 内嵌图片](../Fudimo_PVZModLoader_Launcher/ModMetadata.md#artwork)。小游戏选择界面的封面仍由关卡的 `mCoverImage` 设置。
 
+<a id="api8"></a>
+## 第 8 版戴夫教程与分段事件
+
+[用法和可编译示例](EventStages.md) · [完整关卡](DaveLesson.inl) · [各阶段参数](ModInterface/Internal/EventStages.h)
+
+- 在 `ModInit` 中用第 10 版 `IObjectRegistry::RegisterCrazyDaveDialog` 注册脚本。在关卡内用 `Board::StartCrazyDaveDialog` 启动，步骤进度随关卡保存。
+- 要让豌豆射手完全使用自定义发射流程，在 `OnPlantStage` 的 `FireBegin` 返回 `true`。要保留原版音效和坐标，在 `FireBeforeProjectile` 自己生成子弹，再返回 `true`。返回 `false` 则继续后面的监听和原版处理。
+- 新回调追加在对应接口末尾。使用它们时请声明 `pvz:ModAPI>=8`，并同步 SDK、导入库和加载器。原有事件的返回值含义不变。
+
 <a id="api7"></a>
 ## 第 7 版接口迁移
 
@@ -672,7 +681,7 @@ TakeDamage 的伤害和标记按引用传递。新增的 bool 回调返回 true 
 
 ### 2.10 新增类型的稳定标识
 
-[按名称查实际编号与注册扩展存档](TypeAndState.md) 列出 47 类查询、时机、附加数据目标和代码示例。使用这些接口时声明 `pvz:ModAPI>=3`，并一起更新 `ModInterface/Internal` 中的 `.inl` 文件。
+[按名称查实际编号与注册扩展存档](TypeAndState.md) 列出 48 类查询、时机、附加数据目标和代码示例。使用基础查询时声明 `pvz:ModAPI>=3`，使用戴夫对话时声明 `pvz:ModAPI>=8`，并一起更新 `ModInterface/Internal` 中的 `.inl` 文件。
 
 使用第 4 版 IObjectRegistry 和配套头文件。INewPlant、INewProjectile、INewZombie 第 3 版，以及 INewLawnMower、INewCoin、INewGridItem、INewSpecialSeedCard 第 2 版，都在末尾增加了一个可选方法。
 

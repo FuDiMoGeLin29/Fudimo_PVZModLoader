@@ -259,4 +259,5 @@ private:
 	bool RegisterSoundType(const char* typeId, const char* filename, int& soundId) override;
 	bool RegisterExtendedState(const ExtraClassKey& key, size_t size, ModInterface* handler,
 		int version, const char* saveName) override;
+	CrazyDaveDialogType RegisterCrazyDaveDialog(INewCrazyDaveDialog* theDialog) override;
 };

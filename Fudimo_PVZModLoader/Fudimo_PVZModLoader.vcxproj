@@ -256,6 +256,7 @@
     <ClInclude Include="ModManager\UserProfiles.h" />
     <ClInclude Include="ModManager\UserProfiles.inl" />
     <ClInclude Include="ModManager\MiniGameMapHooks.inl" />
+    <ClInclude Include="ModManager\BoardEventStages.inl" />
     <ClInclude Include="ModManager\AlmanacDemoObjects.inl" />
     <ClInclude Include="ModManager\AlmanacDemoWorld.inl" />
     <ClInclude Include="ModManager\MapPreview.inl" />
@@ -324,6 +325,8 @@
     <ClInclude Include="ModManager\NewStringManager.h" />
     <ClInclude Include="ModManager\NewTypingCheckManager.h" />
     <ClInclude Include="ModManager\NewSceneManager.h" />
+    <ClInclude Include="ModManager\NewCrazyDaveManager.h" />
+    <ClInclude Include="ModManager\EventStages.h" />
     <ClInclude Include="ModManager\NewRenderManager.h" />
     <ClInclude Include="ModManager\NewCursorManager.h" />
     <ClInclude Include="ModManager\ModFont.h" />
@@ -380,6 +383,7 @@
     <ClInclude Include="ModInterface\INewPlantingReason.h" />
     <ClInclude Include="ModInterface\INewPoolEffect.h" />
     <ClInclude Include="ModInterface\INewCutScene.h" />
+    <ClInclude Include="ModInterface\INewCrazyDaveDialog.h" />
     <ClInclude Include="ModInterface\INewGameScene.h" />
     <ClInclude Include="ModInterface\INewRenderItem.h" />
     <ClInclude Include="ModInterface\INewCursor.h" />
@@ -419,6 +423,8 @@
     <ClInclude Include="ModInterface\Internal\ModData.h" />
     <ClInclude Include="ModInterface\Internal\ModGameObject.h" />
     <ClInclude Include="ModInterface\Internal\SceneEffectTypes.h" />
+    <ClInclude Include="ModInterface\Internal\CrazyDaveDialog.h" />
+    <ClInclude Include="ModInterface\Internal\EventStages.h" />
     <ClInclude Include="ModInterface\Internal\ModType.h" />
     <ClInclude Include="ModInterface\IExtendedSave.h" />
     <ClInclude Include="ModInterface\Internal\ExtraClassKey.h" />
@@ -673,6 +679,8 @@
     <ClCompile Include="ModManager\NewStringManager.cpp" />
     <ClCompile Include="ModManager\NewTypingCheckManager.cpp" />
     <ClCompile Include="ModManager\NewSceneManager.cpp" />
+    <ClCompile Include="ModManager\NewCrazyDaveManager.cpp" />
+    <ClCompile Include="ModManager\EventStages.cpp" />
     <ClCompile Include="ModManager\NewRenderManager.cpp" />
     <ClCompile Include="ModManager\NewCursorManager.cpp" />
     <ClCompile Include="ModManager\ModFont.cpp" />

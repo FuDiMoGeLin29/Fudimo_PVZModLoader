@@ -1,5 +1,7 @@
 #nullable enable
 using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -20,7 +22,8 @@ public partial class MainWindow : Window
 {
     private readonly ModCatalog catalog;
     private ModInfo? Selected => Mods.SelectedItem as ModInfo;
-    private bool scanning, updatingSort;
+    private ObservableCollection<ModInfo> rows = [];
+    private bool scanning, updatingSort, updatingRows;
     private int normalWidth, normalHeight;
     private bool Busy => scanning || clock.IsRunning;
 
@@ -30,6 +33,7 @@ public partial class MainWindow : Window
     {
         catalog = model;
         InitializeComponent();
+        App.FollowMotionPreference(this);
         int ReadSize(string key, int fallback) =>
             int.TryParse(catalog.Setting(key), out int n) && n > 0 ? n : fallback;
         Width = normalWidth = Math.Max((int)MinWidth, ReadSize("WindowWidth", (int)Width));
@@ -109,7 +113,7 @@ public partial class MainWindow : Window
         AddHandler(KeyDownEvent, Shortcuts, RoutingStrategies.Tunnel);
         Search.TextChanged += (_, _) => Rebuild();
         Issues.IsCheckedChanged += (_, _) => Rebuild();
-        Mods.SelectionChanged += (_, _) => ShowDetails();
+        Mods.SelectionChanged += (_, _) => { if (!updatingRows) ShowDetails(); };
         Mods.DoubleTapped += (_, e) =>
         {
             if (e.Source is Visual source && source.FindAncestorOfType<CheckBox>(true) == null &&
@@ -285,12 +289,22 @@ public partial class MainWindow : Window
     {
         folder ??= Selected?.FolderName;
         var list = catalog.Visible(Search.Text ?? "", Issues.IsChecked == true);
-        Mods.ItemsSource = list;
-        Mods.SelectedItem = list.FirstOrDefault(m => m.FolderName == folder) ?? list.FirstOrDefault();
-        Empty.IsVisible = list.Count == 0;
+        updatingRows = true;
+        try
+        {
+            Mods.ItemsSource = rows = new ObservableCollection<ModInfo>(list);
+            Mods.SelectedItem = list.FirstOrDefault(m => m.FolderName == folder) ?? list.FirstOrDefault();
+        }
+        finally { updatingRows = false; }
+        UpdateResults();
+    }
+
+    private void UpdateResults()
+    {
+        Empty.IsVisible = rows.Count == 0;
         EmptyLabel.Text = catalog.Count == 0 ? "模组目录中暂无内容" : "没有符合条件的模组";
         CountText.Text = $"已启用 {catalog.EnabledCount} / {catalog.Count}";
-        ResultCount.Text = (list.Count < catalog.Count ? $"显示 {list.Count} 项   " : "") +
+        ResultCount.Text = (rows.Count < catalog.Count ? $"显示 {rows.Count} 项   " : "") +
             (catalog.ProblemCount > 0 ? $"{catalog.ProblemCount} 项异常" : "");
         ResultCount.Classes.Set("warning", catalog.ProblemCount > 0);
         ShowDetails();
@@ -300,8 +314,10 @@ public partial class MainWindow : Window
     {
         if (sender is CheckBox { DataContext: ModInfo mod } check)
         {
-            check.SetCurrentValue(CheckBox.IsCheckedProperty, (bool?)mod.Enabled);
             Change(!mod.Enabled, mod);
+            // 点击已经改变了勾选状态，只有保存失败或操作被拦截时才需要回滚。
+            if (check.DataContext == mod && check.IsChecked != mod.Enabled)
+                check.SetCurrentValue(CheckBox.IsCheckedProperty, (bool?)mod.Enabled);
         }
     }
 
@@ -318,15 +334,52 @@ public partial class MainWindow : Window
             catalog.SaveDisabled(enabled, mod);
             Notify("已保存禁用清单   " + DateTime.Now.ToString("HH:mm:ss"));
         }
-        catch (Exception e) { Alert(e.Message); }
-        Rebuild(mod?.FolderName);
+        catch (Exception e) { Alert(e.Message); return; }
+
+        // 通常只需属性通知。按启用/状态排序，或仅看异常时，才可能需要移动和增删行。
+        var target = mod ?? Selected;
+        int previous = Mods.SelectedIndex;
+        updatingRows = true;
+        try
+        {
+            if (Issues.IsChecked == true || catalog.SortColumn is 0 or 6)
+                SyncRows(catalog.Visible(Search.Text ?? "", Issues.IsChecked == true), mod);
+            if (target == null || !rows.Contains(target))
+                target = rows.Count > 0 ? rows[Math.Clamp(previous, 0, rows.Count - 1)] : null;
+            if (Selected != target) Mods.SelectedItem = target;
+        }
+        finally { updatingRows = false; }
+        UpdateResults();
+    }
+
+    private void SyncRows(List<ModInfo> desired, ModInfo? changed)
+    {
+        if (rows.SequenceEqual(desired)) return;
+        var keep = desired.ToHashSet();
+        for (int i = rows.Count - 1; i >= 0; --i)
+            if (!keep.Contains(rows[i])) rows.RemoveAt(i);
+
+        // 单行从前面移到后面时，避免依次移动中间的所有行。
+        if (changed != null && rows.Count == desired.Count && keep.Contains(changed))
+        {
+            int from = rows.IndexOf(changed), to = desired.IndexOf(changed);
+            if (from != to) rows.Move(from, to);
+        }
+        for (int i = 0; i < desired.Count; ++i)
+        {
+            if (i < rows.Count && rows[i] == desired[i]) continue;
+            int index = rows.IndexOf(desired[i]);
+            if (index < 0) rows.Insert(i, desired[i]);
+            else rows.Move(index, i);
+        }
     }
 
     private void ShowDetails()
     {
         var mod = Selected;
         Configure.IsVisible = mod != null && !string.IsNullOrEmpty(mod.DllPath) && File.Exists(ModConfigFile.FileName(mod.DllPath));
-        Portrait.DataContext = Cover.DataContext = mod;
+        bool newSelection = Portrait.DataContext != mod;
+        if (newSelection) Portrait.DataContext = Cover.DataContext = mod;
         Inspector.IsVisible = DetailTools.IsVisible = mod != null;
         NoDetail.IsVisible = mod == null;
         DetailState.IsVisible = mod != null;
@@ -334,24 +387,27 @@ public partial class MainWindow : Window
         CopyId.IsEnabled = !string.IsNullOrEmpty(mod?.ModId);
         UpdateButtons();
         if (mod == null) return;
-        Inspector.Offset = default;
-        ModTitle.Text = mod.DisplayName;
-        ToolTip.SetTip(ModTitle, mod.DisplayName);
-        SubTitle.Text = $"{mod.Kind}   ·   {mod.Author}   ·   {mod.Version}";
+        if (newSelection)
+        {
+            Inspector.Offset = default;
+            ModTitle.Text = mod.DisplayName;
+            ToolTip.SetTip(ModTitle, mod.DisplayName);
+            SubTitle.Text = $"{mod.Kind}   ·   {mod.Author}   ·   {mod.Version}";
+            Identity.Text = mod.Id;
+            FolderLabel.Text = @"mods\" + mod.FolderName;
+            DllPath.Text = mod.DllPath;
+            ToolTip.SetTip(DllPath, mod.DllPath);
+            Description.Text = BuildDescriptionText(mod);
+            ToolTip.SetTip(Identity, mod.Id);
+            ToolTip.SetTip(FolderLabel, FolderLabel.Text);
+        }
         DetailState.Text = mod.Enabled ? "已启用" : "已禁用";
         DetailState.Classes.Set("off", !mod.Enabled);
-        Identity.Text = mod.Id;
-        FolderLabel.Text = @"mods\" + mod.FolderName;
-        DllPath.Text = mod.DllPath;
-        ToolTip.SetTip(DllPath, mod.DllPath);
-        Description.Text = BuildDescriptionText(mod);
         Dependencies.Text = BuildDependencyText(mod);
         Dependencies.IsVisible = mod.Dependencies.Count > 0;
         CheckResult.Text = mod.HasProblem ? BuildIssueText(mod) :
             mod.Dependencies.Count == 0 ? "未声明依赖" : "依赖检查通过";
         Report.Classes.Set("warning", mod.HasProblem);
-        ToolTip.SetTip(Identity, mod.Id);
-        ToolTip.SetTip(FolderLabel, FolderLabel.Text);
     }
 
     private async Task ConfigureSelected()

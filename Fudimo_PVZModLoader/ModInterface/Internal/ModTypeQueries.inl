@@ -49,4 +49,5 @@
 	Query(RenderItem) \
 	Query(Music) \
 	Query(Foley) \
-	Query(Sound)
+	Query(Sound) \
+	Query(CrazyDaveDialog)

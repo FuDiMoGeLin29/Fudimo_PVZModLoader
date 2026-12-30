@@ -1,4 +1,6 @@
 #pragma once
+#include "Internal/EventStages.h"
+#include "Internal/CrazyDaveDialog.h"
 #include "IExtraClass.h"
 #include "IModInformation.h"
 #include "INewPlant.h"
@@ -100,6 +102,7 @@
 #include "Internal/SceneEffectTypes.h"
 #include "INewPoolEffect.h"
 #include "INewCutScene.h"
+#include "INewCrazyDaveDialog.h"
 #include "INewGameScene.h"
 #include "INewRenderItem.h"
 #include "IExtendedSave.h"

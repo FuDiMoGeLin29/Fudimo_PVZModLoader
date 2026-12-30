@@ -1150,6 +1150,7 @@ namespace ExampleHooks
 }
 
 #include "BoardApiTest.inl"
+#include "DaveLesson.inl"
 
 MOD_API bool ModInit(IObjectRegistry* registry)
 {
@@ -1213,5 +1214,6 @@ MOD_API bool ModInit(IObjectRegistry* registry)
 	if (!ExampleHooks::Register(registry)) return false;
 	bool canResumeMusic = aModInfo->isModLoaded("pvz:ModAPI>=6");
 	if (registry->RegisterNewMiniGame(new MusicTestGame(UIAudio::gTune, UIAudio::gOnceTune, canResumeMusic)) < 0) return false;
-	return ObjectExamples::Register(registry) && ExampleEvents::Register(registry) && BoardApiTest::Register(registry);
+	return ObjectExamples::Register(registry) && ExampleEvents::Register(registry) && BoardApiTest::Register(registry) &&
+		DaveLesson::Register(registry);
 }

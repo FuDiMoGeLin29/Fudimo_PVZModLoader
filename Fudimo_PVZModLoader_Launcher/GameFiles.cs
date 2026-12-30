@@ -351,11 +351,13 @@ internal sealed partial class ModCatalog
             if (!enabled) next.Add(mod.FolderName);
         }
         string text = string.Concat(next.Select(f => f + "\r\n"));
+        var observed = mMods.Where(m => m.IsObserved).Select(m => (Mod: m, Before: m.CaptureRow())).ToArray();
         AtomicWrite(DisableModsFilePath, text, FolderEncoding);
         disabledText = text;
         disabled = next;
         foreach (var mod in mMods) mod.Enabled = !disabled.Contains(mod.FolderName);
         RecomputeDependencyStates();
+        foreach (var (mod, before) in observed) mod.NotifyRowChanges(before);
     }
 
     internal string ReadLog(out string caption)

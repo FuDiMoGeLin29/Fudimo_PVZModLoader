@@ -12,6 +12,16 @@ internal static partial class LauncherNative
     [LibraryImport("user32.dll", EntryPoint = "MessageBoxW", StringMarshalling = StringMarshalling.Utf16)]
     internal static partial int MessageBox(nint owner, string message, string title, uint type);
 
+    [LibraryImport("user32.dll", EntryPoint = "SystemParametersInfoW")]
+    private static partial int SystemParametersInfo(uint action, uint parameter, out int value, uint flags);
+
+    internal static bool AnimationsEnabled()
+    {
+        const uint SpiGetClientAreaAnimation = 0x1042;
+        return !OperatingSystem.IsWindows() || SystemParametersInfo(SpiGetClientAreaAnimation, 0, out int enabled, 0) == 0
+            || enabled != 0;
+    }
+
     [LibraryImport("kernel32.dll", EntryPoint = "LoadLibraryExW", SetLastError = true,
         StringMarshalling = StringMarshalling.Utf16)]
     private static partial nint LoadLibraryEx(string path, nint file, uint flags);

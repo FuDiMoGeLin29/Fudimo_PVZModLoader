@@ -1,4 +1,5 @@
-﻿#include "SeedBankPages.h"
+﻿#include "EventStages.h"
+#include "SeedBankPages.h"
 #include "ModEventManager.h"
 #include "ExtraClassSyncFuncs.h"
 #include "../HookAsm/HookAsm.h"
@@ -118,11 +119,6 @@ namespace SeedBankPages
 		SeedBankPage page;
 		if (notifying || !GetPage(theBank, page) || thePage < 0 || thePage >= page.mPageCount) return false;
 		if (thePage == page.mPage) return true;
-		for (auto id : gPageParticles)
-			gBoard->mApp->RemoveParticle(id);
-		gPageParticles.clear();
-		gPage = thePage;
-
 		// 只在实际翻页时通知，避免多个 Mod 在回调里来回修改页码。
 		struct NotifyScope
 		{
@@ -130,6 +126,19 @@ namespace SeedBankPages
 			~NotifyScope() { notifying = false; }
 		} scope;
 		auto board = gBoard;
+		auto handled = [&](BoardEventStage stage) {
+			return EventStages::Dispatch(board, { .mStage = stage, .mSeedBank = theBank,
+				.mOldPage = page.mPage, .mNewPage = thePage });
+		};
+		if (handled(BoardEventStage::ChangeSeedBankPageBegin) || board != gBoard ||
+			theBank != gBank || !Paged(theBank) || thePage > (theBank->mNumPackets - 1) / SEEDBANK_MAX)
+			return false;
+		for (auto id : gPageParticles)
+			gBoard->mApp->RemoveParticle(id);
+		gPageParticles.clear();
+		gPage = thePage;
+		if (handled(BoardEventStage::ChangeSeedBankPageAfterChange)) return true;
+
 		ModEventManager::ForEach(ModEventManager::gBoardEvents, [=](IBoardEvent* e) {
 			if (e->GetVTableVersion() >= 2 && board == gBoard && theBank == gBank)
 				e->SeedBankPageChanged(board, theBank, page.mPage, thePage);

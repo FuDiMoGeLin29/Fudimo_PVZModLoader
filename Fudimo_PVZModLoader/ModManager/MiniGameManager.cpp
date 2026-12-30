@@ -1,3 +1,4 @@
+#include "EventStages.h"
 #include "MiniGameManager.h"
 #include "AlmanacDemoPlan.h"
 #include "SeedBankPages.h"
@@ -16,6 +17,7 @@
 #include "../ModInterface/INewBackground.h"
 #include "../PVZ/PVZ.h"
 #include "../PVZ/Lawn/Cutscene.h"
+#include "../PVZ/TodLib/TodStringFile.h"
 #include "../HookAsm/HookAsm.h"
 #include <algorithm>
 #include <cmath>
@@ -261,8 +263,13 @@ namespace
 				}
 				aWave.Add(aType);
 			}
-			if (theInfo && theInfo->mMiniGame) theInfo->mMiniGame->PickZombieWave(theBoard, i, aWave);
-			BoardEvents::Dispatch(theBoard, [&](IBoardEvent* e) {
+			BoardEventContext aStep{ .mStage = BoardEventStage::EditWaveBegin, .mWave = i, .mZombies = &aWave };
+			bool aHandled = EventStages::Dispatch(theBoard, aStep);
+			if (!aHandled && theInfo && theInfo->mMiniGame)
+				theInfo->mMiniGame->PickZombieWave(theBoard, i, aWave);
+			aStep.mStage = BoardEventStage::EditWaveAfterGame;
+			if (!aHandled && !EventStages::Dispatch(theBoard, aStep))
+				BoardEvents::Dispatch(theBoard, [&](IBoardEvent* e) {
 				aWave.mCount = std::clamp(aWave.mCount, 0, (int)MAX_ZOMBIES_IN_WAVE);
 				e->PickZombieWave(theBoard, i, aWave);
 				});
@@ -648,7 +655,7 @@ void MiniGameManager::SyncGame(SaveGameContext* theSave, Board* theBoard)
 {
 	const bool aReading = theSave->mReading;
 	if (!NewGameObjectManager::Sync(theSave, theBoard) || !NewTerrainManager::SyncNative(theSave, theBoard) ||
-		!NewSceneManager::Sync(theSave, theBoard))
+		!NewSceneManager::Sync(theSave, theBoard) || !NewCrazyDaveManager::Sync(theSave, theBoard))
 	{
 		theSave->mFailed = true;
 		return;
@@ -839,6 +846,7 @@ const MiniGameMap* MiniGameManager::GetCurrentMap(int theBackground)
 // 普通植物和特殊卡共用场景、小游戏和关卡事件的种植限制。
 PlantingReason MiniGameManager::GetPlantingReason(Board* theBoard, int theGridX, int theGridY, SeedType theType)
 {
+	if (NewCrazyDaveManager::BlockPlant(theBoard, theGridX, theGridY, theType)) return PLANTING_NOT_HERE;
 	auto map = ActiveMap(theBoard);
 	if (map && (!map->Contains(theGridX, theGridY) || !map->Tile(theGridX, theGridY).mCanPlant)) return PLANTING_NOT_HERE;
 	if (!NewTerrainManager::CanPlant(theBoard, map, theGridX, theGridY, theType)) return PLANTING_NOT_HERE;
@@ -924,12 +932,20 @@ void MiniGameManager::ClearAlmanacMap()
 	gGame = {};
 }
 
+#include "BoardEventStages.inl"
+
+INewMiniGame* MiniGameManager::GetStageListener(Board* theBoard)
+{
+	const auto* aGame = GetGame(theBoard);
+	return aGame ? aGame->mMiniGame : nullptr;
+}
+
 bool MiniGameManager::NeedsBoardHooks()
 {
 	return AlmanacDemo::HasProviders() || !ModEventManager::gBoardEvents.empty() || !ModConfigManager::gBindings.empty() || BoardSave::HasSaves() ||
 		NewTerrainManager::Enabled() || !NewTerrainManager::gReasons.Empty() ||
 		NewGameObjectManager::Enabled() || NewTypingCheckManager::Enabled() ||
-		NewSceneManager::Enabled() || !gModManager->getINewBackgrounds().empty() ||
+		NewCrazyDaveManager::Enabled() || NewSceneManager::Enabled() || !gModManager->getINewBackgrounds().empty() ||
 		!NewMessageManager::gAdvice.Empty() || !NewMessageManager::gStyles.Empty();
 }
 
@@ -956,7 +972,7 @@ bool MiniGameManager::InitHooks()
 	bool hasMap = AlmanacDemo::HasProviders();
 	for (const auto& game : ModResourceManager::GetMiniGames())
 		if (game.mMap.Enabled()) hasMap = true;
-	if (hasMap || !ModEventManager::gBoardEvents.empty()) InstallBoardWheel(Install);
+	if (hasMap || !ModEventManager::gBoardEvents.empty() || !ModResourceManager::GetMiniGames().empty()) InstallBoardWheel(Install);
 	if (hasMap || hasPagedBank) Install((LPVOID)0x4871FC, SeedPacketParticleCreated, OriginalCodeLocation_Front);
 	if (hasMap) InstallMapHooks(Install);
 	if (!hasMap && NewTerrainManager::Enabled())
@@ -1023,9 +1039,17 @@ bool MiniGameManager::InitHooks()
 		NewTerrainManager::gNative = { aBoard };
 		gGame = {};
 		const auto* aInfo = ModResourceManager::GetMiniGame(aBoard->mApp->mGameMode);
+		if (aInfo)
+		{
+			gGame.mBoard = aBoard;
+			gGame.mInfo = aInfo;
+		}
+		if (EventStages::Dispatch(aBoard, { BoardEventStage::InitializeBegin }))
+		{
+			reg.eip = Asm_Ret(4);
+			return;
+		}
 		if (!aInfo) return;
-		gGame.mBoard = aBoard;
-		gGame.mInfo = aInfo;
 		const auto& aSettings = aInfo->mSettings;
 		if (aSettings.mBoardRandSeed >= 0) aBoard->mBoardRandSeed = aSettings.mBoardRandSeed;
 		if (aSettings.mSurvivalStage >= 0) aBoard->mChallenge->mSurvivalStage = aSettings.mSurvivalStage;
@@ -1042,6 +1066,11 @@ bool MiniGameManager::InitHooks()
 		});
 	Install((LPVOID)0x40B00D, [](Register& reg) {
 		Board* aBoard = (Board*)reg.ebp;
+		if (EventStages::Dispatch(aBoard, { BoardEventStage::InitializeAfterBackground }))
+		{
+			reg.eip = 0x40B9B5;
+			return;
+		}
 		const auto* aInfo = GetGame(aBoard);
 		// 原版已按地形建立行列。让 Initialize 和后续事件都能读到分配的 BackgroundType。
 		if (aInfo && ModResourceManager::GetBackground(aInfo->mBackground))
@@ -1059,6 +1088,11 @@ bool MiniGameManager::InitHooks()
 	//原版已确定默认波数，尚未进入选怪循环。
 	Install((LPVOID)0x4094CB, [](Register& reg) {
 		Board* aBoard = (Board*)reg.edi;
+		if (EventStages::Dispatch(aBoard, { BoardEventStage::PickZombieWaveAfterCount }))
+		{
+			reg.eip = 0x40A10A;
+			return;
+		}
 		if (const auto* aInfo = GetGame(aBoard))
 		{
 			PrepareWaves(aBoard, *aInfo);
@@ -1107,6 +1141,7 @@ bool MiniGameManager::InitHooks()
 		});
 	Install((LPVOID)0x40B9B0, [](Register& reg) {
 		Board* aBoard = (Board*)reg.ebp;
+		if (EventStages::Dispatch(aBoard, { BoardEventStage::InitializeAfterChallenge })) return;
 		if (const auto* aInfo = GetGame(aBoard))
 		{
 			SetLevelData(aBoard, *aInfo);
@@ -1135,6 +1170,13 @@ bool MiniGameManager::InitHooks()
 		});
 	Install((LPVOID)0x40BE2E, [](Register& reg) {
 		Board* aBoard = (Board*)reg.edi;
+		if (TakeStartLevel(aBoard, BoardEventStage::StartLevelAfterChallenge))
+		{
+			// 1051 共用出口 pop edi / je 40BF0B / add esp,1C / ret。
+			reg.eflags |= 0x40;
+			reg.eip = 0x40BEDD;
+			return;
+		}
 		if (const auto* aInfo = GetGame(aBoard))
 		{
 			//Challenge::StartLevel 之后再次应用阳光和倒计时。
@@ -1191,17 +1233,24 @@ bool MiniGameManager::InitHooks()
 		}
 		});
 
-	// 原版 ScoreCoin 内联了 AddSunMoney。两个入口的 eax 和 ecx 分别是 Board 和收入。
-	if (!ModEventManager::gBoardEvents.empty())
-	{
-		auto AddSun = [](Register& reg) { reg.ecx = BoardEvents::AddSunMoney((Board*)reg.eax, reg.ecx); };
-		Install((LPVOID)0x41B960, AddSun);
-		Install((LPVOID)0x430A11, AddSun);
-	}
+	InstallBoardStages(Install);
+	// 戴夫仍由原版画，保留标签处理、气泡和“点击继续”。仅替换当前教程的换行调用。
+	if (NewCrazyDaveManager::Enabled())
+		Install((LPVOID)0x455568, [](Register& reg) {
+			if (!NewCrazyDaveManager::HasBubble()) return;
+			TodDrawStringWarppedFix(*(Sexy::Graphics**)reg.esp, *(SexyString*)reg.edx, *(Sexy::Rect*)reg.ebx,
+				*(Sexy::Font**)(reg.esp + 4), *(Sexy::Color*)reg.esi, *(DrawStringJustification*)(reg.esp + 8));
+			reg.eip = 0x45556D;
+			});
 
 	//Board::UpdateGame，暂停和选卡期间不推进玩法计时。
 	Install((LPVOID)0x415B2F, [](Register& reg) {
 		Board* aBoard = (Board*)reg.esi;
+		if (EventStages::Dispatch(aBoard, { BoardEventStage::UpdateBeforeSun }))
+		{
+			reg.eip = 0x415D2A;
+			return;
+		}
 		if (BoardEvents::Playing(aBoard))
 		{
 			NewTerrainManager::Dispatch(aBoard, ActiveMap(aBoard));
@@ -1248,6 +1297,11 @@ bool MiniGameManager::InitHooks()
 		});
 	Install((LPVOID)0x412EE0, [](Register& reg) {
 		Board* aBoard = (Board*)reg.edi;
+		if (EventStages::Dispatch(aBoard, { .mStage = BoardEventStage::SpawnWaveBegin, .mWave = aBoard->mCurrentWave }))
+		{
+			reg.eip = Asm_Ret();
+			return;
+		}
 		const auto* aInfo = GetGame(aBoard);
 		if (aInfo && aInfo->mMiniGame)
 		{
@@ -1257,8 +1311,10 @@ bool MiniGameManager::InitHooks()
 		});
 	Install((LPVOID)0x425550, [](Register& reg) {
 		Board* aBoard = ((Challenge*)reg.ecx)->mBoard;
-		auto reason = GetPlantingReason(aBoard, reg.ebx, reg.edi, *(SeedType*)(reg.esp + 4));
-		if (reason != PLANTING_OK)
+		auto type = *(SeedType*)(reg.esp + 4);
+		auto reason = GetPlantingReason(aBoard, reg.ebx, reg.edi, type);
+		if (EventStages::Dispatch(aBoard, { .mStage = BoardEventStage::CanPlantAtBeforeChallenge,
+			.mX = reg.ebx, .mY = reg.edi, .mSeedType = type, .mReason = &reason }) || reason != PLANTING_OK)
 		{
 			reg.eax = reason;
 			reg.eip = Asm_Ret(4);
@@ -1272,6 +1328,7 @@ bool MiniGameManager::InitHooks()
 		});
 	Install((LPVOID)0x41AE33, [](Register& reg) {
 		Board* aBoard = (Board*)reg.esi;
+		if (EventStages::Dispatch(aBoard, { BoardEventStage::DrawAfterObjects, (Sexy::Graphics*)reg.edi })) return;
 		const auto* aInfo = GetGame(aBoard);
 		if (aInfo && aInfo->mMiniGame && gGame.mStarted)
 		{
@@ -1282,6 +1339,7 @@ bool MiniGameManager::InitHooks()
 		}
 		NewSceneManager::DrawCutScene(aBoard, (Sexy::Graphics*)reg.edi);
 		BoardEvents::Draw(aBoard, (Sexy::Graphics*)reg.edi);
+		NewCrazyDaveManager::Draw(aBoard, (Sexy::Graphics*)reg.edi);
 		}, OriginalCodeLocation_Front);
 
 	// 原版未命中时才检查新增对象。此处的栈坐标已由 MouseHitTest 转换至场地坐标。
@@ -1346,6 +1404,11 @@ bool MiniGameManager::InitHooks()
 		});
 	Install((LPVOID)0x421920, [](Register& reg) {
 		Board* aBoard = ((Challenge*)reg.esi)->mBoard;
+		if (EventStages::Dispatch(aBoard, { .mStage = BoardEventStage::MouseMoveBeforeChallenge, .mX = reg.eax, .mY = reg.edx }))
+		{
+			reg.eip = Asm_Ret();
+			return;
+		}
 		if (BoardEvents::Playing(aBoard))
 			BoardEvents::Dispatch(aBoard, [&](IBoardEvent* e) { e->MouseMove(aBoard, reg.eax, reg.edx); });
 		const auto* aInfo = GetGame(aBoard);
@@ -1356,10 +1419,15 @@ bool MiniGameManager::InitHooks()
 		});
 	Install((LPVOID)0x41B820, [](Register& reg) {
 		Board* aBoard = (Board*)reg.ecx;
+		if (EventStages::Dispatch(aBoard, { .mStage = BoardEventStage::KeyDownBegin, .mKey = *(int*)(reg.esp + 4) }))
+		{
+			reg.eip = Asm_Ret(4);
+			return;
+		}
 		const auto* aInfo = GetGame(aBoard);
 		int key = *(int*)(reg.esp + 4);
 		auto map = ActiveMap(aBoard);
-		if (BoardEvents::KeyDown(aBoard, key) ||
+		if (NewCrazyDaveManager::KeyDown(aBoard, key) || BoardEvents::KeyDown(aBoard, key) ||
 			(gGame.mStarted && aInfo && ((aInfo->mMiniGame && aInfo->mMiniGame->KeyDown(aBoard, key)) ||
 				(map && !aBoard->mPaused && map->Scroll(key)))))
 		{
@@ -1433,6 +1501,7 @@ bool MiniGameManager::InitHooks()
 		{
 			ExtendedState::Restore(aBoard, ExtendedState::Phase::Board);
 			NewSceneManager::Restore(aBoard);
+			NewCrazyDaveManager::Restore(aBoard);
 			NewGameObjectManager::Restore(aBoard);
 			BoardEvents::Loaded(aBoard);
 			return;
@@ -1450,6 +1519,7 @@ bool MiniGameManager::InitHooks()
 		BindMap(aBoard, true);
 		ExtendedState::Restore(aBoard, ExtendedState::Phase::Board);
 		NewSceneManager::Restore(aBoard);
+		NewCrazyDaveManager::Restore(aBoard);
 		NewGameObjectManager::Restore(aBoard);
 		if (aInfo->mSave)
 		{

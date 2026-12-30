@@ -233,7 +233,7 @@ int ModResourceManager::RegisterNewMiniGame(INewMiniGame* theMiniGame, ModInform
 {
 	if (gRegistrationClosed || !theMiniGame) return -1;
 	int aVersion = theMiniGame->GetVTableVersion();
-	if (aVersion < 1 || aVersion > 7) return -1;
+	if (aVersion < 1 || aVersion > INewMiniGame::VTableVersion) return -1;
 
 	const auto d = theMiniGame->GetMiniGameDefinition();
 	if (!d.mName || !*d.mName || d.mStartingSun < -1 || d.mStartingSun > 9990 ||

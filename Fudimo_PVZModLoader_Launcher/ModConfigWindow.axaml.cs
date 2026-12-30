@@ -19,7 +19,11 @@ public partial class ModConfigWindow : Window
     private ModConfigFile.Field? listening;
     private Button? keyButton;
 
-    public ModConfigWindow() => InitializeComponent();
+    public ModConfigWindow()
+    {
+        InitializeComponent();
+        App.FollowMotionPreference(this);
+    }
 
     internal ModConfigWindow(string name, ModConfigFile file) : this()
     {

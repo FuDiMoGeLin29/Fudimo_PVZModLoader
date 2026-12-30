@@ -74,6 +74,7 @@ namespace ModDataManager
 		{ "RenderItem", ModType::RenderItem },
 		{ "GameScene", ModType::GameScene },
 		{ "PoolEffect", ModType::PoolEffect }, { "CutScene", ModType::CutScene },
+		{ "CrazyDaveDialog", ModType::CrazyDaveDialog },
 		{ "PlantingReason", ModType::PlantingReason },
 		{ "ZenTool", ModType::ZenTool },
 		{ "Emitter", ModType::Emitter }, { "ParticleField", ModType::ParticleField }, { "Curve", ModType::Curve },

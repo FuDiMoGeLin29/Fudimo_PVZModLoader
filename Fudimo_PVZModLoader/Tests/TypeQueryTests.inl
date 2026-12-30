@@ -22,6 +22,7 @@ static void TestTypeQueries()
 	CHECK(info.getNewCursorType("pvz", "CURSOR_TYPE_NORMAL") == CURSOR_TYPE_NORMAL);
 	CHECK(info.getNewMusicType("pvz:MUSIC_TUNE_DAY_GRASSWALK") == MUSIC_TUNE_DAY_GRASSWALK);
 	CHECK(info.getNewFoleyType("pvz", "FOLEY_SUN") == FOLEY_SUN);
+	CHECK(info.getNewCrazyDaveDialogType("pvz:CRAZY_DAVE_DIALOG_NONE") == CRAZY_DAVE_DIALOG_NONE);
 	CHECK(info.getNewMusicType("pvz:MUSIC_TUNE_NONE") == -1);
 	CHECK(info.getNewFoleyType("pvz:NUM_FOLEY") == -1);
 	auto nativeMusic = info.getTypeName(ModType::Music, MUSIC_TUNE_DAY_GRASSWALK);

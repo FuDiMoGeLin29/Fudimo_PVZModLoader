@@ -1,5 +1,6 @@
 #pragma once
 #include "Internal/ModInterface.h"
+#include "Internal/EventStages.h"
 #include "Internal/CoinDefinition.h"
 #include "IExtraClass.h"
 #include "../PVZ/Lawn/Coin.h"
@@ -14,7 +15,7 @@ class INewCoin : public ModInterface
 {
 private:
 	//请不要随便修改此值！！！
-	constexpr static int VTableVersion = 3;
+	constexpr static int VTableVersion = 4;
 public:
 	virtual int GetVTableVersion() override { return VTableVersion; }
 public:
@@ -51,4 +52,8 @@ public:
 	virtual void ScoreCoin(Coin* theCoin, IExtraClass* theIExtraClass) {}
 	// 类型参数，返回的轨道名应在 Mod 运行期间保持有效。
 	virtual CoinDefinition GetCoinDefinition() { return {}; }
+
+	// v4。返回 true 接管当前阶段及其后续处理，详见 Internal/EventStages.h。
+	static constexpr int StageVersion = 4;
+	virtual bool OnCoinStage(Coin* theCoin, IExtraClass* theIExtraClass, const CoinEventContext& theEvent) { return false; }
 };

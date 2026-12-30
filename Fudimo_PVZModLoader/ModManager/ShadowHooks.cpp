@@ -1,4 +1,5 @@
-﻿#include "../PVZ/PVZ.h"
+﻿#include "EventStages.h"
+#include "../PVZ/PVZ.h"
 #include "../ModInterface/INewPlant.h"
 #include "../ModInterface/IPlantEvent.h"
 #include "../ModInterface/INewZombie.h"
@@ -84,13 +85,26 @@ namespace ShadowHooks
 			gModManager->getIGridItemEvents(), &IGridItemEvent::getGridItemType);
 	}
 
+	template<class Stage, class Object>
+	static bool TakeShadow(Object* object, Sexy::Graphics* g, bool adjusted, const ShadowDrawParams& args)
+	{
+		return EventStages::Dispatch(object, {
+			.mStage = adjusted ? Stage::DrawShadowBeforeImage : Stage::DrawShadowBeforeAdjust,
+			.mGraphics = g, .mShadow = args });
+	}
+
 	// A newly registered grid item has no vanilla shadow. Opt in by setting scale.
 	void DrawNewGridItem(GridItem* item, Sexy::Graphics* g)
 	{
 		if (item->mDead) return;
 		Shadow s{ -5, 72, 0, 1 };
+		auto take = [&](bool adjusted) {
+			return TakeShadow<GridItemEventStage>(item, g, adjusted,
+				{ item->mPosX + s.x, item->mPosY + s.y, s.scale * s.stretch, s.scale });
+		};
+		if (take(false)) return;
 		Adjust(s, item);
-		if (!s.Visible()) return;
+		if (!s.Visible() || take(true)) return;
 		auto image = Sexy::GetImageById(Sexy::IMAGE_PLANTSHADOW2_ID);
 		if (image) TodDrawImageCelCenterScaledF(g, image, item->mPosX + s.x, item->mPosY + s.y,
 			0, s.scale * s.stretch, s.scale);
@@ -101,14 +115,19 @@ namespace ShadowHooks
 	struct CelArgs { float x, y; int column; float sx, sy; };
 	struct ImageArgs { float x, y, sx, sy; };
 
-	template<class Args, class Object>
+	template<class Stage, class Args, class Object>
 	static void BeforeDraw(R& r, int call, Object* object, Args& args, float x, float y)
 	{
 		if (!object) return;
 		const float stretch = args.sy != 0 ? args.sx / args.sy : 1.0f;
 		Shadow s{ x, y, args.sy, stretch };
-		Adjust(s, object);
-		if (!s.Visible())
+		auto g = (Sexy::Graphics*)(std::is_same_v<Args, ImageArgs> ? r.ecx : r.eax);
+		auto take = [&](bool adjusted) {
+			return TakeShadow<Stage>(object, g, adjusted, { args.x, args.y, args.sx, args.sy });
+		};
+		const bool taken = take(false);
+		if (!taken) Adjust(s, object);
+		if (taken || !s.Visible())
 		{
 			r.eip = call + 5; // Leave argument cleanup, graphics state and body drawing to the caller.
 			return;
@@ -122,6 +141,7 @@ namespace ShadowHooks
 			args.sx = s.scale * s.stretch;
 			args.sy = s.scale;
 		}
+		if (take(true)) r.eip = call + 5;
 	}
 
 	// Plant::DrawShadow keeps this in EDI until the second coffee-bean
@@ -138,33 +158,33 @@ namespace ShadowHooks
 	{
 		// Local offsets before the caller's DrawShadow(g, dx, dy) translation.
 		// A boardless coffee bean skips CoffeeBranch. EDI is still the plant.
-		BeforeDraw(r, 0x465A79, (Plant*)(r.ebp ? r.ebp : r.edi), *(CelArgs*)r.esp,
+		BeforeDraw<PlantEventStage>(r, 0x465A79, (Plant*)(r.ebp ? r.ebp : r.edi), *(CelArgs*)r.esp,
 			*(float*)(r.esp + 0x2C), *(float*)(r.esp + 0x24));
 	}
 
 	static void __stdcall ZombieShadow(R& r)
 	{
 		auto& args = *(CelArgs*)r.esp;
-		BeforeDraw(r, 0x5345D0, (Zombie*)r.edi, args, args.x, args.y);
+		BeforeDraw<ZombieEventStage>(r, 0x5345D0, (Zombie*)r.edi, args, args.x, args.y);
 	}
 
 	static void __stdcall WaterShadow(R& r)
 	{
 		auto& args = *(ImageArgs*)r.esp;
-		BeforeDraw(r, 0x534576, (Zombie*)r.edi, args, args.x, args.y);
+		BeforeDraw<ZombieEventStage>(r, 0x534576, (Zombie*)r.edi, args, args.x, args.y);
 	}
 
 	static void __stdcall MowerShadow(R& r)
 	{
 		auto mower = (LawnMower*)r.ebx;
 		auto& args = *(CelArgs*)r.esp;
-		BeforeDraw(r, 0x458BA0, mower, args, args.x - mower->mPosX, args.y - mower->mPosY);
+		BeforeDraw<LawnMowerEventStage>(r, 0x458BA0, mower, args, args.x - mower->mPosX, args.y - mower->mPosY);
 	}
 
 	static void __stdcall PotShadow(R& r)
 	{
 		auto& args = *(CelArgs*)r.esp;
-		BeforeDraw(r, 0x44DBEC, (GridItem*)r.ebp, args,
+		BeforeDraw<GridItemEventStage>(r, 0x44DBEC, (GridItem*)r.ebp, args,
 			args.x - *(int*)(r.esp + 0x38), args.y - r.esi);
 	}
 

@@ -4,6 +4,7 @@
 #include "NewStoreManager.h"
 #include "NewRenderManager.h"
 #include "NewSceneManager.h"
+#include "NewCrazyDaveManager.h"
 #include "NewTypingCheckManager.h"
 #include "NewStringManager.h"
 #include "NewEmitterManager.h"
@@ -846,6 +847,11 @@ PoolEffectType FudimoObjectRegistry::RegisterPoolEffect(INewPoolEffect* thePool)
 CutSceneType FudimoObjectRegistry::RegisterCutScene(INewCutScene* theScene)
 {
 	return NewSceneManager::Register(theScene, gModManager->getCurrentMod(nullptr));
+}
+
+CrazyDaveDialogType FudimoObjectRegistry::RegisterCrazyDaveDialog(INewCrazyDaveDialog* theDialog)
+{
+	return NewCrazyDaveManager::Register(theDialog, gModManager->getCurrentMod(nullptr));
 }
 
 GameScenes FudimoObjectRegistry::RegisterGameScene(INewGameScene* theScene)

@@ -108,6 +108,7 @@
     <ClInclude Include="ObjectExamples.inl" />
     <ClInclude Include="MusicTest.inl" />
     <ClInclude Include="BoardApiTest.inl" />
+    <ClInclude Include="DaveLesson.inl" />
     <ClInclude Include="CursorExample.inl" />
     <ClInclude Include="ExampleEvents.inl" />
     <ClInclude Include="PeashooterExample.inl" />
@@ -130,6 +131,8 @@
     <ClInclude Include="ModInterface\Internal\ModData.h" />
     <ClInclude Include="ModInterface\Internal\ModGameObject.h" />
     <ClInclude Include="ModInterface\Internal\SceneEffectTypes.h" />
+    <ClInclude Include="ModInterface\Internal\CrazyDaveDialog.h" />
+    <ClInclude Include="ModInterface\Internal\EventStages.h" />
     <ClInclude Include="ModInterface\Internal\ModType.h" />
     <ClInclude Include="ModInterface\IExtendedSave.h" />
     <ClInclude Include="ModInterface\Internal\ExtraClassKey.h" />
@@ -186,6 +189,7 @@
     <ClInclude Include="ModInterface\INewTypingCheck.h" />
     <ClInclude Include="ModInterface\INewPlantingReason.h" />
     <ClInclude Include="ModInterface\INewCutScene.h" />
+    <ClInclude Include="ModInterface\INewCrazyDaveDialog.h" />
     <ClInclude Include="ModInterface\INewPoolEffect.h" />
     <ClInclude Include="ModInterface\INewGameScene.h" />
     <ClInclude Include="ModInterface\INewRenderItem.h" />
@@ -534,6 +538,7 @@
   <ItemGroup>
     <None Include="ModMetadata.xml" />
     <None Include="TypeAndState.md" />
+    <None Include="EventStages.md" />
     <None Include="ModMetadata.targets" />
   </ItemGroup>
 </Project>

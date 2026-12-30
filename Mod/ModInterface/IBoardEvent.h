@@ -1,5 +1,6 @@
 ﻿#pragma once
 #include "Internal/ModInterface.h"
+#include "Internal/EventStages.h"
 #include "Internal/MiniGameWave.h"
 #include "../PVZ/Lawn/LawnMower.h"
 
@@ -12,7 +13,7 @@ namespace Sexy { class Graphics; }
 class IBoardEvent : public ModInterface
 {
 private:
-	constexpr static int VTableVersion = 2;
+	constexpr static int VTableVersion = 3;
 public:
 	virtual int GetVTableVersion() override { return VTableVersion; }
 
@@ -42,4 +43,8 @@ public:
 	virtual bool MouseWheel(Board* theBoard, int x, int y, int theDelta) { return false; }
 	// 选卡和战斗的上方卡槽共用，页码从 0 开始。读档还原页码时不触发，回调中不可再次翻页。
 	virtual void SeedBankPageChanged(Board* theBoard, SeedBank* theBank, int theOldPage, int theNewPage) {}
+
+	// v3。返回 true 接管当前阶段及其后续处理，详见 Internal/EventStages.h。
+	static constexpr int StageVersion = 3;
+	virtual bool OnBoardStage(Board* theBoard, const BoardEventContext& theEvent) { return false; }
 };

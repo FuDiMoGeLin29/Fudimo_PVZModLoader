@@ -180,7 +180,7 @@ static void Template(const fs::path& here, const fs::path& examples, bool expect
 	CHECK(info->getType(ModType::Coin, "ExampleMod:TestCoin") == mod->mNewCoinStartType);
 	CHECK(info->getType(ModType::GameMode, "ExampleMod:TerraceHeights") >= NUM_GAME_MODES);
 	const auto levelCount = ModResourceManager::GetMiniGames().size();
-	CHECK(levelCount == 17);
+	CHECK(levelCount == 18);
 	auto level = [&](const char* id) -> const ModMiniGameInfo& {
 		auto game = ModResourceManager::GetMiniGame(info->getType(ModType::GameMode, id));
 		CHECK(game);
@@ -188,7 +188,7 @@ static void Template(const fs::path& here, const fs::path& examples, bool expect
 	};
 	CHECK(info->hasObjectExtensions() && info->isModLoaded("pvz:ModAPI>=2"));
 	CHECK(info->hasBoardExtensions() && info->isModLoaded("pvz:ModAPI>=6"));
-	CHECK(info->isModLoaded("pvz:ModAPI>=7") && !info->isModLoaded("pvz:ModAPI>=8"));
+	CHECK(info->isModLoaded("pvz:ModAPI>=8") && !info->isModLoaded("pvz:ModAPI>=9"));
 	CHECK(info->GetVTableVersion() == 7 && info->getIMemory64Api() && !info->getIMemory64Api()->GetMemory64());
 	CHECK(info->getIModResource() && info->getIModResource()->GetVTableVersion() == 4);
 	SeedBankPage page;
@@ -214,6 +214,11 @@ static void Template(const fs::path& here, const fs::path& examples, bool expect
 	CHECK(info->getType(ModType::Advice, "ExampleMod:FireflyHint") >= NUM_ADVICE_TYPES);
 	CHECK(info->getType(ModType::PlantingReason, "ExampleMod:FireflyBlock") > PLANTING_NEEDS_SLEEPING);
 	CHECK(info->getType(ModType::RenderItem, "ExampleMod:FireflyCounter") > RENDER_ITEM_MOD_OBJECT);
+	const auto& lesson = level("ExampleMod:DaveLesson");
+	CHECK(lesson.mMiniGame && lesson.mSettings.mChooseSeeds == 0 && lesson.mSettings.mShowShovel == 1);
+	CHECK(lesson.mStartingSun == 75 && lesson.mSeedTypes.size() == 2 && lesson.mSeedTypes[0] == SEED_PEASHOOTER);
+	int guide = info->getType(ModType::CrazyDaveDialog, "ExampleMod:FirstLesson");
+	CHECK(guide > 0 && guide == info->getNewCrazyDaveDialogType("ExampleMod", "FirstLesson"));
 	const auto& boardTest = level("ExampleMod:BoardApiTest");
 	CHECK(boardTest.mMiniGame && boardTest.mMapCallbacks == boardTest.mMiniGame && boardTest.mMap.Enabled());
 	CHECK(boardTest.mMap.GetColumns() == 12 && boardTest.mMap.GetRows() == 8);
@@ -295,7 +300,7 @@ static void Template(const fs::path& here, const fs::path& examples, bool expect
 	ModEventManager::Shutdown(nullptr);
 	gModManager = nullptr;
 	CHECK(FreeLibrary(mod->mModuleHandle));
-	printf("PASS: ModTemplete registration, three data packs, %zu levels including FireflyLawn and BoardApiTest, "
+	printf("PASS: ModTemplete registration, three data packs, %zu levels including DaveLesson, FireflyLawn and BoardApiTest, "
 		"named mower demo and timing, shared music registration and packaged Ogg, paged decks, named card, "
 		"tag, card costs, cooldown, capabilities and real F7/F8/F9 bindings\n", levelCount);
 }

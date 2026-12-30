@@ -299,6 +299,9 @@
     <ClInclude Include="BoardApiTest.inl">
       <Filter>头文件</Filter>
     </ClInclude>
+    <ClInclude Include="DaveLesson.inl">
+      <Filter>头文件</Filter>
+    </ClInclude>
     <ClInclude Include="CursorExample.inl">
       <Filter>头文件</Filter>
     </ClInclude>
@@ -360,6 +363,12 @@
       <Filter>ModInterface\Internal</Filter>
     </ClInclude>
     <ClInclude Include="ModInterface\Internal\SceneEffectTypes.h">
+      <Filter>ModInterface\Internal</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\Internal\CrazyDaveDialog.h">
+      <Filter>ModInterface\Internal</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\Internal\EventStages.h">
       <Filter>ModInterface\Internal</Filter>
     </ClInclude>
     <ClInclude Include="ModInterface\Internal\ModType.h">
@@ -528,6 +537,9 @@
       <Filter>ModInterface</Filter>
     </ClInclude>
     <ClInclude Include="ModInterface\INewCutScene.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\INewCrazyDaveDialog.h">
       <Filter>ModInterface</Filter>
     </ClInclude>
     <ClInclude Include="ModInterface\INewPoolEffect.h">
@@ -987,6 +999,7 @@
     </None>
     <None Include="ModMetadata.xml" />
     <None Include="TypeAndState.md" />
+    <None Include="EventStages.md" />
     <None Include="ModMetadata.targets" />
   </ItemGroup>
   <ItemGroup>

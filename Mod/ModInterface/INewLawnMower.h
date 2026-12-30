@@ -1,5 +1,6 @@
 #pragma once
 #include "Internal/ModInterface.h"
+#include "Internal/EventStages.h"
 #include "Internal/LawnMowerDefinition.h"
 #include "IExtraClass.h"
 #include "../PVZ/Lawn/LawnMower.h"
@@ -14,7 +15,7 @@ class INewLawnMower : public ModInterface
 {
 private:
 	//请不要随便修改此值！！！
-	constexpr static int VTableVersion = 5;
+	constexpr static int VTableVersion = 6;
 public:
 	virtual int GetVTableVersion() override { return VTableVersion; }
 public:
@@ -35,4 +36,8 @@ public:
 	// v5。阴影偏移相对小推车的 mPosX、mPosY。宽度乘 theScale * theStretch，高度乘 theScale。
 	virtual void OverrideShadowOffsetAndScaleAndStretch(LawnMower* theLawnMower, IExtraClass* theIExtraClass,
 		float& theOffsetX, float& theOffsetY, float& theScale, float& theStretch) {}
+
+	// v6。返回 true 接管当前阶段及其后续处理，详见 Internal/EventStages.h。
+	static constexpr int StageVersion = 6;
+	virtual bool OnLawnMowerStage(LawnMower* theLawnMower, IExtraClass* theIExtraClass, const LawnMowerEventContext& theEvent) { return false; }
 };
