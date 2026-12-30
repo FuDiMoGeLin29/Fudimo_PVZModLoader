@@ -321,6 +321,42 @@ void SeedPacket::Update() { if (mRefreshing) ++mRefreshCounter; }
 static int bankFlashCount = 0;
 void SeedPacket::FlashIfReady() { ++bankFlashCount; }
 int Board::GetSeedPacketPositionX(int index) { return 79 + index * 51; }
+// Emulate the 1051 calls between Challenge::SpawnLevelAward and Board::AddCoin.
+// Model a profile one trophy short of the vanilla gold sunflower.
+static int awardDrops, profileWrites, earlyCollections;
+void Coin::Collect()
+{
+	CHECK(!mDead && !mIsBeingCollected);
+	mIsBeingCollected = true;
+	++earlyCollections;
+}
+static CoinType lastAward;
+bool LawnApp::WriteCurrentUserConfig()
+{
+	CHECK(mPlayerInfo && mBoard->mLevelAwardSpawned);
+	++profileWrites;
+	return true;
+}
+void Challenge::SpawnLevelAward(int col, int row)
+{
+	CHECK(col == 4 && row == 2 && !mBoard->mLevelComplete && !mBoard->mLevelAwardSpawned);
+	CHECK(mBoard->mBoardFadeOutCounter < 0 && !mBoard->mNextSurvivalStageCounter);
+	auto app = mBoard->mApp;
+	Register r = {};
+	r.ecx = (int)app;
+	r.eax = app->mGameMode;
+	registered.at(0x454120)(r);
+	CHECK(r.eip);
+	int args[] = { 400, 320, r.eax ? COIN_AWARD_MONEY_BAG : COIN_AWARD_GOLD_SUNFLOWER, COIN_MOTION_COIN };
+	r.ecx = (int)mBoard;
+	r.esp = (int)args;
+	mBoard->mLevelAwardSpawned = true;
+	app->mBoardResult = BOARDRESULT_WON;
+	registered.at(0x424BC8)(r);
+	CHECK(args[0] == 400 && args[1] == 320 && args[3] == COIN_MOTION_COIN);
+	lastAward = (CoinType)args[2];
+	++awardDrops;
+}
 static int losses = 0;
 void Board::ZombiesWon(Zombie* theZombie)
 {
@@ -1057,6 +1093,8 @@ struct Game : DefinitionGame, IMiniGameSave
 		loaded++;
 	}
 	int waves = 0, started = 0, won = 0, updates = 0;
+	MiniGameResult result = MINIGAME_WIN;
+	bool manualAward = false;
 	void GetLevelSettings(MiniGameSettings& s) override
 	{
 		s.mBoardRandSeed = 52;
@@ -1085,10 +1123,11 @@ struct Game : DefinitionGame, IMiniGameSave
 	{
 		started++;
 	}
-	MiniGameResult Update(Board*) override
+	MiniGameResult Update(Board* b) override
 	{
 		updates++;
-		return updates == 1 ? MINIGAME_WIN : MINIGAME_LOSE;
+		if (manualAward) b->mChallenge->SpawnLevelAward(4, 2);
+		return result;
 	}
 	void EndLevel(Board*, bool w) override
 	{
@@ -1981,7 +2020,7 @@ int main()
 	PlayerInfo* player = (PlayerInfo*)calloc(1, sizeof(PlayerInfo));
 	app->mPlayerInfo = player;
 	player->mChallengeRecords[99] = 123;
-	ArrayTest::TestRecords(player);
+	auto recordRoot = ArrayTest::TestRecords(player);
 	gRecords[GetRecordKey(app->mPlayerInfo, *gGame.mInfo)] = true;
 	r.ecx = (int)app;
 	r.eax = app->mGameMode;
@@ -1991,7 +2030,6 @@ int main()
 	fire(0x452310);
 	CHECK(r.eip && !r.eax && player->mChallengeRecords[99] == 123);
 	app->mPlayerInfo = nullptr;
-	free(player);
 	r.edi = (int)app;
 	fire(0x44f380);
 	app->mGameMode = GAMEMODE_CHALLENGE_WAR_AND_PEAS;
@@ -2003,6 +2041,11 @@ int main()
 	r.eax = (int)app;
 	fire(0x452310);
 	CHECK(!r.eip);
+	r.ecx = (int)b;
+	frame[2] = COIN_AWARD_GOLD_SUNFLOWER;
+	fire(0x424BC8);
+	fire(0x530156);
+	CHECK(frame[2] == COIN_AWARD_GOLD_SUNFLOWER);
 	puts("PASS: native GameMode 73..223, title table, high ID records, vanilla fallback");
 	launch(0);
 	CHECK(MiniGameManager::GetCurrentMiniGame(b) == NUM_GAME_MODES);
@@ -2137,14 +2180,96 @@ int main()
 	fire(0x415b2f);
 	CHECK(!g.updates);
 	b->mPaused = false;
+	// A different player has never won this same level. Pickup must precede credit.
+	app->mPlayerInfo = player;
+	player->mId = 73;
+	b->mBoardFadeOutCounter = -1;
 	fire(0x415b2f);
-	CHECK(g.updates == 1 && b->mLevelComplete);
+	CHECK(g.updates == 1 && !b->mLevelComplete && b->mLevelAwardSpawned && r.eip == 0x415D2A);
+	CHECK(awardDrops == 1 && lastAward == COIN_TROPHY && !gGame.mWon && !profileWrites);
+	fire(0x415b2f);
+	CHECK(g.updates == 1 && awardDrops == 1);
+	r.eax = (int)b;
+	fire(0x408da0);
+	CHECK(r.eax && r.eip);
+	frame[1] = (int)b;
+	fire(0x408c30);
+	CHECK(!r.eip);
+	r.eax = (int)app;
+	fire(0x452310);
+	CHECK(!MiniGameManager::HasBeaten(app, 8) && !gGame.mWon && !profileWrites);
+	b->mBoardFadeOutCounter = 0;
+	b->mLevelComplete = true;
 	r.esi = (int)app;
 	fire(0x452510);
-	CHECK(gGame.mWon && r.eip == 0x452620);
+	CHECK(gGame.mWon && r.eip == 0x452620 && profileWrites == 1);
+	gRecords.clear();
+	CHECK(MiniGameManager::HasBeaten(app, 8) && MiniGameManager::HasBeaten(app, 0));
 	r.edi = (int)app;
 	fire(0x44f380);
 	CHECK(g.won == 1 && !gGame.mInfo);
+
+	// The callback can already have dropped the award. Do not issue another one.
+	player->mId = 0;
+	b->mLevelComplete = b->mLevelAwardSpawned = false;
+	b->mBoardFadeOutCounter = -1;
+	launch(0);
+	r.edi = (int)b;
+	fire(0x40be2e);
+	g.manualAward = true;
+	r.esi = (int)b;
+	fire(0x415b2f);
+	CHECK(g.updates == 2 && awardDrops == 2 && lastAward == COIN_AWARD_MONEY_BAG && !b->mLevelComplete);
+	r.ecx = (int)b;
+	frame[2] = COIN_AWARD_GOLD_SUNFLOWER;
+	fire(0x530156);
+	CHECK(frame[2] == COIN_TROPHY);
+	frame[2] = COIN_AWARD_MONEY_BAG;
+	fire(0x530156);
+	CHECK(frame[2] == COIN_AWARD_MONEY_BAG);
+	// Quitting during fade-out settles once and must not reset an existing score.
+	b->mBoardFadeOutCounter = 540;
+	auto prize = (Coin*)calloc(1, sizeof(Coin));
+	prize->mBoard = b;
+	prize->mCoinMotion = COIN_MOTION_FROM_PRESENT;
+	r.edi = (int)prize;
+	for (auto type : { COIN_GOLD, COIN_DIAMOND })
+	{
+		prize->mType = type;
+		prize->mIsBeingCollected = false;
+		fire(0x40C364);
+		fire(0x40C364);
+		CHECK(prize->mIsBeingCollected);
+	}
+	prize->mIsBeingCollected = false;
+	prize->mType = COIN_SUN;
+	fire(0x40C364);
+	prize->mType = COIN_GOLD;
+	prize->mDead = true;
+	fire(0x40C364);
+	prize->mDead = false;
+	prize->mCoinMotion = COIN_MOTION_COIN;
+	fire(0x40C364);
+	CHECK(earlyCollections == 2 && !prize->mIsBeingCollected);
+	free(prize);
+	r.eax = (int)app;
+	fire(0x452310);
+	CHECK(!r.eax && gGame.mWon && BoardEvents::gWon && profileWrites == 2);
+	r.eax = (int)app;
+	fire(0x452310);
+	fire(0x408c30);
+	CHECK(r.eip && profileWrites == 2 && *MiniGameManager::GameRecord(player, 0, nullptr) == 4);
+	r.edi = (int)app;
+	fire(0x44f380);
+	CHECK(g.won == 2 && player->mChallengeRecords[99] == 123);
+	ArrayTest::CleanRecords(recordRoot);
+	app->mPlayerInfo = nullptr;
+	free(player);
+	b->mLevelComplete = b->mLevelAwardSpawned = false;
+	b->mBoardFadeOutCounter = -1;
+	g.manualAward = false;
+	g.result = MINIGAME_LOSE;
+	puts("PASS: deferred trophy, replay bag, no double drop, score preservation, fade-out save and vanilla final trophy");
 	app->mGameMode = (GameMode)game.mGameMode;
 	frame[1] = (int)b;
 	fire(0x40af90);
@@ -2159,7 +2284,7 @@ int main()
 	r.esi = (int)b;
 	fire(0x415b2f);
 	fire(0x415b2f);
-	CHECK(losses == 1 && !b->mLevelComplete);
+	CHECK(losses == 1 && !b->mLevelComplete && !b->mLevelAwardSpawned && awardDrops == 2 && profileWrites == 2);
 	r.edi = (int)app;
 	frame[0] = 0;
 	fire(0x44f380);

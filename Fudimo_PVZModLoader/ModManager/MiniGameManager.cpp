@@ -161,13 +161,43 @@ namespace
 		return &aRecord;
 	}
 
+	// 1051 在这两处调用 Board::AddCoin 前，都可能把第 48 个原版奖杯换成金向日葵。
+	// 新关卡不占原版奖杯名额。是否已经通关仍由 HasBeatenChallenge 判断。
+	void __stdcall PrepareLevelAward(Register& reg)
+	{
+		auto aInfo = GetGame((Board*)reg.ecx);
+		if (!aInfo || aInfo->mGameMode < NUM_GAME_MODES) return;
+		auto& aType = *(CoinType*)(reg.esp + 8);
+		if (aType == COIN_AWARD_GOLD_SUNFLOWER) aType = COIN_TROPHY;
+	}
+
+	void SpawnLevelAward(Board* theBoard)
+	{
+		// Update 也可能已经在指定格子生成了奖励。否则沿用原版小游戏的中心格。
+		if (theBoard->mLevelAwardSpawned || theBoard->mLevelComplete) return;
+		auto aMap = ActiveMap(theBoard);
+		int aCol = aMap ? (std::min)(4, aMap->GetColumns() - 1) : 4;
+		int aRow = aMap ? (std::min)(2, aMap->GetRows() - 1) : 2;
+		theBoard->mChallenge->SpawnLevelAward(aCol, aRow);
+	}
+
 	void FinishGame(LawnApp* theApp)
 	{
+		if (gGame.mWon) return;
 		gGame.mWon = true;
+		if (theApp->mBoard == BoardEvents::gBoard) BoardEvents::gWon = true;
 		// 不覆盖 Mod 记录的更高分数。
 		int* aRecord = Record(theApp->mPlayerInfo, *gGame.mInfo, nullptr);
 		const int aWon = 1;
 		if (aRecord && !*aRecord) Record(theApp->mPlayerInfo, *gGame.mInfo, &aWon);
+		// 跳过原版的解锁和计分后，仍须保存拾取奖励及回收推车所得的金币。
+		theApp->WriteCurrentUserConfig();
+	}
+
+	bool CanSaveMiniGame(Board* theBoard)
+	{
+		// 奖励未领取时可续关，拾取后则由原版结清剩余掉落物和推车。
+		return !gGame.mWon && (gGame.mStarted || theBoard->mLevelAwardSpawned);
 	}
 
 	void SetAllowedZombies(Board* theBoard, const ModMiniGameInfo& theInfo)
@@ -780,6 +810,26 @@ MiniGameMap* MiniGameManager::GetBoardMap(Board* theBoard)
 	return ActiveMap(theBoard);
 }
 
+void MiniGameManager::PlaceLevelAward(Coin* theCoin)
+{
+	auto aMap = ActiveMap(theCoin->mBoard);
+	if (!aMap || !theCoin->mBoard->mLevelAwardSpawned || theCoin->mCoinMotion != COIN_MOTION_COIN) return;
+
+	// 原版按固定的 80 像素列宽生成奖励。自定义胜利没有最后一只僵尸作为落点，
+	// 放在当前视口中央。正常打完最后一波时，只移动落在视口之外的奖励。
+	int aLeft = aMap->mViewX + aMap->GetCameraX();
+	int aTop = aMap->mViewY + aMap->GetCameraY();
+	int aWidth = aMap->GetVisibleWidth();
+	int aHeight = aMap->GetVisibleHeight();
+	if (gGame.mStarted && theCoin->mPosX >= aLeft && theCoin->mPosX + theCoin->mWidth <= aLeft + aWidth &&
+		theCoin->mGroundY >= aTop && theCoin->mGroundY + theCoin->mHeight <= aTop + aHeight) return;
+
+	int aDrop = std::clamp(theCoin->mGroundY - (int)theCoin->mPosY, 0, aHeight / 2);
+	theCoin->mPosX = (float)(aLeft + (aWidth - theCoin->mWidth) / 2);
+	theCoin->mGroundY = aTop + (aHeight - theCoin->mHeight) / 2;
+	theCoin->mPosY = (float)(theCoin->mGroundY - aDrop);
+}
+
 const MiniGameMap* MiniGameManager::GetCurrentMap(int theBackground)
 {
 	if (!gGame.mInfo || gGame.mInfo->mBackground != theBackground) return nullptr;
@@ -915,7 +965,7 @@ bool MiniGameManager::InitHooks()
 		}, OriginalCodeLocation_Front);
 
 	// 原版按 GameMode - 1 访问 PlayerInfo::mChallengeRecords[100]。
-	// 新关卡读取独立记录，通关写入由 CheckForGameEnd 统一处理。
+	// 新关卡读取独立记录，奖励掉落时尚未写入本次成绩。
 	Install((LPVOID)0x454120, [](Register& reg) {
 		if (reg.eax >= NUM_GAME_MODES)
 		{
@@ -923,9 +973,29 @@ bool MiniGameManager::InitHooks()
 			reg.eip = Asm_Ret();
 		}
 		});
+	if (!ModResourceManager::GetMiniGames().empty())
+	{
+		Install((LPVOID)0x424BC8, PrepareLevelAward); // Challenge::SpawnLevelAward
+		Install((LPVOID)0x530156, PrepareLevelAward); // Zombie::TrySpawnLevelAward
+
+		// 从奖杯、钱袋弹出的钻石和金币要到第 80 帧才开始收集。提前退出时，
+		// 在 CompleteEndLevelSequenceForSaving 检查 mIsBeingCollected 之前交给原版收集和计分。
+		Install((LPVOID)0x40C364, [](Register& reg) {
+			auto aCoin = (Coin*)reg.edi;
+			if (!aCoin->mDead && !aCoin->mIsBeingCollected && aCoin->mCoinMotion == COIN_MOTION_FROM_PRESENT &&
+				(aCoin->mType == COIN_GOLD || aCoin->mType == COIN_DIAMOND) &&
+				GetGame(aCoin->mBoard) && aCoin->mBoard->mLevelAwardSpawned)
+				aCoin->Collect();
+			});
+	}
 	Install((LPVOID)0x452310, [](Register& reg) {
-		if (((LawnApp*)reg.eax)->mGameMode >= NUM_GAME_MODES)
+		auto aApp = (LawnApp*)reg.eax;
+		if (aApp->mGameMode >= NUM_GAME_MODES)
 		{
+			// 过关动画中退出时，CompleteEndLevelSequenceForSaving 不经过 CheckForGameEnd。
+			auto aBoard = aApp->mBoard;
+			if (GetGame(aBoard) && aBoard->mLevelAwardSpawned && aBoard->mBoardFadeOutCounter >= 0)
+				FinishGame(aApp);
 			reg.eax = false;
 			reg.eip = Asm_Ret();
 		}
@@ -1153,12 +1223,14 @@ bool MiniGameManager::InitHooks()
 			return;
 		}
 		MiniGameResult aResult = aInfo->mMiniGame->Update(aBoard);
+		if (GetGame(aBoard) != aInfo) return; // 回调可能已经退出或切换关卡。
 		if (aResult == MINIGAME_WIN || aResult == MINIGAME_LOSE)
 		{
 			gGame.mStarted = false;
 			if (aResult == MINIGAME_WIN)
 			{
-				aBoard->mLevelComplete = true;
+				// 原版负责清场、掉落和拾取。拾取后的淡出结束才置 mLevelComplete。
+				SpawnLevelAward(aBoard);
 			}
 			else
 			{
@@ -1234,6 +1306,7 @@ bool MiniGameManager::InitHooks()
 			return;
 		}
 		const auto* aInfo = GetGame(aBoard);
+		if (aInfo && aBoard->mLevelAwardSpawned) return; // 拾取奖励交给原版，玩法不能吞掉点击。
 		auto map = ActiveMap(aBoard);
 		MiniGameCell cell;
 		if (BoardEvents::Playing(aBoard) && NewGameObjectManager::Enabled())
@@ -1304,9 +1377,10 @@ bool MiniGameManager::InitHooks()
 			aArgs[2] = (int)aInfo->mSaveId.c_str();
 		}
 		});
-	//只在正在游玩的场地保存，避免失败、通关和初始化过程中写入半局。
+	// 失败、已结算和初始化中的场地不写入半局。
 	Install((LPVOID)0x408C30, [](Register& reg) {
-		if (GetGame(*(Board**)(reg.esp + 4)) && (!gGame.mStarted || gGame.mWon))
+		auto aBoard = *(Board**)(reg.esp + 4);
+		if (GetGame(aBoard) && !CanSaveMiniGame(aBoard))
 		{
 			reg.eip = Asm_Ret(4);
 		}
@@ -1319,7 +1393,7 @@ bool MiniGameManager::InitHooks()
 		Board* aBoard = (Board*)reg.eax;
 		if (GetGame(aBoard))
 		{
-			reg.eax = gGame.mStarted && !gGame.mWon && aBoard->mApp->mGameScene == SCENE_PLAYING;
+			reg.eax = CanSaveMiniGame(aBoard) && aBoard->mApp->mGameScene == SCENE_PLAYING;
 			reg.eip = Asm_Ret();
 		}
 		});
@@ -1367,7 +1441,7 @@ bool MiniGameManager::InitHooks()
 		gGame.mBoard = aBoard;
 		gGame.mInfo = gLoad.mInfo;
 		gGame.mMap = std::move(gLoad.mMap);
-		gGame.mStarted = true;
+		gGame.mStarted = !aBoard->mLevelAwardSpawned;
 		gGame.mSeedIndex = gLoad.mSeedIndex;
 		gGame.mNativeBackground = gLoad.mNativeBackground;
 		int aBackground = gLoad.mRestoredBackground >= 0 ? gLoad.mRestoredBackground : gLoad.mInfo->mBackground;
@@ -1392,13 +1466,16 @@ bool MiniGameManager::InitHooks()
 	//CheckForGameEnd 已确认通关，跳过原版的解锁和计分，返回小游戏页。
 	Install((LPVOID)0x452510, [](Register& reg) {
 		LawnApp* aApp = (LawnApp*)reg.esi;
-		if (aApp->mBoard == BoardEvents::gBoard) BoardEvents::gWon = true;
 		if (GetGame(aApp->mBoard))
 		{
 			FinishGame(aApp);
 			reg.edi = reg.esi;
 			reg.ebx = 0;
 			reg.eip = 0x452620;
+		}
+		else if (aApp->mBoard == BoardEvents::gBoard)
+		{
+			BoardEvents::gWon = true;
 		}
 		});
 	Install((LPVOID)0x44F380, [](Register& reg) {

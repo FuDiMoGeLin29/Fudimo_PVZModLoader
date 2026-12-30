@@ -1,5 +1,6 @@
 #include "CoinHook.h"
 #include "NewMotionManager.h"
+#include "MiniGameManager.h"
 #include "../HookAsm/HookAsm.h"
 #include "../PVZ/PVZ.h"
 #include "../ModInterface/INewCoin.h"
@@ -42,6 +43,8 @@ void CoinHook::InitHooks()
 		{
 			gModManager->getCoinExtraClass().Clear(aCoin->mBoard->mCoins, aCoin);
 		}
+		if (aCoin->mType == COIN_TROPHY || aCoin->mType == COIN_AWARD_MONEY_BAG)
+			MiniGameManager::PlaceLevelAward(aCoin);
 		NewMotionManager::Initialize(aCoin);
 		INewCoin* aNewCoin = GetNewCoin(aCoin);
 		if (aNewCoin != nullptr)

@@ -3,6 +3,7 @@
 
 namespace Sexy { class Graphics; }
 class Board;
+class Coin;
 class MiniGameMap;
 enum PlantingReason;
 class LawnApp;
@@ -25,6 +26,7 @@ public:
 	static bool DrawMapBackdrop(Board* theBoard, Sexy::Graphics* g);
 	static bool DrawHouseDoor(Board* theBoard, Sexy::Graphics* g, bool theTop);
 	static MiniGameMap* GetBoardMap(Board* theBoard);
+	static void PlaceLevelAward(Coin* theCoin);
 	static const MiniGameMap* GetCurrentMap(int theBackground);
 	static int* GameRecord(PlayerInfo* thePlayer, int theIndex, const int* theValue);
 	static bool HasBeaten(LawnApp* theApp, int theIndex);

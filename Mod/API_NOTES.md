@@ -443,6 +443,14 @@ public:
 - 用 `mSunCountDown/mNumSunsFallen/mMaxSunPlants` 设置阳光进度。用 `mShowShovel/mShowBowlingLine/mGraveStones/mFog` 设置场地。`mMusicTune` 支持原版曲目 1 到 13 和 `RegisterNewMusic` 返回的曲目。
 - 用 `mChallengeState/mChallengeStateCounter/mChallengeScore/mSurvivalStage` 设置挑战状态。老虎机、砸罐子、雨天等专属字段仅适用于对应玩法。计时、随机种子、彩蛋模式等见 `INewMiniGame.h`。专属对象需要由玩法自行初始化。
 
+#### 自定义胜负和通关奖励
+
+在 `INewMiniGame::Update` 中返回 `MINIGAME_WIN` 即可触发原版清场和奖励。首次通关掉落奖杯，已通关时掉落钱袋。点击奖励后由游戏发放钻石或金币、回收推车并淡出，结算后调用 `EndLevel(theBoard, true)`。自定义地图的奖励落在当前视口内。
+
+- 判定胜负后不再调用本局的 `Update`。失败返回 `MINIGAME_LOSE`，不发通关奖励。
+- 不要自行设置 `mLevelComplete` 或提前写通关记录。前者会直接跳过拾取流程，后者会使首次奖励变成钱袋。
+- 自行调用了 `theBoard->mChallenge->SpawnLevelAward(x, y)` 时，框架不会再生成一份奖励。普通波次关卡可以保持 `MINIGAME_PLAYING`，由原版在最后一只僵尸死亡时判定。
+
 #### 延迟加载的封面
 
 在 `ModInit` 中调用 `registry->RegisterNewImageFromFilename("images\\cover.jpg", gCover);`，使用全局或静态的 `Sexy::Image* gCover = nullptr;` 保存结果。游戏加载图片后才会给这个变量赋值。

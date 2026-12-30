@@ -20,6 +20,10 @@ cl /nologo /EHsc /MT /std:c++20 /I. Tests\ChallengePageTabsTests.cpp /Fo"%TEMP%\
 cl /nologo /c /EHsc /MT /Od /std:c++20 /I. /FAs /Fa"%TEMP%\VirtualLayout.asm" /Fo"%TEMP%\VirtualLayout.obj" Tests\VirtualLayout.cpp
 ~~~
 
+[MiniGameTests](MiniGameTests.cpp) 用独立的玩家记录验证自定义胜负。覆盖首次胜利、已有成绩的重玩、Mod 主动掉落、领奖前保存、结算期间退出、重复回调、失败和原版最后一个奖杯。大地图测试同时检查镜头移动和缩放后的落点。离线测试模拟原版掉落函数，不启动游戏。
+
+实机验证可以用模板的「音乐测试」按回车完成关卡。首次领取奖杯应弹出 1 颗钻石，重玩领取钱袋应弹出 5 枚金币。领取前退出再续关，应能继续领取同一份奖励。拾取后立即退出，重新打开玩家存档时应已收到奖励。
+
 ChallengePageTabsTests 检查原版第 0～3 页独立成组、Mod 页每 7 页一组、左右循环、末组排版、页码点击和重置，覆盖 0 到 256 个 Mod 页面。
 
 SeedChooserTests 检查选卡的 48 格布局、模仿者独立按钮、双向循环、页码格式、跨页卡槽、隐藏卡片重排和整页边界。覆盖新增 0 到 1024 张卡的页数及位置计算。

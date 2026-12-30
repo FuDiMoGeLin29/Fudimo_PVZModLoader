@@ -15,6 +15,7 @@ using IMiniGameSave = IObjectSave<Board>;
 enum MiniGameResult
 {
 	MINIGAME_PLAYING,
+	// 请求原版掉落通关奖励。首次为奖杯，重玩为钱袋。领取并结算后才调用 EndLevel(..., true)。
 	MINIGAME_WIN,
 	MINIGAME_LOSE
 };

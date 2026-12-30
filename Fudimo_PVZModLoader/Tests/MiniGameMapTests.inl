@@ -441,6 +441,36 @@ static void TestMap(Board* b, LawnApp* app)
 	CHECK(!r.eip && frame[11] == 275 && r.edi == 385);
 	auto sun = (Coin*)calloc(1, sizeof(Coin));
 	sun->mBoard = b;
+	// Only level-ending rewards are repositioned. Verify visibility at both zoom extremes.
+	b->mLevelAwardSpawned = true;
+	sun->mCoinMotion = COIN_MOTION_COIN;
+	sun->mWidth = sun->mHeight = 60;
+	for (auto type : { COIN_TROPHY, COIN_AWARD_MONEY_BAG })
+		for (float zoom : { 0.5f, 1.0f, 4.0f })
+		{
+			map.SetZoom(zoom, 400, 300);
+			map.SetCamera(map.MaxX(), map.MaxY());
+			sun->mType = type;
+			sun->mPosX = 5;
+			sun->mPosY = 80;
+			sun->mGroundY = 115;
+			gGame.mStarted = false;
+			MiniGameManager::PlaceLevelAward(sun);
+			float x = sun->mPosX + 30, y = (float)sun->mGroundY + 30;
+			map.BoardToScreen(x, y);
+			CHECK(map.InView((int)x, (int)y) && sun->mGroundY - sun->mPosY == 35);
+			gGame.mStarted = true;
+			sun->mPosX += 7;
+			float visible = sun->mPosX;
+			MiniGameManager::PlaceLevelAward(sun);
+			CHECK(sun->mPosX == visible);
+			sun->mPosX = -200;
+			MiniGameManager::PlaceLevelAward(sun);
+			CHECK(sun->mPosX == visible - 7);
+		}
+	b->mLevelAwardSpawned = false;
+	map.SetZoom(1, 400, 300);
+	map.SetCamera(240, 320);
 	frame[10] = (int)sun;
 	RenderItem item = {};
 	item.mRenderObjectType = RENDER_ITEM_COIN;

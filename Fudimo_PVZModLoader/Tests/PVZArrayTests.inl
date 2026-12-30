@@ -359,7 +359,7 @@ namespace ArrayTest
 		puts("PASS: SDK views, native/small/12x8 maps, 108 fog cells, guards, row state, MG05 and truncation");
 	}
 
-	static void TestRecords(PlayerInfo* player)
+	static std::string TestRecords(PlayerInfo* player)
 	{
 		// Run the real INI path in an isolated per-process directory.
 		char temp[MAX_PATH] = {};
@@ -389,9 +389,16 @@ namespace ArrayTest
 		records[last] = 0;
 		gRecords.clear();
 		CHECK(!records[last] && records[first] == 4);
+		puts("PASS: per-player and per-level custom records, native indexes, score update, INI reload and reset");
+		return root; // The level-award test uses the same isolated profile.
+	}
+
+	static void CleanRecords(const std::string& root)
+	{
+		std::string dir = root + "\\Fudimo_PVZModLoader";
+		CHECK(GetRecordFile() == dir + "\\MiniGames.ini");
 		CHECK(RemoveTestPath(DeleteFileA, GetRecordFile().c_str()));
 		CHECK(RemoveTestPath(RemoveDirectoryA, dir.c_str()) && RemoveTestPath(RemoveDirectoryA, root.c_str()));
-		puts("PASS: per-player and per-level custom records, native indexes, score update, INI reload and reset");
 	}
 
 	static void TestOtherFields()
