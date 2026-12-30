@@ -245,7 +245,8 @@ void ModListDialogWidget::Draw(Graphics* g)
     int aIndex = mModList->mSelectIdx;
     auto aFont = FONT_BRIANNETOD16;
     if (!aFont) return;
-    TodDrawStringFix(g, "模组列表", 400, LabelBaseline(aFont, 48), aFont, Color::Black, DS_ALIGN_CENTER);
+    auto aTitleFont = GetFontById(FONT_HOUSEOFTERROR28_ID);
+    TodDrawStringFix(g, "模组列表", 400, 58, aTitleFont ? aTitleFont : aFont, Color(220, 220, 220), DS_ALIGN_CENTER);
     if (aMods.empty())
         TodDrawStringFix(g, "当前没有已加载的模组", 520, LabelBaseline(aFont, 295), aFont, Color(104, 64, 41), DS_ALIGN_CENTER);
     if ((size_t)aIndex < aMods.size())
