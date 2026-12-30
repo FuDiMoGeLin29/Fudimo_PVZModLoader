@@ -8,6 +8,6 @@
   <!-- 可删除。图片可以指定 Mod 目录相对路径，也可引用 DLL 内的 RCDATA 资源编号。 -->
   <ModIcon>images/fudimo_mod_icon.png</ModIcon>
   <ModCover>images/fudimo_mod_cover.png</ModCover>
-  <DependModId>pvz:ModAPI&gt;=5</DependModId>
+  <DependModId>pvz:ModAPI&gt;=8</DependModId>
   <!-- 每个依赖写一行，例如 <DependModId>ModA</DependModId> -->
 </Mod>

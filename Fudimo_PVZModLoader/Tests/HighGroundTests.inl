@@ -221,8 +221,8 @@ static void TestHighGround(ModManager& mgr)
 		CHECK(init.eip == 0x41C71B && args.x == 80 + 85 * row);
 		mower.mPosY = args.x + 23;
 		mower.mAltitude = 0;
-		init.esi = (int)&mower;
-		registered.at(0x40BD0F)(init);
+		init.ebp = (int)&mower;
+		registered.at(0x4581CF)(init);
 		// Match the stock 100px day lane relative to its bottom. The cached sprite
 		// and shadow both use mPosY - mAltitude, so their own offsets cancel.
 		CHECK(map.GetCell(0, row, cell));

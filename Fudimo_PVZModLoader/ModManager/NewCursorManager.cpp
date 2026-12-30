@@ -1,4 +1,5 @@
-﻿#include "NewCursorManager.h"
+﻿#include "EventStages.h"
+#include "NewCursorManager.h"
 #include "MiniGameManager.h"
 #include "MiniGameMap.h"
 #include "ModResourceFiles.h"
@@ -196,6 +197,15 @@ namespace NewCursorManager
 		auto board = (Board*)r.eax;
 		auto args = (int*)r.esp;
 		auto type = (CursorType)args[2];
+		auto take = [&](BoardEventStage stage) {
+			return EventStages::Dispatch(board, { .mStage = stage, .mX = r.edx, .mY = r.ecx,
+				.mClickCount = args[1], .mCursorType = type });
+		};
+		if (take(BoardEventStage::ToolBegin))
+		{
+			r.eip = HookAsm::Asm_Ret(8);
+			return;
+		}
 		if (type < NUM_CURSOR_TYPES || args[1] < 0) return; // 右键由原版清空并播放取消音效
 		r.eip = HookAsm::Asm_Ret(8);
 		auto entry = Find(type);
@@ -203,7 +213,8 @@ namespace NewCursorManager
 		ModResourceFiles::Scope scope(*entry->mMod);
 		auto c = Context(board, r.edx, r.ecx);
 		bool keep = entry->mCursor->MouseDown(c, args[1]);
-		if (board->mCursorObject->mCursorType != type) return;
+		if (take(BoardEventStage::ToolAfterCustom) || !board->mCursorObject ||
+			board->mCursorObject->mCursorType != type) return;
 		if (!keep) board->ClearCursor();
 		else
 		{
@@ -215,6 +226,14 @@ namespace NewCursorManager
 	static void __stdcall MouseUp(HookAsm::Register& r)
 	{
 		auto board = (Board*)r.ecx;
+		auto aStack = (int*)r.esp;
+		if (EventStages::Dispatch(board, { .mStage = BoardEventStage::MouseUpBegin,
+			.mX = aStack[1], .mY = aStack[2], .mClickCount = aStack[3] }))
+		{
+			gPressed = nullptr;
+			r.eip = HookAsm::Asm_Ret(12);
+			return;
+		}
 		if (!gPressed || !board || board->mCursorObject != gPressed) return;
 		gPressed = nullptr;
 		auto entry = Current(board);
@@ -230,6 +249,9 @@ namespace NewCursorManager
 		using namespace HookAsm;
 		if (gClosed) return false;
 		gClosed = true;
+		// 与关卡事件共用入口，未注册自定义光标时仍处理原版鼠标和工具事件。
+		if (HookBegin((LPVOID)0x412540, MouseUp) != ErrorOk ||
+			HookBegin((LPVOID)0x411060, MouseDown) != ErrorOk) return false;
 		if (gCursors.empty()) return true;
 
 		// 原版已经检查了场景、鼠标是否在窗口内，并更新了 mReanimCursorID。
@@ -283,9 +305,7 @@ namespace NewCursorManager
 		}) != ErrorOk) return false;
 		if (HookBegin((LPVOID)0x412330, [](HookAsm::Register& r) { Clear((Board*)r.edi); }) != ErrorOk ||
 			HookBegin((LPVOID)0x408690, [](HookAsm::Register& r) { Clear((Board*)r.ecx); }) != ErrorOk ||
-			HookBegin((LPVOID)0x412190, DispatchTool) != ErrorOk ||
-			HookBegin((LPVOID)0x411060, MouseDown) != ErrorOk ||
-			HookBegin((LPVOID)0x412540, MouseUp) != ErrorOk) return false;
+			HookBegin((LPVOID)0x412190, DispatchTool) != ErrorOk) return false;
 		// 1051 的 TryLoadGame 成功分支。排在小游戏恢复地图和 OnLoaded 之后、继续对话框之前。
 		if (HookBegin((LPVOID)0x44F81D, [](HookAsm::Register& r) {
 			auto app = (LawnApp*)r.ebp;

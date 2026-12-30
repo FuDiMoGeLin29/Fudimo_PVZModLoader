@@ -35,6 +35,8 @@ enum PoolEffectType;
 class INewPoolEffect;
 enum CutSceneType;
 class INewCutScene;
+class INewCrazyDaveDialog;
+enum CrazyDaveDialogType : int;
 enum PlantingReason;
 class INewPlantingReason;
 class INewTypingCheck;
@@ -133,7 +135,7 @@ class IObjectRegistry : public ModInterface
 {
 private:
 	//请不要随便修改此值！！！
-	constexpr static int VTableVersion = 9;
+	constexpr static int VTableVersion = 10;
 public:
 	virtual int GetVTableVersion() override { return VTableVersion; }
 public:
@@ -557,4 +559,7 @@ public:
 #undef FUDIMO_TYPE_STATE
 #undef FUDIMO_INSTANCE_STATE
 
+public:
+	// v10。在 ModInit 注册，通过 Board::StartCrazyDaveDialog 触发。失败返回 -1。
+	virtual CrazyDaveDialogType RegisterCrazyDaveDialog(INewCrazyDaveDialog* theDialog) = 0;
 };

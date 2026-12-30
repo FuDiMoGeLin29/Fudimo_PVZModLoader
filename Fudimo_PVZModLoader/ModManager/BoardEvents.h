@@ -1,10 +1,12 @@
 ﻿#pragma once
+#include "EventStages.h"
 #include "ExtendedState.h"
 #include "ModConfigManager.h"
 #include "BoardSave.h"
 #include "NewGameObjectManager.h"
 #include "NewTypingCheckManager.h"
 #include "NewSceneManager.h"
+#include "NewCrazyDaveManager.h"
 #include "NewMessageManager.h"
 #include "../PVZ/PVZ.h"
 
@@ -20,6 +22,7 @@ namespace BoardEvents
 		BoardSave::Clear();
 		NewTypingCheckManager::Reset();
 		NewSceneManager::Begin(theBoard);
+		NewCrazyDaveManager::Begin(theBoard);
 		NewGameObjectManager::Begin(theBoard);
 		if (resetData) ExtendedState::Begin(theBoard);
 		NewMessageManager::Begin(theBoard);
@@ -53,11 +56,20 @@ namespace BoardEvents
 	{
 		if (!theMower || !theMower->mBoard) return;
 		auto b = theMower->mBoard;
+		auto choose = [&](BoardEventStage theStage) {
+			auto aType = theMower->mMowerType;
+			if (!EventStages::Dispatch(b, { .mStage = theStage, .mY = theMower->mRow,
+				.mMower = theMower, .mMowerType = &aType })) return false;
+			if (b == gBoard && aType >= 0 && aType < theTypeCount) theMower->mMowerType = aType;
+			return true;
+		};
+		if (choose(BoardEventStage::ChooseLawnMowerBegin)) return;
 		Dispatch(b, [&](IBoardEvent* e) {
 			auto type = theMower->mMowerType;
 			e->ChooseLawnMower(b, theMower->mRow, type);
 			if (type >= NUM_MOWER_TYPES && type < theTypeCount) theMower->mMowerType = type;
-			});
+		});
+		if (b == gBoard) choose(BoardEventStage::ChooseLawnMowerAfterModifiers);
 	}
 
 	inline bool KeyDown(Board* theBoard, int theKey)
@@ -88,6 +100,9 @@ namespace BoardEvents
 	{
 		if (!b || b != gBoard) return;
 		bool aWon = gWon;
+		gWon = true;
+		NewCrazyDaveManager::End(b);
+		if (b != gBoard) return;
 		// Stop dispatch before EndLevel. Keep the outgoing board's counters
 		// available to listeners, and do not clear a new board started by one.
 		ResetBoard(nullptr, false);

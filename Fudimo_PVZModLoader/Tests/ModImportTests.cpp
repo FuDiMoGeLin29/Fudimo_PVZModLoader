@@ -27,6 +27,9 @@ extern "C" __declspec(dllexport) void CheckObjectImports(Board* b, LawnApp* app,
 	b->SetPoolEffectType(b->GetPoolEffectType());
 	b->SetCutSceneType(b->GetCutSceneType());
 	b->DisplayAdvice(ADVICE_NONE);
+	b->StartCrazyDaveDialog(b->GetCrazyDaveDialogType(), b->GetCrazyDaveDialogStep());
+	b->AdvanceCrazyDaveDialog();
+	b->StopCrazyDaveDialog();
 	app->ShowGameScene(SCENE_MENU);
 	app->GetGameSceneWidget();
 	app->KillGameScene();

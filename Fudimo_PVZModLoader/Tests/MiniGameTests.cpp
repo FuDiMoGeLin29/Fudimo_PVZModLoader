@@ -219,7 +219,24 @@ MagnetItem* Plant::GetFreeMagnetItem()
 	return nullptr;
 }
 Plant* ZenGarden::PlacePottedPlant(int) { return nullptr; }
-void LawnApp::CrazyDaveTalkMessage(const std_string_PVZ&) {}
+void LawnApp::CrazyDaveTalkMessage(const std_string_PVZ&) { mCrazyDaveState = CRAZY_DAVE_TALKING; }
+void LawnApp::CrazyDaveEnter() { mCrazyDaveReanimID = (ReanimationID)100; mCrazyDaveState = CRAZY_DAVE_ENTERING; }
+void LawnApp::CrazyDaveDie() { mCrazyDaveReanimID = {}; mCrazyDaveState = CRAZY_DAVE_OFF; }
+void LawnApp::CrazyDaveLeave() { mCrazyDaveState = CRAZY_DAVE_LEAVING; }
+void LawnApp::UpdateCrazyDave()
+{
+	if (mCrazyDaveState == CRAZY_DAVE_ENTERING) mCrazyDaveState = CRAZY_DAVE_IDLING;
+	if (mCrazyDaveState == CRAZY_DAVE_LEAVING) CrazyDaveDie();
+}
+void LawnApp::DrawCrazyDave(Sexy::Graphics*) {}
+TodParticleSystem* LawnApp::ParticleTryToGet(ParticleSystemID) { return nullptr; }
+void Board::TutorialArrowRemove() { mTutorialParticleID = {}; }
+TodParticleSystem* Board::TutorialArrowShow(int, int) { mTutorialParticleID = (ParticleSystemID)103; return nullptr; }
+void Board::ClearAdviceImmediately() {}
+bool Board::IsScaryPotterDaveTalking() { return false; }
+Sexy::Rect Board::GetShovelButtonRect() { return {}; }
+SexyString TodStringTranslateFix(const char* text) { return SexyString(text); }
+void TodDrawStringWarppedFix(Sexy::Graphics*, const SexyString&, const Sexy::Rect&, Sexy::Font*, const Sexy::Color&, DrawStringJustification) {}
 bool StoreScreen::IsPageShown(StorePages page) { return (unsigned)page < NUM_STORE_PAGES; }
 #include "ModManager/ModResourceManager.cpp"
 // Music playback is tested separately with the 1051 audio vtables.
@@ -257,6 +274,11 @@ namespace TestGameCalls
 #include "ModManager/AlmanacDemoPlan.cpp"
 #include "ModManager/AlmanacDemoPresets.cpp"
 #include "ModManager/MiniGameManager.cpp"
+#include "ModManager/NewCrazyDaveManager.cpp"
+INewProjectile* ModManager::getNewProjectile(int i) { return (size_t)i < mNewProjectiles.size() ? mNewProjectiles[i] : nullptr; }
+INewZombie* ModManager::getNewZombie(int i) { return (size_t)i < mNewZombies.size() ? mNewZombies[i] : nullptr; }
+INewReanimation* ModManager::getNewReanimation(int i) { return (size_t)i < mNewReanimations.size() ? mNewReanimations[i] : nullptr; }
+#include "ModManager/EventStages.cpp"
 #undef GameCalls
 #include "ModManager/ReanimationSave.h"
 static std::vector<Sexy::GraphicsState> graphicsStack;
@@ -1841,6 +1863,8 @@ static void TestLoadFailureChoices()
 
 
 #include "ModExtensionsTests.inl"
+#include "EventStageTests.inl"
+#include "CrazyDaveDialogTests.inl"
 #include "TypeQueryTests.inl"
 #include "ExtendedStateTests.inl"
 #include "SeedPacketTests.inl"
@@ -1876,6 +1900,8 @@ int main()
 	TestMusicSave();
 	ModManager mgr;
 	gModManager = &mgr;
+	EventStageTests::Run(mgr);
+	CrazyDaveDialogTests::Run();
 	ExtensionObjectTests::Run();
 	TestCursors();
 	TestProjectileExtraClass(mgr);
@@ -1915,7 +1941,7 @@ int main()
 	}
 	struct UnsupportedGame : DefinitionGame
 	{
-		int GetVTableVersion() override { return 8; }
+		int GetVTableVersion() override { return INewMiniGame::VTableVersion + 1; }
 		MiniGameDefinition GetMiniGameDefinition() override { CHECK(false); return {}; }
 	} unsupported;
 	CHECK(ModResourceManager::RegisterNewMiniGame(nullptr, nullptr) == -1);

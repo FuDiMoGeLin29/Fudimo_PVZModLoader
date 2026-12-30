@@ -1,4 +1,4 @@
-#include "ModIni.h"
+﻿#include "ModIni.h"
 #include "ModLoaderLogger.h"
 #include <Windows.h>
 #include <charconv>

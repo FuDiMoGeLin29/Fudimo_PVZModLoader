@@ -1,3 +1,4 @@
+#include "EventStages.h"
 #include "../HookAsm/HookAsm.h"
 #include "../PVZ/PVZ.h"
 #include "../ModInterface/INewProjectile.h"
@@ -81,8 +82,91 @@ static bool DrawProjectileLayers(Projectile* theProjectile, Sexy::Image* theImag
 
 void ProjectileHook::InitHooks()
 {
+	HookBegin((LPVOID)0x46C730, [](Register& reg) {
+		auto aProjectile = *(Projectile**)(reg.esp + 4);
+		if (aProjectile && aProjectile->mBoard != nullptr)
+		{
+			gModManager->getProjectileExtraClass().Clear(aProjectile->mBoard->mProjectiles, aProjectile);
+		}
+		auto aStack = (int*)reg.esp;
+		if (EventStages::Dispatch((Projectile*)aStack[1], { .mStage = ProjectileEventStage::InitializeBegin,
+			.mProjectileType = (ProjectileType)aStack[5], .mX = aStack[2], .mY = aStack[3], .mRenderOrder = aStack[4], .mRow = reg.eax }))
+			reg.eip = Asm_Ret(20);
+		});
+	static auto CheckInitialize = [](Register& reg, ProjectileEventStage theStage) {
+		auto aProjectile = (Projectile*)reg.ebp;
+		if (EventStages::Dispatch(aProjectile, { .mStage = theStage,
+			.mProjectileType = aProjectile->mProjectileType, .mX = (int)aProjectile->mPosX, .mY = (int)aProjectile->mPosY,
+			.mRenderOrder = *(int*)(reg.esp + 0x20), .mRow = theStage == ProjectileEventStage::InitializeAfterPosition ? reg.esi : aProjectile->mRow }))
+		{
+			EventStages::gInitializationExit = aProjectile;
+			// 原版尾声还要将 eax 写入 mY，保留接管者设置的位置。
+			reg.eax = aProjectile->mY;
+			reg.eip = 0x46CA88;
+		}
+	};
+	HookBegin((LPVOID)0x46C78A, [](Register& reg) { CheckInitialize(reg, ProjectileEventStage::InitializeAfterPosition); });
+	HookBegin((LPVOID)0x46CA6E, [](Register& reg) { CheckInitialize(reg, ProjectileEventStage::InitializeAfterType); });
+	HookBegin((LPVOID)0x46E50C, [](Register& reg) {
+		if (EventStages::Dispatch((Projectile*)reg.esi, { ProjectileEventStage::UpdateAfterMotion }))
+			reg.eip = 0x46E532;
+		});
+	HookBegin((LPVOID)0x46E540, [](Register& reg) {
+		if (EventStages::Dispatch((Projectile*)((int*)reg.esp)[1], { ProjectileEventStage::DrawBegin, ((Sexy::Graphics**)reg.esp)[2] }))
+			reg.eip = Asm_Ret(8);
+		});
+	HookBegin((LPVOID)0x46E8C0, [](Register& reg) {
+		if (EventStages::Dispatch((Projectile*)reg.esi, { ProjectileEventStage::DrawShadowBegin, ((Sexy::Graphics**)reg.esp)[1] }))
+			reg.eip = Asm_Ret(4);
+		});
+	HookBegin((LPVOID)0x46DC70, [](Register& reg) {
+		if (EventStages::Dispatch((Projectile*)reg.esi, { ProjectileEventStage::MotionBegin }))
+			reg.eip = Asm_Ret(0);
+		});
+	HookBegin((LPVOID)0x46CF59, [](Register& reg) {
+		if (EventStages::Dispatch((Projectile*)reg.ebp, { .mStage = ProjectileEventStage::CollisionBeforeImpact, .mTargetZombie = (Zombie*)reg.ebx }))
+			reg.eip = 0x46D04E;
+		});
+	HookBegin((LPVOID)0x46D077, [](Register& reg) {
+		if (EventStages::Dispatch((Projectile*)reg.ebp, { .mStage = ProjectileEventStage::CollisionBeforeImpact, .mTargetZombie = (Zombie*)reg.edx }))
+			reg.eip = 0x46D04E;
+		});
+	HookBegin((LPVOID)0x46D42F, [](Register& reg) {
+		if (EventStages::Dispatch((Projectile*)reg.edi, { .mStage = ProjectileEventStage::SplashAfterCalculation, .mTargetZombie = *(Zombie**)(reg.esp + 0x1C), .mDamage = reg.ebx }))
+			reg.eip = 0x46D47D;
+		});
+	HookBegin((LPVOID)0x46D459, [](Register& reg) {
+		if (EventStages::Dispatch((Projectile*)reg.edi, { .mStage = ProjectileEventStage::SplashBeforeHit, .mTargetZombie = (Zombie*)reg.esi,
+			.mDamage = *(int*)(reg.esp + 0x1C) == reg.esi ? reg.ebp : reg.ebx }))
+			reg.eip = 0x46D47D;
+		});
+	HookBegin((LPVOID)0x46ED23, [](Register& reg) {
+		if (EventStages::Dispatch((Projectile*)reg.edi, { .mStage = ProjectileEventStage::ToFireballAfterSound, .mGridX = ((Projectile*)reg.edi)->mHitTorchwoodGridX }))
+			reg.eip = 0x46EDEF;
+		});
+	HookBegin((LPVOID)0x46EE1C, [](Register& reg) {
+		if (EventStages::Dispatch((Projectile*)reg.edi, { .mStage = ProjectileEventStage::ToPeaAfterType, .mGridX = reg.ebx }))
+			reg.eip = 0x46EE70;
+		});
+	// CMP 和 mDead 写入均已执行，未接管时保留原标志供其后的分支使用。
+	HookBegin((LPVOID)0x46EB28, [](Register& reg) {
+		if (EventStages::Dispatch((Projectile*)reg.esi, { ProjectileEventStage::DieAfterMark }))
+			reg.eip = 0x46EB3E;
+	}, OriginalCodeLocation_Front);
+	HookBegin((LPVOID)0x46EB00, [](Register& reg) {
+		// TodDrawImageCelScaledF(g, image, x, y, col, row, sx, sy)。由调用方清理参数。
+		const auto args = (const float*)reg.esp;
+		if (EventStages::Dispatch((Projectile*)reg.esi, { .mStage = ProjectileEventStage::DrawShadowBeforeImage,
+			.mGraphics = (Sexy::Graphics*)reg.eax, .mShadow = { args[0], args[1], args[4], args[5] } }))
+			reg.eip = 0x46EB05;
+	});
 	InitProjectileEffectPositions();
 	HookBegin((LPVOID)0x46EB20, [](Register& reg) {
+		if (EventStages::Dispatch((Projectile*)reg.eax, { ProjectileEventStage::DieBegin }))
+		{
+			reg.eip = Asm_Ret(0);
+			return;
+		}
 		Projectile* aProjectile = (Projectile*)reg.eax;
 		if (aProjectile->mDead) return;
 		ForEachProjectileEvent(aProjectile, [&](auto* theEvent) {
@@ -90,6 +174,11 @@ void ProjectileHook::InitHooks()
 			});
 		});
 	HookBegin((LPVOID)0x46CE80, [](Register& reg) {
+		if (EventStages::Dispatch((Projectile*)((int*)reg.esp)[1], { ProjectileEventStage::CollisionBegin }))
+		{
+			reg.eip = Asm_Ret(4);
+			return;
+		}
 		int* aStack = (int*)reg.esp;
 		Projectile* aProjectile = (Projectile*)aStack[1];
 		bool aHandled = false;
@@ -99,6 +188,11 @@ void ProjectileHook::InitHooks()
 		if (aHandled) reg.eip = Asm_Ret(4);
 		});
 	HookBegin((LPVOID)0x46D390, [](Register& reg) {
+		if (EventStages::Dispatch((Projectile*)reg.eax, { .mStage = ProjectileEventStage::SplashBegin, .mTargetZombie = ((Zombie**)reg.esp)[1] }))
+		{
+			reg.eip = Asm_Ret(4);
+			return;
+		}
 		int* aStack = (int*)reg.esp;
 		Projectile* aProjectile = (Projectile*)reg.eax;
 		bool aHandled = false;
@@ -108,6 +202,11 @@ void ProjectileHook::InitHooks()
 		if (aHandled) reg.eip = Asm_Ret(4);
 		});
 	HookBegin((LPVOID)0x46ECB0, [](Register& reg) {
+		if (EventStages::Dispatch((Projectile*)reg.ecx, { .mStage = ProjectileEventStage::ToFireballBegin, .mGridX = reg.eax }))
+		{
+			reg.eip = Asm_Ret(0);
+			return;
+		}
 		Projectile* aProjectile = (Projectile*)reg.ecx;
 		bool aHandled = false;
 		ForEachProjectileEvent(aProjectile, [&](auto* theEvent) {
@@ -116,6 +215,11 @@ void ProjectileHook::InitHooks()
 		if (aHandled) reg.eip = Asm_Ret(0);
 		});
 	HookBegin((LPVOID)0x46EE00, [](Register& reg) {
+		if (EventStages::Dispatch((Projectile*)reg.eax, { .mStage = ProjectileEventStage::ToPeaBegin, .mGridX = reg.ebx }))
+		{
+			reg.eip = Asm_Ret(0);
+			return;
+		}
 		Projectile* aProjectile = (Projectile*)reg.eax;
 		bool aHandled = false;
 		ForEachProjectileEvent(aProjectile, [&](auto* theEvent) {
@@ -124,11 +228,8 @@ void ProjectileHook::InitHooks()
 		if (aHandled) reg.eip = Asm_Ret(0);
 		});
 	HookBegin((LPVOID)0x0046CA8D, [](Register& reg) {
+		if (EventStages::ConsumeInitializationExit((Projectile*)reg.ebp)) return;
 		Projectile* aProjectile = (Projectile*)reg.ebp;
-		if (aProjectile->mBoard != nullptr)
-		{
-			gModManager->getProjectileExtraClass().Clear(aProjectile->mBoard->mProjectiles, aProjectile);
-		}
 		std::vector<INewProjectile*>& aINewProjectile = gModManager->getINewProjectiles();
 		if (aProjectile->mProjectileType >= NUM_PROJECTILES &&
 			(size_t)(aProjectile->mProjectileType - NUM_PROJECTILES) < aINewProjectile.size())
@@ -216,6 +317,11 @@ void ProjectileHook::InitHooks()
 		}
 		});
 	HookBegin((LPVOID)0x0046E460, [](Register& reg) {
+		if (EventStages::Dispatch((Projectile*)reg.eax, { ProjectileEventStage::UpdateBegin }))
+		{
+			reg.eip = Asm_Ret(0);
+			return;
+		}
 		Projectile* aProjectile = (Projectile*)reg.eax;
 		std::vector<INewProjectile*>& aINewProjectile = gModManager->getINewProjectiles();
 		if (aProjectile->mProjectileType >= NUM_PROJECTILES &&
@@ -233,6 +339,11 @@ void ProjectileHook::InitHooks()
 		}
 		});
 	HookBegin((LPVOID)0x0046DCC0, [](Register& reg) {
+		if (EventStages::Dispatch((Projectile*)reg.esi, { ProjectileEventStage::MotionAfterMove }))
+		{
+			reg.eip = 0x46DD21;
+			return;
+		}
 		Projectile* aProjectile = (Projectile*)reg.esi;
 		std::vector<INewProjectile*>& aINewProjectile = gModManager->getINewProjectiles();
 		if (aProjectile->mProjectileType >= NUM_PROJECTILES &&
@@ -250,6 +361,11 @@ void ProjectileHook::InitHooks()
 		}
 		});
 	HookBegin((LPVOID)0x0046E82A, [](Register& reg) {
+		if (EventStages::Dispatch((Projectile*)reg.esi, { ProjectileEventStage::DrawBeforeAttachments, *(Sexy::Graphics**)(reg.ebp + 12) }))
+		{
+			reg.eip = 0x46E89B;
+			return;
+		}
 		Projectile* aProjectile = (Projectile*)reg.esi;
 		std::vector<INewProjectile*>& aINewProjectile = gModManager->getINewProjectiles();
 		if (aProjectile->mProjectileType >= NUM_PROJECTILES &&
@@ -269,8 +385,21 @@ void ProjectileHook::InitHooks()
 		}
 		});
 	//保留 OnImpact 的原版伤害和特效。只在这次命中末尾跳过 Die，允许回调中嵌套命中。
-	static thread_local std::vector<int32_t> aKeepProjectile;
+	// DoImpact 有四个尾调用 Die 的出口。按调用栈配对，嵌套命中互不影响。
+	struct Impact
+	{
+		int32_t mStack;
+		Zombie* mZombie;
+		bool mDie;
+		bool mStopped;
+	};
+	static thread_local std::vector<Impact> aImpacts;
 	HookBegin((LPVOID)0x46E000, [](Register& reg) {
+		if (EventStages::Dispatch((Projectile*)reg.ecx, { .mStage = ProjectileEventStage::ImpactBegin, .mTargetZombie = (Zombie*)reg.eax }))
+		{
+			reg.eip = Asm_Ret(0);
+			return;
+		}
 		Projectile* aProjectile = (Projectile*)reg.ecx;
 		Zombie* aZombie = (Zombie*)reg.eax;
 		bool aBreak = true;
@@ -289,21 +418,32 @@ void ProjectileHook::InitHooks()
 				aBreak &= aIProjectileEvent[i]->OnImpact(aProjectile, gModManager->getIExtraClass(), aZombie);
 			}
 		}
-		if (!aBreak)
-		{
-			aKeepProjectile.push_back(reg.esp);
-		}
+		aImpacts.push_back({ reg.esp, aZombie, aBreak, false });
+		});
+	static auto aStopImpact = [](Register& reg, ProjectileEventStage theStage) {
+		if (!EventStages::Dispatch((Projectile*)reg.edi, { .mStage = theStage, .mTargetZombie = (Zombie*)reg.esi })) return;
+		if (!aImpacts.empty() && aImpacts.back().mStack == reg.esp + 0x24)
+			aImpacts.back().mStopped = true;
+		reg.eip = 0x46E206; // 收回临时变量后从第一个尾调用返回，不再触发 ImpactBeforeDie。
+	};
+	HookBegin((LPVOID)0x46E013, [](Register& reg) {
+		aStopImpact(reg, ProjectileEventStage::ImpactAfterSound);
+		});
+	HookBegin((LPVOID)0x46E080, [](Register& reg) {
+		aStopImpact(reg, ProjectileEventStage::ImpactAfterDamage);
 		});
 	for (DWORD aAddress : { 0x46E20F, 0x46E2C5, 0x46E429, 0x46E45A })
 	{
 		HookBegin((LPVOID)aAddress, [](Register& reg) {
-			if (!aKeepProjectile.empty() && aKeepProjectile.back() == reg.esp)
+			Impact aImpact{ reg.esp, nullptr, true, false };
+			if (!aImpacts.empty() && aImpacts.back().mStack == reg.esp)
 			{
-				aKeepProjectile.pop_back();
-				reg.eip = Asm_Ret(0);
-				return;
+				aImpact = aImpacts.back();
+				aImpacts.pop_back();
 			}
-			reg.eip = 0x46EB20;
+			bool aKeep = aImpact.mStopped || !aImpact.mDie || EventStages::Dispatch((Projectile*)reg.eax,
+				{ .mStage = ProjectileEventStage::ImpactBeforeDie, .mTargetZombie = aImpact.mZombie });
+			reg.eip = aKeep ? Asm_Ret(0) : 0x46EB20;
 			}, OriginalCodeLocation_Without);
 	}
 	HookBegin((LPVOID)0x0046EA60, [](Register& reg) {

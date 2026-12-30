@@ -1,5 +1,6 @@
 #pragma once
 #include "Internal/ModInterface.h"
+#include "Internal/EventStages.h"
 #include "../PVZ/Lawn/Zombie.h"
 
 #include "IExtraClass.h"
@@ -13,7 +14,7 @@ class INewZombie : public ModInterface
 {
 private:
 	//请不要随便修改此值！！！
-	constexpr static int VTableVersion = 6;
+	constexpr static int VTableVersion = 7;
 public:
 	virtual int GetVTableVersion() override { return VTableVersion; }
 public:
@@ -52,4 +53,8 @@ public:
 
 	// v6。选中图鉴条目时配置特性展示。不指定地图则不显示入口。
 	virtual void ConfigureAlmanacDemo(ZombieType theType, IAlmanacDemo* theDemo) {}
+
+	// v7。返回 true 接管当前阶段及其后续处理，详见 Internal/EventStages.h。
+	static constexpr int StageVersion = 7;
+	virtual bool OnZombieStage(Zombie* theZombie, IExtraClass* theIExtraClass, const ZombieEventContext& theEvent) { return false; }
 };

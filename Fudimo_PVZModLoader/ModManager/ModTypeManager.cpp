@@ -183,6 +183,7 @@ namespace ModTypeManager
 		AddNative(ModType::RenderItem, gRenderItemNames);
 		AddNative(ModType::GameScene, gGameSceneNames);
 		AddNative(ModType::CutScene, gCutSceneNames);
+		AddNative(ModType::CrazyDaveDialog, gCrazyDaveDialogNames);
 		AddNative(ModType::PoolEffect, gPoolEffectNames);
 		AddNative(ModType::PlantingReason, gPlantingReasonNames);
 		AddNative(ModType::ZenTool, gZenToolNames);

@@ -1,4 +1,5 @@
-﻿#include "../PVZ/PVZ.h"
+﻿#include "EventStages.h"
+#include "../PVZ/PVZ.h"
 #include "NewMotionManager.h"
 #include "HookInstaller.h"
 
@@ -54,9 +55,13 @@ namespace NewMotionManager
 				}
 			}, OriginalCodeLocation_Front);
 		}
-		if (gCoins.Empty()) return hooks.Finish();
 		// 只替换分支使用的编号。Coin 成员始终保留真实类型，其他事件也能读到它。
 		hooks.Add(0x4306F3, [](R& r) {
+			if (EventStages::CoinInitialization((Coin*)r.ebp, CoinEventStage::InitializeBeforeMotion))
+			{
+				r.eip = 0x43093C;
+				return;
+			}
 			auto type = ((Coin*)r.ebp)->mCoinMotion;
 			if (gCoins.Find(type))
 			{
@@ -64,6 +69,7 @@ namespace NewMotionManager
 				r.eip = 0x4306FF;
 			}
 		}, OriginalCodeLocation_Front);
+		if (gCoins.Empty()) return hooks.Finish();
 		hooks.Add(0x430931, [](R& r) {
 			r.eip = Base(((Coin*)r.ebp)->mCoinMotion) == COIN_MOTION_FROM_PRESENT ? 0x43093C : 0x430937;
 		}, OriginalCodeLocation_Without);

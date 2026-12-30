@@ -1,4 +1,5 @@
 #pragma once
+#include "Internal/EventStages.h"
 #include "Internal/ModInterface.h"
 #include "IObjectSave.h"
 #include "IMiniGameMap.h"
@@ -23,7 +24,8 @@ enum MiniGameResult
 class INewMiniGame : public ModInterface
 {
 public:
-	int GetVTableVersion() override { return 7; }
+	static constexpr int VTableVersion = 8;
+	int GetVTableVersion() override { return VTableVersion; }
 	virtual MiniGameDefinition GetMiniGameDefinition() = 0;
 	//同一个 Mod 内保持唯一。返回空指针时用关卡名称识别存档和奖杯。
 	virtual const char* GetLevelId() { return nullptr; }
@@ -75,4 +77,8 @@ public:
 	// 自定义地图默认隐藏原版门，即使关卡借用了原版背景编号。
 	virtual bool DrawHouseDoorBottom(Board* theBoard, IMiniGameMap* theMap, Sexy::Graphics* g) { return false; }
 	virtual bool DrawHouseDoorTop(Board* theBoard, IMiniGameMap* theMap, Sexy::Graphics* g) { return false; }
+
+	// v8。只在当前小游戏内触发，优先于全局 IBoardEvent。
+	static constexpr int StageVersion = 8;
+	virtual bool OnBoardStage(Board* theBoard, const BoardEventContext& theEvent) { return false; }
 };

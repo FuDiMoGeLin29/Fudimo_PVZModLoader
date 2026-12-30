@@ -19,13 +19,9 @@ ReanimationParams* gNewLawnReanimationParams = nullptr;
 // against a *newer* revision than the loader knows cannot be handled and is
 // rejected.
 //
-// All interfaces are at version 1 until the first public release. When a
-// release adds virtual methods, bump the affected interface in its header and
-// bump the matching constant below at the same time, then guard the new calls
-// with "modVersion >= constantOfTheRevisionThatAddedThem".
-// ---------------------------------------------------------------------------
-constexpr int SUPPORTED_NEW_REANIMATION_VTABLE = 2;
-constexpr int SUPPORTED_REANIMATION_EVENT_VTABLE = 1;
+// The last slot on both interfaces is OnReanimationStage. Use the SDK revision.
+constexpr int SUPPORTED_NEW_REANIMATION_VTABLE = INewReanimation::StageVersion;
+constexpr int SUPPORTED_REANIMATION_EVENT_VTABLE = IReanimationEvent::StageVersion;
 
 static bool IsVTableVersionSupported(int theModVersion, int theLoaderVersion)
 {

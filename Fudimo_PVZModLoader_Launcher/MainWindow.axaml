@@ -30,6 +30,7 @@
           <Grid>
             <local:PixelFrame Edge="#417C9F" Fill="{TemplateBinding Background}" Depth="3"/>
             <Border Name="Join" Height="8" VerticalAlignment="Bottom" Margin="2,0" IsVisible="False" Background="{StaticResource Paper}"/>
+            <local:ButtonRipple Margin="2,2,2,4"/>
             <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" Padding="20,1,20,4"
                               VerticalContentAlignment="Center" HorizontalContentAlignment="Center"/>
           </Grid>
@@ -59,7 +60,7 @@
       <Setter Property="Padding" Value="0"/>
       <Setter Property="Margin" Value="0"/>
       <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Background" Value="#00D1EDFF"/>
       <Setter Property="Template">
         <ControlTemplate>
           <Grid Background="{TemplateBinding Background}">
@@ -72,6 +73,11 @@
     </Style>
     <Style Selector="GridSplitter:pointerover /template/ Border"><Setter Property="BorderBrush" Value="#328AC6"/></Style>
     <Style Selector="ListBox#Mods ListBoxItem:pointerover"><Setter Property="Background" Value="#E3F5FF"/></Style>
+    <Style Selector="Window.motion ListBox#Mods ListBoxItem">
+      <Setter Property="Transitions">
+        <Transitions><BrushTransition Property="Background" Duration="0:0:0.12" Easing="CubicEaseOut"/></Transitions>
+      </Setter>
+    </Style>
     <Style Selector="ListBox#Mods ListBoxItem:selected"><Setter Property="Background" Value="#D1EDFF"/></Style>
     <Style Selector="ListBox#Mods ListBoxItem:selected /template/ Border#Mark"><Setter Property="IsVisible" Value="True"/></Style>
     <Style Selector="TextBlock.state">

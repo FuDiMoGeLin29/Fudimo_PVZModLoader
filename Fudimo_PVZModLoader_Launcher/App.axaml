@@ -64,6 +64,28 @@
     <Style Selector="Button.bevel, Button.tool, Button.tab">
       <Setter Property="Theme" Value="{StaticResource GardenButton}"/>
     </Style>
+    <Style Selector="Window:not(.motion) local|ButtonRipple">
+      <Setter Property="IsVisible" Value="False"/>
+    </Style>
+    <Style Selector="Window.motion Button.bevel, Window.motion Button.tool, Window.motion Button.tab">
+      <Setter Property="Transitions">
+        <Transitions>
+          <BrushTransition Property="Background" Duration="0:0:0.125" Easing="CubicEaseOut"/>
+          <BrushTransition Property="BorderBrush" Duration="0:0:0.125"/>
+          <DoubleTransition Property="Opacity" Duration="0:0:0.125"/>
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Window.motion Button.bevel /template/ ContentPresenter#PART_ContentPresenter,
+                     Window.motion Button.tool /template/ ContentPresenter#PART_ContentPresenter,
+                     Window.motion Button.tab /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="RenderTransform" Value="translate(0px,0px)"/>
+      <Setter Property="Transitions">
+        <Transitions>
+          <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.085" Easing="CubicEaseOut"/>
+        </Transitions>
+      </Setter>
+    </Style>
     <Style Selector="Button.bevel, Button.tool">
       <Setter Property="FontSize" Value="13"/>
       <Setter Property="Foreground" Value="#204D72"/>
@@ -77,6 +99,7 @@
         <ControlTemplate>
           <Grid Background="Transparent">
             <local:PixelFrame Name="Edge" Edge="{TemplateBinding BorderBrush}" Fill="{TemplateBinding Background}"/>
+            <local:ButtonRipple Margin="2,2,2,3"/>
             <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
                               ContentTemplate="{TemplateBinding ContentTemplate}" Padding="{TemplateBinding Padding}"
                               HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
@@ -105,20 +128,26 @@
       <Setter Property="RenderTransform" Value="translate(0px,2px)"/>
     </Style>
     <Style Selector="Button.tool">
-      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Background" Value="#00C4E9FF"/>
       <Setter Property="Padding" Value="9,4"/>
       <Setter Property="Template">
         <ControlTemplate>
-          <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
-                            ContentTemplate="{TemplateBinding ContentTemplate}" Background="{TemplateBinding Background}"
-                            Padding="{TemplateBinding Padding}" CornerRadius="2"
-                            HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
-                            VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"/>
+          <Grid>
+            <Border Background="{TemplateBinding Background}" CornerRadius="2"/>
+            <local:ButtonRipple/>
+            <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                              ContentTemplate="{TemplateBinding ContentTemplate}" Padding="{TemplateBinding Padding}"
+                              HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                              VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"/>
+          </Grid>
         </ControlTemplate>
       </Setter>
     </Style>
     <Style Selector="Button.tool:pointerover, Button.tool:focus-visible"><Setter Property="Background" Value="#C4E9FF"/></Style>
     <Style Selector="Button.tool:pressed"><Setter Property="Background" Value="#A9D9F7"/></Style>
+    <Style Selector="Button.tool:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="RenderTransform" Value="translate(0px,1px)"/>
+    </Style>
     <Style Selector="Button.bevel:disabled, Button.tool:disabled"><Setter Property="Opacity" Value="0.54"/></Style>
     <Style Selector="CheckBox">
       <Setter Property="MinHeight" Value="26"/>
@@ -129,8 +158,9 @@
       <Setter Property="Template">
         <ControlTemplate>
           <Grid ColumnDefinitions="18,Auto" Background="Transparent">
+            <local:ButtonRipple Height="26" Width="26" Margin="-4,0"/>
             <Border Name="Box" Width="18" Height="18" Background="White" BorderBrush="#77A7C7" CornerRadius="3" BorderThickness="2">
-              <Path Name="Tick" IsVisible="False" Width="12" Height="10" Fill="White" HorizontalAlignment="Center"
+              <Path Name="Tick" Width="12" Height="10" Fill="White" HorizontalAlignment="Center"
                     VerticalAlignment="Center" Data="M0 4H2V6H4V4H6V2H8V0H12V3H10V5H8V7H6V9H3V8H1V6H0Z"/>
             </Border>
             <ContentPresenter Name="PART_ContentPresenter" Grid.Column="1" Content="{TemplateBinding Content}"
@@ -145,7 +175,30 @@
       <Setter Property="Background" Value="#2986CE"/>
       <Setter Property="BorderBrush" Value="#1E6EB2"/>
     </Style>
-    <Style Selector="CheckBox:checked /template/ Path#Tick"><Setter Property="IsVisible" Value="True"/></Style>
+    <Style Selector="CheckBox /template/ Path#Tick">
+      <Setter Property="Opacity" Value="0"/>
+      <Setter Property="RenderTransform" Value="scale(0.65)"/>
+    </Style>
+    <Style Selector="CheckBox:checked /template/ Path#Tick">
+      <Setter Property="Opacity" Value="1"/>
+      <Setter Property="RenderTransform" Value="scale(1)"/>
+    </Style>
+    <Style Selector="Window.motion CheckBox /template/ Border#Box">
+      <Setter Property="Transitions">
+        <Transitions>
+          <BrushTransition Property="Background" Duration="0:0:0.105"/>
+          <BrushTransition Property="BorderBrush" Duration="0:0:0.105"/>
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Window.motion CheckBox /template/ Path#Tick">
+      <Setter Property="Transitions">
+        <Transitions>
+          <DoubleTransition Property="Opacity" Duration="0:0:0.09"/>
+          <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.14" Easing="CubicEaseOut"/>
+        </Transitions>
+      </Setter>
+    </Style>
     <Style Selector="CheckBox:pointerover /template/ Border#Box, CheckBox:focus-visible /template/ Border#Box"><Setter Property="BorderBrush" Value="#125F9D"/></Style>
     <Style Selector="CheckBox:disabled"><Setter Property="Opacity" Value="0.5"/></Style>
   </Application.Styles>

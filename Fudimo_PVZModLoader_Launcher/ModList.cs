@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -50,7 +51,7 @@ internal sealed partial class ModCatalog
         }
     }
 
-    internal sealed class ModInfo
+    internal sealed class ModInfo : INotifyPropertyChanged
     {
         public string FolderName;
         public string DllPath;
@@ -99,6 +100,27 @@ internal sealed partial class ModCatalog
         public bool Error => Enabled && (LoadFailed || HasErrorIssue(this));
         public bool Warning => Enabled && HasProblem && !Error;
         public bool Off => !Enabled;
+
+        // 仅为有绑定的行暂存显示值。依赖和循环检查完成后一次性发布最终状态。
+        public event PropertyChangedEventHandler? PropertyChanged;
+        internal bool IsObserved => PropertyChanged != null;
+        internal readonly record struct RowState(bool Enabled, string Label, bool Error, bool Warning, string Hint);
+        internal RowState CaptureRow() => new(Enabled, Label, Error, Warning, Hint);
+
+        internal void NotifyRowChanges(RowState before)
+        {
+            void Changed(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+            if (before.Enabled != Enabled)
+            {
+                Changed(nameof(IsEnabled));
+                Changed(nameof(Off));
+            }
+            if (before.Label != Label) Changed(nameof(Label));
+            if (before.Error != Error) Changed(nameof(Error));
+            if (before.Warning != Warning) Changed(nameof(Warning));
+            if (before.Hint != Hint) Changed(nameof(Hint));
+        }
+
         public string DisplayName
         {
             get { return string.IsNullOrWhiteSpace(ModName) ? FolderName : ModName; }

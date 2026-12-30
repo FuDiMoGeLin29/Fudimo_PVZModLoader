@@ -40,6 +40,7 @@ namespace AlmanacDemo
 				item->GridItemInitialize(col, row, type);
 				return item;
 			}
+			if (GridItemHook::Begin(item, type, col, row)) return item;
 			item->mGridItemType = type;
 			item->mGridX = col;
 			item->mGridY = row;
@@ -120,7 +121,9 @@ namespace AlmanacDemo
 			break;
 		}
 		}
-		GridItemHook::Initialize(item);
+		// 三种原版创建函数已经派发过初始化。
+		if (type != GRIDITEM_LADDER && type != GRIDITEM_GRAVESTONE && type != GRIDITEM_CRATER)
+			GridItemHook::Initialize(item);
 		return item;
 	}
 

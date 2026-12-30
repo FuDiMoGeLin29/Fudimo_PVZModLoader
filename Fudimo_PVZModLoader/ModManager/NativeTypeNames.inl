@@ -975,6 +975,9 @@ static const NativeType gPoolEffectNames[] = {
 	PVZ_NAME(POOL_EFFECT_DEFAULT),
 	PVZ_NAME(POOL_EFFECT_NONE),
 };
+static const NativeType gCrazyDaveDialogNames[] = {
+	PVZ_NAME(CRAZY_DAVE_DIALOG_NONE),
+};
 static const NativeType gCutSceneNames[] = {
 	PVZ_NAME(CUTSCENE_DEFAULT),
 };

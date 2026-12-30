@@ -2872,11 +2872,7 @@ GridItem* Board::AddAGraveStone(int theGridX, int theGridY)
 	if (!aGrave)
 		return nullptr;
 
-	aGrave->mGridItemType = GridItemType::GRIDITEM_GRAVESTONE;
-	aGrave->mGridX = theGridX;
-	aGrave->mGridY = theGridY;
-	aGrave->mGridItemCounter = -Sexy::Rand(50);
-	aGrave->mRenderOrder = MakeRenderOrder(RenderLayer::RENDER_LAYER_GRAVE_STONE, theGridY, GRAVESTONE_LAYER_STONES);
+	aGrave->GridItemInitialize(theGridX, theGridY, GRIDITEM_GRAVESTONE);
 	return aGrave;
 }
 

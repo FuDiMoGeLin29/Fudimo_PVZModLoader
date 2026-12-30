@@ -4,7 +4,9 @@
 
 - [AlmanacDemoTests](AlmanacDemoTests.inl) 在 `MiniGameTests` 内核对 53 种植物、33 种僵尸的 107 项预设、6 种背景、相对坐标、延迟入场、蹦极投放、传送带、追加状态、场地物品与其他场上对象、定时动作、自定义地图、回调和旧版接口。`ExtensionObjectTests` 检查演示对象释放与原关卡恢复。
 - [ProjectileEffectTests](ProjectileEffectTests.inl) 使用 1051 的调用参数执行发布版回调，覆盖地面、负高度、正高度、不同帧宽高和缺失的篮球贴图。逐项比对特效的横纵坐标及相邻参数，确认子弹本身没有被改动。
-- `MiniGameTests` 包含 [TypeQueryTests](TypeQueryTests.inl) 和 [ExtendedStateTests](ExtendedStateTests.inl)。覆盖 47 张表的统一命名、本 Mod 和跨 Mod 查询、特殊卡待回填、按名称恢复类型、玩家隔离、实例槽位重用、附件移动和存档校验。
+- [EventStageTests](EventStageTests.inl) 验证新旧接口并存、拦截顺序、同一对象重入、零费用、空卡片查询和动画取消后的析构路径。
+- [CrazyDaveDialogTests](CrazyDaveDialogTests.inl) 验证引导目标、菜单暂停、补领阳光、卡槽翻页、续关与脚本移除。要在游戏里验证完整流程，打开[戴夫的第一课](../../Mod/DaveLesson.inl)，在防守期间退出续关并按提示铲除植物。
+- `MiniGameTests` 包含 [TypeQueryTests](TypeQueryTests.inl) 和 [ExtendedStateTests](ExtendedStateTests.inl)。覆盖 48 张表的统一命名、本 Mod 和跨 Mod 查询、特殊卡待回填、按名称恢复类型、玩家隔离、实例槽位重用、附件移动和存档校验。
 - [PVZArrayTests](PVZArrayTests.inl) 检查植物、僵尸、小推车各 70,003 个扩展槽，包含旧接口、撑杆姿势、普通预览和外观参数。`ModLoadingTests` 单独编译两个使用相同本地 ID 的 Mod，核对起点、光标别名、音效加载和释放、按 Mod 隔离的 ExtraClass 与 Save 注册。
 - 调用方测试用两个 DLL 注册同名类型、标签和条目。分别验证无参元数据、带范围的扩展数据、本地短名、跨 Mod 完整名、自发消息、事件、找不到调用者以及退出阶段的行为。
 

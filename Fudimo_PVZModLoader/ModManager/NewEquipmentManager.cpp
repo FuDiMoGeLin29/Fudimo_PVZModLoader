@@ -1,4 +1,5 @@
-﻿#include "../PVZ/PVZ.h"
+﻿#include "EventStages.h"
+#include "../PVZ/PVZ.h"
 #include "NewEquipmentManager.h"
 #include "HookInstaller.h"
 
@@ -136,13 +137,18 @@ namespace NewEquipmentManager
 	{
 		using R = HookAsm::Register;
 		DataArrayHooks::Installer hooks;
+		// 在检查护盾结余后、进入头盔分支前共用此处，避免两个 Hook 覆盖同一条指令。
+		hooks.Add(0x531856, [](R& r) {
+			auto z = (Zombie*)r.esi;
+			if (EventStages::Dispatch(z, { .mStage = ZombieEventStage::DamageAfterShield,
+				.mDamage = r.eax, .mDamageFlags = r.ebx }))
+				r.eip = 0x531877;
+			// 原版 531864 重新传入初始伤害，对新增头盔改用实际穿透量。
+			else if (r.eax > 0 && gHelms.Find(z->mHelmType))
+				r.ebp = r.eax;
+		});
 		if (!gHelms.Empty())
 		{
-			// 1051 的 531864 又把最初的伤害 EBP 传给头盔。对新增头盔使用实际穿透量 EAX。
-			// 同时击中护盾和身体时，531854 已按伤害标志保留全额伤害。
-			hooks.Add(0x53185A, [](R& r) {
-				if (gHelms.Find(((Zombie*)r.esi)->mHelmType)) r.ebp = r.eax;
-			});
 			hooks.Add(0x530FE0, [](R& r) {
 				auto z = *(Zombie**)(r.esp + 4);
 				Damage(gHelms.Find(z->mHelmType), z, r.eax, r.ebx);
@@ -165,17 +171,22 @@ namespace NewEquipmentManager
 					r.eip = Asm_Ret(8);
 			});
 		}
+		hooks.Add(0x52E386, [](R& r) {
+			auto z = (Zombie*)r.ebx;
+			auto g = (Sexy::Graphics*)r.ebp;
+			if (EventStages::Dispatch(z, { ZombieEventStage::DrawAfterBody, g }))
+			{
+				r.eip = 0x52E498; // 仍须清除临时裁剪
+				return;
+			}
+			ForEach(z, [&](INewZombieEquipment* e) {
+				g->PushState();
+				e->Draw(z, g, *(ZombieDrawPosition*)(r.esp + 0x10));
+				g->PopState();
+			});
+		});
 		if (!gHelms.Empty() || !gShields.Empty())
 		{
-			hooks.Add(0x52E386, [](R& r) {
-				auto z = (Zombie*)r.ebx;
-				auto g = (Sexy::Graphics*)r.ebp;
-				ForEach(z, [&](INewZombieEquipment* e) {
-					g->PushState();
-					e->Draw(z, g, *(ZombieDrawPosition*)(r.esp + 0x10));
-					g->PopState();
-				});
-			});
 			hooks.Add(0x4620BD, [](R& r) {
 				bool helm;
 				if (Target((Zombie*)r.ebx, helm) != MAGNET_ITEM_NONE) r.eip = 0x4620F4;

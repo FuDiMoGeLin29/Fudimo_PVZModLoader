@@ -1,4 +1,5 @@
-﻿#include "SeedCardHook.h"
+﻿#include "EventStages.h"
+#include "SeedCardHook.h"
 #include "SeedBankPages.h"
 #include "../HookAsm/HookAsm.h"
 #include "ModManager.h"
@@ -71,6 +72,13 @@ namespace SeedCards
 	// 1051 内联了两次 GetRefreshTime。特殊卡紧跟在植物表之后，不能用它的编号读植物表。
 	static bool RefreshTime(SeedType theType, SeedType theImitater, int& theTime)
 	{
+		theTime = 0;
+		if (EventStages::Dispatch((SeedPacket*)nullptr, { .mStage = SeedPacketEventStage::RefreshBegin,
+			.mSeedType = theType, .mImitaterType = theImitater, .mValue = &theTime }))
+		{
+			theTime = std::clamp(theTime, 0, INT_MAX - 1);
+			return true;
+		}
 		if (theType >= SEED_ZOMBIE_NORMAL && theType <= SEED_ZOMBIE_IMP) return false;
 		SeedType aType = ActualType(theType, theImitater);
 		if (auto aCard = Find(aType))
@@ -81,7 +89,9 @@ namespace SeedCards
 			return false;
 		else
 			theTime = gPlantDefs[aType].mRefreshTime;
-		Notify(aType, [&](ISeedPacketEvent* e) { e->GetRefreshTime(theType, theImitater, theTime); });
+		if (!EventStages::Dispatch((SeedPacket*)nullptr, { .mStage = SeedPacketEventStage::RefreshAfterBase,
+			.mSeedType = theType, .mImitaterType = theImitater, .mValue = &theTime }))
+			Notify(aType, [&](ISeedPacketEvent* e) { e->GetRefreshTime(theType, theImitater, theTime); });
 		theTime = std::clamp(theTime, 0, INT_MAX - 1);
 		return true;
 	}
@@ -183,6 +193,11 @@ bool SeedCardHook::InitHooks()
 			});
 		// SeedPacket::WasPlanted，保留使用次数、传送带移除、特殊模式处理。
 		Install((LPVOID)0x488F44, [](Register& reg) {
+			if (EventStages::Dispatch((SeedPacket*)reg.edi, { SeedPacketEventStage::WasPlantedAfterCount }))
+			{
+				reg.eip = 0x488EE1;
+				return;
+			}
 			int aTime;
 			if (!RefreshTime((SeedType)reg.ecx, (SeedType)reg.edx, aTime)) return;
 			reg.eax = aTime;
@@ -230,12 +245,90 @@ bool SeedCardHook::InitHooks()
 	}
 
 	if (gSeedPacketEvents.empty()) return aSuccess;
+	Install((LPVOID)0x487280, [](Register& reg) {
+		if (EventStages::Dispatch((SeedPacket*)reg.edi, { SeedPacketEventStage::UpdateBeforeCooldown }))
+			reg.eip = 0x487375;
+		});
+	Install((LPVOID)0x4872AC, [](Register& reg) {
+		if (EventStages::Dispatch((SeedPacket*)reg.edi, { SeedPacketEventStage::UpdateAfterCooldown }))
+			reg.eip = 0x487375;
+		});
+	Install((LPVOID)0x4871B2, [](Register& reg) {
+		if (EventStages::Dispatch((SeedPacket*)reg.edi, { SeedPacketEventStage::FlashAfterChecks }))
+			reg.eip = 0x48724A;
+		});
+	Install((LPVOID)0x487201, [](Register& reg) {
+		if (EventStages::Dispatch((SeedPacket*)reg.edi, { SeedPacketEventStage::FlashBeforeTutorial }))
+			reg.eip = 0x48724A;
+		});
+	Install((LPVOID)0x488D1E, [](Register& reg) {
+		if (EventStages::Dispatch((SeedPacket*)reg.ebp, { SeedPacketEventStage::MouseDownAfterChecks }))
+			reg.eip = 0x488E80;
+		});
+	Install((LPVOID)0x488DD9, [](Register& reg) {
+		if (EventStages::Dispatch((SeedPacket*)reg.ebp, { SeedPacketEventStage::MouseDownBeforeCursor }))
+			reg.eip = 0x488E80;
+		});
+	Install((LPVOID)0x488E17, [](Register& reg) {
+		if (EventStages::Dispatch((SeedPacket*)reg.ebp, { SeedPacketEventStage::MouseDownAfterCursor }))
+			reg.eip = 0x488E80;
+		});
+	Install((LPVOID)0x488E2A, [](Register& reg) {
+		if (EventStages::Dispatch((SeedPacket*)reg.ebp, { SeedPacketEventStage::MouseDownAfterSound }))
+			reg.eip = 0x488E80;
+		});
+	Install((LPVOID)0x488ED3, [](Register& reg) {
+		if (EventStages::Dispatch((SeedPacket*)reg.edi, { SeedPacketEventStage::WasPlantedBeforeRemove }))
+			reg.eip = 0x488EE1;
+		});
+	Install((LPVOID)0x488F33, [](Register& reg) {
+		if (EventStages::Dispatch((SeedPacket*)reg.edi, { SeedPacketEventStage::WasPlantedBeforeCount }))
+			reg.eip = 0x488EE1;
+		});
+	// DrawSeedPacket 是调用方清栈。滚动卡的两个分支还要析构临时 Graphics。
+	Install((LPVOID)0x4884D7, [](Register& reg) {
+		if (EventStages::Dispatch((SeedPacket*)reg.ebp, { SeedPacketEventStage::DrawBeforeFace, *(Sexy::Graphics**)reg.esp }))
+			reg.eip = 0x4884DC;
+		});
+	Install((LPVOID)0x48831C, [](Register& reg) {
+		if (EventStages::Dispatch((SeedPacket*)reg.ebp, { SeedPacketEventStage::DrawBeforeFace, *(Sexy::Graphics**)reg.esp }))
+			reg.eip = 0x488358;
+		});
+	Install((LPVOID)0x488353, [](Register& reg) {
+		if (EventStages::Dispatch((SeedPacket*)reg.ebp, { SeedPacketEventStage::DrawBeforeSecondFace, *(Sexy::Graphics**)reg.esp }))
+			reg.eip = 0x488358;
+		});
+	Install((LPVOID)0x488554, [](Register& reg) {
+		bool aResult = false;
+		if (EventStages::Dispatch((SeedPacket*)reg.esi, { .mStage = SeedPacketEventStage::CanPickUpBeforeCost, .mCanPickUp = &aResult }))
+			reg.eip = aResult ? 0x488583 : 0x488589;
+		});
+	Install((LPVOID)0x488575, [](Register& reg) {
+		bool aResult = false;
+		if (EventStages::Dispatch((SeedPacket*)reg.esi, { .mStage = SeedPacketEventStage::CanPickUpBeforeRequirements, .mCanPickUp = &aResult }))
+			reg.eip = aResult ? 0x488583 : 0x488589;
+		});
 	Install((LPVOID)0x41DAE4, [](Register& reg) {
 		// 仍由原版计算基础阳光、小游戏特殊价格和之后的生存无尽加价。
 		auto aType = (SeedType)reg.eax;
 		auto anImitater = (SeedType)reg.edx;
-		int aCost = Plant::GetCost(aType, anImitater);
 		auto aBoard = (Board*)reg.edi;
+		int aCost = 0;
+		SeedPacketEventContext aQuery{ .mStage = SeedPacketEventStage::CostBegin, .mBoard = aBoard,
+			.mSeedType = aType, .mImitaterType = anImitater, .mValue = &aCost };
+		bool aHandled = EventStages::Dispatch((SeedPacket*)nullptr, aQuery);
+		if (!aHandled)
+		{
+			aCost = Plant::GetCost(aType, anImitater);
+			aQuery.mStage = SeedPacketEventStage::CostAfterBase;
+			aHandled = EventStages::Dispatch((SeedPacket*)nullptr, aQuery);
+		}
+		if (aHandled)
+		{
+			reg.eax = (std::max)(aCost, 0);
+			reg.eip = 0x41DB35; // 不再执行无尽升级卡加价
+			return;
+		}
 		Notify(std::pair{ aBoard, ActualType(aType, anImitater) }, [&](ISeedPacketEvent* e) {
 			e->GetPlantCost(aBoard, aType, anImitater, aCost);
 			});
@@ -245,7 +338,13 @@ bool SeedCardHook::InitHooks()
 		reg.eip = 0x41DAE9;
 		});
 	Install((LPVOID)0x488500, [](Register& reg) {
-		if (!CanPickUp((SeedPacket*)reg.esi))
+		bool aResult = false;
+		if (EventStages::Dispatch((SeedPacket*)reg.esi, { .mStage = SeedPacketEventStage::CanPickUpBegin, .mCanPickUp = &aResult }))
+		{
+			reg.eax = aResult;
+			reg.eip = Asm_Ret();
+		}
+		else if (!CanPickUp((SeedPacket*)reg.esi))
 		{
 			reg.eax = 0;
 			reg.eip = Asm_Ret();
@@ -254,13 +353,15 @@ bool SeedCardHook::InitHooks()
 	// 1051 的 MouseDown 内联了检查，没有调用 CanPickUp。
 	Install((LPVOID)0x488590, [](Register& reg) {
 		auto aPacket = *(SeedPacket**)(reg.esp + 4);
-		if (!CanPickUp(aPacket) || Handle(aPacket, [=](ISeedPacketEvent* e) { return e->MouseDown(aPacket); }))
+		if (EventStages::Dispatch(aPacket, { SeedPacketEventStage::MouseDownBegin }) ||
+			!CanPickUp(aPacket) || Handle(aPacket, [=](ISeedPacketEvent* e) { return e->MouseDown(aPacket); }))
 			reg.eip = Asm_Ret(4);
 		});
 	Install((LPVOID)0x488220, [](Register& reg) {
 		auto aPacket = *(SeedPacket**)(reg.esp + 4);
 		auto g = *(Sexy::Graphics**)(reg.esp + 8);
-		if (Handle(aPacket, [=](ISeedPacketEvent* e) {
+		if (EventStages::Dispatch(aPacket, { SeedPacketEventStage::DrawBegin, g }) ||
+			Handle(aPacket, [=](ISeedPacketEvent* e) {
 			g->PushState();
 			bool aDrawn = e->Draw(aPacket, g);
 			g->PopState();
@@ -269,16 +370,23 @@ bool SeedCardHook::InitHooks()
 		});
 	Install((LPVOID)0x487190, [](Register& reg) {
 		auto aPacket = (SeedPacket*)reg.edi;
-		if (Handle(aPacket, [=](ISeedPacketEvent* e) { return e->FlashIfReady(aPacket); }))
+		if (EventStages::Dispatch(aPacket, { SeedPacketEventStage::FlashBegin }) ||
+			Handle(aPacket, [=](ISeedPacketEvent* e) { return e->FlashIfReady(aPacket); }))
 			reg.eip = Asm_Ret();
 		});
 	Install((LPVOID)0x487250, [](Register& reg) {
 		auto aPacket = (SeedPacket*)reg.eax;
-		Notify(aPacket, [=](ISeedPacketEvent* e) { e->Update(aPacket); });
+		if (EventStages::Dispatch(aPacket, { SeedPacketEventStage::UpdateBegin }))
+			reg.eip = Asm_Ret();
+		else
+			Notify(aPacket, [=](ISeedPacketEvent* e) { e->Update(aPacket); });
 		});
 	Install((LPVOID)0x488EC0, [](Register& reg) {
 		auto aPacket = (SeedPacket*)reg.eax;
-		Notify(aPacket, [=](ISeedPacketEvent* e) { e->WasPlanted(aPacket); });
+		if (EventStages::Dispatch(aPacket, { SeedPacketEventStage::WasPlantedBegin }))
+			reg.eip = Asm_Ret();
+		else
+			Notify(aPacket, [=](ISeedPacketEvent* e) { e->WasPlanted(aPacket); });
 		});
 	return aSuccess;
 }

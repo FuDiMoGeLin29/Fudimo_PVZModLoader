@@ -1,8 +1,10 @@
+#include "EventStages.h"
 #include "GridItemHook.h"
 #include "ShadowHooks.h"
 #include "NewPlantNeedManager.h"
 #include "../HookAsm/HookAsm.h"
 #include "../PVZ/PVZ.h"
+#include "../PVZ/SexyAppFramework/Common.h"
 #include "../ModInterface/INewGridItem.h"
 #include "../ModInterface/IGridItemEvent.h"
 #include "ModManager.h"
@@ -22,6 +24,7 @@ GridItem* ZenGarden::UseZenTool(Plant* plant, GridItemState type)
 		mBoard->GetZenToolAt(plant->mPlantCol, plant->mRow)) return nullptr;
 	auto tool = mBoard->mGridItems.DataArrayAlloc();
 	if (!tool) return nullptr;
+	if (GridItemHook::Begin(tool, GRIDITEM_ZEN_TOOL, plant->mPlantCol, plant->mRow)) return tool;
 	tool->mGridItemType = GRIDITEM_ZEN_TOOL;
 	tool->mGridItemState = type;
 	tool->mGridX = plant->mPlantCol;
@@ -29,28 +32,39 @@ GridItem* ZenGarden::UseZenTool(Plant* plant, GridItemState type)
 	tool->mPosX = (float)plant->mX + 40;
 	tool->mPosY = (float)plant->mY + 40;
 	tool->mRenderOrder = Board::MakeRenderOrder(RENDER_LAYER_ABOVE_UI, 0, 0);
-	GridItemHook::Initialize(tool);
-	if (!tool->mDead) NewPlantNeedManager::InitializeTool(tool, plant);
+	if (!GridItemHook::Initialize(tool) && !tool->mDead) NewPlantNeedManager::InitializeTool(tool, plant);
 	return tool->mDead ? nullptr : tool;
 }
 
 void GridItem::GridItemInitialize(int theGridX, int theGridY, GridItemType theType)
 {
+	if (GridItemHook::Begin(this, theType, theGridX, theGridY)) return;
 	mGridItemType = theType;
 	mGridX = theGridX;
 	mGridY = theGridY;
 	mPosX = (float)mBoard->GridToPixelX(theGridX, theGridY);
 	mPosY = (float)mBoard->GridToPixelY(theGridX, theGridY);
 	mRenderOrder = Board::MakeRenderOrder(RENDER_LAYER_PLANT, theGridY, 800);
+	if (theType == GRIDITEM_GRAVESTONE)
+	{
+		mGridItemCounter = -Sexy::Rand(50);
+		mRenderOrder = Board::MakeRenderOrder(RENDER_LAYER_GRAVE_STONE, theGridY, GRAVESTONE_LAYER_STONES);
+	}
 	GridItemHook::Initialize(this);
 }
 
-void GridItemHook::Initialize(GridItem* aGridItem)
+bool GridItemHook::Begin(GridItem* item, GridItemType type, int x, int y)
 {
-	if (aGridItem->mBoard != nullptr)
-	{
-		gModManager->getGridItemExtraClass().Clear(aGridItem->mBoard->mGridItems, aGridItem);
-	}
+	if (item->mBoard)
+		gModManager->getGridItemExtraClass().Clear(item->mBoard->mGridItems, item);
+	return EventStages::Dispatch(item, { .mStage = GridItemEventStage::InitializeBegin,
+		.mGridItemType = type, .mGridX = x, .mGridY = y });
+}
+
+bool GridItemHook::Initialize(GridItem* aGridItem)
+{
+	if (EventStages::Dispatch(aGridItem, { .mStage = GridItemEventStage::InitializeAfterPlacement,
+		.mGridItemType = aGridItem->mGridItemType, .mGridX = aGridItem->mGridX, .mGridY = aGridItem->mGridY })) return true;
 	INewGridItem* aNewGridItem = GetNewGridItem(aGridItem);
 	if (aNewGridItem != nullptr)
 	{
@@ -82,11 +96,62 @@ void GridItemHook::Initialize(GridItem* aGridItem)
 			aEvent->Initialize(aGridItem, gModManager->getIExtraClass());
 		}
 	}
+	return false;
 }
 
 void GridItemHook::InitHooks()
 {
+	// 原版的梯子和坑洞函数在分配后才知道对象地址。保留分配结果供调用方使用。
+	static auto BeginItem = [](Register& reg, GridItemType type, int exit) {
+		auto item = (GridItem*)reg.eax;
+		if (Begin(item, type, *(int*)(reg.esp + 8), reg.edi))
+		{
+			EventStages::gInitializationExit = item;
+			reg.eip = exit;
+		}
+	};
+	auto FinishItem = [](Register& reg) {
+		auto item = (GridItem*)reg.eax;
+		if (!EventStages::ConsumeInitializationExit(item)) Initialize(item);
+	};
+	HookBegin((LPVOID)0x408F4E, [](Register& reg) { BeginItem(reg, GRIDITEM_LADDER, 0x408F70); });
+	HookBegin((LPVOID)0x408F70, FinishItem);
+	HookBegin((LPVOID)0x408F8E, [](Register& reg) { BeginItem(reg, GRIDITEM_CRATER, 0x408FB0); });
+	HookBegin((LPVOID)0x408FB0, FinishItem);
+	HookBegin((LPVOID)0x409006, [](Register& reg) {
+		if (Begin((GridItem*)reg.eax, GRIDITEM_GRAVESTONE, reg.edi, reg.ebx))
+		{
+			// 已经分配的墓碑仍占用本次生成名额，否则原版会一直重试。
+			++*(int*)(reg.esp + 0x14);
+			reg.eip = 0x409039;
+		}
+		});
+	HookBegin((LPVOID)0x409033, [](Register& reg) {
+		Initialize((GridItem*)reg.esi);
+		}, OriginalCodeLocation_Front);
+
+	HookBegin((LPVOID)0x44E614, [](Register& reg) {
+		if (EventStages::Dispatch((GridItem*)reg.edi, { GridItemEventStage::UpdateAfterAnimation }))
+			reg.eip = 0x44E691;
+		});
+	HookBegin((LPVOID)0x44E63D, [](Register& reg) {
+		if (EventStages::Dispatch((GridItem*)reg.edi, { GridItemEventStage::UpdateAfterParticles }))
+			reg.eip = 0x44E691;
+		});
+	HookBegin((LPVOID)0x44D192, [](Register& reg) {
+		if (EventStages::Dispatch((GridItem*)reg.edi, { GridItemEventStage::DrawAfterAnimation, (Sexy::Graphics*)reg.ebx }))
+			reg.eip = 0x44D1BC;
+		});
+	HookBegin((LPVOID)0x44D03A, [](Register& reg) {
+		if (EventStages::Dispatch((GridItem*)reg.esi, { GridItemEventStage::DieAfterAnimation }))
+			reg.eip = 0x44D06A;
+		});
 	HookBegin((LPVOID)0x44E5E0, [](Register& reg) {
+		if (EventStages::Dispatch((GridItem*)reg.eax, { GridItemEventStage::UpdateBegin }))
+		{
+			reg.eip = Asm_Ret(0);
+			return;
+		}
 		GridItem* aGridItem = (GridItem*)reg.eax;
 		if (aGridItem == nullptr)
 		{
@@ -111,6 +176,11 @@ void GridItemHook::InitHooks()
 		if (aGridItem->mDead) reg.eip = Asm_Ret();
 		});
 	HookBegin((LPVOID)0x44D140, [](Register& reg) {
+		if (EventStages::Dispatch((GridItem*)reg.edx, { GridItemEventStage::DrawBegin, (Sexy::Graphics*)reg.ecx }))
+		{
+			reg.eip = Asm_Ret(0);
+			return;
+		}
 		GridItem* aGridItem = (GridItem*)reg.edx;
 		Sexy::Graphics* aGraphics = (Sexy::Graphics*)reg.ecx;
 		if (aGridItem == nullptr || aGraphics == nullptr)
@@ -141,6 +211,11 @@ void GridItemHook::InitHooks()
 		aGraphics->PopState();
 		});
 	HookBegin((LPVOID)0x44D000, [](Register& reg) {
+		if (EventStages::Dispatch((GridItem*)reg.esi, { GridItemEventStage::DieBegin }))
+		{
+			reg.eip = Asm_Ret(0);
+			return;
+		}
 		GridItem* aGridItem = (GridItem*)reg.esi;
 		if (aGridItem == nullptr)
 		{

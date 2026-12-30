@@ -99,14 +99,14 @@ namespace ExtensionTest
 		mods[2].mModId = "C";
 		mods[3].mModId = "D";
 		mods[2].mModVersion = "1.10";
-		mods[0].mDependModIds = { "C>=1.2", "?Missing", "B", "pvz:ModAPI>=1", "?pvz:ModAPI>=8" };
+		mods[0].mDependModIds = { "C>=1.2", "?Missing", "B", "pvz:ModAPI>=1", "?pvz:ModAPI>=9" };
 		std::vector<ModInformation*> order;
 		std::string error;
 		CHECK(ModDependencies::Resolve(mods, order, error));
 		CHECK((order == std::vector<ModInformation*>{ &mods[2], &mods[1], &mods[0], &mods[3] }));
 		CHECK(ModDependencies::Find(mods, "C@1.10.0") == &mods[2]);
-		CHECK(ModDependencies::Find(mods, "pvz:ModAPI=7") && !ModDependencies::Find(mods, "pvz:ModAPI>=8"));
-		mods[0].mDependModIds.push_back("pvz:ModAPI>=8");
+		CHECK(ModDependencies::Find(mods, "pvz:ModAPI=8") && !ModDependencies::Find(mods, "pvz:ModAPI>=9"));
+		mods[0].mDependModIds.push_back("pvz:ModAPI>=9");
 		CHECK(!ModDependencies::Resolve(mods, order, error) && order.empty());
 		mods[0].mDependModIds.pop_back();
 		CHECK(!ModDependencies::Find(mods, "c") && !ModDependencies::Find(mods, "C>1.10"));
@@ -844,7 +844,7 @@ namespace ExtensionTest
 		FudimoIModInformation info;
 		CHECK(info.isDataPack("B") && !info.isDataPack("A") && info.isModLoaded("A>=2"));
 		CHECK(!info.isModLoaded("A>=3") && !info.getModName(2) && !info.getModId(-1));
-		CHECK(info.hasModExtensions() && info.isModLoaded("pvz:ModAPI>=1") && info.hasObjectExtensions() && info.hasStateExtensions() && info.hasShadowExtensions() && info.hasAlmanacDemos() && !info.isAlmanacDemo() && info.hasBoardExtensions() && !info.isModLoaded("pvz:ModAPI>7"));
+		CHECK(info.hasModExtensions() && info.isModLoaded("pvz:ModAPI>=1") && info.hasObjectExtensions() && info.hasStateExtensions() && info.hasShadowExtensions() && info.hasAlmanacDemos() && !info.isAlmanacDemo() && info.hasBoardExtensions() && !info.isModLoaded("pvz:ModAPI>8"));
 		CHECK(info.getModCount() == 2 && !info.isDataPack("pvz:ModAPI"));
 		struct V6Information final : FudimoIModInformation
 		{

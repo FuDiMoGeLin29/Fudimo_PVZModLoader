@@ -29,7 +29,21 @@ float Board::GetPosYBasedOnRow(float, int row) { return 100.0f * row; }
 int Board::MakeRenderOrder(RenderLayer layer, int row, int offset) { return layer + 10000 * row + offset; }
 int Board::GridToPixelX(int x, int) { return 80 * x; }
 int Board::GridToPixelY(int, int y) { return 100 * y; }
-void LawnMower::LawnMowerInitialize(int row) { mRow = row; mMowerType = LAWNMOWER_LAWN; }
+void LawnMower::LawnMowerInitialize(int row)
+{
+	// Model the entry, terrain selection and common return used by both SDK overloads.
+	int stack[] = { 0, (int)this };
+	HookAsm::Register r = {};
+	r.esp = (int)stack;
+	r.eax = row;
+	registered.at(0x458000)(r);
+	if (r.eip) return;
+	mRow = row;
+	mMowerType = LAWNMOWER_LAWN;
+	r.ebp = (int)this;
+	registered.at(0x4580C5)(r);
+	registered.at(0x4581CF)(r);
+}
 void GridItem::GridItemDie() { mDead = true; }
 GridItem* Board::GetZenToolAt(int x, int y)
 {

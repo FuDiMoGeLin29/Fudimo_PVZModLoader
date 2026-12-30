@@ -1,3 +1,4 @@
+#include "EventStages.h"
 #include "LawnMowerHook.h"
 #include "../HookAsm/HookAsm.h"
 #include "../PVZ/PVZ.h"
@@ -41,23 +42,36 @@ static void ApplyMowerDefinition(LawnMower* theMower, const LawnMowerDefinition&
 	}
 }
 
-// 原版初始化会按地形指定小推车类型，完成后再写入注册类型。
+// 显式选型只影响这一次原版初始化。回调中可以另外创建小推车。
+struct MowerRequest
+{
+	LawnMower* mMower;
+	LawnMowerType mType;
+};
+static thread_local MowerRequest gMowerRequest;
+
 void LawnMower::LawnMowerInitialize(int theRow, LawnMowerType theType)
 {
+	auto previous = gMowerRequest;
+	gMowerRequest = { this, theType };
 	LawnMowerInitialize(theRow);
-	// 显式指定的原版小推车也要使用相应的动画，不能保留由地形选出的另一种外观。
-	if (theType >= 0 && theType < NUM_MOWER_TYPES && mMowerType != theType)
-		ApplyMowerDefinition(this, GetLawnMowerDefinition(theType));
-	mMowerType = theType;
-	LawnMowerHook::Initialize(this);
+	gMowerRequest = previous;
 }
 
 void LawnMowerHook::Initialize(LawnMower* aLawnMower)
 {
-	if (aLawnMower->mBoard != nullptr)
+	const auto aNativeType = aLawnMower->mMowerType;
+	const int aCount = NUM_MOWER_TYPES + (int)gModManager->getINewLawnMowers().size();
+	if (gMowerRequest.mMower == aLawnMower)
 	{
-		gModManager->getLawnMowerExtraClass().Clear(aLawnMower->mBoard->mLawnMowers, aLawnMower);
+		auto type = gMowerRequest.mType;
+		if (type >= 0 && type < aCount) aLawnMower->mMowerType = type;
 	}
+	else BoardEvents::ChooseLawnMower(aLawnMower, aCount);
+	if (aLawnMower->mMowerType != aNativeType && aLawnMower->mMowerType < NUM_MOWER_TYPES)
+		ApplyMowerDefinition(aLawnMower, GetLawnMowerDefinition(aLawnMower->mMowerType));
+	if (EventStages::Dispatch(aLawnMower, { .mStage = LawnMowerEventStage::InitializeAfterType,
+		.mRow = aLawnMower->mRow, .mMowerType = aLawnMower->mMowerType })) return;
 	INewLawnMower* aNewLawnMower = GetNewLawnMower(aLawnMower);
 	if (aNewLawnMower != nullptr)
 	{
@@ -77,15 +91,65 @@ void LawnMowerHook::Initialize(LawnMower* aLawnMower)
 
 void LawnMowerHook::InitHooks()
 {
-	//初始小推车和备用小推车。0x40BD18 是多条跳转的目标，不能跨过它。
-	auto aInitialize = [](Register& reg) {
-		auto aMower = (LawnMower*)reg.esi;
-		BoardEvents::ChooseLawnMower(aMower, NUM_MOWER_TYPES + (int)gModManager->getINewLawnMowers().size());
-		Initialize(aMower);
-		};
-	HookBegin((LPVOID)0x40BD0F, aInitialize, OriginalCodeLocation_Front);
-	HookBegin((LPVOID)0x458D85, aInitialize);
+	// 初始、备用以及直接调用初始化的推车都经过同一入口和出口。
+	HookBegin((LPVOID)0x458000, [](Register& reg) {
+		auto mower = *(LawnMower**)(reg.esp + 4);
+		auto board = BoardEvents::gBoard;
+		if (board && board->mLawnMowers.DataArrayGetID(mower))
+		{
+			mower->mApp = board->mApp;
+			mower->mBoard = board;
+		}
+		else board = mower->mBoard;
+		if (board) gModManager->getLawnMowerExtraClass().Clear(board->mLawnMowers, mower);
+		auto type = gMowerRequest.mMower == mower ? gMowerRequest.mType : (LawnMowerType)-1;
+		if (EventStages::Dispatch(mower, { .mStage = LawnMowerEventStage::InitializeBegin, .mRow = reg.eax, .mMowerType = type }))
+			reg.eip = Asm_Ret(4);
+		});
+	HookBegin((LPVOID)0x4580C5, [](Register& reg) {
+		auto mower = (LawnMower*)reg.ebp;
+		auto type = gMowerRequest.mMower == mower ? gMowerRequest.mType : mower->mMowerType;
+		if (EventStages::Dispatch(mower, { .mStage = LawnMowerEventStage::InitializeAfterPlacement,
+			.mRow = mower->mRow, .mMowerType = type }))
+		{
+			EventStages::gInitializationExit = mower;
+			reg.eip = 0x4581CF;
+		}
+		});
+	HookBegin((LPVOID)0x4581CF, [](Register& reg) {
+		auto mower = (LawnMower*)reg.ebp;
+		if (!EventStages::ConsumeInitializationExit(mower)) Initialize(mower);
+		});
+	HookBegin((LPVOID)0x458956, [](Register& reg) {
+		if (EventStages::Dispatch((LawnMower*)reg.ebp, { LawnMowerEventStage::UpdateAfterMove }))
+			reg.eip = 0x458A6E;
+		});
+	HookBegin((LPVOID)0x458A4B, [](Register& reg) {
+		if (EventStages::Dispatch((LawnMower*)reg.ebp, { LawnMowerEventStage::UpdateBeforeAnimation }))
+			reg.eip = 0x458A6E;
+		});
+	HookBegin((LPVOID)0x458A80, [](Register& reg) {
+		if (EventStages::Dispatch((LawnMower*)reg.edx, { LawnMowerEventStage::DrawBegin, (Sexy::Graphics*)reg.ecx }))
+			reg.eip = Asm_Ret(0);
+		});
+	HookBegin((LPVOID)0x458BA8, [](Register& reg) {
+		if (EventStages::Dispatch((LawnMower*)reg.ebx, { LawnMowerEventStage::DrawAfterShadow, (Sexy::Graphics*)reg.esi }))
+			reg.eip = 0x458CEF;
+		});
+	HookBegin((LPVOID)0x458D48, [](Register& reg) {
+		if (EventStages::Dispatch((LawnMower*)reg.edi, { LawnMowerEventStage::DieBeforeReplacement }))
+			reg.eip = 0x458D96;
+		});
+	HookBegin((LPVOID)0x458E7A, [](Register& reg) {
+		if (EventStages::Dispatch((LawnMower*)reg.esi, { LawnMowerEventStage::StartAfterSound }))
+			reg.eip = 0x458E9E;
+		});
 	HookBegin((LPVOID)0x4586E0, [](Register& reg) {
+		if (EventStages::Dispatch((LawnMower*)((int*)reg.esp)[1], { LawnMowerEventStage::UpdateBegin }))
+		{
+			reg.eip = Asm_Ret(4);
+			return;
+		}
 		LawnMower* aLawnMower = *(LawnMower**)(reg.esp + 4);
 		if (aLawnMower == nullptr)
 		{
@@ -107,6 +171,11 @@ void LawnMowerHook::InitHooks()
 		});
 	// 1051 在遍历僵尸前已构造攻击矩形。只改矩形，保留原版的僵尸筛选和碾压判定。
 	HookBegin((LPVOID)0x458819, [](Register& reg) {
+		if (EventStages::Dispatch((LawnMower*)reg.ebp, { LawnMowerEventStage::UpdateBeforeCollision }))
+		{
+			reg.eip = 0x458A6E;
+			return;
+		}
 		auto aMower = (LawnMower*)reg.ebp;
 		auto aNew = GetNewLawnMower(aMower);
 		if (!aNew || aNew->GetVTableVersion() < 3) return;
@@ -124,6 +193,11 @@ void LawnMowerHook::InitHooks()
 		});
 	// 写入原版减速曲线的输入速度，后续地形和出界处理仍由原版完成。
 	HookBegin((LPVOID)0x4588E2, [](Register& reg) {
+		if (EventStages::Dispatch((LawnMower*)reg.ebp, { LawnMowerEventStage::UpdateBeforeMove }))
+		{
+			reg.eip = 0x458A6E;
+			return;
+		}
 		auto aNew = GetNewLawnMower((LawnMower*)reg.ebp);
 		if (aNew && aNew->GetVTableVersion() >= 3)
 			*(float*)(reg.esp + 0x34) = GetLawnMowerDefinition(((LawnMower*)reg.ebp)->mMowerType).mSpeed;
@@ -160,6 +234,11 @@ void LawnMowerHook::InitHooks()
 		aGraphics->PopState();
 		});
 	HookBegin((LPVOID)0x458DA0, [](Register& reg) {
+		if (EventStages::Dispatch((LawnMower*)reg.esi, { LawnMowerEventStage::StartBegin }))
+		{
+			reg.eip = Asm_Ret(0);
+			return;
+		}
 		LawnMower* aLawnMower = (LawnMower*)reg.esi;
 		if (aLawnMower == nullptr || aLawnMower->mMowerState == MOWER_TRIGGERED)
 		{
@@ -181,6 +260,11 @@ void LawnMowerHook::InitHooks()
 		});
 	// StartMower 已设置原版播放速度，且已登记本行的触发波数。
 	HookBegin((LPVOID)0x458E97, [](Register& reg) {
+		if (EventStages::Dispatch((LawnMower*)reg.esi, { LawnMowerEventStage::StartAfterRecord }))
+		{
+			reg.eip = 0x458E9E;
+			return;
+		}
 		auto aMower = (LawnMower*)reg.esi;
 		auto aNew = GetNewLawnMower(aMower);
 		if (!aNew || aNew->GetVTableVersion() < 3) return;
@@ -189,6 +273,11 @@ void LawnMowerHook::InitHooks()
 			ObjectAnimation::Play(aAnim, aDef.mStartTrack, aDef.mAnimRate);
 		});
 	HookBegin((LPVOID)0x458D10, [](Register& reg) {
+		if (EventStages::Dispatch((LawnMower*)reg.eax, { LawnMowerEventStage::DieBegin }))
+		{
+			reg.eip = Asm_Ret(0);
+			return;
+		}
 		LawnMower* aLawnMower = (LawnMower*)reg.eax;
 		if (aLawnMower == nullptr)
 		{
