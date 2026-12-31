@@ -36,6 +36,11 @@ static void CheckMemoryOptions(string directory, string probe)
     using (var normal = new GameLaunch(directory, false))
         Check(normal.CopyId == null && Copy(normal) == source && !File.Exists(source), "关闭大内存时不创建副本");
     File.Copy(probe, source);
+    try { GameLaunch.CheckGameExecutable(directory); throw new Exception("普通启动把 DLL 当成游戏"); }
+    catch (BadImageFormatException) { }
+    Check(GameLaunch.CheckGameVersion(new Version(1, 0, 0, 1051)) == null &&
+        GameLaunch.CheckGameVersion(new Version(0, 0, 0, 0)) == null &&
+        GameLaunch.CheckGameVersion(new Version(1, 2, 0, 1073))?.Contains("1.0.0.1051") == true, "游戏版本兼容提醒");
     try { using var _ = new GameLaunch(directory, true); throw new Exception("把 DLL 当成游戏"); }
     catch (BadImageFormatException) { }
     Check(Directory.GetFiles(directory, "*.exe").Length == 1, "错误 PE 不应残留副本");
@@ -50,6 +55,8 @@ static void CheckMemoryOptions(string directory, string probe)
     original[flags + 1] &= 0xdf; // clear IMAGE_FILE_DLL in fixture
     original[flags] = (byte)((original[flags] | 2) & ~0x20);
     File.WriteAllBytes(source, original);
+    GameLaunch.CheckGameExecutable(directory);
+    Check(File.ReadAllBytes(source).SequenceEqual(original), "普通启动检查不能改动游戏文件");
     var expected = (byte[])original.Clone();
     expected[flags] |= 0x20;
     using (var first = new GameLaunch(directory, true))
@@ -119,6 +126,25 @@ try
     Add("基础", args[0], "ModId=Core\nModName=核心组件\nModAuthor=Tester\nModVersion=1.10\n");
     var child = Add("Child", args[0], "ModId=Child\nModName=扩展\nModVersion=1.2\nDependModId=Core\n");
     var disabled = Path.Combine(root.FullName, "Fudimo_PVZModLoader_DisableMods.txt");
+    foreach (var encoding in new Encoding[] { Encoding.Unicode, Encoding.BigEndianUnicode, Encoding.UTF32,
+        new UTF32Encoding(true, true), new UTF8Encoding(true) })
+    {
+        File.WriteAllText(disabled, "broken\r\u3000基础\rMissing\r", encoding);
+        await catalog.ScanAsync(root.FullName);
+        Check(catalog.EnabledCount == 2, "禁用清单 BOM、回车分隔、全角空格");
+    }
+    foreach (var invalid in new byte[][] { [0xFF, 0xFE, 65], [65, 0, 66], [0xEF, 0xBB, 0xBF, 0xE2] })
+    {
+        File.WriteAllBytes(disabled, invalid);
+        try { await catalog.ScanAsync(root.FullName); throw new Exception("错误接受了损坏的清单"); }
+        catch (InvalidDataException) { Check(catalog.EnabledCount == 2, "清单解码失败应保留上次扫描结果"); }
+    }
+    File.WriteAllText(disabled, "missing\U0001F33B\rBroken\r", Encoding.Unicode);
+    await catalog.ScanAsync(root.FullName);
+    catalog.SaveDisabled(true);
+    await catalog.ScanAsync(root.FullName);
+    Check(catalog.EnabledCount == 4 && File.ReadAllText(disabled) == "missing\U0001F33B\r\n", "系统代码页以外的禁用项无损保存");
+    Console.WriteLine("PASS Launcher x86: disabled list BOMs, CR, Unicode, invalid input and rollback");
     File.WriteAllText(disabled, "broken\r\nMissing\r\n", new UTF8Encoding(true));
     await catalog.ScanAsync(root.FullName);
     Check(catalog.Count == 4 && catalog.EnabledCount == 3, "启用状态");
@@ -334,6 +360,47 @@ try
         try { new ModConfigFile(binary); throw new Exception("未拒绝无效文件"); }
         catch (InvalidDataException) { }
     }
+    // 与加载器一致，只有已启用的精确 ID 才优先于版本表达式。
+    Add("Literal", args[0], "ModId=Core>=1.0\nModVersion=0\n");
+    File.WriteAllText(child, "ModId=Child\nDependModId=Core>=1.0\n");
+    File.WriteAllText(disabled, "Literal\r\n");
+    await catalog.ScanAsync(root.FullName);
+    var consumer = catalog.Visible("Child", false).Single(m => m.ModId == "Child");
+    var literal = catalog.Visible("Literal", false).Single(m => m.FolderName == "Literal");
+    Check(!consumer.HasProblem, "禁用的精确 ID 不应遮住已启用的版本依赖");
+    catalog.SaveDisabled(true, literal);
+    Check(!consumer.HasProblem && consumer.DependencyLines[0].Contains("0"), "已启用的精确 ID 优先");
+    File.WriteAllText(child, "ModId=Child\nDependModId=?Core>=1.0\n");
+    File.WriteAllText(disabled, "Literal\r\n");
+    await catalog.ScanAsync(root.FullName);
+    consumer = catalog.Visible("Child", false).Single(m => m.ModId == "Child");
+    Check(consumer.DependencyLines[0].Contains("已启用"), "可选依赖也要按实际启用的 ID 匹配");
+    Console.WriteLine("PASS Launcher x86: exact IDs, disabled literal and optional versioned dependencies");
+
+    // 旧版按原样写出目录名，不能在重读时误把同名的另一个 DLL 禁用。
+    Add(" Twin", args[0], "ModId=PaddedTwin\n");
+    Add("Twin", args[0], "ModId=PlainTwin\n");
+    Add("Twin\u3000", args[0], "ModId=WideTwin\n");
+    ModCatalog.ModInfo Twin(string folder) => catalog.Visible("Twin", false).Single(m => m.FolderName == folder);
+    File.WriteAllText(disabled, "");
+    await catalog.ScanAsync(root.FullName);
+    catalog.SaveDisabled(false, Twin(" Twin"));
+    await catalog.ScanAsync(root.FullName);
+    Check(!Twin(" Twin").Enabled && Twin("Twin").Enabled, "目录名前空格在禁用后被丢失");
+    catalog.SaveDisabled(false, Twin("Twin\u3000"));
+    await catalog.ScanAsync(root.FullName);
+    Check(!Twin(" Twin").Enabled && !Twin("Twin\u3000").Enabled && Twin("Twin").Enabled, "保留首尾空白");
+    File.WriteAllText(disabled, " Twin\r\n");
+    await catalog.ScanAsync(root.FullName);
+    Check(!Twin(" Twin").Enabled && !Twin("Twin").Enabled, "兼容旧清单的原名和手工缩进");
+    catalog.SaveDisabled(true, Twin("Twin"));
+    await catalog.ScanAsync(root.FullName);
+    Check(!Twin(" Twin").Enabled && Twin("Twin").Enabled, "分别启用带空格的同名目录");
+    File.WriteAllText(disabled, "\" Twin\r\n");
+    try { await catalog.ScanAsync(root.FullName); throw new Exception("接受了未闭合的引号"); }
+    catch (InvalidDataException) { Check(!Twin(" Twin").Enabled, "损坏引号不能覆盖上次扫描"); }
+    Console.WriteLine("PASS Launcher x86: folder names with surrounding spaces and legacy lists");
+
     Check(Environment.GetEnvironmentVariable(marker) == null, "编辑配置时执行了 DLL");
     Console.WriteLine("PASS Launcher x86: typed settings, key bindings, original formatting, rollback and concurrent edits");
     Console.WriteLine("PASS Launcher x86: metadata, search, sort, dependencies, edits, log, preflight, packs and optional dependencies");

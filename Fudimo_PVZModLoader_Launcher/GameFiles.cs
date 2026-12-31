@@ -299,10 +299,57 @@ internal sealed partial class ModCatalog
         finally { File.Delete(temp); }
     }
 
+    // 与加载器使用相同的编码和大小限制。StreamReader 自动识别 BOM 时会改用宽松解码，
+    // 可能把截断的目录名替换为 U+FFFD，随后保存就会丢失原来的禁用项。
+    private const int DisableListLimit = 16 * 1024 * 1024;
+    private static readonly Encoding[] ListEncodings =
+    [
+        new UTF32Encoding(false, true, true), new UTF32Encoding(true, true, true),
+        new UnicodeEncoding(false, true, true), new UnicodeEncoding(true, true, true),
+        new UTF8Encoding(true, true)
+    ];
+
     private static string ReadList(string path)
     {
-        try { return File.ReadAllText(path, FolderEncoding); }
+        try
+        {
+            using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+            if (file.Length > DisableListLimit) throw new InvalidDataException("禁用清单超过 16 MiB。");
+            var bytes = new byte[(int)file.Length];
+            file.ReadExactly(bytes);
+            ReadOnlySpan<byte> data = bytes;
+            Encoding encoding = FolderEncoding;
+            foreach (var format in ListEncodings)
+            {
+                if (!data.StartsWith(format.Preamble)) continue;
+                encoding = format;
+                data = data[format.Preamble.Length..];
+                break;
+            }
+            string text = encoding.GetString(data);
+            if (text.Contains('\0')) throw new InvalidDataException("禁用清单含有空字符，请检查文件编码。");
+            return text;
+        }
         catch (FileNotFoundException) { return ""; }
+        catch (DecoderFallbackException error)
+        {
+            throw new InvalidDataException("禁用清单编码无效，请使用系统编码或带 BOM 的 Unicode。", error);
+        }
+    }
+
+    private static void WriteList(string path, string text)
+    {
+        Encoding encoding = FolderEncoding;
+        try
+        {
+            byte[] data = encoding.GetBytes(text);
+            if (encoding.GetString(data) != text || ListEncodings.Any(e => data.AsSpan().StartsWith(e.Preamble)))
+                encoding = ListEncodings[^1];
+        }
+        catch (EncoderFallbackException) { encoding = ListEncodings[^1]; }
+        if (encoding.GetByteCount(text) + encoding.Preamble.Length > DisableListLimit)
+            throw new InvalidDataException("禁用清单超过 16 MiB。");
+        AtomicWrite(path, text, encoding);
     }
 
     internal async Task ScanAsync(string directory)
@@ -321,8 +368,25 @@ internal sealed partial class ModCatalog
     private static (string, SortedSet<string>, List<ModInfo>) ReadMods(string directory)
     {
         var text = ReadList(Path.Combine(directory, DisableModsFileName));
-        var folders = new SortedSet<string>(text.Split(['\n','\r'],
-            StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries), StringComparer.OrdinalIgnoreCase);
+        var folders = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
+        var legacy = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        using var lines = new StringReader(text);
+        while (lines.ReadLine() is { } line)
+        {
+            string name = line.Trim();
+            if (name.StartsWith('"'))
+            {
+                if (name.Length < 3 || name.IndexOf('"', 1) != name.Length - 1)
+                    throw new InvalidDataException("禁用清单中目录名的双引号不匹配。");
+                folders.Add(name[1..^1]);
+            }
+            else
+            {
+                if (name.Length > 0) folders.Add(name);
+                // 旧版会写出未经转义的原名，只为实际存在的同名目录保留空白。
+                if (name.Length != line.Length) legacy.Add(line);
+            }
+        }
         var mods = new List<ModInfo>();
         var root = Path.Combine(directory, ModsDirectoryName);
         if (Directory.Exists(root))
@@ -331,6 +395,7 @@ internal sealed partial class ModCatalog
             {
                 string folder = Path.GetFileName(dir);
                 var mod = ReadModMetadata(root, folder);
+                if (legacy.Contains(folder)) folders.Add(folder);
                 mod.Enabled = !folders.Contains(folder);
                 mods.Add(mod);
             }
@@ -350,9 +415,11 @@ internal sealed partial class ModCatalog
             next.Remove(mod.FolderName);
             if (!enabled) next.Add(mod.FolderName);
         }
-        string text = string.Concat(next.Select(f => f + "\r\n"));
+        // Windows 目录名不能包含双引号，只有首尾空白和开头的 BOM 需要保护。
+        string text = string.Concat(next.Select(f => f.Length != f.Trim().Length || f.StartsWith('\uFEFF')
+            ? "\"" + f + "\"\r\n" : f + "\r\n"));
         var observed = mMods.Where(m => m.IsObserved).Select(m => (Mod: m, Before: m.CaptureRow())).ToArray();
-        AtomicWrite(DisableModsFilePath, text, FolderEncoding);
+        WriteList(DisableModsFilePath, text);
         disabledText = text;
         disabled = next;
         foreach (var mod in mMods) mod.Enabled = !disabled.Contains(mod.FolderName);

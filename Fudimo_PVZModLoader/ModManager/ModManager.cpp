@@ -3,7 +3,6 @@
 #include <string>
 #include <vector>
 #include <set>
-#include <fstream>
 #include <memory>
 #include <type_traits>
 #include "ModLoadChecks.h"
@@ -26,41 +25,33 @@
 
 ModManager* gModManager = nullptr;
 
-// 遍历指定目录，将子目录路径存入 vector（不递归）
-bool ListDirectories(const std::string& path, std::vector<std::string>& directories) {
-	std::string searchPath = path + "\\*";
-	WIN32_FIND_DATAA findData;
-	HANDLE hFind = FindFirstFileA(searchPath.c_str(), &findData);
-	if (hFind == INVALID_HANDLE_VALUE) {
-		return false; // 无法打开目录
-	}
+// 先按完整目录名匹配禁用清单，再转为游戏使用的路径。
+// 不能对 ANSI 路径用 find_last_of('\\')，双字节汉字的第二个字节也可能是 0x5C。
+static bool ListModFolders(const DisabledFolders& theDisabled, std::vector<std::string>& theFolders)
+{
+	WIN32_FIND_DATAW aFile;
+	HANDLE aFind = FindFirstFileW(L"mods\\*", &aFile);
+	if (aFind == INVALID_HANDLE_VALUE) return false;
 
-	do {
-		// 跳过当前目录和父目录
-		if (strcmp(findData.cFileName, ".") == 0 || strcmp(findData.cFileName, "..") == 0)
-			continue;
-
-		// 检查是否为目录
-		if (findData.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
-			directories.push_back(path + "\\" + findData.cFileName);
+	do
+	{
+		if (!(aFile.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) ||
+			!wcscmp(aFile.cFileName, L".") || !wcscmp(aFile.cFileName, L"..") ||
+			theDisabled.count(aFile.cFileName)) continue;
+		std::string aFolder;
+		if (!ModPathToAnsi(aFile.cFileName, aFolder))
+		{
+			FindClose(aFind);
+			return false;
 		}
-	} while (FindNextFileA(hFind, &findData) != 0);
+		theFolders.push_back(std::move(aFolder));
+	} while (FindNextFileW(aFind, &aFile));
 
-	FindClose(hFind);
-	return true;
+	bool aComplete = GetLastError() == ERROR_NO_MORE_FILES;
+	FindClose(aFind);
+	return aComplete;
 }
 
-std::string GetModFileNameFromFolder(const std::string& modPath) {
-	std::string modName = modPath.substr(modPath.find_last_of("\\") + 1);
-	//modName = modName.substr(0, modName.find_last_of("."));
-	return modName;
-}
-//
-//std::string GetModNameFromDll(const std::string& modPath) {
-//    std::string modName = modPath.substr(modPath.find_last_of("\\") + 1);
-//    modName = modName.substr(0, modName.find_last_of("."));
-//    return modName;
-//}
 #pragma push_macro("ERROR")
 #undef ERROR
 
@@ -90,19 +81,6 @@ ModManager::~ModManager()
 	delete mIModResource;
 }
 
-void ModManager::ReadDisableMods(std::set<std::string>& OUT theDisableMods)
-{
-	std::string filename = "Fudimo_PVZModLoader_DisableMods.txt";
-	std::ifstream file(filename);
-
-	if (!file.is_open()) {
-		mLogger.Log(LogLevel::ERROR, "无法获取已禁用的Mods");
-		return; // 返回空
-	}
-
-	ReadDisabledFolders(file, theDisableMods);
-}
-
 // 清单只覆盖显式写出的图片字段。没有对应字段时再询问已启用的 DLL。
 static void ReadModArtwork(ModInformation& theMod)
 {
@@ -125,33 +103,35 @@ static void ReadModArtwork(ModInformation& theMod)
 
 void ModManager::LoadMods()
 {
-	char currentDir[MAX_PATH];
-	DWORD length = GetCurrentDirectoryA(MAX_PATH, currentDir);
-	if (!length || length >= MAX_PATH)
+	wchar_t aPath[MAX_PATH];
+	std::string currentDir;
+	DWORD length = GetCurrentDirectoryW(MAX_PATH, aPath);
+	if (!length || length >= MAX_PATH || !ModPathToAnsi(aPath, currentDir))
 	{
-		mLogger.Log(LogLevel::ERROR, "无法获取当前目录");
-		MessageBoxA(NULL, "无法获取当前目录", "错误", MB_OK | MB_ICONERROR);
+		mLogger.Log(LogLevel::ERROR, "无法获取当前目录，或路径不能用系统代码页表示");
+		MessageBoxA(NULL, "无法读取游戏目录，请检查路径长度和系统语言。", "错误", MB_OK | MB_ICONERROR);
 		exit(1);
-		return;
 	}
-	std::set<std::string> disableMods;
-	ReadDisableMods(disableMods);
-	std::string modsDir = std::string(currentDir) + "\\mods";
+	DisabledFolders disableMods;
+	if (!ReadDisabledFolders(L"Fudimo_PVZModLoader_DisableMods.txt", disableMods))
+	{
+		mLogger.Log(LogLevel::ERROR, "禁用清单读取失败，已停止启动");
+		MessageBoxA(NULL, "无法完整读取 Fudimo_PVZModLoader_DisableMods.txt。\n"
+			"请检查文件占用、权限、编码和大小（最多 16 MiB），然后重新启动游戏。", "错误", MB_OK | MB_ICONERROR);
+		exit(1);
+	}
+	std::string modsDir = currentDir + "\\mods";
 	std::vector<std::string> directories;
-	if (!ListDirectories(modsDir, directories))
+	if (!ListModFolders(disableMods, directories))
 	{
-		mLogger.Log(LogLevel::ERROR, "无法打开目录");
-		MessageBoxA(NULL, "无法打开目录", "错误", MB_OK | MB_ICONERROR);
+		mLogger.Log(LogLevel::ERROR, "无法完整枚举 mods 目录或目录名不能用系统代码页表示");
+		MessageBoxA(NULL, "请检查 mods 目录及已启用的 Mod 文件夹名是否可用。", "错误", MB_OK | MB_ICONERROR);
 		exit(1);
-		return;
 	}
-	for (const auto& directory : directories) {
+	for (const auto& aModFileName : directories)
+	{
 		ModInformation modInfo{};
-		std::string aModFileName = GetModFileNameFromFolder(directory);
-		if (IsFolderDisabled(disableMods, aModFileName))
-		{
-			continue;
-		}
+		std::string directory = modsDir + "\\" + aModFileName;
 		modInfo.mDllDirectory = directory;
 		modInfo.mGameDirectory = currentDir;
 		// 纯数据目录即使带有同名 DLL 或清单已损坏，也不走 DLL 分支。

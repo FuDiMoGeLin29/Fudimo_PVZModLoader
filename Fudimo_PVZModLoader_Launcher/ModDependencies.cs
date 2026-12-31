@@ -225,9 +225,10 @@ internal sealed partial class ModCatalog
             foreach (DependencyRef dependency in info.Dependencies)
             {
                 string line = "• " + dependency.Raw;
-                bool exact = modsById.TryGetValue(dependency.Raw, out var candidates);
+                // 加载器的精确 ID 表只包含已启用的模组。禁用的同名条目不能遮住版本表达式。
+                bool exact = modsById.TryGetValue(dependency.Raw, out var candidates) && candidates.Any(m => m.Enabled);
                 bool optional = dependency.Optional && !exact;
-                if (optional && modsById.TryGetValue(dependency.Raw[1..].Trim(), out var direct))
+                if (optional && modsById.TryGetValue(dependency.Raw[1..].Trim(), out var direct) && direct.Any(m => m.Enabled))
                 {
                     exact = true;
                     candidates = direct;

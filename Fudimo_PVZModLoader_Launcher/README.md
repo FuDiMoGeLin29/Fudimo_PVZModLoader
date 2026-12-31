@@ -7,10 +7,10 @@ Avalonia 12.1.2，.NET 10，Windows x86。Launcher 独立读取模组元信息�
 安装 .NET 10 SDK 或兼容的较新 SDK、Visual Studio 的 C++ 桌面开发工作负载（含 x86 工具）及 Windows SDK。在本目录执行
 
 ~~~powershell
-dotnet publish .\Fudimo_PVZModLoader_Launcher.csproj -c Release -r win-x86
+dotnet publish .\Fudimo_PVZModLoader_Launcher.csproj -c Release -r win-x86 -o ..\Release\Launcher
 ~~~
 
-也可以在 Visual Studio 中选择 Win-x86 发布配置。发布后的文件位于 `bin\Release\net10.0\win-x86\publish\Fudimo_PVZModLoader_Launcher.exe`，只需分发这一个 EXE。普通“生成”目录仍包含调试用文件。
+此命令生成 `..\Release\Launcher\Fudimo_PVZModLoader_Launcher.exe`，只需分发这一个 EXE。也可以在 Visual Studio 中选择 Win-x86 发布配置，输出目录以发布配置为准。
 
 ### 单文件运行方式
 
@@ -29,7 +29,9 @@ dotnet publish .\Fudimo_PVZModLoader_Launcher.csproj -c Release -r win-x86
 - Ctrl+F 搜索，F5 刷新当前页。下拉框提供全部七个排序字段。拖动列表和详情之间的分隔条可调节宽度。单击复选框、双击行或使用右键菜单启停。批量操作作用于全部模组，包含被筛选隐藏的项。
 - [元信息格式](ModMetadata.md)见项目内说明。有 FudimoPack.ini 时按纯数据包处理。DLL 模组优先读取有效 Win32 模组旁的 FudimoMod.ini，缺失时只解析支持的常量导出。扫描过程不执行 DLL。启动游戏后会执行启用的模组，请只使用可信来源。
 - 加载器按大小写精确匹配 Mod ID。支持版本要求和可选依赖，例如 `Core>=1.2` 和 `?SkinPack`。当前模板依赖 `pvz:ModAPI>=8` 时，会从加载器的 Windows 版本资源读取支持情况，无需另装同名 Mod。循环、缺失、禁用依赖和重复 ID 可在异常筛选和详情里查看。
-- 禁用清单每行一个文件夹名，按系统 ANSI 编码写入。手动编辑后按 F5 刷新。日志页显示末尾 128 KB，可打开完整文件。启动后只监视新出现的游戏进程，支持最小化及退出恢复。
+- 禁用清单每行一个文件夹名，读取系统编码和带 BOM 的 UTF-8、UTF-16、UTF-32。保存时优先使用系统编码，遇到不能无损表示的目录名改用带 BOM 的 UTF-8。清单上限为 16 MiB。首尾带空白的目录名会自动加英文双引号，例如 `" Twin"`。兼容旧清单时，未加引号的缩进行同时匹配原名和去掉首尾空白的名字。手动编辑后按 F5 刷新。已启用模组的路径仍须能用游戏的系统代码页表示。
+- 启动前检查游戏是否为 32 位 EXE。明确标为其他版本时会提示兼容性风险。部分补丁会移除版本资源，仍需确认游戏基于 1.0.0.1051。
+- 日志页显示末尾 128 KB，可打开完整文件。启动后只监视新出现的游戏进程，支持最小化及退出恢复。
 
 ### 内存选项
 

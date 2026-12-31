@@ -60,6 +60,8 @@ public partial class MainWindow
         if (!catalog.ValidateLaunchEnvironment(out var reason)) { Alert(reason); return; }
         try
         {
+            string? versionWarning = GameLaunch.CheckGameExecutable(catalog.GameDirectory);
+            if (versionWarning != null && !Confirm("游戏版本检查", versionWarning + "\n仍然启动吗？")) return;
             try { catalog.SaveDisabled(); }
             catch (Exception e)
             {

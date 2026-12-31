@@ -2030,6 +2030,30 @@ int main()
 	const auto& placed = positioned.GetDefinitions()[NUM_CHALLENGE_MODES];
 	CHECK(placed.mPage == 13 && placed.mRow == 3 && placed.mCol == 4);
 
+	// A rejected load must return to the actual tab, including collision fallback and custom tabs.
+	auto cancelLoad = [&](ChallengeDefinitions& pages, int mode, int expected) {
+		testDefs = pages.GetDefinitions();
+		app->mGameMode = (GameMode)mode;
+		acceptCleanup = false;
+		cleanupPrompts = 0;
+		r.esi = (int)app;
+		fire(0x44F7FD);
+		fire(0x44F851);
+		fire(0x44F593);
+		CHECK(r.eip == 0x44F5DE && cleanupPrompts == 1 && TestGameCalls::returnPage == expected);
+		testDefs = testChallengeTable;
+	};
+	cancelLoad(positioned, NUM_GAME_MODES, 13);
+	cancelLoad(positioned, NUM_GAME_MODES + 1, 13);
+	cancelLoad(defs, NUM_GAME_MODES + 150, MAX_CHALLANGE_PAGES + 7);
+	placements[0].mRegisteredPage = true;
+	placements[0].mPage = MAX_CHALLANGE_PAGES + 1;
+	ChallengeDefinitions custom;
+	custom.Build(vanilla, placements, 2);
+	cancelLoad(custom, NUM_GAME_MODES, MAX_CHALLANGE_PAGES + 1);
+	cancelLoad(custom, INT_MAX, CHALLENGE_PAGE_CHALLENGE);
+	puts("PASS: cancelled load returns to registered, positioned, overflow and automatic challenge tabs");
+
 	auto launch = [&](int index) {
 		app->mChallengeScreen = (ChallengeScreen*)1;
 		MiniGameManager::StartGame(app, index);
@@ -2169,8 +2193,10 @@ int main()
 	acceptCleanup = false;
 	cleanupPrompts = 0;
 	r.esi = (int)app;
+	testDefs = defs.GetDefinitions();
 	fire(0x44f593);
-	CHECK(r.eip == 0x44F5DE && TestGameCalls::returnPage == CHALLENGE_PAGE_CHALLENGE && cleanupPrompts == 1);
+	CHECK(r.eip == 0x44F5DE && TestGameCalls::returnPage == testDefs[changed.mGameMode - 1].mPage && cleanupPrompts == 1);
+	testDefs = testChallengeTable;
 	bytes.push_back(last);
 	fire(0x44f804);
 	read = Reader();

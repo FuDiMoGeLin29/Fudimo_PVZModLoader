@@ -324,7 +324,7 @@ int main(int argc, char** argv)
 		return 0;
 	}
 	SetEnvironmentVariableA("FUDIMO_TEST_UNEXPECTED_DLL", nullptr);
-	for (auto name : { "ACustomer", "ZProvider", "Disabled", "Invalid", "LawnPatrol", "PeaWorkshop", "BadFolder" })
+	for (auto name : { "ACustomer", "ZProvider", "Disabled", " Padded", " LegacyName", "Invalid", "LawnPatrol", "PeaWorkshop", "BadFolder" })
 	{
 		auto dir = fs::path("mods") / name;
 		fs::create_directories(dir);
@@ -333,7 +333,14 @@ int main(int argc, char** argv)
 			fs::copy_file(here / dll, dir / dll);
 		else fs::copy_file(here / "ShouldNotLoad.dll", dir / dll);
 	}
-	Text("Fudimo_PVZModLoader_DisableMods.txt", "disabled\n");
+	// The trail byte of U+4E57 in CP936 is 0x5C. The whole folder is the DLL basename.
+	auto wide = fs::path(L"mods/A\u4E57B");
+	fs::create_directory(wide);
+	fs::copy_file(here / "ShouldNotLoad.dll", wide / L"B.dll");
+	fs::copy_file(here / "ShouldNotLoad.dll", wide / L"A\u4E57B.dll");
+	const wchar_t disabled[] = L"\xFEFFunused\rdisabled\ra\u4E57b\r\" Padded\"\r LegacyName\r";
+	std::ofstream("Fudimo_PVZModLoader_DisableMods.txt", std::ios::binary)
+		.write((const char*)disabled, sizeof(disabled) - sizeof(wchar_t));
 	Text("mods/ZProvider/FudimoMod.ini", "ModIcon=images\\new.png\n");
 	Text("mods/Invalid/FudimoPack.ini", "ModId=bad:id\n");
 	fs::create_directory("mods/BadFolder/FudimoPack.ini");

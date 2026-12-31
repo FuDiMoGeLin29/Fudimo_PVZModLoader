@@ -63,6 +63,8 @@
 
 对 DLL 模组，Launcher 扫描时优先读取 `FudimoMod.ini`，没有清单时会尝试静态解析 DLL 中的常量。扫描过程不会执行 Mod 代码。**启动游戏后，加载器会执行已启用的 Mod，请只启用来源可信的模组。**
 
+手动编辑 `Fudimo_PVZModLoader_DisableMods.txt` 时，每行写一个 Mod 文件夹名，保存后按 `F5` 刷新。名字首尾带空格时用英文双引号保留原名，例如 `" Twin"`。旧清单中未加引号的缩进行会同时匹配原名和去掉首尾空白的名字。可用系统编码，或带 BOM 的 UTF-8、UTF-16、UTF-32。没有清单时默认全部启用。若已有清单被独占、编码损坏或超过 16 MiB，加载器会在加载 Mod 前停止，请先解除占用或修复文件。
+
 <a id="memory-options"></a>
 ### 两个内存选项
 
@@ -144,17 +146,17 @@
 
 ```bat
 msbuild Fudimo_PVZModLoader.sln /restore /m:3 /p:Configuration=Release /p:Platform=x86 /noautoresponse
-dotnet publish .\Fudimo_PVZModLoader_Launcher\Fudimo_PVZModLoader_Launcher.csproj -c Release -r win-x86
+dotnet publish .\Fudimo_PVZModLoader_Launcher\Fudimo_PVZModLoader_Launcher.csproj -c Release -r win-x86 -o .\Release\Launcher
 ```
 
 | 输出位置 | 用途 |
 | --- | --- |
 | `Release\Fudimo_PVZModLoader.dll`、`Release\RunGameAndInjectDll.dll` | 复制到游戏根目录 |
 | `Release\Fudimo_Memory64.exe` | 开启 64 位内存扩展时放在游戏根目录 |
-| `Fudimo_PVZModLoader_Launcher\bin\Release\net10.0\win-x86\publish\` | 取出 NativeAOT 单文件启动器，运行时无需另装 .NET |
-| `Release\ModTemplete.dll`、`Release\FudimoMod.ini`、`Release\images\`、`Release\music\`、`Release\properties\` | 复制到 `mods\ModTemplete\`，保留子目录结构 |
+| `Release\Launcher\Fudimo_PVZModLoader_Launcher.exe` | 取出 NativeAOT 单文件启动器，运行时无需另装 .NET |
+| `Release\ModTemplete.dll`、`Release\FudimoMod.ini`、`Release\main.pak`、`Release\images\`、`Release\music\`、`Release\properties\` | 复制到 `mods\ModTemplete\`，保留子目录结构 |
 
-**模板资源提示**　首次从源码安装完整模板时，还需将 `Mod\main.pak` 和 `Mod\properties\LawnStrings.txt` 按上面的目录结构复制到模组目录。更新已有测试包时请保留这些资源。制作自己的 Mod 时，若移除了 `main.pak`，请为 `images\xiaohui` 和 `reanim\test.reanim` 提供相应资源，或移除对应的示例注册和清单项。
+**模板资源提示**　构建会把 `Mod\main.pak` 和 `Mod\properties\LawnStrings.txt` 一起复制到输出目录。安装或更新模板时，请保留资源的目录结构。制作自己的 Mod 时，若移除了 `main.pak`，请为 `images\xiaohui` 和 `reanim\test.reanim` 提供相应资源，或移除对应的示例注册和清单项。
 
 ## 开发自己的 Mod
 

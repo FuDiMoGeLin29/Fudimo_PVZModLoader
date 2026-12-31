@@ -143,7 +143,27 @@ namespace CrazyDaveDialogTests
 		D::Update(b);
 		CHECK(b->GetCrazyDaveDialogStep() == 1);
 		plant->mRow = 3;
+
+		// 开始教程时，光标可能已拿着另一页的同种卡片。
+		auto cursor = b->mCursorObject = (CursorObject*)calloc(1, sizeof(CursorObject));
+		cursor->mCursorType = CURSOR_TYPE_PLANT_FROM_BANK;
+		cursor->mType = SEED_PEASHOOTER;
+		cursor->mSeedBankIndex = 0;
+		D::gStep.mSeedIndex = 10;
+		CHECK(D::BlockPlant(b, 2, 3, SEED_PEASHOOTER));
 		D::Planted(b, plant);
+		CHECK(!D::gDialog.mCompleted);
+		D::gStep.mRestrictInput = false;
+		CHECK(!D::BlockPlant(b, 2, 3, SEED_PEASHOOTER));
+		D::gStep.mRestrictInput = true;
+		cursor->mSeedBankIndex = 10;
+		CHECK(!D::BlockPlant(b, 2, 3, SEED_PEASHOOTER));
+		cursor->mCursorType = CURSOR_TYPE_PLANT_FROM_USABLE_COIN;
+		CHECK(D::BlockPlant(b, 2, 3, SEED_PEASHOOTER));
+		cursor->mCursorType = CURSOR_TYPE_PLANT_FROM_BANK;
+		D::Planted(b, plant);
+		free(cursor);
+		b->mCursorObject = nullptr;
 		D::Update(b);
 		free(plant);
 		CHECK(b->GetCrazyDaveDialogStep() == 2 && script.ends == 2);

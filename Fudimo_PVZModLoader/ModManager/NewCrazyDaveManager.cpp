@@ -483,8 +483,10 @@ namespace NewCrazyDaveManager
 
 	bool BlockPlant(Board* b, int x, int y, SeedType type)
 	{
-		return InStep(b) && gStep.mRestrictInput && gStep.mAction == CrazyDaveAction::Plant &&
-			(!MatchGrid(x, y) || !MatchSeed(type, b->mCursorObject ? b->mCursorObject->mImitaterType : SEED_NONE));
+		if (!InStep(b) || !gStep.mRestrictInput || gStep.mAction != CrazyDaveAction::Plant) return false;
+		// 进入本步前可能已经拿起同种卡片。种植前与种植后的判定必须使用同一全局槽位。
+		if (gStep.mSeedIndex >= 0 && !HoldingSeed(b)) return true;
+		return !MatchGrid(x, y) || !MatchSeed(type, b->mCursorObject ? b->mCursorObject->mImitaterType : SEED_NONE);
 	}
 
 	void Planted(Board* b, Plant* plant)

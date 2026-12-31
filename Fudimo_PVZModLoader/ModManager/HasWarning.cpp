@@ -1,5 +1,6 @@
 #include "HasWarning.h"
 #include "GameCalls.h"
+#include "ModResourceManager.h"
 #include "MusicSave.h"
 #include "FudimoIModResource.h"
 #include "../PVZ/Lawn/Music.h"
@@ -24,9 +25,12 @@ namespace
 			GameCalls::ShowGameSelector(theApp);
 			return;
 		}
+		// 扩展定义表保存的是排布后的实际页码，包括自定义页和位置冲突后的补位。
+		// 未注册的模式不能直接索引定义表。
+		int aMode = theApp->mGameMode;
 		int aPage = CHALLENGE_PAGE_CHALLENGE;
-		if (theApp->mGameMode > GAMEMODE_ADVENTURE && theApp->mGameMode < NUM_GAME_MODES)
-			aPage = gChallengeDefs[(int)theApp->mGameMode - 1].mPage;
+		if (aMode > GAMEMODE_ADVENTURE && (aMode < NUM_GAME_MODES || ModResourceManager::GetMiniGame(aMode)))
+			aPage = gChallengeDefs[aMode - 1].mPage;
 		GameCalls::ShowChallengeScreen(theApp, aPage);
 	}
 }

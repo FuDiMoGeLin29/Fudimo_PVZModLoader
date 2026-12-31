@@ -9,7 +9,6 @@
 #include "../ModInterface/ILawnMowerSave.h"
 #include "../ModInterface/ICoinSave.h"
 #include <map>
-#include <set>
 #include <vector>
 
 class IZombieEvent;
@@ -124,7 +123,6 @@ private:
 public:
 	ModManager();
 	~ModManager();
-	void ReadDisableMods(std::set<std::string>& OUT theDisableMods);
 	void LoadMods();
 	void InitModStartTypes(ModInformation& modInfo);
 	void ModAfterProcessing(ModInformation& modInfo);

@@ -45,6 +45,31 @@ internal sealed class GameLaunch : IDisposable
             throw new InvalidOperationException("内存扩展版本不匹配，请一起更新加载器 DLL、64 位辅助程序和启动器。");
     }
 
+    private static void ValidateGameImage(PEHeaders headers)
+    {
+        if (headers.CoffHeader.Machine != Machine.I386 || headers.PEHeader?.Magic != PEMagic.PE32 ||
+            headers.IsDll || (headers.CoffHeader.Characteristics & Characteristics.ExecutableImage) == 0)
+            throw new BadImageFormatException("请选择 32 位的 PlantsVsZombies.exe（1.0.0.1051 版）。");
+    }
+
+    // 仅在实际启动前读文件，不在刷新列表或切换启用状态时扫描游戏。
+    internal static string? CheckGameExecutable(string directory)
+    {
+        var path = Path.Combine(directory, ModCatalog.GameExeName);
+        using var source = File.OpenRead(path);
+        using var pe = new PEReader(source);
+        ValidateGameImage(pe.PEHeaders);
+        var info = FileVersionInfo.GetVersionInfo(path);
+        return CheckGameVersion(new Version(info.FileMajorPart, info.FileMinorPart, info.FileBuildPart, info.FilePrivatePart));
+    }
+
+    internal static string? CheckGameVersion(Version version)
+    {
+        // 有些 1051 补丁会移除版本资源。版本信息只用于提醒，不作为游戏布局的保证。
+        if (version == new Version(0, 0, 0, 0) || version == new Version(1, 0, 0, 1051)) return null;
+        return $"游戏版本为 {version}，加载器针对 1.0.0.1051 制作，其他版本可能在启动或游玩时崩溃。";
+    }
+
     internal GameLaunch(string gameDirectory, bool largeAddress)
     {
         if (!largeAddress) return;
@@ -55,9 +80,7 @@ internal sealed class GameLaunch : IDisposable
         using var source = File.OpenRead(Path.Combine(gameDirectory, ModCatalog.GameExeName));
         using var pe = new PEReader(source, PEStreamOptions.LeaveOpen);
         var headers = pe.PEHeaders;
-        if (headers.CoffHeader.Machine != Machine.I386 || headers.PEHeader?.Magic != PEMagic.PE32 ||
-            headers.IsDll || (headers.CoffHeader.Characteristics & Characteristics.ExecutableImage) == 0)
-            throw new BadImageFormatException("启用大内存需要 32 位的 PlantsVsZombies.exe。");
+        ValidateGameImage(headers);
 
         // IMAGE_FILE_HEADER.Characteristics 是 COFF 文件头最后一个 WORD，只改 LAA 位。
         long offset = headers.CoffHeaderStartOffset + 18L;
