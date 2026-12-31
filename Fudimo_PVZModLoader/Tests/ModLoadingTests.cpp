@@ -80,54 +80,79 @@ static void Finish(const fs::path& here, const fs::path& root)
 	fs::remove_all(root);
 }
 
-// 1051 changes a snow pea's type at a torch without resetting its motion
-// or calling Initialize again. A thawed satellite must never spawn a new burst.
-static void TestPeaBurst(ModManager& manager, Board* board)
+// Drive the template's public callbacks without running 1051's collision code in the test host.
+static void TestLightningPea(ModManager& manager, Board* board)
 {
+	auto info = manager.getIModInformation();
+	int mode = info->getType(ModType::GameMode, "ExampleMod:LightningRelay");
+	int bolt = info->getType(ModType::Projectile, "ExampleMod:TestProjectile");
+	CHECK(mode >= NUM_GAME_MODES && bolt >= NUM_PROJECTILES);
+	auto game = ModResourceManager::GetMiniGame(mode);
+	CHECK(game && game->mMiniGame && game->mBackground == BACKGROUND_2_NIGHT);
+	CHECK(game->mStartingSun == 400 && game->mWaveCount == 10 && game->mSettings.mWavesPerFlag == 5);
+	CHECK(game->mSeedTypes.size() == 4 && game->mSeedTypes.front() == SEED_PEASHOOTER);
+
+	auto api = manager.getIExtraClass();
+	auto app = (LawnApp*)std::calloc(1, sizeof(LawnApp));
+	auto plant = (Plant*)std::calloc(1, sizeof(Plant));
+	CHECK(app && plant);
+	app->mBoard = board;
+	plant->mApp = app;
+	plant->mBoard = board;
+	plant->mSeedType = SEED_PEASHOOTER;
+	auto fire = [&](int level) {
+		app->mGameMode = (GameMode)level;
+		int type = PROJECTILE_PEA;
+		for (auto event : manager.getIPlantEvents())
+		{
+			if (event->getPlantType() != SEED_PEASHOOTER) continue;
+			auto replacement = event->GetFireProjectileType(plant, api);
+			if (replacement >= 0) type = replacement;
+		}
+		return type;
+	};
+	CHECK(fire(GAMEMODE_ADVENTURE) == PROJECTILE_PEA);
+	CHECK(fire(mode) == bolt);
+	CHECK(fire(info->getType(ModType::GameMode, "ExampleMod:LeftThree")) == PROJECTILE_PEA);
+	CHECK(fire(mode) == bolt);
+
 	auto& shots = board->mProjectiles;
-	shots.mBlock = (DataArray<Projectile>::DataArrayItem*)std::calloc(4, sizeof(*shots.mBlock));
+	shots.mBlock = (DataArray<Projectile>::DataArrayItem*)std::calloc(1, sizeof(*shots.mBlock));
 	CHECK(shots.mBlock);
-	shots.mMaxSize = 4;
-	shots.mSize = shots.mMaxUsedCount = shots.mFreeListHead = 1;
+	shots.mMaxSize = shots.mSize = shots.mMaxUsedCount = shots.mFreeListHead = 1;
 	shots.mBlock->mID = DATA_ARRAY_KEY_FIRST << DATA_ARRAY_KEY_SHIFT;
 	shots.mNextKey = DATA_ARRAY_KEY_FIRST + 1;
 	auto& pea = shots.mBlock->mItem;
 	pea.mBoard = board;
-	pea.mProjectileType = PROJECTILE_PEA;
-	pea.mMotionType = MOTION_STAR;
-	pea.mHitTorchwoodGridX = 3;
-
+	pea.mApp = app;
+	pea.mPosX = 213.0f;
+	pea.mProjectileType = (ProjectileType)bolt;
 	auto& extra = manager.getProjectileExtraClass();
 	extra.Alloc(shots);
-	auto api = manager.getIExtraClass();
-	auto angle = (float*)api->getProjectileExtraClassPointer(&pea, "ExampleMod");
-	CHECK(angle && *angle == 0.0f);
-	auto update = [&]() {
-		float before = *angle;
-		for (auto event : manager.getIProjectileEvents())
-			if (event->getProjectileType() == PROJECTILE_PEA)
-				event->Update(&pea, api);
-		CHECK(*angle > before && shots.mSize == 1 && shots.mMaxUsedCount == 1);
-	};
-	CHECK(shots.CanAlloc() && shots.Reserve(4));
-	update();
-	update();
-
-	// A fixed pool with only two slots left cannot take a three-shot burst.
-	pea.mMotionType = MOTION_STRAIGHT;
-	pea.mHitTorchwoodGridX = -1;
-	shots.mMaxSize = 3;
-	CHECK(shots.CanAlloc() && !shots.Reserve(4));
-	update();
-	shots.mMaxSize = 1;
-	CHECK(!shots.CanAlloc());
-	update();
-
+	auto projectile = manager.getINewProjectiles().at(bolt - NUM_PROJECTILES);
+	auto def = projectile->GetProjectileDef();
+	CHECK(def.mProjectileType == bolt && def.mDamage == 40);
+	projectile->Initialize(&pea, api);
+	auto launchX = (float*)api->getProjectileExtraClassPointer(&pea, "ExampleMod");
+	CHECK(launchX && *launchX == pea.mPosX);
+	int handlers = 0;
+	for (auto event : manager.getIProjectileEvents())
+	{
+		CHECK(event->getProjectileType() != PROJECTILE_PEA);
+		if (event->getProjectileType() != bolt) continue;
+		++handlers;
+		CHECK(event->OnImpact(&pea, api, nullptr));
+	}
+	CHECK(handlers == 1 && !shots.CanAlloc());
+	projectile->Update(&pea, api);
+	CHECK(shots.mSize == 1 && !pea.mDead);
 	extra.Free(shots);
 	std::free(shots.mBlock);
 	shots.mBlock = nullptr;
 	shots.mSize = shots.mMaxSize = shots.mMaxUsedCount = shots.mFreeListHead = 0;
-	puts("PASS: thawed peas keep their motion without recursive bursts, partial and full projectile pools");
+	std::free(plant);
+	std::free(app);
+	puts("PASS: LightningRelay type lookup, level isolation, full projectile pool and ground impact");
 }
 
 // Use the template's real providers so stale role names and missing Mod registrations fail here.
@@ -156,6 +181,8 @@ static void Template(const fs::path& here, const fs::path& examples, bool expect
 {
 	fs::create_directories("mods/ModTemplete/music");
 	fs::copy_file(here / "music/fudimo_marimba.ogg", "mods/ModTemplete/music/fudimo_marimba.ogg");
+	fs::create_directories("mods/ModTemplete/sounds");
+	fs::copy_file(here / "sounds/fudimo_zap.wav", "mods/ModTemplete/sounds/fudimo_zap.wav");
 	fs::copy_file(here / "TestTemplate.dll", "mods/ModTemplete/ModTemplete.dll");
 	for (auto name : { "LawnPatrol", "PeaWorkshop", "SeedBankPages" })
 		CopyPack(examples / name, fs::path("mods") / name);
@@ -180,7 +207,7 @@ static void Template(const fs::path& here, const fs::path& examples, bool expect
 	CHECK(info->getType(ModType::Coin, "ExampleMod:TestCoin") == mod->mNewCoinStartType);
 	CHECK(info->getType(ModType::GameMode, "ExampleMod:TerraceHeights") >= NUM_GAME_MODES);
 	const auto levelCount = ModResourceManager::GetMiniGames().size();
-	CHECK(levelCount == 18);
+	CHECK(levelCount == 19);
 	auto level = [&](const char* id) -> const ModMiniGameInfo& {
 		auto game = ModResourceManager::GetMiniGame(info->getType(ModType::GameMode, id));
 		CHECK(game);
@@ -234,6 +261,19 @@ static void Template(const fs::path& here, const fs::path& examples, bool expect
 	CHECK(music.mSettings.mChooseSeeds == 0 && music.mSettings.mSeedSlots == 0 && music.mSettings.mShowShovel == 0);
 	CHECK(music.mFlags == (MINIGAME_MANUAL_SPAWN | MINIGAME_NO_SUN | MINIGAME_NO_MOWERS));
 	auto& catalog = manager.getIModResource()->GetCatalog();
+	bool foundZap = false;
+	for (const auto& sound : catalog.mSounds)
+	{
+		// DSoundManager appends the extension at load time.
+		if (sound.mMod != mod || fs::path(sound.mPath).filename() != "fudimo_zap") continue;
+		const auto path = sound.mPath + ".wav";
+		CHECK(fs::equivalent(path, "mods/ModTemplete/sounds/fudimo_zap.wav"));
+		char riff[12]{};
+		CHECK(std::ifstream(path, std::ios::binary).read(riff, sizeof(riff)) &&
+			!memcmp(riff, "RIFF", 4) && !memcmp(riff + 8, "WAVE", 4));
+		foundZap = true;
+	}
+	CHECK(foundZap);
 	auto song = catalog.FindTune(music.mSettings.mMusicTune);
 	CHECK(song && song->mLoop && song->mOffset == 0 && catalog.mSongs.size() == 2);
 	auto once = catalog.FindTune(info->getNewMusicType("ExampleMod:MarimbaOnce"));
@@ -271,7 +311,7 @@ static void Template(const fs::path& here, const fs::path& examples, bool expect
 	TestMowerDemo(info);
 	auto board = (Board*)std::calloc(1, sizeof(Board));
 	CHECK(board);
-	TestPeaBurst(manager, board);
+	TestLightningPea(manager, board);
 	BoardEvents::Begin(board);
 	BoardEvents::Dispatch(board, [=](IBoardEvent* e) { e->Initialize(board); });
 	auto stats = info->getModInterface("ExampleMod:Stats");
@@ -300,7 +340,7 @@ static void Template(const fs::path& here, const fs::path& examples, bool expect
 	ModEventManager::Shutdown(nullptr);
 	gModManager = nullptr;
 	CHECK(FreeLibrary(mod->mModuleHandle));
-	printf("PASS: ModTemplete registration, three data packs, %zu levels including DaveLesson, FireflyLawn and BoardApiTest, "
+	printf("PASS: ModTemplete registration, three data packs, %zu levels including LightningRelay, DaveLesson, FireflyLawn and BoardApiTest, "
 		"named mower demo and timing, shared music registration and packaged Ogg, paged decks, named card, "
 		"tag, card costs, cooldown, capabilities and real F7/F8/F9 bindings\n", levelCount);
 }

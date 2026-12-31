@@ -302,6 +302,9 @@
     <ClInclude Include="DaveLesson.inl">
       <Filter>头文件</Filter>
     </ClInclude>
+    <ClInclude Include="LightningPea.inl">
+      <Filter>头文件</Filter>
+    </ClInclude>
     <ClInclude Include="CursorExample.inl">
       <Filter>头文件</Filter>
     </ClInclude>
@@ -989,6 +992,9 @@
       <Filter>资源文件</Filter>
     </None>
     <None Include="music\fudimo_marimba.ogg">
+      <Filter>资源文件</Filter>
+    </None>
+    <None Include="sounds\fudimo_zap.wav">
       <Filter>资源文件</Filter>
     </None>
     <None Include="properties\LawnStrings.txt">

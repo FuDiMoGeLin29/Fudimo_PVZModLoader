@@ -6,6 +6,17 @@
 
 模组列表的图标和封面通过 [ModMetadata.xml](ModMetadata.xml) 的 `ModIcon`、`ModCover` 设置。两个可选导出函数与 INI 由同一份配置生成。详见[清单覆盖与 DLL 内嵌图片](../Fudimo_PVZModLoader_Launcher/ModMetadata.md#artwork)。小游戏选择界面的封面仍由关卡的 `mCoverImage` 设置。
 
+<a id="lightning-relay"></a>
+## 在「闪电接力」里改一颗豌豆
+
+打开 [LightningPea.inl](LightningPea.inl)，试着把文件开头的 `MaxJumps` 从 3 改成 1。用 **Release | Win32** 编译 ModTemplete，更新 `mods/ModTemplete/` 中的 DLL、清单和资源，重新启动游戏，在小游戏的 Mod 页新开「闪电接力」。第一发原本能击中四只僵尸，修改后只击中两只。改回 3 就恢复默认玩法。
+
+- [Mod.cpp](Mod.cpp) 的 `ModInit` 调用 `LightningPea::Register`。模板只新增一种子弹，所以使用当前 Mod 的子弹起始编号。稳定标识沿用 `TestProjectile`，关卡标识为 `LightningRelay`。
+- `Game` 配置夜间草坪、四张卡和十波进攻。`StartLevel` 摆好射手和四只僵尸，续关时直接还原场上对象。
+- `Shooter::GetFireProjectileType` 只在本关返回电豌豆，其他关卡返回 `(ProjectileType)-1`。这样既保留原版瞄准和发射动作，又不会影响其他 Mod 使用普通豌豆。
+- `Bolt::GetProjectileDef` 设置首击伤害 40。`Chain::OnImpact` 记录已经命中的僵尸 ID，每次从上一个目标附近寻找最近的可攻击目标，最多再跳 `MaxJumps` 次。每跳距离上限 `JumpRange` 默认为 170 像素，每跳伤害 `JumpDamage` 默认为 35。`return true` 让原版完成首击和销毁，切勿对首个目标再调用一次 `TakeDamage`。
+- `Game::Draw` 用命中点和关卡计时器绘制电弧。画面暂停时特效也暂停，读档时清理余光。闪电不占用新子弹槽。第一次接力时的音效位于 [sounds/fudimo_zap.wav](sounds/fudimo_zap.wav)，多颗子弹同时命中时限制播放频率。
+
 <a id="api8"></a>
 ## 第 8 版戴夫教程与分段事件
 

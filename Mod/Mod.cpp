@@ -23,7 +23,6 @@
 #include "PeashooterExample.inl"
 #include "ObjectExamples.inl"
 #include <cmath>
-#include <corecrt_math_defines.h>
 //// 这是导出变量的一个示例
 //MOD_API int nMod=0;
 //
@@ -83,7 +82,6 @@ MOD_API void DependModIds(const char*** outIds, int* outCount)
 	*outCount = ModMetadata::DependModCount;
 }
 
-int gNewProjectileStartType = -1;
 
 int gNewReaimationStartType = -1;
 
@@ -98,113 +96,6 @@ IObjectRegistry* gObjectRegistry = nullptr;
 Sexy::Image* IMAGE_XIAOHUI = nullptr;
 
 IModInformation* gIModInformation = nullptr;
-
-class MyNewProjectile : public INewProjectile
-{
-public:
-	const char* GetTypeId() override { return "TestProjectile"; }
-	ProjectileDefinition GetProjectileDef() override
-	{
-		return { (ProjectileType)gNewProjectileStartType,0,2147483647 };
-	}
-	Sexy::Image* GetProjectileImage(Projectile* theProjectile, IExtraClass* theIExtraClass) override
-	{
-		return *(Sexy::Image**)0x6A77E4;
-	}
-	void Initialize(Projectile* theProjectile, IExtraClass* theIExtraClass) override
-	{
-		theProjectile->mRotationSpeed = 0.1f;
-	}
-	void Update(Projectile* theProjectile, IExtraClass* theIExtraClass) override
-	{
-		Board* board = theProjectile->mBoard;
-		if (!board || !board->mProjectiles.CanAlloc() || !board->mProjectiles.Reserve(board->mProjectiles.mSize + 1))
-			return;
-
-		Projectile* aAddedProjectile = board->AddProjectile(theProjectile->mX, theProjectile->mY, theProjectile->mRenderOrder, theProjectile->mRow, PROJECTILE_PEA);
-		aAddedProjectile->mMotionType = MOTION_STAR;
-		aAddedProjectile->mDamageRangeFlags = 0xB;
-		aAddedProjectile->mVelX = cos(theProjectile->mRotation) * 2.0f;
-		aAddedProjectile->mVelY = -sin(theProjectile->mRotation) * 2.0f;
-		//aAddedProjectile->mRotationSpeed =  2 * M_PI / 180.0f;
-	}
-	void OverrideColor(Projectile* theProjectile, IExtraClass* theIExtraClass, ColorOverrider& theColorOverride) override
-	{
-		theColorOverride.mFilterEffect = FILTER_EFFECT_WASHED_OUT;
-	}
-};
-
-struct MyProjectileExtraClass
-{
-	float mDrawMoneyAngle;
-};
-
-class MyProjectileEvent : public IProjectileEvent
-{
-private:
-	static MyProjectileExtraClass* GetExtraClass(Projectile* theProjectile, IExtraClass* theIExtraClass)
-	{
-		return (MyProjectileExtraClass*)theIExtraClass->getProjectileExtraClassPointer(theProjectile);
-	}
-
-public:
-	virtual int getProjectileType() override
-	{
-		return PROJECTILE_PEA;
-	}
-
-	virtual void Initialize(Projectile* theProjectile, IExtraClass* theIExtraClass) override
-	{
-		MyProjectileExtraClass* aData = GetExtraClass(theProjectile, theIExtraClass);
-		if (aData != nullptr)
-		{
-			aData->mDrawMoneyAngle = 0.0f;
-		}
-	}
-
-	virtual void Update(Projectile* theProjectile, IExtraClass* theIExtraClass) override
-	{
-		MyProjectileExtraClass* aData = GetExtraClass(theProjectile, theIExtraClass);
-		if (aData != nullptr)
-		{
-			aData->mDrawMoneyAngle += 0.1f;
-			// 火炬树桩把冰豌豆变成普通豌豆时会保留弹道。散射出的子弹不能再次分裂，读档后也一样。
-			if (theProjectile->mMotionType == MOTION_STAR) return;
-
-			Board* board = theProjectile->mBoard;
-			constexpr int aCount = 3;
-			if (!board || !board->mProjectiles.CanAlloc() || !board->mProjectiles.Reserve(board->mProjectiles.mSize + aCount))
-				return;
-
-			for (int i = 0; i < aCount; i++)
-			{
-				Projectile* aProjectile = board->AddProjectile(theProjectile->mX, theProjectile->mY, theProjectile->mRenderOrder, theProjectile->mRow, PROJECTILE_SNOWPEA);
-				if (!aProjectile) break;
-				aProjectile->mDamageRangeFlags = 0xB;
-				aProjectile->mMotionType = MOTION_STAR;
-				double aAngle = aData->mDrawMoneyAngle + i * 2 * M_PI / aCount;
-				aProjectile->mVelX = (float)(cos(aAngle) * 5.0);
-				aProjectile->mVelY = (float)(sin(aAngle) * 5.0);
-			}
-		}
-	}
-
-	virtual void Draw(Projectile* theProjectile, IExtraClass* theIExtraClass, Sexy::Graphics* g) override
-	{
-		MyProjectileExtraClass* aData = GetExtraClass(theProjectile, theIExtraClass);
-		if (aData == nullptr)
-		{
-			return;
-		}
-		for (size_t i = 0; i < 3; i++)
-		{
-			double aAngle = aData->mDrawMoneyAngle + i * 2 * M_PI / 3;
-			float aX = (float)(theProjectile->mWidth * 0.25f + cos(aAngle) * 30);
-			float aY = (float)(theProjectile->mHeight * 0.25f - sin(aAngle) * 30);
-			TodDrawImageScaledF(g, *(Sexy::Image**)0x6A77E4, aX, aY, 0.1f, 0.1f);
-		}
-	}
-};
 
 class MyReanimation :public INewReanimation
 {
@@ -504,27 +395,6 @@ public:
 		g->FillRect(x - 2, y - 2, 64, 10);
 		g->SetColor(Sexy::Color(80, 255, 100));
 		g->FillRect(x, y, 60 * theGridItem->mGridItemCounter / LIFE_TIME, 6);
-	}
-};
-
-class MyPlantEvent : public IPlantEvent
-{
-public:
-	int getPlantType() override { return SEED_PEASHOOTER; }
-
-	void ConfigureAlmanacDemo(SeedType, IAlmanacDemo* demo) override
-	{
-		// MyProjectileEvent 让普通豌豆向周围发射寒冰豌豆。沿用原版地图和目标。
-		if (demo->GetStateCount() != 1 || demo->GetActorCount() != 2) return;
-		demo->SelectState(0, "普通豌豆在飞行时会散射寒冰豌豆");
-		auto aHint = [](IAlmanacDemoFrame* frame, int) {
-			if (!frame->GetFrame())
-				frame->SetHint("寒冰豌豆", "沿途向周围散射", Sexy::IMAGE_PROJECTILESNOWPEA);
-			if (frame->GetFrame() == 480) frame->SetHint(nullptr);
-		};
-		// 只追加提示，让原有演示和其他 Mod 的更新继续执行。
-		if (demo->GetVTableVersion() >= 3) demo->AddUpdate(aHint);
-		else demo->SetUpdate(aHint);
 	}
 };
 
@@ -1151,6 +1021,7 @@ namespace ExampleHooks
 
 #include "BoardApiTest.inl"
 #include "DaveLesson.inl"
+#include "LightningPea.inl"
 
 MOD_API bool ModInit(IObjectRegistry* registry)
 {
@@ -1165,17 +1036,12 @@ MOD_API bool ModInit(IObjectRegistry* registry)
 	gObjectRegistry = registry;
 	gIModInformation = aModInfo;
 	// 每次加载都重新获取本 Mod 的起始类型。只注册一种时，起始类型就是该对象的类型。
-	gNewProjectileStartType = gIModInformation->getNewProjectileStartType();
 	gNewReaimationStartType = gIModInformation->getNewReanimationStartType();
 	gNewPlantStartType = gIModInformation->getNewPlantStartType();
-	registry->RegisterProjectile(new MyNewProjectile());
-	registry->RegisterProjectileEvent(new MyProjectileEvent());
-	registry->RegisterProjectileExtraClass(sizeof(MyProjectileExtraClass));
 	registry->RegisterNewImage("IMAGE_XIAOHUI", IMAGE_XIAOHUI);
 	registry->RegisterReanimation(new MyReanimation());
 	registry->RegisterPlant(new MyPlant());
 	if (PeashooterExample::Enable && !PeashooterExample::Register(registry)) return false;
-	registry->RegisterPlantEvent(new MyPlantEvent());
 	//static_assert(TEST_ZOMBIE_COUNT > 0);
 	for (int i = 1; i <= TEST_ZOMBIE_COUNT; i++)
 	{
@@ -1189,16 +1055,6 @@ MOD_API bool ModInit(IObjectRegistry* registry)
 	registry->RegisterGridItem(new MyNewGridItem());
 	registry->RegisterSpecialSeedCard(new MySpecialSeedCard());
 
-	//registry->RegisterNewImageFromFilename("images\\xiaohui.jpg", IMAGE_XIAOHUI);
-
-	//registry->RegistryHookBegin((LPVOID)0x004672CA, [](IRegister& reg) {
-	//	Projectile* projectile = (Projectile*)reg.ecx;
-	//	Board* board = projectile->mBoard;
-	//	Projectile* aAddedProjectile = board->AddProjectile(projectile->mX, projectile->mY, projectile->mRenderOrder, projectile->mRow, (ProjectileType)gNewProjectileStartType);
-	//	LawnApp* aApp = board->mApp;
-	//	TodParticleSystem* aParticle = aApp->AddTodParticle(projectile->mX, projectile->mY, projectile->mRenderOrder, ParticleEffect::PARTICLE_BUTTER_SPLAT);
-	//	aParticle->OverrideImage(nullptr, IMAGE_XIAOHUI);
-	//	});
 	// 按稳定标识查找本次运行的实际编号，调整注册顺序也能找到出怪用的僵尸。
 	int aZombieType = gIModInformation->getNewZombieType("WaveZombie");
 	if (aZombieType < NUM_ZOMBIE_TYPES) return false;
@@ -1215,5 +1071,6 @@ MOD_API bool ModInit(IObjectRegistry* registry)
 	bool canResumeMusic = aModInfo->isModLoaded("pvz:ModAPI>=6");
 	if (registry->RegisterNewMiniGame(new MusicTestGame(UIAudio::gTune, UIAudio::gOnceTune, canResumeMusic)) < 0) return false;
 	return ObjectExamples::Register(registry) && ExampleEvents::Register(registry) && BoardApiTest::Register(registry) &&
-		DaveLesson::Register(registry);
+		DaveLesson::Register(registry) &&
+		LightningPea::Register(registry);
 }

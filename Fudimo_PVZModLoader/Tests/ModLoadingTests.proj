@@ -31,6 +31,7 @@
     <!-- Use the template's compiled ModInit and PVZ members, with the test host's import library and CRT allocation. -->
     <Exec WorkingDirectory="$(Work)" Command="link.exe /nologo /DLL /OUT:TestTemplate.dll @template.rsp /LTCG /OPT:REF /MACHINE:X86 /SAFESEH:NO /NODEFAULTLIB:Fudimo_PVZModLoader.lib ModLoadingTests.lib user32.lib gdi32.lib" />
     <Copy SourceFiles="$(ModWork)\out\music\fudimo_marimba.ogg" DestinationFolder="$(Work)\music" />
+    <Copy SourceFiles="$(ModWork)\out\sounds\fudimo_zap.wav" DestinationFolder="$(Work)\sounds" />
     <Exec WorkingDirectory="$(Work)" Command='ModLoadingTests.exe "$(Loader)\..\Examples" $(TemplateOption)' Timeout="60000" />
     <Exec WorkingDirectory="$(Work)" Command='ModLoadingTests.exe "$(Loader)\..\Examples"' Timeout="60000" />
   </Target>

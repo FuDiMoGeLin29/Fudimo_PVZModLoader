@@ -109,6 +109,7 @@
     <ClInclude Include="MusicTest.inl" />
     <ClInclude Include="BoardApiTest.inl" />
     <ClInclude Include="DaveLesson.inl" />
+    <ClInclude Include="LightningPea.inl" />
     <ClInclude Include="CursorExample.inl" />
     <ClInclude Include="ExampleEvents.inl" />
     <ClInclude Include="PeashooterExample.inl" />
@@ -438,6 +439,7 @@
     <None Include="images\fudimo_high_ground.png" />
     <None Include="images\fudimo_terraces.png" />
     <None Include="music\fudimo_marimba.ogg" />
+    <None Include="sounds\fudimo_zap.wav" />
     <None Include="properties\LawnStrings.txt" />
     <None Include="properties\resources.xml" />
   </ItemGroup>

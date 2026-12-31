@@ -15,6 +15,7 @@
 - **让多个 Mod 协作**　通过[扩展接口](Mod/Extensions.md)按稳定名称查询对象，组合标签，按优先级订阅事件，交换消息和接口，分别保存本局与玩家进度。
 - **扩展游戏对象**　新增植物、僵尸、子弹、动画、特殊卡牌、小推车、掉落物和场地物品，也可以监听原版对象的事件。可用[独立场上对象](#object-types)制作有点击区域、绘制顺序和存档的交互物品。
 - **制作小游戏**　设置卡组、出怪波次、旗帜和胜负条件，保存并恢复自定义玩法进度。
+- **闪电接力**　用[电豌豆示例](Mod/LightningPea.inl)学会注册小游戏、替换弹种和处理命中。第一发就能看到连锁效果。修改 `MaxJumps` 可以改变跳数。
 - **戴夫教程与分段事件**　用[戴夫的第一课](Mod/DaveLesson.inl)引导玩家收阳光、选卡、种植和铲除。可以接管整次发射，也可以保留原版起手和音效，只替换实际发出的子弹。详见[分段事件与教程示例](Mod/EventStages.md)。
 - **图鉴特性演示**　在已解锁的植物或僵尸条目中点击「相关指南」。用列表和按钮切换状态，按空格暂停，按 R 重播。[配置地图、多目标、相对位置和状态回调](Mod/AlmanacDemo.md)
 - **设计地图**　注册背景，自定义行列数、格子尺寸、高地和斜坡，在大地图上移动和缩放镜头。
@@ -54,6 +55,8 @@
         │   └── fudimo_mod_cover.png
         ├── music/
         │   └── fudimo_marimba.ogg
+        ├── sounds/
+        │   └── fudimo_zap.wav
         └── properties/
             ├── resources.xml
             └── LawnStrings.txt
@@ -171,7 +174,9 @@ dotnet publish .\Fudimo_PVZModLoader_Launcher\Fudimo_PVZModLoader_Launcher.cspro
 
 本版加载器提供 `pvz:ModAPI` 第 8 版。当前模板使用了第 8 版的 [戴夫教程和分段事件](Mod/EventStages.md)，清单声明 `<DependModId>pvz:ModAPI&gt;=8</DependModId>`。更新模板时一起更新加载器、头文件、导入库和生成的 `FudimoMod.ini`。
 
-在 **小游戏 → Mod 页 → 戴夫的第一课** 体验教程。在 [DaveLesson.inl](Mod/DaveLesson.inl) 中，`Guide` 负责九个步骤，`IcePea` 在 `FireBeforeProjectile` 接管发射，`Game` 限制防守期间的铲子输入并保存通关状态。其他关卡的豌豆射手仍走原版流程。
+在 **小游戏 → Mod 页 → 戴夫的第一课** 体验教程。在 [DaveLesson.inl](Mod/DaveLesson.inl) 中，`Guide` 负责九个步骤，`IcePea` 在 `FireBeforeProjectile` 接管发射，`Game` 限制防守期间的铲子输入并保存通关状态。这个事件只在教程关生效。
+
+在 **小游戏 → Mod 页 → 闪电接力** 查看另一种写法。这里用 `GetFireProjectileType` 替换弹种，再用 `OnImpact` 找附近的目标。打开[示例说明](Mod/API_NOTES.md#lightning-relay)查看怎样调整跳数、距离和伤害。
 
 第 7 版把 [64 位内存入口](Mod/Extensions.md#memory64) 移到 `IModInformation`。需要此入口时声明 `<DependModId>pvz:ModAPI&gt;=7</DependModId>`。旧加载器、关闭扩展或助手不可用时，请处理空指针。
 
@@ -280,7 +285,7 @@ void GetLevelSettings(MiniGameSettings& theSettings) override
 - **找不到模组**　确认选择了包含 `PlantsVsZombies.exe` 的目录，检查 `mods\目录名\目录名.dll` 或 `mods\目录名\FudimoPack.ini` 是否存在，再按 `F5`。
 - **模组未生效**　查看 Launcher 的「加载器日志」或游戏目录中的 `Fudimo_PVZModLoader_latest.log`。禁用清单 `Fudimo_PVZModLoader_DisableMods.txt` 每行记录一个 Mod 文件夹名。
 - **音乐测试没有声音**　显示「曲目未播放」时，检查 `mods\ModTemplete\music\fudimo_marimba.ogg`，并在加载器日志中搜索「音频加载失败」。显示「音乐不可用」或播放中听不到声音时，检查游戏音乐音量和音频设备。
-- **旧版模板在火炬树桩附近崩溃**　如果同时启用了「测试模组」，请更新 `mods\ModTemplete\ModTemplete.dll`。旧版[豌豆事件](Mod/Mod.cpp)会让解冻后的散射子弹再次分裂，耗尽子弹池并触发 `0x8`。更新后可直接尝试续关，无需清理存档。
+- **旧版模板在火炬树桩附近崩溃**　如果同时启用了「测试模组」，请更新 `mods\ModTemplete\ModTemplete.dll`。旧版豌豆事件会让解冻后的散射子弹再次分裂，耗尽子弹池并触发 `0x8`。新版已移除普通豌豆的螺旋散射。更新后可直接尝试续关，无需清理存档。
 - **更新后无法续关**　如需保留原档，在清理或重开提示中选「否」，恢复保存时使用的框架和 Mod 版本后再尝试读取。
 
 反馈问题时，请附上游戏版本、框架版本或提交号、已启用的 Mod 及版本、复现步骤和相关日志。若发生崩溃，请一并提供异常地址和调用栈。
