@@ -1,6 +1,7 @@
 ﻿#pragma once
 #include "../ModInterface/Internal/ModType.h"
 #include "ModInformation.h"
+#include "../ModInterface/IRegistryEvent.h"
 #include <map>
 #include <string>
 #include <vector>
@@ -28,6 +29,11 @@ namespace ModTypeManager
 	// Native IDs are available during ModInit. Only merge extension IDs once the counts are final.
 	void BeginRegistration();
 	void FinishRegistration();
+	bool Bind(ModInformation* theMod, ModType theKind, const char* theName, ModTypeReference& theReference, bool theRequired);
+	bool ResolveBindings();
+	bool OnMissing(ModInformation* theMod, IMissingMappingEvent* theEvent);
+	std::string ResolveSaveId(ModType theKind, const std::string& theOwner, const std::string& theId);
+	int FindSaved(ModType theKind, const char* theName);
 	inline void Init() { BeginRegistration(); FinishRegistration(); }
 	const std::vector<int>& GetTypes(ModType theKind);
 	inline bool gDefinitionsReady = false;

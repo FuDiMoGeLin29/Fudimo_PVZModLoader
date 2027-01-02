@@ -1,5 +1,6 @@
 #pragma once
 #include "ModInformation.h"
+#include "ModResourcePacks.h"
 #include <cstring>
 #include <algorithm>
 
@@ -12,7 +13,8 @@ namespace ModResourceFiles
 	{
 		const ModInformation* mPrevious;
 	public:
-		explicit Scope(const ModInformation& theMod) : mPrevious(gOwner) { gOwner = &theMod; }
+		explicit Scope(const ModInformation* theMod) : mPrevious(gOwner) { gOwner = theMod; }
+		explicit Scope(const ModInformation& theMod) : Scope(&theMod) {}
 		~Scope() { gOwner = mPrevious; }
 		Scope(const Scope&) = delete;
 		Scope& operator=(const Scope&) = delete;
@@ -106,8 +108,16 @@ namespace ModResourceFiles
 		return nullptr;
 	}
 
-	inline const char* PakName(const char* name, const std::vector<ModInformation>& mods)
+	inline const char* PakName(const char* name, const std::vector<ModInformation>& mods, const ModInformation* caller = nullptr)
 	{
+		if (ModResourcePacks::Active() && IsRelative(name))
+		{
+			auto relative = Normalize(name);
+			auto owner = SplitOwner(relative, mods);
+			if (!owner) owner = caller ? caller : gOwner;
+			// 仅显式覆盖项改用包中不存在的键，使 FOpen 继续走只读磁盘分支。
+			if (ModResourcePacks::Override(owner, relative)) return "__FUDIMO_PACK_FILE__";
+		}
 		if (!name || (_strnicmp(name, "mods", 4) && _strnicmp(name, "compiled", 8))) return name;
 		static thread_local std::string key;
 		key = Normalize(name);
@@ -122,6 +132,8 @@ namespace ModResourceFiles
 		auto relative = Normalize(name);
 		auto owner = SplitOwner(relative, mods);
 		if (!owner) owner = caller ? caller : gOwner;
+		if (ModResourcePacks::Active())
+			if (auto overridePath = ModResourcePacks::Override(owner, relative)) return overridePath;
 		if (!owner) return name;
 		if (!IsRelative(relative.c_str()) || relative.starts_with("..\\") ||
 			relative.find("\\..\\") != std::string::npos) return name;

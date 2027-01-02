@@ -24,7 +24,7 @@ ModMetadata.targets 在编译前生成 ModMetadata.generated.h 和 FudimoMod.ini
 
 ## 兼容已有 Mod
 
-启动器在启动和刷新时只读文件，检查 Win32 DLL 的导出表，优先使用同目录下的 FudimoMod.ini。没有清单时仅尝试识别旧版模板返回的静态常量。若旧版元信息由代码计算，可自行提供以下 UTF-8 文本，最大 64 KiB。
+启动器在启动和刷新时只读文件，检查 Win32 DLL 的导出表，优先使用同目录下的 FudimoMod.ini。同时合并可静态识别的 DLL 依赖。游戏内会合并实际导出的依赖和旁边清单的补充项。没有清单时尝试识别旧版模板返回的静态常量。若旧版元信息由代码计算，可自行提供以下 UTF-8 文本，最大 64 KiB。
 
 ```ini
 ModId=MyMod
@@ -69,12 +69,15 @@ extern "C" __declspec(dllexport) const char* ModCover() { return "@102"; }
 
 ## 依赖与纯数据包
 
-- 先尝试匹配完整 ID。常规依赖写 `Core` 或 `Core>=1.2`，支持 `>`、`>=`、`<`、`<=`、`=`、`==` 和 `@`，后三个都表示相等。XML 中的小于号写为 `&lt;`。只写一个版本条件。
+- 先尝试匹配完整 ID。常规依赖写 `Core` 或 `Core>=1.2`，支持 `>`、`>=`、`<`、`<=`、`=`、`==` 和 `@`，后三个都表示相等。XML 中的小于号写为 `&lt;`。第 9 版也可写版本范围，如 `Core[1.2,2)`、`Core(,2]`。
 - 版本按分隔符拆为字母数字段，双方都是数字的段按数值比较，否则忽略大小写比较，短版本补零。避免依赖预发布后缀的特殊排序。
 - 使用[对象影子回调](../Mod/API_NOTES.md#shadows)时，在 `ModMetadata.xml` 写 `<DependModId>pvz:ModAPI&gt;=4</DependModId>`，INI 中写 `DependModId=pvz:ModAPI>=4`。原有子弹回调不需要提高依赖版本。
 - 使用[按 ID 查类型、缓存图或扩展存档](../Mod/TypeAndState.md)时，在 `ModMetadata.xml` 写 `<DependModId>pvz:ModAPI&gt;=3</DependModId>`，INI 中写 `DependModId=pvz:ModAPI>=3`。启动器通过加载器 DLL 的版本资源检查依赖。
 - 只使用第 2 级对象扩展时，在 `ModMetadata.xml` 写 `<DependModId>pvz:ModAPI&gt;=2</DependModId>`，INI 中写 `DependModId=pvz:ModAPI>=2`。只使用第一版扩展的 Mod 可继续要求 `pvz:ModAPI>=1`。它是加载器内置能力。Launcher 只读取加载器 DLL 中的版本资源，旧版缺少该资源时会提示升级。
 - 可选依赖如 `?SkinPack>=2` 在缺失或版本不符时跳过。满足时尽量先加载对方。必需依赖缺失、冲突或成环会阻止注册。
+- `BEFORE:Core`、`AFTER:Core` 只在匹配对方时约束顺序，`!Core[1,2)` 表示与指定范围互斥。每条规则一行。明确的前后关系成环时无法启动。
+- `DataPriority`、`ResourcePriority` 分别控制数据与资源覆盖顺序，整数默认 0，较大值后读。无 DLL 的包还可写 `PackType=Data`、`Resources` 或 `Both`（默认）。
+- `UpdateUrl` 为可选的 HTTPS 更新清单地址，用户确认后才查询。XML、INI 和 JSON 格式、整合包导入限制见[第 9 版依赖管理](../Mod/Api9.md#mod-依赖与整合包)。
 - [纯数据包](../Examples/README.md) 在 Mod 根目录使用 `FudimoPack.ini`，字段与上面的 INI 一致。检测到这个文件就不会加载该目录的同名 DLL，清单无效时也一样。DLL 模组请保留 `FudimoMod.ini`，额外规则可直接写在 `data\Fudimo.ini`。
 
 ## 离线检查

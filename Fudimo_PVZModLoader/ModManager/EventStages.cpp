@@ -58,25 +58,27 @@ namespace EventStages
 	}
 
 	template<class Context, class Definition, class Listener, class GetType, class Callback>
-	static bool DispatchObject(const void* theObject, const Context& theEvent, int theType, Definition* theDefinition,
+	static bool DispatchObject(ModEventKind theKind, void* theObject, const Context& theEvent, int theType, Definition* theDefinition,
 		const std::vector<Listener*>& theListeners, GetType theGetType, Callback theCallback)
 	{
-		if (!theDefinition && theListeners.empty()) return false;
+		if (!theDefinition && theListeners.empty() && !ModEventManager::Listening(theKind)) return false;
 		Call aCall(theObject, theEvent.mStage);
 		if (aCall.Nested()) return false;
-		if (Invoke(theDefinition, theEvent.mGraphics, theCallback)) return true;
+		ModEventManager::Dispatch dispatch({ theKind, (int)theEvent.mStage, theType, theObject, &theEvent }, theEvent.mGraphics);
+		if (dispatch.Before(EventPriority::Highest) && Invoke(theDefinition, theEvent.mGraphics, theCallback))
+			dispatch.Cancel();
 		for (auto aListener : theListeners)
 		{
-			if (!aListener) continue;
+			if (!aListener || !dispatch.BeforeListener(aListener)) continue;
 			int aType = (aListener->*theGetType)();
 			// 植物、子弹旧接口只认 -1。保留其他对象对任意负数的约定。
 			constexpr bool strict = std::is_same_v<Listener, IPlantEvent> ||
 				std::is_same_v<Listener, IProjectileEvent> || std::is_same_v<Listener, IReanimationEvent>;
 			if ((aType == theType || (strict ? aType == -1 : aType < 0)) &&
 				Invoke(aListener, theEvent.mGraphics, theCallback))
-				return true;
+				dispatch.Cancel();
 		}
-		return false;
+		return dispatch.Finish();
 	}
 
 	bool Dispatch(Plant* thePlant, const PlantEventContext& theEvent)
@@ -84,7 +86,7 @@ namespace EventStages
 		if (!thePlant || !gModManager) return false;
 		int aType = theEvent.mStage == PlantEventStage::InitializeBegin ? theEvent.mSeedType : thePlant->mSeedType;
 		auto aNew = aType >= SEED_ZOMBIE_IMP + 1 ? gModManager->getNewPlant(aType - (SEED_ZOMBIE_IMP + 1)) : nullptr;
-		return DispatchObject(thePlant, theEvent, aType, aNew, gModManager->getIPlantEvents(),
+		return DispatchObject(ModEventKind::Plant, thePlant, theEvent, aType, aNew, gModManager->getIPlantEvents(),
 			&IPlantEvent::getPlantType, [&](auto* e) {
 				return e->OnPlantStage(thePlant, gModManager->getIExtraClass(), theEvent);
 			});
@@ -95,7 +97,7 @@ namespace EventStages
 		if (!theProjectile || !gModManager) return false;
 		int aType = theEvent.mStage == ProjectileEventStage::InitializeBegin ? theEvent.mProjectileType : theProjectile->mProjectileType;
 		auto aNew = aType >= NUM_PROJECTILES ? gModManager->getNewProjectile(aType - (NUM_PROJECTILES)) : nullptr;
-		return DispatchObject(theProjectile, theEvent, aType, aNew, gModManager->getIProjectileEvents(),
+		return DispatchObject(ModEventKind::Projectile, theProjectile, theEvent, aType, aNew, gModManager->getIProjectileEvents(),
 			&IProjectileEvent::getProjectileType, [&](auto* e) {
 				return e->OnProjectileStage(theProjectile, gModManager->getIExtraClass(), theEvent);
 			});
@@ -106,7 +108,7 @@ namespace EventStages
 		if (!theZombie || !gModManager) return false;
 		int aType = theEvent.mStage == ZombieEventStage::InitializeBegin ? theEvent.mZombieType : theZombie->mZombieType;
 		auto aNew = aType >= NUM_ZOMBIE_TYPES ? gModManager->getNewZombie(aType - (NUM_ZOMBIE_TYPES)) : nullptr;
-		return DispatchObject(theZombie, theEvent, aType, aNew, gModManager->getIZombieEvents(),
+		return DispatchObject(ModEventKind::Zombie, theZombie, theEvent, aType, aNew, gModManager->getIZombieEvents(),
 			&IZombieEvent::getZombieType, [&](auto* e) {
 				return e->OnZombieStage(theZombie, gModManager->getIExtraClass(), theEvent);
 			});
@@ -117,7 +119,7 @@ namespace EventStages
 		if (!theGridItem || !gModManager) return false;
 		int aType = theEvent.mStage == GridItemEventStage::InitializeBegin ? theEvent.mGridItemType : theGridItem->mGridItemType;
 		auto aNew = aType >= GRIDITEM_IZOMBIE_BRAIN + 1 ? gModManager->getNewGridItem(aType - (GRIDITEM_IZOMBIE_BRAIN + 1)) : nullptr;
-		return DispatchObject(theGridItem, theEvent, aType, aNew, gModManager->getIGridItemEvents(),
+		return DispatchObject(ModEventKind::GridItem, theGridItem, theEvent, aType, aNew, gModManager->getIGridItemEvents(),
 			&IGridItemEvent::getGridItemType, [&](auto* e) {
 				return e->OnGridItemStage(theGridItem, gModManager->getIExtraClass(), theEvent);
 			});
@@ -136,7 +138,7 @@ namespace EventStages
 		if (!theCoin || !gModManager) return false;
 		int aType = theEvent.mStage == CoinEventStage::InitializeBegin ? theEvent.mCoinType : theCoin->mType;
 		auto aNew = aType >= COIN_PRESENT_SURVIVAL_MODE + 1 ? gModManager->getNewCoin(aType - (COIN_PRESENT_SURVIVAL_MODE + 1)) : nullptr;
-		return DispatchObject(theCoin, theEvent, aType, aNew, gModManager->getICoinEvents(),
+		return DispatchObject(ModEventKind::Coin, theCoin, theEvent, aType, aNew, gModManager->getICoinEvents(),
 			&ICoinEvent::getCoinType, [&](auto* e) {
 				return e->OnCoinStage(theCoin, gModManager->getIExtraClass(), theEvent);
 			});
@@ -148,7 +150,7 @@ namespace EventStages
 		int aType = theEvent.mStage == LawnMowerEventStage::InitializeBegin ||
 			theEvent.mStage == LawnMowerEventStage::InitializeAfterPlacement ? theEvent.mMowerType : theLawnMower->mMowerType;
 		auto aNew = aType >= NUM_MOWER_TYPES ? gModManager->getNewLawnMower(aType - (NUM_MOWER_TYPES)) : nullptr;
-		return DispatchObject(theLawnMower, theEvent, aType, aNew, gModManager->getILawnMowerEvents(),
+		return DispatchObject(ModEventKind::LawnMower, theLawnMower, theEvent, aType, aNew, gModManager->getILawnMowerEvents(),
 			&ILawnMowerEvent::getLawnMowerType, [&](auto* e) {
 				return e->OnLawnMowerStage(theLawnMower, gModManager->getIExtraClass(), theEvent);
 			});
@@ -159,7 +161,7 @@ namespace EventStages
 		if (!theReanimation || !gModManager) return false;
 		int aType = theEvent.mStage == ReanimationEventStage::InitializeBegin ? theEvent.mReanimationType : theReanimation->mReanimationType;
 		auto aNew = aType >= NUM_REANIMS ? gModManager->getNewReanimation(aType - (NUM_REANIMS)) : nullptr;
-		return DispatchObject(theReanimation, theEvent, aType, aNew, gModManager->getIReanimationEvents(),
+		return DispatchObject(ModEventKind::Reanimation, theReanimation, theEvent, aType, aNew, gModManager->getIReanimationEvents(),
 			&IReanimationEvent::getReanimationType, [&](auto* e) {
 				return e->OnReanimationStage(theReanimation, gModManager->getIExtraClass(), theEvent);
 			});
@@ -199,22 +201,27 @@ namespace EventStages
 	{
 		if (!theBoard || theBoard != BoardEvents::gBoard) return false;
 		auto aGame = MiniGameManager::GetStageListener(theBoard);
-		if (!aGame && ModEventManager::gBoardEvents.empty()) return false;
+		if (!aGame && ModEventManager::gBoardEvents.empty() && !ModEventManager::Listening(ModEventKind::Board)) return false;
 		Call aCall(theBoard, theEvent.mStage);
 		if (aCall.Nested()) return false;
 		auto aCallback = [&](auto* e) {
 			bool aHandled = e->OnBoardStage(theBoard, theEvent);
 			return aHandled || theBoard != BoardEvents::gBoard;
 		};
-		return Invoke(aGame, theEvent.mGraphics, aCallback) ||
-			ModEventManager::Consumed(ModEventManager::gBoardEvents, [&](IBoardEvent* e) {
-				return Invoke(e, theEvent.mGraphics, aCallback);
-			});
+		ModEventManager::Dispatch dispatch({ ModEventKind::Board, (int)theEvent.mStage, -1, theBoard, &theEvent }, theEvent.mGraphics);
+		if (dispatch.Before(EventPriority::Highest) && Invoke(aGame, theEvent.mGraphics, aCallback)) dispatch.Cancel();
+		for (auto& e : ModEventManager::gBoardEvents)
+		{
+			if (!dispatch.Before(e.mPriority)) continue;
+			ModResourceFiles::Scope scope(*e.mMod);
+			if (Invoke(e.mEvent, theEvent.mGraphics, aCallback)) dispatch.Cancel();
+		}
+		return dispatch.Finish();
 	}
 
 	bool Dispatch(SeedPacket* theSeedPacket, const SeedPacketEventContext& theEvent)
 	{
-		if (ModEventManager::gSeedPacketEvents.empty()) return false;
+		if (ModEventManager::gSeedPacketEvents.empty() && !ModEventManager::Listening(ModEventKind::SeedPacket)) return false;
 		// 费用和冷却查询没有 SeedPacket 实例。查询 A 时允许读取 B 的修改值，
 		// 若 B 再查询 A，仅跳过同一场地同一卡种的嵌套查询。
 		struct CardKey
@@ -227,10 +234,18 @@ namespace EventStages
 		auto key = theSeedPacket ? CardKey{ theSeedPacket, nullptr, SEED_NONE, SEED_NONE } :
 			CardKey{ nullptr, theEvent.mBoard, theEvent.mSeedType, theEvent.mImitaterType };
 		Call aCall(key, theEvent.mStage);
-		return !aCall.Nested() && ModEventManager::Consumed(ModEventManager::gSeedPacketEvents, [&](ISeedPacketEvent* e) {
-			return Invoke(e, theEvent.mGraphics, [&](ISeedPacketEvent* listener) {
+		if (aCall.Nested()) return false;
+		int type = theEvent.mSeedType;
+		if (type < 0 && theSeedPacket) type = theSeedPacket->mPacketType;
+		ModEventManager::Dispatch dispatch({ ModEventKind::SeedPacket, (int)theEvent.mStage, type, theSeedPacket, &theEvent }, theEvent.mGraphics);
+		for (auto& e : ModEventManager::gSeedPacketEvents)
+		{
+			if (!dispatch.Before(e.mPriority)) continue;
+			ModResourceFiles::Scope scope(*e.mMod);
+			if (Invoke(e.mEvent, theEvent.mGraphics, [&](ISeedPacketEvent* listener) {
 				return listener->OnSeedPacketStage(theSeedPacket, theEvent);
-			});
-		});
+			})) dispatch.Cancel();
+		}
+		return dispatch.Finish();
 	}
 }

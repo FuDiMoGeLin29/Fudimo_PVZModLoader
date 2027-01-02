@@ -2,6 +2,7 @@
 #include "../HookAsm/HookAsm.h"
 #include "../PVZ/SexyAppFramework/DSoundManager.h"
 #include <algorithm>
+#include <atomic>
 #include <climits>
 #include <cstring>
 #include <map>
@@ -61,6 +62,8 @@ namespace ModSoundManager
 	static std::mutex gPageLock;
 	static OnReleased gReleased = nullptr;
 	static bool gReady = false;
+	// Only enumerate a manager that has actually used the 1051 DirectSound loader.
+	static std::atomic<DSoundManager*> gObserved{ nullptr };
 
 	static SoundPage* FindPage(Sexy::SoundManager* theManager, int theId)
 	{
@@ -168,6 +171,50 @@ namespace ModSoundManager
 		return anId >= 0 && theManager->LoadSound(anId, theFile) ? anId : -1;
 	}
 
+	std::vector<SoundSource> Sources(Sexy::SoundManager* theManager)
+	{
+		std::vector<SoundSource> result;
+		if (!theManager || gObserved.load() != theManager) return result;
+		auto collect = [&](const auto& page, int base) {
+			for (int i = 0; i < SLOTS_PER_PAGE; ++i)
+			{
+				if (!page.mSourceSounds[i]) continue;
+				auto name = page.mSourceFileNames[i].c_str();
+				if (name && *name) result.push_back({ base + i, name });
+			}
+		};
+		std::lock_guard lock(gPageLock);
+		collect(*static_cast<DSoundManager*>(theManager), 0);
+		auto it = gPages.find(theManager);
+		if (it != gPages.end())
+			for (const auto& [number, page] : it->second) collect(page, number * SLOTS_PER_PAGE);
+		return result;
+	}
+
+	bool SwapBuffers(Sexy::SoundManager* theManager, int theId, int theStagedId)
+	{
+		if (!theManager || gObserved.load() != theManager || theId < 0 || theStagedId < 0 || theId == theStagedId)
+			return false;
+		std::lock_guard lock(gPageLock);
+		struct Slot { void** buffer; unsigned long* size; };
+		auto slot = [&](int id) -> Slot {
+			auto at = [i = id % SLOTS_PER_PAGE](auto& page) -> Slot {
+				return { &page.mSourceSounds[i], &page.mSourceDataSizes[i] };
+			};
+			if (id < SLOTS_PER_PAGE) return at(*static_cast<DSoundManager*>(theManager));
+			auto owner = gPages.find(theManager);
+			if (owner == gPages.end()) return {};
+			auto page = owner->second.find(id / SLOTS_PER_PAGE);
+			if (page == owner->second.end()) return {};
+			return at(page->second);
+		};
+		auto a = slot(theId), b = slot(theStagedId);
+		if (!a.buffer || !b.buffer || !*a.buffer || !*b.buffer) return false;
+		std::swap(*a.buffer, *b.buffer);
+		std::swap(*a.size, *b.size);
+		return true;
+	}
+
 	static int Count(DSoundManager* theManager)
 	{
 		auto aCount = [](const auto& thePage) {
@@ -209,6 +256,8 @@ namespace ModSoundManager
 
 	static void ReleaseAll(DSoundManager* theManager)
 	{
+		auto current = theManager;
+		gObserved.compare_exchange_strong(current, nullptr);
 		if (gReleased) gReleased(theManager, -1);
 		// 解锁后再释放 DirectSound 缓冲及文件名。
 		decltype(gPages)::node_type aReleased;
@@ -252,6 +301,7 @@ namespace ModSoundManager
 	static void __stdcall LoadNumbered(Register& r)
 	{
 		auto aManager = (DSoundManager*)r.ecx;
+		gObserved.store(aManager);
 		auto& anId = ((int*)r.ebp)[2];
 		if ((unsigned)anId < SLOTS_PER_PAGE) return;
 		auto aPage = LoadPage(aManager, anId);

@@ -3,6 +3,9 @@
 #include "IMemory64Api.h"
 #include "Internal/SeedBankPage.h"
 #include "Internal/ModType.h"
+#include "Internal/ModRegistry.h"
+#include "Internal/ModEvent.h"
+#include "Internal/ModDataCodec.h"
 #include "Internal/ModTypeQueries.inl"
 #include <Windows.h>
 
@@ -21,7 +24,7 @@ class IModInformation : public ModInterface
 {
 private:
 	//请不要随便修改此值！！！
-	constexpr static int VTableVersion = 7;
+	constexpr static int VTableVersion = 8;
 
 	// 用当前 DLL 内的地址定位调用方，内联和尾调用都不会改变归属。
 	// 不缓存 Mod 索引。纯数据包没有模块句柄，未登记的调用方返回 -1。
@@ -347,4 +350,29 @@ public:
 #undef FUDIMO_CURSOR_QUERY
 #undef FUDIMO_TYPE_QUERY
 #undef FUDIMO_EXISTING_START
+
+public:
+	// v8 / pvz:ModAPI >= 9。冻结后类型编号、枚举顺序、条目地址稳定。
+	virtual bool IsRegistryFrozen() { return false; }
+	template<class T>
+	T* getRegistryEntry(const ModRegistry<T>& theTable, const char* theName)
+	{
+		if (GetVTableVersion() < 8) return nullptr;
+		return static_cast<T*>(QueryRegistryEntry(theTable.mName, theTable.mContract, theName, theTable.mMinVersion));
+	}
+
+private:
+	virtual ModInterface* QueryRegistryEntry(const char*, const char*, const char*, int) { return nullptr; }
+
+public:
+	virtual const ModEventContext* getCurrentEvent() { return nullptr; }
+	virtual bool getEventStatistics(ModEventToken theToken, ModEventStatistics& theStats, bool theReset = false) { return false; }
+
+	virtual bool DecodeDataValue(const ModDataField& theField, const char* theText, ModDecodedValue& theResult) { return false; }
+	virtual bool EncodeDataValue(const ModDataField& theField, const ModDecodedValue& theValue, char* theBuffer, int theCapacity) { return false; }
+
+	// 文件使用 pvz:images/example.png 或 ModId:images/example.png，短名查询调用 Mod。
+	// 返回值仅在下一次查询前有效。无显式覆盖时返回 nullptr。
+	virtual const char* getResourceProvider(const char* theName) { return nullptr; }
+	virtual unsigned int getResourceRevision() { return 0; }
 };

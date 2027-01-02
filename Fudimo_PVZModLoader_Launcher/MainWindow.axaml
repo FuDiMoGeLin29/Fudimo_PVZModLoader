@@ -139,7 +139,7 @@
       <local:PixelFrame Edge="#417C9F" Fill="{StaticResource Paper}" Depth="4"/>
       <Grid RowDefinitions="53,*" Margin="2,2,2,6">
         <Border BorderThickness="0,0,0,1" BorderBrush="{StaticResource Line}" Padding="10,0">
-          <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="6" VerticalAlignment="Center">
+          <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="6" VerticalAlignment="Center">
             <Button x:Name="GameFolder" AutomationProperties.Name="打开游戏目录" Classes="tool" ToolTip.Tip="打开游戏目录">
               <StackPanel Orientation="Horizontal" Spacing="7">
                 <local:GardenIcon Index="10" Width="20" Height="20"/>
@@ -163,7 +163,15 @@
               </StackPanel>
             </Button>
             <Border Grid.Column="5" Background="{StaticResource Line}" Width="1" Height="22" Margin="1,0"/>
-            <Button x:Name="Refresh" AutomationProperties.Name="刷新" Classes="tool" Grid.Column="6" ToolTip.Tip="刷新   F5">
+            <Button x:Name="PackMenu" Classes="tool" Grid.Column="6" Content="整合包 ▾" ToolTip.Tip="导入或导出已启用模组的版本清单">
+              <Button.Flyout>
+                <MenuFlyout>
+                  <MenuItem x:Name="ExportPack" Header="导出当前清单…"/>
+                  <MenuItem x:Name="ImportPack" Header="从清单切换…"/>
+                </MenuFlyout>
+              </Button.Flyout>
+            </Button>
+            <Button x:Name="Refresh" AutomationProperties.Name="刷新" Classes="tool" Grid.Column="7" ToolTip.Tip="刷新   F5">
               <StackPanel Orientation="Horizontal" Spacing="7">
                 <PathIcon Data="{StaticResource RefreshArrow}"/><TextBlock Classes="commandLabel" Text="刷新"/>
               </StackPanel>

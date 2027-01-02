@@ -403,7 +403,7 @@ internal sealed partial class ModCatalog
         return (text, folders, mods);
     }
 
-    internal void SaveDisabled(bool? enable = null, ModInfo? selected = null)
+    internal void SaveDisabled(bool? enable = null, ModInfo? selected = null, HashSet<ModInfo>? selection = null)
     {
         if (ReadList(DisableModsFilePath) != disabledText)
             throw new IOException("禁用清单已被其他程序修改，请先刷新。");
@@ -411,7 +411,7 @@ internal sealed partial class ModCatalog
         var next = new SortedSet<string>(disabled, StringComparer.OrdinalIgnoreCase);
         foreach (var mod in mMods)
         {
-            bool enabled = (selected == null || mod == selected) ? enable ?? mod.Enabled : mod.Enabled;
+            bool enabled = selection?.Contains(mod) ?? ((selected == null || mod == selected) ? enable ?? mod.Enabled : mod.Enabled);
             next.Remove(mod.FolderName);
             if (!enabled) next.Add(mod.FolderName);
         }

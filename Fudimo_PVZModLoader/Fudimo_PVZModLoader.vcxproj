@@ -288,6 +288,13 @@
     <ClInclude Include="ModManager\ModLoot.h" />
     <ClInclude Include="ModManager\ModDataManager.h" />
     <ClInclude Include="ModManager\ModDataTypes.inl" />
+    <ClInclude Include="ModManager\ResourceReload.inl" />
+    <ClInclude Include="ModManager\ResourceUpdate.h" />
+    <ClInclude Include="ModManager\ResourcePackIndex.inl" />
+    <ClInclude Include="ModManager\ModResourcePacks.h" />
+    <ClInclude Include="ModManager\ModDataCodec.inl" />
+    <ClInclude Include="ModManager\ModConditions.inl" />
+    <ClInclude Include="ModManager\EventDispatch.inl" />
     <ClInclude Include="ModManager\ModDataItems.inl" />
     <ClInclude Include="ModManager\ModDataCards.inl" />
     <ClInclude Include="ModManager\ModDataLayout.inl" />
@@ -344,6 +351,10 @@
     <ClInclude Include="ModInterface\IUIExtension.h" />
     <ClInclude Include="ModInterface\IModEvent.h" />
     <ClInclude Include="ModInterface\ICustomEvent.h" />
+    <ClInclude Include="ModInterface\IResourceReloadListener.h" />
+    <ClInclude Include="ModInterface\IReloadableDataReader.h" />
+    <ClInclude Include="ModInterface\IModEventListener.h" />
+    <ClInclude Include="ModInterface\IRegistryEvent.h" />
     <ClInclude Include="ModInterface\IModDataReader.h" />
     <ClInclude Include="ModInterface\IBoardEvent.h" />
     <ClInclude Include="ModInterface\ISeedPacketEvent.h" />
@@ -426,6 +437,10 @@
     <ClInclude Include="ModInterface\Internal\CrazyDaveDialog.h" />
     <ClInclude Include="ModInterface\Internal\EventStages.h" />
     <ClInclude Include="ModInterface\Internal\ModType.h" />
+    <ClInclude Include="ModInterface\Internal\ModResourcePack.h" />
+    <ClInclude Include="ModInterface\Internal\ModDataCodec.h" />
+    <ClInclude Include="ModInterface\Internal\ModEvent.h" />
+    <ClInclude Include="ModInterface\Internal\ModRegistry.h" />
     <ClInclude Include="ModInterface\IExtendedSave.h" />
     <ClInclude Include="ModInterface\Internal\ExtraClassKey.h" />
     <ClInclude Include="ModInterface\Internal\ExtraClassTargets.inl" />

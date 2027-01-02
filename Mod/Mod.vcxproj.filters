@@ -311,6 +311,9 @@
     <ClInclude Include="ExampleEvents.inl">
       <Filter>头文件</Filter>
     </ClInclude>
+    <ClInclude Include="ShotRules.inl">
+      <Filter>头文件</Filter>
+    </ClInclude>
     <ClInclude Include="PeashooterExample.inl">
       <Filter>头文件</Filter>
     </ClInclude>
@@ -377,6 +380,18 @@
     <ClInclude Include="ModInterface\Internal\ModType.h">
       <Filter>ModInterface\Internal</Filter>
     </ClInclude>
+    <ClInclude Include="ModInterface\Internal\ModResourcePack.h">
+      <Filter>ModInterface\Internal</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\Internal\ModDataCodec.h">
+      <Filter>ModInterface\Internal</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\Internal\ModEvent.h">
+      <Filter>ModInterface\Internal</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\Internal\ModRegistry.h">
+      <Filter>ModInterface\Internal</Filter>
+    </ClInclude>
     <ClInclude Include="ModInterface\Internal\ExtraClassKey.h">
       <Filter>ModInterface\Internal</Filter>
     </ClInclude>
@@ -426,6 +441,18 @@
       <Filter>ModInterface</Filter>
     </ClInclude>
     <ClInclude Include="ModInterface\ICustomEvent.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\IResourceReloadListener.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\IReloadableDataReader.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\IModEventListener.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\IRegistryEvent.h">
       <Filter>ModInterface</Filter>
     </ClInclude>
     <ClInclude Include="ModInterface\IModDataReader.h">
@@ -1006,6 +1033,7 @@
     <None Include="ModMetadata.xml" />
     <None Include="TypeAndState.md" />
     <None Include="EventStages.md" />
+    <None Include="Api9.md" />
     <None Include="ModMetadata.targets" />
   </ItemGroup>
   <ItemGroup>

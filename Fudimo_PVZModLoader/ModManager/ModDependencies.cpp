@@ -18,12 +18,15 @@ namespace ModDependencies
 		return aInfo;
 	}
 
+	enum class Relation { Required, Optional, Before, After, Conflict };
 	struct Requirement
 	{
 		std::string mId;
 		std::string mOperator;
 		std::string mVersion;
-		bool mOptional = false;
+		std::string mUpper;
+		Relation mRelation = Relation::Required;
+		bool mValid = true;
 	};
 	using Index = std::map<std::string, ModInformation*>;
 
@@ -32,34 +35,67 @@ namespace ModDependencies
 		return (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
 	}
 
-	static Requirement Parse(const Index& theIndex, const std::string& theText)
+	static int Compare(const char* a, const char* b);
+
+	static bool Version(const std::string& value)
 	{
-		Requirement aResult;
-		aResult.mId = ModIni::Trim(theText);
-		auto& id = aResult.mId;
-		if (theIndex.count(id)) return aResult;
-		if (id.starts_with('?'))
+		if (value.empty() || value[0] < '0' || value[0] > '9') return false;
+		for (char c : value)
+			if (!AlphaNumeric(c) && c != '.' && c != '-' && c != '_' && c != '+') return false;
+		return true;
+	}
+
+	static Requirement Parse(const Index& theIndex, const std::string& text)
+	{
+		Requirement r;
+		auto& id = r.mId;
+		id = ModIni::Trim(text);
+		// Old IDs containing operators still take precedence over the expression grammar.
+		if (theIndex.count(id)) return r;
+		if (id.starts_with('?')) r.mRelation = Relation::Optional;
+		else if (id.starts_with('!')) r.mRelation = Relation::Conflict;
+		else if (id.starts_with("BEFORE:")) r.mRelation = Relation::Before;
+		else if (id.starts_with("AFTER:")) r.mRelation = Relation::After;
+		if (r.mRelation != Relation::Required)
 		{
-			aResult.mOptional = true;
-			id = ModIni::Trim(id.substr(1));
-			if (theIndex.count(id)) return aResult;
+			size_t prefix = r.mRelation == Relation::Before ? 7 : r.mRelation == Relation::After ? 6 : 1;
+			id = ModIni::Trim(id.substr(prefix));
+			if (theIndex.count(id)) return r;
 		}
-		for (std::string op : { ">=", "<=", "==", ">", "<", "=", "@" })
+
+		size_t pos = id.find_first_of("[(><=@");
+		if (pos != std::string::npos)
 		{
-			size_t i = id.find(op);
-			if (i == std::string::npos || i == 0) continue;
-			auto aVersion = ModIni::Trim(id.substr(i + op.size()));
-			if (aVersion.empty() || aVersion[0] < '0' || aVersion[0] > '9') continue;
-			bool aValid = true;
-			for (char c : aVersion)
-				if (!AlphaNumeric(c) && c != '.' && c != '-' && c != '_' && c != '+') aValid = false;
-			if (!aValid) continue;
-			aResult.mOperator = op;
-			aResult.mVersion = aVersion;
-			id = ModIni::Trim(id.substr(0, i));
-			break;
+			std::string spec = id.substr(pos);
+			id = ModIni::Trim(id.substr(0, pos));
+			if (spec.front() == '[' || spec.front() == '(')
+			{
+				const size_t split = spec.find(',');
+				r.mValid = spec.size() >= 4 && split != std::string::npos &&
+					(spec.back() == ']' || spec.back() == ')');
+				if (!r.mValid) return r;
+				r.mOperator = { spec.front(), spec.back() };
+				r.mVersion = ModIni::Trim(spec.substr(1, split - 1));
+				r.mUpper = ModIni::Trim(spec.substr(split + 1, spec.size() - split - 2));
+				r.mValid = (!r.mVersion.empty() || !r.mUpper.empty()) &&
+					(r.mVersion.empty() || Version(r.mVersion)) && (r.mUpper.empty() || Version(r.mUpper));
+				if (r.mValid && !r.mVersion.empty() && !r.mUpper.empty())
+				{
+					int cmp = Compare(r.mVersion.c_str(), r.mUpper.c_str());
+					r.mValid = cmp < 0 || (!cmp && r.mOperator == "[]");
+				}
+			}
+			else
+			{
+				size_t len = spec.size() > 1 && spec[1] == '=' && spec[0] != '@' ? 2 : 1;
+				r.mOperator = spec.substr(0, len);
+				r.mVersion = ModIni::Trim(spec.substr(len));
+				r.mValid = Version(r.mVersion);
+			}
 		}
-		return aResult;
+		r.mValid = r.mValid && !id.empty() && !id.starts_with('?') && !id.starts_with('!') &&
+			id.find_first_of("],)\r\n") == std::string::npos;
+		return r;
 	}
 
 	static std::string Next(const char*& p)
@@ -95,7 +131,21 @@ namespace ModDependencies
 	static bool Matches(const Requirement& theRequirement, const ModInformation& theMod)
 	{
 		auto& op = theRequirement.mOperator;
+		if (!theRequirement.mValid) return false;
 		if (op.empty()) return true;
+		if (op[0] == '[' || op[0] == '(')
+		{
+			if (theMod.mModVersion.empty()) return false;
+			const char* actual = theMod.mModVersion.c_str();
+			if (!theRequirement.mVersion.empty())
+			{
+				int low = Compare(actual, theRequirement.mVersion.c_str());
+				if (low < 0 || (!low && op[0] == '(')) return false;
+			}
+			if (theRequirement.mUpper.empty()) return true;
+			int high = Compare(actual, theRequirement.mUpper.c_str());
+			return high < 0 || (!high && op[1] == ']');
+		}
 		int c = Compare(theMod.mModVersion.c_str(), theRequirement.mVersion.c_str());
 		if (op == ">=") return c >= 0;
 		if (op == ">") return c > 0;
@@ -104,12 +154,15 @@ namespace ModDependencies
 		return c == 0;
 	}
 
-	ModInformation* Find(std::vector<ModInformation>& theMods, const char* theDependency)
+	ModInformation* Find(std::vector<ModInformation>& theMods, const char* theDependency, bool* theValid)
 	{
+		if (theValid) *theValid = false;
 		if (!theDependency || !*theDependency) return nullptr;
 		Index anIndex{ { FUDIMO_MOD_API_ID, &Api() } };
 		for (auto& m : theMods) anIndex.emplace(m.mModId, &m);
 		auto aRequirement = Parse(anIndex, theDependency);
+		if (!aRequirement.mValid || (aRequirement.mRelation != Relation::Required && aRequirement.mRelation != Relation::Optional)) return nullptr;
+		if (theValid) *theValid = true;
 		auto it = anIndex.find(aRequirement.mId);
 		return it != anIndex.end() && Matches(aRequirement, *it->second) ? it->second : nullptr;
 	}
@@ -134,15 +187,29 @@ namespace ModDependencies
 			for (const auto& s : m.mDependModIds)
 			{
 				auto r = Parse(anIndex, s);
+				if (!r.mValid)
+				{
+					theError = m.mModId + " 依赖表达式无效 " + s;
+					return false;
+				}
 				auto it = anIndex.find(r.mId);
 				if (it == anIndex.end() || !Matches(r, *it->second))
 				{
-					if (r.mOptional && !r.mId.empty()) continue;
+					if (r.mRelation != Relation::Required) continue;
 					theError = m.mModId + " 缺少满足要求的依赖 " + s;
 					return false;
 				}
-				if (it->second == &Api()) continue;
-				(r.mOptional ? anOptional : aRequired)[&m].push_back(it->second);
+				auto other = it->second;
+				if (r.mRelation == Relation::Conflict)
+				{
+					theError = m.mModId + " 与 " + other->mModId + " " + other->mModVersion + " 互斥";
+					return false;
+				}
+				if (other == &Api()) continue;
+				// Explicit ordering only constrains enabled, matching mods. Unlike '?', it must not be broken.
+				if (r.mRelation == Relation::Before) aRequired[other].push_back(&m);
+				else if (r.mRelation == Relation::Optional) anOptional[&m].push_back(other);
+				else aRequired[&m].push_back(other);
 			}
 		}
 

@@ -6,7 +6,7 @@ if (args.Length is < 2 or > 3) throw new ArgumentException("需要 Probe.dll、M
 // 助手分组需要短路径。避免测试输出目录的深度触发 260 字符回退。
 var root = Directory.CreateTempSubdirectory("Fudimo-Launcher-");
 var catalog = new ModCatalog(Path.Combine(root.FullName, "catalog.ini"));
-const int currentApi = 8;
+const int currentApi = 9;
 var mods = Path.Combine(root.FullName, "mods");
 var cp = CodePagesEncodingProvider.Instance.GetEncoding(936)!;
 
@@ -194,6 +194,48 @@ try
     File.WriteAllText(child, "ModId=Child\nDependModId=Core>=2\n");
     await catalog.ScanAsync(root.FullName);
     Check(catalog.Visible("Child", true).Single().Issues.Any(i => i.Kind == ModCatalog.IssueKind.VersionMismatch), "版本约束");
+    foreach (var (rule, status) in new[] {
+        ("Core[1.2,2)", "正常"), ("Core[1.10,1.10.0]", "正常"), ("Core(,1.10)", "版本不符"),
+        ("Core[1,1.10)", "版本不符"), ("?Missing[1,2)", "正常"), ("?Core[3,1]", "依赖无效"),
+        ("!Core[1,2)", "模组互斥"), ("!Core>2", "正常"), ("AFTER:Missing", "正常"),
+        ("BEFORE:Core[1,2)\nDependModId=AFTER:Core", "循环依赖"), ("BEFORE:Core[2,3)\nDependModId=Core", "正常") })
+    {
+        File.WriteAllText(child, $"ModId=Child\nDependModId={rule}\n");
+        await catalog.ScanAsync(root.FullName);
+        Check(catalog.Visible("", false).Single(m => m.ModId == "Child").Label == status, rule);
+    }
+    File.WriteAllText(child, "ModId=Child\nModVersion=1.0\nUpdateUrl=https://example.org/mod.json\nDependModId=Core[1,2)\n");
+    catalog.SaveDisabled(false);
+    await catalog.ScanAsync(root.FullName);
+    var set = catalog.Visible("", false).Where(m => m.ModId is "Child" or "Core").ToHashSet();
+    catalog.ApplyPack(set);
+    var bytes9 = catalog.ExportPack();
+    var item9 = set.Single(m => m.ModId == "Child");
+    Check(ModCatalog.UpdateAddress(item9).Host == "example.org" &&
+        ModCatalog.DescribeUpdate(item9, """{"ModId":"Child","ModVersion":"2.0","ChangeLog":"新版"}"""u8.ToArray()).Contains("新版"),
+        "离线更新清单");
+    catalog.SaveDisabled(false);
+    var proposal = catalog.PreviewPack(bytes9);
+    Check(catalog.EnabledCount == 0 && proposal.SetEquals(set), "整合包预览不能改变启用状态");
+    catalog.ApplyPack(proposal);
+    Check(catalog.EnabledCount == 2, "切换整合包");
+    try { catalog.PreviewPack(Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(bytes9).Replace("1.10", "2.99"))); throw new Exception("整合包缺失版本未拦截"); }
+    catch (InvalidDataException) { Check(catalog.EnabledCount == 2, "导入失败保留清单"); }
+    foreach (var invalid in new[] {
+                """{"FudimoPack":1,"Mods":[],"Mods":[]}""",
+                """{"FudimoPack":1,"Mods":[{"ModId":"Child","ModVersion":"1.0","DataOnly":false}]}""",
+                """{"FudimoPack":1,"Mods":[{"ModId":"Core","ModVersion":"1.10","DataOnly":false,"DataPriority":18}]}""",
+                """{"FudimoPack":1,"Mods":[{"ModId":"Core","ModVersion":"1.10","DataOnly":false,"ResourcePriority":2147483649}]}"""
+            })
+            {
+                try { catalog.PreviewPack(Encoding.UTF8.GetBytes(invalid)); throw new Exception("整合包清单校验失败"); }
+                catch (InvalidDataException) { Check(catalog.EnabledCount == 2, "预览失败保留启用状态"); }
+            }
+            Check(catalog.PreviewPack(Encoding.UTF8.GetPreamble().Concat(bytes9).ToArray()).SetEquals(set), "清单支持 UTF-8 BOM");
+            File.AppendAllText(child, "DataPriority=-12\n");
+            try { catalog.ApplyPack(proposal); throw new Exception("应用时未复核优先级"); }
+            catch (IOException) { Check(catalog.EnabledCount == 2, "二次确认期间清单变更不应覆盖用户选择"); }
+            Console.WriteLine("PASS Launcher API 9: ordering, conflicts, ranges, offline updates, priorities and mod pack selection");
     File.WriteAllText(child, "ModId=Core\nModVersion=2\n");
     await catalog.ScanAsync(root.FullName);
     Check(catalog.Visible("Child", true).Single().HasDuplicateId, "ID 冲突");
@@ -232,7 +274,16 @@ try
     File.WriteAllText(generated, "ModId=ExampleMod\nModCover=\n");
     partial = ModMetadata.Read(current.DllPath, cp);
     Check(partial.Cover == "" && partial.Icon == legacy.ModIcon, "显式清空封面与未填写字段的差异");
-    File.WriteAllBytes(generated, originalManifest);
+    File.WriteAllText(generated, "DependModCount=1\nDependModId=AFTER:Core\nResourcePriority=15\n");
+            partial = ModMetadata.Read(current.DllPath, cp);
+            Check(partial.Id == "ExampleMod" && partial.ResourcePriority == 15 &&
+                partial.Dependencies.Contains("AFTER:Core") && partial.Dependencies.Any(d => d.StartsWith("pvz:ModAPI>=")),
+                "补充清单应合并 DLL 身份和依赖");
+            File.WriteAllText(generated, "ModId=ExampleMod\nModName=局部覆盖\nDependModId=!Other[1,2)\n");
+            partial = ModMetadata.Read(current.DllPath, cp);
+            Check(partial.Dependencies.Contains("!Other[1,2)") && partial.Dependencies.Any(d => d.StartsWith("pvz:ModAPI>=")),
+                "完整清单不能删除 DLL 的最低版本要求");
+            File.WriteAllBytes(generated, originalManifest);
     if (args.Length == 3)
     {
         var icon = ModMetadata.ReadResource(args[2], 101, 8 * 1024 * 1024);
@@ -267,6 +318,23 @@ try
     using (File.Open(probe.DllPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) { }
     var pack = Directory.CreateDirectory(Path.Combine(mods, "Sprout")).FullName;
     var manifest = Path.Combine(pack, ModMetadata.PackName);
+    File.WriteAllText(manifest, "ModId=Sprout\nModVersion=1\nPackType=Resources\nResourcePriority=21\nDataPriority=-5\n");
+    await catalog.ScanAsync(root.FullName);
+    var resources = catalog.Visible("资源包", false).Single(m => m.ModId == "Sprout");
+    Check(resources.Kind == "资源包" && resources.ResourcePriority == 21 && resources.DataPriority == -5, "资源包与独立优先级");
+    catalog.ApplyPack([resources]);
+    var exported = catalog.ExportPack();
+    var restore = catalog.PreviewPack(exported);
+    Check(restore.SetEquals([resources]), "资源包清单往返");
+    catalog.SaveDisabled(false);
+    catalog.ApplyPack(restore);
+    Check(resources.Enabled && catalog.EnabledCount == 1, "资源包清单恢复启用状态");
+    try { catalog.PreviewPack(Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(exported).Replace("Resources", "Data"))); throw new Exception("资源包类型未锁定"); }
+    catch (InvalidDataException) { }
+    File.AppendAllText(manifest, "DependModId=Absent\n");
+    await catalog.ScanAsync(root.FullName);
+    try { catalog.ExportPack(); throw new Exception("缺少强制依赖仍可导出"); }
+    catch (InvalidDataException) { }
     File.WriteAllText(manifest, "ModId=Sprout\nModName=萌芽\nModIcon=i.png\nModCover=images/c.jpg\nDependModCount=3\n" +
         "DependModId=Core>=1.2\nDependModId=?Probe>=8\nDependModId=?Other\n", Encoding.UTF8);
     File.WriteAllText(child, "ModId=Child\nModVersion=2\nDependModId=Core>=1.10.0\n");

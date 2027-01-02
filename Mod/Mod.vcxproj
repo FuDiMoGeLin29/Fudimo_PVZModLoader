@@ -112,6 +112,7 @@
     <ClInclude Include="LightningPea.inl" />
     <ClInclude Include="CursorExample.inl" />
     <ClInclude Include="ExampleEvents.inl" />
+    <ClInclude Include="ShotRules.inl" />
     <ClInclude Include="PeashooterExample.inl" />
     <ClInclude Include="TerraceTerrain.inl" />
     <ClInclude Include="ModInterface\IExtraClass.h" />
@@ -135,6 +136,10 @@
     <ClInclude Include="ModInterface\Internal\CrazyDaveDialog.h" />
     <ClInclude Include="ModInterface\Internal\EventStages.h" />
     <ClInclude Include="ModInterface\Internal\ModType.h" />
+    <ClInclude Include="ModInterface\Internal\ModResourcePack.h" />
+    <ClInclude Include="ModInterface\Internal\ModDataCodec.h" />
+    <ClInclude Include="ModInterface\Internal\ModEvent.h" />
+    <ClInclude Include="ModInterface\Internal\ModRegistry.h" />
     <ClInclude Include="ModInterface\IExtendedSave.h" />
     <ClInclude Include="ModInterface\Internal\ExtraClassKey.h" />
     <ClInclude Include="ModInterface\Internal\ExtraClassTargets.inl" />
@@ -152,6 +157,10 @@
     <ClInclude Include="ModInterface\IUIExtension.h" />
     <ClInclude Include="ModInterface\IModEvent.h" />
     <ClInclude Include="ModInterface\ICustomEvent.h" />
+    <ClInclude Include="ModInterface\IResourceReloadListener.h" />
+    <ClInclude Include="ModInterface\IReloadableDataReader.h" />
+    <ClInclude Include="ModInterface\IModEventListener.h" />
+    <ClInclude Include="ModInterface\IRegistryEvent.h" />
     <ClInclude Include="ModInterface\IModDataReader.h" />
     <ClInclude Include="ModInterface\IBoardEvent.h" />
     <ClInclude Include="ModInterface\ISeedPacketEvent.h" />
@@ -541,6 +550,7 @@
     <None Include="ModMetadata.xml" />
     <None Include="TypeAndState.md" />
     <None Include="EventStages.md" />
+    <None Include="Api9.md" />
     <None Include="ModMetadata.targets" />
   </ItemGroup>
 </Project>

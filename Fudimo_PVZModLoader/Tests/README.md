@@ -41,7 +41,9 @@ MSBuild.exe Tests\ModLoadingTests.proj /nologo /v:minimal
 ~~~
 
 - [ModLoadingTests](ModLoadingTests.cpp) 链接加载器 Release 对象，排除游戏入口、DllMain 和游戏全局分配器。在独立临时目录用两个 [ModProbe](ModProbe.cpp) DLL 和两个数据包走实际扫描、依赖、注册、消息、配置、自定义段、事件和退出流程。被禁用、损坏清单、同名数据包旁边的探针都不应执行。探针仅为本测试编译。两个探针还会共用 `IMemory64Api`，启动实际 x64 助手，验证跨 DLL 调用时的 Mod 归属、块 ID 隔离、未注册调用方和关闭后的失效处理。
-- 同一个目标还会链接模板的真实 Release 对象，在另一个进程只替换游戏分配器和导入库，运行实际的 `ModInit`。核对三个数据包和模板的 19 个关卡（含「闪电接力」「萤火草坪」和戴夫教程）、音乐测试与守住左三列共用循环曲目、单次曲目共用同一 OGG 文件、按名称查卡、默认不启用的绑定示例、跨 Mod 标签和 F7、F8、F9。配置热重载后也检查减费和冷却对普通卡、模仿者和不在标签内的卡分别生效。手动打开 [PeashooterExample.inl](../../Mod/PeashooterExample.inl) 的开关后，可在上述 MSBuild 命令后追加 `/p:ExpectBoundPea=true`，验证额外植物、标签、特殊卡编号和改价。
+- [第 9 版扩展](../../Mod/Api9.md)用两个 SDK DLL 检查延迟条目、前向引用、契约、冻结、跨 Mod 取消与恢复、统计及退订，使用生成的 `FudimoMod.ini` 检查 DLL 依赖合并与前后顺序。`ShotPractice` 覆盖射击拦截、错误回滚和提示文字刷新。
+- [ModExtensionsTests.inl](ModExtensionsTests.inl) 随 `MiniGameTests` 验证版本区间与互斥、嵌套分发、条件表达式、首份动态规则文件、冲突及事务回滚、名称迁移和资源变更。`Memory64Tests` 检查重载中的临时像素保护及之后的再次换出。
+- 同一个目标还会链接模板的真实 Release 对象，在另一个进程只替换游戏分配器和导入库，运行实际的 `ModInit`。核对四个示例包和模板的 19 个关卡（含「闪电接力」「萤火草坪」和戴夫教程）、音乐测试与守住左三列共用循环曲目、单次曲目共用同一 OGG 文件、按名称查卡、默认不启用的绑定示例、跨 Mod 标签和 F7、F8、F9、F11。配置热重载后也检查减费和冷却对普通卡、模仿者和不在标签内的卡分别生效。手动打开 [PeashooterExample.inl](../../Mod/PeashooterExample.inl) 的开关后，可在上述 MSBuild 命令后追加 `/p:ExpectBoundPea=true`，验证额外植物、标签、特殊卡编号和改价。
 - [闪电接力](../../Mod/LightningPea.inl) 验证动态弹种、固定卡组、普通关卡隔离、满池时不分裂、落地时无目标和放电音效资源。实机开局第一发应对四只僵尸分别造成 40、35、35、35 点伤害。把 `MaxJumps` 改成 1，重新编译后应只击中两只。
 - [SeedBankTests](SeedBankTests.inl) 验证上方卡槽的独立翻页、自动跳到第 11 槽、跨页退卡、未显示页冷却、传送带补位、可选卡不足和续关校验。另用 65,537 槽检查大下标。跨 DLL 测试还在第 3 页用 SDK 的 `mSeedPackets[i]` 访问三页卡片，验证常量引用和越界保护。
 - [SeedPacketTests](SeedPacketTests.inl) 在 `MiniGameTests` 内按 1051 的调用约定传入寄存器和栈参数。覆盖两处内联冷却、名称和提示的返回空间、点击和闪光拦截、绘制状态、同卡调用原绘制、跨卡槽嵌套调用、模仿者费用与冷却重入、失效卡槽、拒绝操作后退费及传送带。

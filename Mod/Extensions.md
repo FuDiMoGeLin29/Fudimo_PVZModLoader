@@ -6,16 +6,18 @@
 
 ## 先跑一个例子
 
-1. 用同一套源码编译 Win32 加载器和模板，安装到测试游戏副本。模板声明 `pvz:ModAPI>=8`，通过 `hasAlmanacDemos()` 查询[图鉴特性演示](AlmanacDemo.md)，通过 `hasStateExtensions()` 确认支持[类型查询与扩展存档](TypeAndState.md)。`IObjectRegistry` 第 10 版、`IModInformation` 第 7 版和 `IExtraClass` 第 2 版把新增虚函数追加在旧表末尾。使用[影子偏移、缩放与横向拉伸](API_NOTES.md#shadows)时声明 `pvz:ModAPI>=4`。只用早期功能时可保留相应的最低依赖。
+1. 用同一套源码编译 Win32 加载器和模板，安装到测试游戏副本。模板声明 `pvz:ModAPI>=9`，通过 `hasAlmanacDemos()` 查询[图鉴特性演示](AlmanacDemo.md)，通过 `hasStateExtensions()` 确认支持[类型查询与扩展存档](TypeAndState.md)。`IObjectRegistry` 第 11 版、`IModInformation` 第 8 版和 `IExtraClass` 第 2 版把新增虚函数追加在旧表末尾。使用[影子偏移、缩放与横向拉伸](API_NOTES.md#shadows)时声明 `pvz:ModAPI>=4`。只用早期功能时可保留相应的最低依赖。
 2. 任选一关，种一株豌豆射手，按 F7，观察射击次数和累计阳光。按 F7 启用过面板后中途退出再读档，可检查本局统计。可一同启用 [PeaWorkshop](../Examples/PeaWorkshop)，它的晶豆仙人掌也加入了 `shared:peas`。
 3. 在 Launcher 的「模组配置与键位」将 `BonusEvery` 改为 3，保存后在局内按 F8。之后每三次符合条件的普通掉落追加一个加号。点击后飞到阳光槽，到达才结算。设为 0 关闭。开启 `TrackPlayerShots` 会按玩家累计，不影响其他玩家。
 4. 在已启用的 [LawnPatrol](../Examples/LawnPatrol/data/Fudimo.ini) 中解除末尾数值示例的注释，按 F9。再注释掉并按 F9，检查恢复原值。关卡、类型、标签和地图结构需要重启。按键全都来自模板，其他 Mod 可以另行注册。
+5. 一起启用 [ShotPractice](../Examples/ShotPractice)，按 F9 切换射击规则，按 F11 刷新提示。详见[第 9 版示例](Api9.md#先在游戏里试试)。
 
 ## 生命周期
 
 | 阶段 | 适合做的事 |
 | --- | --- |
 | `ModInit` | 注册类型、回调、存档、配置、按键、共享接口和数据段。必需依赖会先注册。可用 `isModLoaded("Other>=1.2")` 和 `isDataPack("Other")` 判断可选联动。 |
+| `IDeferredRegistration::RegisterObjects` | 本 Mod 的 `ModInit` 返回后、加载该 Mod 的数据对象前继续注册。 |
 | `IModDataReader::ReadData` | 解析本 Mod 定义的自有段。内置类型、关卡和标签已经生成。 |
 | `IModEvent::AfterRegistration` | 查询所有 Mod 的类型、标签和配置，查找对方接口，发送启动消息。 |
 | `OnMessage` | 所有 `AfterRegistration` 完成后，按发送顺序投递至接收方。 |
@@ -24,7 +26,7 @@
 | `OnConfigReloaded`、`OnDataReloaded` | 各自重载全部成功后才通知。此时按新值刷新派生状态。 |
 | `Shutdown` | 在资源释放前按注册逆序通知。解除引用并释放自己拥有的对象。 |
 
-注册器不接管事件对象、配置变量、字符串缓存、共享接口的所有权。用全局对象或函数内的 `static`，不要把 `ModInit` 栈上的对象地址传入。注册功能只在 `ModInit` 中使用。对跨 DLL 接口应共用同一份头文件，避免跨模块释放内存或传递 STL 容器。
+注册器不接管事件对象、配置变量、字符串缓存、共享接口的所有权。用全局对象或函数内的 `static`，不要把 `ModInit` 栈上的对象地址传入。类型和注册表条目在 `ModInit` 或 `RegisterDeferred` 的批次中注册。`SubscribeEvent` 和 `UnsubscribeEvent` 也能在游戏主线程中调用。对跨 DLL 接口应共用同一份头文件，避免跨模块释放内存或传递 STL 容器。
 
 ## 用名称查询，用标签分组
 
@@ -55,7 +57,7 @@ bool RegisterFeatures(IObjectRegistry* registry)
 - 在 `ModInit` 里调用 `RegisterFeatures`。查询失败返回 -1 或空指针，使用前要检查。`getTypeName` 反查名称，`getTypeCount` 和 `getTypeAt` 按索引取本次分配的真实编号，枚举结果不含别名。[原版名称表](../Fudimo_PVZModLoader/ModManager/NativeTypeNames.inl) 采用 `pvz:枚举名称`。
 - [ModType](ModInterface/Internal/ModType.h) 区分植物、特殊卡牌、子弹、僵尸、动画、小推车、掉落物、场地物品、背景、光标和关卡。新内容用 `ModId:稳定标识`，在 `GetTypeId`、`GetReanimationId` 或 `GetLevelId` 中提供。旧对象的 `@序号` 只适用于注册顺序不变的情况。
 - 同类型同名标签合并，顺序去重。传入 `#MyMod:other` 可引用其他标签，用 `?` 标注可选成员或 `?#` 标注可选子标签。缺少必需成员、循环引用或嵌套超过 64 层的标签会被拒绝。用 `isInTag` 判断成员，或以 `getTagCount`、`getTagType` 遍历。
-- 重命名本 Mod 的植物时调用 `RegisterTypeAlias(ModType::Plant, "OldPea", "NewPea")`。旧名和新名都写本地名，新名必须真实存在。不能串联别名、覆盖现有类型或修改其他 Mod 的名称。小游戏应保持原来的 `GetLevelId`。
+- 重命名本 Mod 的植物时调用 `RegisterTypeAlias(ModType::Plant, "OldPea", "NewPea")`。旧名和新名都写本地名，新名必须真实存在。不能串联别名、覆盖现有类型或修改其他 Mod 的名称。小游戏应保持原来的 `GetLevelId`。确需改名时可用第 9 版的 `GameMode` 别名，参见[存档改名](Api9.md#存档改名)。
 - `getPlantDefinition`、`getProjectileDefinition`、`getZombieDefinition` 只能在定义表就绪后使用。不要修改类型编号、替换表、释放指针或将运行时编号作为永久标识。
 
 ### 本 Mod 的短名
@@ -224,7 +226,7 @@ static char title[32] = "Pea shots";
 
 初值即默认值。变量和缓冲区必须长期有效。配置名使用 1～128 个英文字母、数字、点、短横线或下划线。说明可省略，最长 512 字节且不能换行。注册按键时使用 `RegisterKeyBinding` 和 [IKeyBinding](ModInterface/IKeyBinding.h)。`getKeyBinding("ExampleMod:ToggleStats")` 返回实际键值，0 代表解除绑定，-1 代表查不到。
 
-首次创建的 `FudimoConfig.ini` 使用 UTF-8，最大 64 KiB。已有文件不会被启动过程重写。缺项用初值，已注册的项重复或越界会记录日志。局内主线程调用 `ReloadModConfig()` 会先校验所有配置，再一起应用。失败时保留全部原值。`ReloadModData()` 对启动时已读取的数据文件做独立的检查，支持的动态字段见[数据包说明](../Examples/README.md)。
+首次创建的 `FudimoConfig.ini` 使用 UTF-8，最大 64 KiB。已有文件不会被启动过程重写。缺项用初值，已注册的项重复或越界会记录日志。局内主线程调用 `ReloadModConfig()` 会先校验所有配置，再一起应用。失败时保留全部原值。`ReloadModData()` 可更新[数据包数值和掉落](../Examples/README.md)及可重载的自定义段。`ReloadResourcePacks()` 处理显式资源映射。参见[第 9 版扩展接口](Api9.md)。
 
 ## 选择数据的保存位置
 

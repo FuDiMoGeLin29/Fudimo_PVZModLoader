@@ -341,7 +341,7 @@ namespace BoardTypeSave
 				if (aOld <= aPrevious || (aRequired != 1 && (i != Zombies || aRequired != 0)) ||
 					!SyncName(theSave, aKey.first) || !SyncName(theSave, aKey.second)) return false;
 				aPrevious = aOld;
-				if (theSave->mReading && !ModTypeManager::gAliases.empty())
+				if (theSave->mReading && !aTable.mTypes.count(aKey))
 				{
 					static constexpr ModType aKinds[NumGroups] = {
 						ModType::Plant, ModType::Projectile, ModType::Zombie, ModType::LawnMower,
@@ -352,8 +352,8 @@ namespace BoardTypeSave
 					if (aCard || i == Cursors || aKey.second.compare(0, 3, "id:") == 0)
 					{
 						ModType aKind = aCard ? ModType::SpecialSeedCard : aKinds[i];
-						auto anId = ModTypeManager::GetAlias(aKind, aKey.first, aKey.second.substr(aPrefix));
-						if (anId) aKey.second = aKey.second.substr(0, aPrefix) + *anId;
+						auto anId = ModTypeManager::ResolveSaveId(aKind, aKey.first, aKey.second.substr(aPrefix));
+						aKey.second = aKey.second.substr(0, aPrefix) + anId;
 					}
 				}
 				auto aFound = aTable.mTypes.find(aKey);

@@ -18,6 +18,10 @@
 - `Game::Draw` 用命中点和关卡计时器绘制电弧。画面暂停时特效也暂停，读档时清理余光。闪电不占用新子弹槽。第一次接力时的音效位于 [sounds/fudimo_zap.wav](sounds/fudimo_zap.wav)，多颗子弹同时命中时限制播放频率。
 
 <a id="api8"></a>
+## 第 9 版注册表、事件、数据与资源包、依赖
+
+详见[第 9 版扩展接口](Api9.md)。[ShotRules.inl](ShotRules.inl) 演示 `BindType`、类型化注册表、存档改名、`SubscribeEvent`、数据段校验与资源重载。完整模板依赖 `pvz:ModAPI>=9`，仅使用历史接口的 Mod 可保留对应的最低版本。
+
 ## 第 8 版戴夫教程与分段事件
 
 [用法和可编译示例](EventStages.md) · [完整关卡](DaveLesson.inl) · [各阶段参数](ModInterface/Internal/EventStages.h)
@@ -1000,7 +1004,7 @@ void PlaceMarker(Board* b)
 
 示例由 `Mod.cpp` 中的 `ModInit` 注册。界面与音频注册见 [UIAudio.inl](UIAudio.inl)，独立试听关卡见 [MusicTest.inl](MusicTest.inl)。
 
-[ExampleEvents.inl](ExampleEvents.inl) 演示按标签统计射击、共享接口、跨关卡保存和配置。F7 显示统计，F8 重载参数，F9 重载数据文件的数值和掉落。跨局统计与额外加号掉落默认关闭。卡槽事件 ISeedPacketEvent 支持修改费用、冷却、点击、闪光和绘制，见[卡槽示例](Extensions.md#卡槽费用和冷却)。
+[ExampleEvents.inl](ExampleEvents.inl) 演示按标签统计射击、共享接口、跨关卡保存和配置。F7 显示统计，F8 重载参数，F9 重载数值、掉落和自定义动态段，F11 重载资源覆盖。跨局统计与额外加号掉落默认关闭。卡槽事件 ISeedPacketEvent 支持修改费用、冷却、点击、闪光和绘制，见[卡槽示例](Extensions.md#卡槽费用和冷却)。
 
 [PeashooterExample.inl](PeashooterExample.inl) 的 `Enable` 默认为 `false`。需要演示原版的头部挂接与卡面缓存时再开启并编译。其他植物即使用相同动画也不会自动走这个分支。
 

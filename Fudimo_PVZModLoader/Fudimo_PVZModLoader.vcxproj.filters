@@ -1139,6 +1139,18 @@
     <ClInclude Include="ModInterface\ICustomEvent.h">
       <Filter>ModInterface</Filter>
     </ClInclude>
+    <ClInclude Include="ModInterface\IResourceReloadListener.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\IReloadableDataReader.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\IModEventListener.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\IRegistryEvent.h">
+      <Filter>ModInterface</Filter>
+    </ClInclude>
     <ClInclude Include="ModInterface\IModDataReader.h">
       <Filter>ModInterface</Filter>
     </ClInclude>
@@ -1338,6 +1350,18 @@
       <Filter>ModInterface\Internal</Filter>
     </ClInclude>
     <ClInclude Include="ModInterface\Internal\ModType.h">
+      <Filter>ModInterface\Internal</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\Internal\ModResourcePack.h">
+      <Filter>ModInterface\Internal</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\Internal\ModDataCodec.h">
+      <Filter>ModInterface\Internal</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\Internal\ModEvent.h">
+      <Filter>ModInterface\Internal</Filter>
+    </ClInclude>
+    <ClInclude Include="ModInterface\Internal\ModRegistry.h">
       <Filter>ModInterface\Internal</Filter>
     </ClInclude>
     <ClInclude Include="ModInterface\Internal\ExtraClassKey.h">
@@ -1950,6 +1974,27 @@
       <Filter>ModManager</Filter>
     </ClInclude>
     <ClInclude Include="ModManager\ModDataTypes.inl">
+      <Filter>ModManager</Filter>
+    </ClInclude>
+    <ClInclude Include="ModManager\ResourceReload.inl">
+      <Filter>ModManager</Filter>
+    </ClInclude>
+    <ClInclude Include="ModManager\ResourceUpdate.h">
+      <Filter>ModManager</Filter>
+    </ClInclude>
+    <ClInclude Include="ModManager\ResourcePackIndex.inl">
+      <Filter>ModManager</Filter>
+    </ClInclude>
+    <ClInclude Include="ModManager\ModResourcePacks.h">
+      <Filter>ModManager</Filter>
+    </ClInclude>
+    <ClInclude Include="ModManager\ModDataCodec.inl">
+      <Filter>ModManager</Filter>
+    </ClInclude>
+    <ClInclude Include="ModManager\ModConditions.inl">
+      <Filter>ModManager</Filter>
+    </ClInclude>
+    <ClInclude Include="ModManager\EventDispatch.inl">
       <Filter>ModManager</Filter>
     </ClInclude>
     <ClInclude Include="ModManager\ModDataItems.inl">

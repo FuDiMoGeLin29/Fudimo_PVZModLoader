@@ -1,3 +1,4 @@
+#include "ModResourcePacks.h"
 #include <Windows.h>
 #include <tchar.h>
 #include <string>
@@ -82,11 +83,11 @@ ModManager::~ModManager()
 }
 
 // 清单只覆盖显式写出的图片字段。没有对应字段时再询问已启用的 DLL。
-static void ReadModArtwork(ModInformation& theMod)
+static bool ReadModManifest(ModInformation& theMod)
 {
 	std::vector<ModIni::Entry> aLines;
-	if (ModIni::Read(theMod.mDllDirectory + "\\FudimoMod.ini", aLines, 65536, true) != ModIni::Result::Ok)
-		aLines.clear();
+	if (ModIni::Read(theMod.mDllDirectory + "\\FudimoMod.ini", aLines, 65536, true) == ModIni::Result::Invalid)
+		return false;
 
 	auto aRead = [&](const char* theField) -> std::string
 	{
@@ -99,6 +100,35 @@ static void ReadModArtwork(ModInformation& theMod)
 	};
 	theMod.mModIcon = aRead("ModIcon");
 	theMod.mModCover = aRead("ModCover");
+	// A sidecar may add ordering constraints to a published DLL. It cannot
+	// remove dependencies exported by that DLL, including its minimum API.
+	int count = 0, expected = -1;
+	std::set<std::string> fields;
+	std::set<std::string> dependencies(theMod.mDependModIds.begin(), theMod.mDependModIds.end());
+	for (const auto& line : aLines)
+	{
+		auto key = line.mKey;
+		for (char& c : key) if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
+		if (key != "dependmodid" && !fields.insert(key).second) return false;
+		if (key == "datapriority" || key == "resourcepriority")
+		{
+			auto& priority = key == "datapriority" ? theMod.mDataPriority : theMod.mResourcePriority;
+			if (!ModIni::ParseInt(line.mValue, priority)) return false;
+		}
+		else if (key == "dependmodcount")
+		{
+			if (!ModIni::ParseInt(line.mValue, expected) || expected < 0 || expected > 4096) return false;
+		}
+		else if (key == "dependmodid")
+		{
+			if (++count > 4096 || line.mValue.empty() || line.mValue.find_first_of("\r\n") != std::string::npos)
+				return false;
+			if (!dependencies.insert(line.mValue).second) continue;
+			if (theMod.mDependModIds.size() >= 4096) return false;
+			theMod.mDependModIds.push_back(line.mValue);
+		}
+	}
+	return expected < 0 || count == expected;
 }
 
 void ModManager::LoadMods()
@@ -204,13 +234,12 @@ void ModManager::LoadMods()
 		modInfo.mModDescription = text(ModDescription());
 		modInfo.mModAuthor = text(ModAuthor());
 		modInfo.mModVersion = text(ModVersion());
-		ReadModArtwork(modInfo);
 		const char** aModIds = nullptr;
 		int aModIdsCount = 0;
 		DependModIds(&aModIds, &aModIdsCount);
-		if (!CopyModDependencies(aModIds, aModIdsCount, modInfo.mDependModIds))
+		if (!CopyModDependencies(aModIds, aModIdsCount, modInfo.mDependModIds) || !ReadModManifest(modInfo))
 		{
-			mLogger.Log(LogLevel::ERROR, "%s 的依赖列表无效，已跳过", aModFileName.c_str());
+			mLogger.Log(LogLevel::ERROR, "%s 的清单或依赖列表无效，已跳过", aModFileName.c_str());
 			continue;
 		}
 		mMods.push_back(std::move(modInfo));
@@ -223,6 +252,7 @@ void ModManager::LoadMods()
 		MessageBoxA(nullptr, aDependencyError.c_str(), "Mod 依赖检查失败", MB_OK | MB_ICONERROR);
 		exit(1);
 	}
+	ModResourcePacks::Mount(mInitOrder);
 	ModTypeManager::BeginRegistration();
 	mIsInitializing = true;
 	for (auto aMod : mInitOrder) InitMod(*aMod, mObjectRegistry);
@@ -239,6 +269,12 @@ void ModManager::LoadMods()
 	ModTypeManager::FinishRegistration();
 	ModConfigManager::Init();
 	ModDataManager::Load(mInitOrder);
+	if (!ModEventManager::FreezeRegistry() || !ModTypeManager::ResolveBindings())
+	{
+		mLogger.Log(LogLevel::ERROR, "Registration failed. Check registry contracts and required type references.");
+		MessageBoxA(nullptr, "Mod 注册表或类型引用无效，请查看加载器日志。", "Fudimo", MB_OK | MB_ICONERROR);
+		exit(1);
+	}
 	ModEventManager::AfterRegistration(mIModInformation);
 }
 
@@ -256,6 +292,7 @@ void ModManager::InitMod(ModInformation& modInfo, IObjectRegistry* registry)
 
 	mCurrentInitMod = &modInfo;
 	bool isSuccess = modInfo.mDataOnly || ModInit(registry);
+	if (isSuccess) isSuccess = ModEventManager::RegisterDeferred(&modInfo, registry);
 	if (isSuccess) ModDataManager::ReadObjects(modInfo).Register(registry);
 	mCurrentInitMod = nullptr;
 	if (!isSuccess) {

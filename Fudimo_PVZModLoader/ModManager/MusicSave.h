@@ -80,7 +80,7 @@ namespace MusicSave
 		if (flags & Named)
 		{
 			if (!key.starts_with(owner + ":") || !ModTypeManager::ValidName(key.c_str())) return false;
-			song = catalog.FindTune(ModTypeManager::Find(ModType::Music, key.c_str()));
+			song = catalog.FindTune(ModTypeManager::FindSaved(ModType::Music, key.c_str()));
 		}
 		else
 		{

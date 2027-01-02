@@ -94,4 +94,16 @@ public:
 	bool ChangeSeedBankPage(SeedBank* theBank, int thePage) override;
 	SeedPacket* QuerySeedPacket(SeedBank* theBank, int theIndex) override;
 	IMemory64Api* QueryMemory64Api() override;
+
+	bool IsRegistryFrozen() override;
+	ModInterface* QueryRegistryEntry(const char* theTable, const char* theContract, const char* theName, int theMinVersion) override;
+
+	const ModEventContext* getCurrentEvent() override;
+	bool getEventStatistics(ModEventToken theToken, ModEventStatistics& theStats, bool theReset) override;
+
+	bool DecodeDataValue(const ModDataField& theField, const char* theText, ModDecodedValue& theResult) override;
+	bool EncodeDataValue(const ModDataField& theField, const ModDecodedValue& theValue, char* theBuffer, int theCapacity) override;
+
+	const char* getResourceProvider(const char* theName) override;
+	unsigned int getResourceRevision() override;
 };

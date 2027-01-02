@@ -29,6 +29,8 @@ namespace TestNativeAudio
 #include "ModManager/FudimoIModResource.cpp"
 #undef NativeAudio
 #include "ModManager/ModUIManager.cpp"
+// Subscription teardown is covered by the separate event dispatcher fixture.
+void ModEventManager::CloseSubscriptions() {}
 void NewScreenManager::Added(const UIScreenContext&) {}
 bool NewScreenManager::NeedsUIHooks() { return false; }
 bool NewScreenManager::IsGameScene(const Sexy::Widget*) { return false; }

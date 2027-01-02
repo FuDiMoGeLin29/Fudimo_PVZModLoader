@@ -18,6 +18,10 @@ public:
 	std::string mModCover;
 	HMODULE mModuleHandle;
 	bool mDataOnly = false;
+	int mDataPriority = 0;
+	int mResourcePriority = 0;
+	bool mUseData = true;
+	bool mUseResources = true;
 	std::string mDllName;
 	std::string mDllDirectory;
 	std::string mGameDirectory;

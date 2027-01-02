@@ -34,7 +34,7 @@ namespace TypeSave
 			!ModTypeManager::ValidName(name.c_str()) || name.starts_with("pvz:")) return false;
 		if (save->mReading)
 		{
-			type = ModTypeManager::Find(kind, name.c_str());
+			type = ModTypeManager::FindSaved(kind, name.c_str());
 			if (type < 0) HasWarning::ConfirmCleanup();
 		}
 		return true;

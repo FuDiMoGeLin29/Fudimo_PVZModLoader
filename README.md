@@ -10,9 +10,10 @@
 
 ## 主要功能
 
-- **管理 Mod**　搜索、启用或禁用模组，检查版本依赖、循环依赖和重复 ID，编辑配置和按键，查看加载器日志。
+- **管理 Mod**　搜索、启用或禁用模组，检查依赖范围、顺序、互斥和重复 ID，导入导出整合包清单，按需检查更新，编辑配置和按键。
 - **只写配置也能做关卡**　复制[数据包示例](Examples/README.md)，用文本定义新对象、地形、关卡、开局布局、出怪和掉落，使用原版资源时无需编译 DLL。
 - **让多个 Mod 协作**　通过[扩展接口](Mod/Extensions.md)按稳定名称查询对象，组合标签，按优先级订阅事件，交换消息和接口，分别保存本局与玩家进度。
+- **分开调整数值和外观**　通过[第 9 版扩展接口](Mod/Api9.md)为原版或指定 Mod 定向替换贴图、动画、音效和文字，分别设置数据与资源优先级。
 - **扩展游戏对象**　新增植物、僵尸、子弹、动画、特殊卡牌、小推车、掉落物和场地物品，也可以监听原版对象的事件。可用[独立场上对象](#object-types)制作有点击区域、绘制顺序和存档的交互物品。
 - **制作小游戏**　设置卡组、出怪波次、旗帜和胜负条件，保存并恢复自定义玩法进度。
 - **闪电接力**　用[电豌豆示例](Mod/LightningPea.inl)学会注册小游戏、替换弹种和处理命中。第一发就能看到连锁效果。修改 `MaxJumps` 可以改变跳数。
@@ -33,7 +34,7 @@
 请自行准备一份能正常运行的 1051 版游戏。如果只有源码，请先按[构建说明](#build)生成所需文件。
 
 1. 将 `Fudimo_PVZModLoader.dll` 和 `RunGameAndInjectDll.dll` 放到 `PlantsVsZombies.exe` 同一目录，并创建 `mods` 文件夹。**Launcher 单文件包只包含启动器**，这两个 DLL 需要另行放置。
-2. 将每个 Mod 解压到 `mods` 下的独立子目录。DLL 模组的目录名须与 DLL 主文件名一致。纯数据包的目录内应直接包含 `FudimoPack.ini`。避免多套一层目录。保留随 Mod 提供的清单和资源目录。
+2. 将每个 Mod 解压到 `mods` 下的独立子目录。DLL 模组的目录名须与 DLL 主文件名一致。无 DLL 的数据包或资源包目录内应直接包含 `FudimoPack.ini`。避免多套一层目录。保留随 Mod 提供的清单和资源目录。
 3. 打开 `Fudimo_PVZModLoader_Launcher.exe`，确认游戏目录，按 `F5` 刷新。检查要启用的 Mod 及其依赖，点击「启动游戏」。
 
 安装测试模组 `ModTemplete` 后，相关文件应按以下方式摆放。
@@ -62,13 +63,19 @@
             └── LawnStrings.txt
 ```
 
-如果目录中有 `FudimoPack.ini`，Launcher 和游戏都把它当作纯数据包。即使清单出错也不会执行该目录的同名 DLL。DLL 模组要附带数据规则时，直接加 `data\Fudimo.ini` 即可。
+如果目录中有 `FudimoPack.ini`，Launcher 和游戏都把它当作无 DLL 的包。即使清单出错也不会执行该目录的同名 DLL。DLL 模组要附带数据规则时，直接加 `data\Fudimo.ini` 即可。资源覆盖清单放在 `resources\Fudimo.ini`。
 
-对 DLL 模组，Launcher 扫描时优先读取 `FudimoMod.ini`，没有清单时会尝试静态解析 DLL 中的常量。扫描过程不会执行 Mod 代码。**启动游戏后，加载器会执行已启用的 Mod，请只启用来源可信的模组。**
+对 DLL 模组，Launcher 扫描时优先读取 `FudimoMod.ini`，同时补入能从 DLL 静态读出的依赖。无清单时会尝试静态解析 DLL 中的常量。扫描过程不会执行 Mod 代码。**启动游戏后，加载器会执行已启用的 Mod，请只启用来源可信的模组。**
 
 手动编辑 `Fudimo_PVZModLoader_DisableMods.txt` 时，每行写一个 Mod 文件夹名，保存后按 `F5` 刷新。名字首尾带空格时用英文双引号保留原名，例如 `" Twin"`。旧清单中未加引号的缩进行会同时匹配原名和去掉首尾空白的名字。可用系统编码，或带 BOM 的 UTF-8、UTF-16、UTF-32。没有清单时默认全部启用。若已有清单被独占、编码损坏或超过 16 MiB，加载器会在加载 Mod 前停止，请先解除占用或修复文件。
 
 <a id="memory-options"></a>
+### 切换整合包
+
+在启动器点击「整合包」可以导出当前启用列表或从 `.fudimopack` 切换。导入前先安装相应版本，确认哪些模组会被启用或禁用。遇到版本、类型或优先级不符时，原选择会保留。清单只记录选择，不附带模组文件、设置或存档。
+
+作者提供了 `UpdateUrl` 时，右键模组可以选择「检查模组更新」。确认后启动器才会读取版本和更新说明。见[清单写法](Fudimo_PVZModLoader_Launcher/ModMetadata.md)。
+
 ### 两个内存选项
 
 在 64 位 Windows 上，启动按钮左侧有两个独立开关，默认都关闭。更改后在下次启动时生效。
@@ -166,13 +173,13 @@ dotnet publish .\Fudimo_PVZModLoader_Launcher\Fudimo_PVZModLoader_Launcher.cspro
 1. 复制 `ModTemplete` 工程，编辑 [ModMetadata.xml](Mod/ModMetadata.xml) 中的名称、作者、版本和唯一的 `ModId`。每个依赖写一条 `DependModId`，填写区分大小写的完整 ID。可附加版本要求，如 `Core>=1.2`，用 `?Core>=1.2` 表示可选联动。编译时会自动生成导出数据和 `FudimoMod.ini`。
 2. 在 [Mod.cpp](Mod/Mod.cpp) 的 `ModInit(IObjectRegistry* registry)` 中注册对象和事件。例如，用 `RegisterPlant` 注册植物，用 `RegisterNewMiniGame` 注册关卡。可用接口见 [IObjectRegistry.h](Mod/ModInterface/IObjectRegistry.h)。
 3. 为需要存档的对象、动画和关卡分别提供稳定的 `GetTypeId()`、`GetReanimationId()` 和 `GetLevelId()`。Mod 加载顺序变化时，运行时分配的类型编号也可能变化，请勿将这些编号写死在存档中。
-4. 使用框架的资源接口时保留相对路径。例如，读取 `images\example.png` 时，框架先查已挂载的 PAK，再依次查当前 Mod 目录和游戏根目录。建议为资源的文件名和 ID 加上模组专属前缀，避免重名。
+4. 使用框架的资源接口时保留相对路径。未命中[资源包](Mod/Api9.md#定向替换资源)显式覆盖时，读取 `images\example.png` 会先查已挂载的 PAK，再依次查当前 Mod 目录和游戏根目录。建议为资源的文件名和 ID 加上模组专属前缀，避免重名。
 
 修改 C++ 源文件时请保留原有编码。`ModMetadata.xml` 使用 UTF-8，其中要导出给游戏的文字须能用 GBK（代码页 936）表示。
 
 游戏的模组列表与启动器共用 `ModIcon` 和 `ModCover`。模板在 `ModMetadata.xml` 中填写，数据包在 `FudimoPack.ini` 中填写。也可在 DLL 旁用 `FudimoMod.ini` 分别覆盖图标和封面。详见[图片规格、优先级及 DLL 内嵌资源示例](Fudimo_PVZModLoader_Launcher/ModMetadata.md#artwork)。
 
-本版加载器提供 `pvz:ModAPI` 第 8 版。当前模板使用了第 8 版的 [戴夫教程和分段事件](Mod/EventStages.md)，清单声明 `<DependModId>pvz:ModAPI&gt;=8</DependModId>`。更新模板时一起更新加载器、头文件、导入库和生成的 `FudimoMod.ini`。
+本版加载器提供 `pvz:ModAPI` 第 9 版。当前模板使用[注册表、可取消的事件、数据包和资源包、依赖管理](Mod/Api9.md)，清单声明 `<DependModId>pvz:ModAPI&gt;=9</DependModId>`。第 8 版的[戴夫教程和分段事件](Mod/EventStages.md)继续可用。更新模板时一起更新加载器、头文件、导入库和生成的 `FudimoMod.ini`。
 
 在 **小游戏 → Mod 页 → 戴夫的第一课** 体验教程。在 [DaveLesson.inl](Mod/DaveLesson.inl) 中，`Guide` 负责九个步骤，`IcePea` 在 `FireBeforeProjectile` 接管发射，`Game` 限制防守期间的铲子输入并保存通关状态。这个事件只在教程关生效。
 
@@ -190,7 +197,7 @@ auto memory = api ? api->GetMemory64() : nullptr;
 
 如果 Mod 必须使用第 6 版的功能，在 `ModMetadata.xml` 中写 `<DependModId>pvz:ModAPI&gt;=6</DependModId>`。详见[卡槽翻页与滚轮事件](Mod/Extensions.md#读写当前页和监听翻页)、[自定义地图坐标换算](Fudimo_PVZModLoader/MiniGameMap.md#坐标与存档)、[图鉴演示对象和回调](Mod/AlmanacDemo.md#按名称修改和扩展演示)及[场上对象编号和音乐续关](Mod/TypeAndState.md#跨帧跟踪场上对象)。
 
-[事件示例](Mod/ExampleEvents.inl) 默认用 F7 切换统计面板，F8 重载配置，F9 重新读取数值与掉落。首次运行后可在 Launcher 中选择「模组配置与键位」。[豌豆射手头部和卡面示例](Mod/PeashooterExample.inl) 默认关闭，设置 `Enable = true` 并重新编译后才会注册。
+[事件示例](Mod/ExampleEvents.inl) 默认用 F7 切换统计面板，F8 重载配置，F9 重载数据规则，F11 重载资源包。使用可选的 [ShotPractice](Examples/ShotPractice) 时，修改 `BlockFire` 后按 F9，可以让豌豆射手保留发射动作和声音，切换是否真正生成子弹。首次运行后可在 Launcher 中选择「模组配置与键位」。[豌豆射手头部和卡面示例](Mod/PeashooterExample.inl) 默认关闭，设置 `Enable = true` 并重新编译后才会注册。
 
 新版可用 `info->getModId()` 查询自身，用 `info->getType(ModType::Plant, "TestPlant")` 查本 Mod 的类型。跨 Mod 仍可写 `"ExampleMod:TestPlant"`。参见[短名和完整名称](Mod/Extensions.md#本-mod-的短名)及[扩展数据作用域](Mod/TypeAndState.md)。图鉴支持 107 项内置演示，模板还展示了如何在同一场景加入场地物品、萤火虫和小推车。使用这些演示对象前请检查 `IAlmanacDemo` 的接口版本至少为 2。
 

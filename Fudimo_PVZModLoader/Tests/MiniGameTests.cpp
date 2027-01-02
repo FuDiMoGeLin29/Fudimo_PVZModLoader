@@ -274,6 +274,7 @@ namespace TestGameCalls
 #include "ModManager/AlmanacDemoPlan.cpp"
 #include "ModManager/AlmanacDemoPresets.cpp"
 #include "ModManager/MiniGameManager.cpp"
+std_string_PVZ Sexy::GetAppDataFolder() { return std_string_PVZ(""); }
 #include "ModManager/NewCrazyDaveManager.cpp"
 INewProjectile* ModManager::getNewProjectile(int i) { return (size_t)i < mNewProjectiles.size() ? mNewProjectiles[i] : nullptr; }
 INewZombie* ModManager::getNewZombie(int i) { return (size_t)i < mNewZombies.size() ? mNewZombies[i] : nullptr; }

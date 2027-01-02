@@ -1,6 +1,7 @@
 #pragma once
 #include "ModInformation.h"
 #include "ModIni.h"
+#include "../ModInterface/IReloadableDataReader.h"
 
 class IObjectRegistry;
 class IModDataReader;
@@ -38,4 +39,9 @@ namespace ModDataManager
 	void Load(const std::vector<ModInformation*>& theOrder);
 	void ApplyDefinitions();
 	bool Reload();
+	bool RegisterReloadable(ModInformation* theMod, const char* theName, IReloadableDataReader* theReader,
+		const ModDataField* theFields, int theCount);
+	bool Decode(const ModDataField& field, const char* text, ModDecodedValue& result);
+	bool Encode(const ModDataField& field, const ModDecodedValue& value, char* buffer, int capacity);
+	bool FilterConditions(const ModInformation& mod, std::vector<ModIni::Entry>& entries, const char* path);
 }

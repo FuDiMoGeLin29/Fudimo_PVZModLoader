@@ -1,5 +1,7 @@
 ﻿#include "../PVZ/PVZ.h"
 #include "NewStringManager.h"
+#include "ModResourcePacks.h"
+#include <new>
 #include "ModTypeManager.h"
 #include "HookInstaller.h"
 #include <map>
@@ -44,11 +46,42 @@ namespace NewStringManager
 		return it->second.mLabel.c_str();
 	}
 
+	static thread_local bool gLoadingStrings = false;
+
+	// TodStringListFind 接收不带方括号的名称，Exists 接收完整的 [名称]。
+	// 在查表时覆盖，资源包卸载时不需要恢复、修改或释放游戏自己的字符串表。
+	static const std::string* PackText(const std_string_PVZ* key, bool bracketed,
+		std::shared_ptr<const ModResourcePacks::Index>& snapshot)
+	{
+		if (!key || gLoadingStrings || (!ModResourcePacks::gHasText.load() && !ModResourcePacks::gPreview)) return nullptr;
+		snapshot = ModResourcePacks::Snapshot();
+		if (!snapshot || snapshot->mText.empty()) return nullptr;
+		std::string name(key->c_str());
+		if (bracketed)
+		{
+			if (name.size() < 3 || name.front() != '[' || name.back() != ']') return nullptr;
+			name = name.substr(1, name.size() - 2);
+		}
+		auto sep = name.find(':');
+		std::string target = sep == std::string::npos ? "pvz" : name.substr(0, sep);
+		if (sep != std::string::npos)
+		{
+			name.erase(0, sep + 1);
+			for (char& c : target) if (c >= 'a' && c <= 'z') c -= 'a' - 'A';
+		}
+		for (char& c : name) if (c >= 'a' && c <= 'z') c -= 'a' - 'A';
+		auto it = snapshot->mText.find({ target, name });
+		if (it != snapshot->mText.end()) return &it->second.mValue;
+		return nullptr;
+	}
+
 	void Load()
 	{
+		gLoadingStrings = true;
 		for (const auto& [name, text] : gStrings)
 			if (!TodStringListExists(std_string_PVZ(name.c_str())))
 				TodStringListReadItems((name + "\n" + text).c_str());
+		gLoadingStrings = false;
 	}
 
 	static const TodStringListFormat* Find(const char* start)
@@ -63,9 +96,24 @@ namespace NewStringManager
 
 	bool Init()
 	{
-		if (gFormats.empty()) return true;
 		static_assert(sizeof(TodStringListFormat) == 0x20);
 		DataArrayHooks::Installer hooks;
+		// 1051 两个 Translate 重载最终均进入 519410，隐藏返回对象在栈上，由调用方回收参数。
+		hooks.Add(0x519410, [](HookAsm::Register& r) {
+			std::shared_ptr<const ModResourcePacks::Index> index;
+			auto text = PackText((const std_string_PVZ*)r.ecx, false, index);
+			if (!text) return;
+			auto output = *(std_string_PVZ**)(r.esp + 4);
+			r.eax = (int)new (output) std_string_PVZ(text->c_str());
+			r.eip = HookAsm::Asm_Ret(0);
+		});
+		hooks.Add(0x5196C0, [](HookAsm::Register& r) {
+			std::shared_ptr<const ModResourcePacks::Index> index;
+			if (!PackText((const std_string_PVZ*)r.edx, true, index)) return;
+			r.eax = 1;
+			r.eip = HookAsm::Asm_Ret(0);
+		});
+		if (gFormats.empty()) return hooks.Finish();
 		// 原版图鉴会直接改写 12 项原始表中的颜色。保留该表，额外的格式按完整名称匹配。
 		// 主动调用 TodWriteStringSetFormat 时参数以零结尾，富文本绘制时指向左花括号后的正文。
 		hooks.Add(0x5197D0, [](HookAsm::Register& r) {

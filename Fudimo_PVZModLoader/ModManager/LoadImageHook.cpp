@@ -16,6 +16,7 @@ namespace
 #include "DirectResourceHooks.inl"
 #include "SharedArchives.inl"
 #include "SharedImages.inl"
+#include "ResourceReload.inl"
 
 namespace
 {
@@ -36,6 +37,7 @@ void LoadImageHook::Init()
 	InstallDirectResourceHooks();
 	InstallSharedArchives();
 	InstallSharedImages();
+	ModResourcePacks::gRuntime = &gGameResources;
 
 	// ParseCommonResource 已拼好默认目录与文件名，尚未复制到 BaseRes::mPath。
 	HookBegin((LPVOID)0x5B4364, [](Register& reg) {
@@ -44,21 +46,21 @@ void LoadImageHook::Init()
 		});
 
 	// 只改传给 ReanimationLoadDefinition 的临时路径，保留原动画名和存档标识。
-	HookBegin((LPVOID)0x4736CA, [](Register& reg) {
-		int type = ((ReanimationParams*)reg.edi)->mReanimationType;
-		if (type < NUM_REANIMS) return;
-		for (const auto& mod : gModManager->getMods())
-		{
-			if ((unsigned)(type - mod.mNewReanimationStartType) >= (unsigned)mod.mNewReanimationCount) continue;
-			QualifyResource(*(std_string_PVZ*)reg.eax, mod);
-			break;
-		}
-		});
+	DataArrayHooks::Installer animations;
+	animations.ReplaceCall(0x4736CA, 0x4715F0, [](Register& reg) {
+		auto owner = AnimationOwner(reinterpret_cast<ReanimationParams*>(reg.edi)->mReanimationType);
+		auto& file = *reinterpret_cast<std_string_PVZ*>(reg.eax);
+		if (owner) QualifyResource(file, *owner);
+		reg.eax = LoadAnimation(owner, file, reinterpret_cast<ReanimatorDefinition*>(reg.esi));
+	});
+	if (!animations.Finish())
+		ModLoaderLogger::GetInstance().Log(LogLevel::WARNING, "Animation file routing unavailable");
 
 	// 1051 PakInterface::FOpen 用 ebx 生成包内键，原始路径另存于栈。
 	// 例如 mods\A\aaa\bbb\c.png 在包内仍然叫 aaa\bbb\c.png。
 	HookBegin((LPVOID)0x5D864A, [](Register& reg) {
-		reg.ebx = (int)ModResourceFiles::PakName((const char*)reg.ebx, gModManager->getMods());
+		auto caller = ModResourcePacks::Active() ? FileCaller((const uintptr_t*)reg.ebp) : nullptr;
+		reg.ebx = (int)ModResourceFiles::PakName((const char*)reg.ebx, gModManager->getMods(), caller);
 		});
 	// 0x5D8721 仅在 r、rb、rt 查包未命中时到达。执行两条 mov 后，
 	// ebx 为原始路径，esi 为打开模式。命中包和写文件的分支均不经过这里。

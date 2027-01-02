@@ -128,7 +128,7 @@ namespace ExtendedState
 	// and reassigned while the same player and board are still active.
 	static int TypeKey(ModType kind, const char* name)
 	{
-		return kind == ModType::Sound ? ModTypeManager::FindSoundKey(name) : ModTypeManager::Find(kind, name);
+		return kind == ModType::Sound ? ModTypeManager::FindSoundKey(name) : ModTypeManager::FindSaved(kind, name);
 	}
 	static const char* TypeNameForKey(ModType kind, unsigned index)
 	{

@@ -2,11 +2,40 @@
 // __fastcall 保留原版 thiscall 的 ECX 和全部栈参数，空闲的 EDX 用来传递 Mod。
 namespace
 {
-	template<auto Function>
+	// A vanilla animation can be requested from inside a Mod callback. Its image
+	// cache and file lookups belong to the animation, not the requesting callback.
+	thread_local const ModInformation* gAnimationOwner = nullptr;
+
+	const ModInformation* AnimationOwner(int type)
+	{
+		if (type >= NUM_REANIMS)
+			for (const auto& mod : gModManager->getMods())
+				if ((unsigned)(type - mod.mNewReanimationStartType) < (unsigned)mod.mNewReanimationCount)
+					return &mod;
+		return nullptr;
+	}
+
+	bool LoadAnimation(const ModInformation* owner, std_string_PVZ& name, ReanimatorDefinition* target)
+	{
+		ModResourceFiles::Scope scope(owner);
+		struct Reset
+		{
+			const ModInformation* mPrevious;
+			~Reset() { gAnimationOwner = mPrevious; }
+		} reset{ gAnimationOwner };
+		gAnimationOwner = owner;
+		return ReanimationLoadDefinition(name, target);
+	}
+
+	template<auto Function, bool Shared = false>
 	void __stdcall EnterModResource(Register& reg)
 	{
 		auto caller = *(void**)reg.esp;
-		if (auto mod = gModManager->getModByAddress(caller))
+		const auto* mod = gModManager->getModByAddress(caller);
+		if constexpr (Shared)
+			if (!mod && gAnimationOwner && (uintptr_t)caller >= 0x400000 && (uintptr_t)caller < 0x700000)
+				mod = gAnimationOwner;
+		if (mod)
 		{
 			reg.edx = (int)mod;
 			reg.eip = (int)Function;
@@ -102,8 +131,8 @@ namespace
 	{
 		using Path = const std_string_PVZ*;
 		HookBegin((LPVOID)0x5548E0, EnterModResource<LoadForMod<0x5548E0, Sexy::DDImage*, Path, bool>>);
-		HookBegin((LPVOID)0x555270, EnterModResource<SharedForMod<0x555270, Sexy::DDImage*, bool*>>);
-		HookBegin((LPVOID)0x555520, EnterModResource<SharedForMod<0x555520, bool*>>);
+		HookBegin((LPVOID)0x555270, EnterModResource<SharedForMod<0x555270, Sexy::DDImage*, bool*>, true>);
+		HookBegin((LPVOID)0x555520, EnterModResource<SharedForMod<0x555520, bool*>, true>);
 		HookBegin((LPVOID)0x5D04D0, LoadImageLibForMod);
 		HookBegin((LPVOID)0x54AC80, EnterModResource<ReadBufferForMod>);
 		// ParseResourcesFile 的 ECX 为路径，资源管理器指针在栈上。

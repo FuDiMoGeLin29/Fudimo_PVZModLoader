@@ -1,12 +1,13 @@
 ﻿# 不编译 DLL 的关卡和对象示例
 
-每个示例文件夹都可以单独放到游戏的 `mods` 下。安装[测试版加载器与 Launcher](../README.md)后，按 F5，启用示例，在小游戏的 Mod 页进入关卡。
+将需要的示例文件夹放到游戏的 `mods` 下。安装[测试版加载器与 Launcher](../README.md)后，按 F5 启用示例。前三个示例可独立运行，在小游戏的 Mod 页进入关卡。`ShotPractice` 需要同时启用新版 ModTemplete。
 
 | 示例 | 建议先试 |
 | --- | --- |
 | [LawnPatrol](LawnPatrol/data/Fudimo.ini) | 「草坪巡逻」只用原版对象。第一波固定一只普通僵尸，第 5、10 波为两次旗帜波，未指定的波交给游戏选怪。 |
 | [PeaWorkshop](PeaWorkshop/data/Fudimo.ini) | 「晶豆试炼」开局自带晶豆仙人掌、限时封印和可拾取阳光，第 3 行使用新推车。封印 900 帧后解除。使用第六张「阳光补给」可在指定格投放一份阳光。击败加固路障僵尸可得到额外阳光，点击并飞到槽位后增加 50。 |
 | [SeedBankPages](SeedBankPages/data/Fudimo.ini) | 「十二选卡」手选 12 张，「全员上阵」设 64 槽测试可选卡不足，「三页防线」带 23 张固定卡，「长传送带」用 12 槽循环发 23 种卡。 |
+| [ShotPractice](ShotPractice) | 启用配套模板，在任意常规关卡切换是否发射豌豆。改 `BlockFire` 后按 F9，改提示文字后按 F11。 |
 
 ## 从空文件夹开始
 
@@ -43,7 +44,11 @@ Wave.5=pvz:ZOMBIE_FLAG,pvz:ZOMBIE_TRAFFIC_CONE*2,pvz:ZOMBIE_NORMAL*5
 - `pvz:ModAPI>=1` 指加载器的扩展能力。依赖其他 Mod 时另写一行 `DependModId=Other>=1.2` 并更新总数。可选联动写成 `?Other>=1.2`。具体格式见[清单说明](../Fudimo_PVZModLoader_Launcher/ModMetadata.md)。
 - 目录中存在 `FudimoPack.ini` 时按纯数据包处理，即使清单损坏也不会执行该文件夹的同名 DLL。要把规则加到现有 DLL 模组，只添加 `data\Fudimo.ini`，继续使用原有的 `FudimoMod.ini`。
 - 文件名和层级要正确。清单最多 64 KiB，规则文件最多 1 MiB、16384 个键值。段名、键名和引用区分大小写。布尔值可用 `true`、`false`、1、0。注释放在单独一行，用分号开头。中文需能由游戏所在系统的代码页表示。游戏原版格式的 [properties/LawnStrings.txt](PeaWorkshop/properties/LawnStrings.txt) 沿用 GBK。
-- 规则文件是 Mod 目录中的松散文件。图片等游戏资源走原有资源接口，优先查已挂载的 PAK，随后尝试当前 Mod 和游戏目录。为自制资源取唯一的相对路径。
+- 规则文件是 Mod 目录中的松散文件。资源包显式映射只作用于指定的原版或模组命名空间。未命中时，优先查已挂载的 PAK，随后尝试当前 Mod 和游戏目录。为自制资源取唯一的相对路径。
+
+## 数据和资源优先级
+
+第 9 版支持在 `FudimoPack.ini` 中填写 `PackType=Data`、`Resources` 或 `Both`（默认）。分别用 `DataPriority`、`ResourcePriority` 控制覆盖顺序，默认 0，数值大的后读。`data\Fudimo.ini` 和 `resources\Fudimo.ini` 均可按条件读取段，例如 `[Plant.Cost ? mod("ExampleMod[114.514,115)")]`。见[资源包路径、条件和热重载](../Mod/Api9.md#数据包和资源包)。
 
 ## 名称、标签和改名
 
@@ -67,7 +72,7 @@ MyLawn:walkers=pvz:ZOMBIE_NORMAL,pvz:ZOMBIE_TRAFFIC_CONE
 OldNut=Shell
 ~~~
 
-`Tag.` 后支持 `Plant`、`SpecialSeedCard`、`Projectile`、`Zombie`、`Reanimation`、`LawnMower`、`Coin`、`GridItem`、`Background`、`Cursor` 和 `GameMode`。`Alias.` 支持前十种。小游戏继续沿用原来的关卡 ID。
+可用的类型名称见 [gKinds](../Fudimo_PVZModLoader/ModManager/ModDataManager.cpp)。`Alias.` 在第 9 版也支持 `GameMode` 和 `Sound`，小游戏改名时请使用显式别名。普通音效需等设备分配槽位，建议用 `BindType` 获取实际编号。
 
 ## 注册新对象
 
@@ -186,6 +191,6 @@ pvz:PROJECTILE_PEA=25
 | `Zombie.StartingLevel` | 0～50 |
 | `Zombie.FirstWave` | 0～100 |
 
-[模板](../Mod/ExampleEvents.inl) 的 F9 会重读启动时已载入的规则文件，仅上表和 `Loot` 支持局内重载。新增或移除文件，调整类型、标签、别名、关卡、自定义段或其顺序，都要重新启动。重载校验失败会保留原有数据，已排好的波次和对象已复制的状态不会被追溯重建。检查游戏目录下的 `Fudimo_PVZModLoader_latest.log` 找到出错文件和行号。
+[模板](../Mod/ExampleEvents.inl) 的 F9 会重读已启用的 Mod 及数据包，支持上表、`Loot` 和 `RegisterReloadableDataSection` 注册的段。可首次创建只含动态规则的文件。撤销时删除相应的行并保留文件。调整类型、标签、别名、关卡或旧式自定义段仍要重启。重载校验失败会保留原有数据，已排好的波次和对象已复制的状态不会被追溯重建。检查游戏目录下的 `Fudimo_PVZModLoader_latest.log` 找到出错文件和行号。
 
 需要自定义段时，由配套 DLL 用 [RegisterDataSection](../Mod/Extensions.md) 声明解析规则。例如注册 `Rewards` 后，其他包可写 `[该ModId:Rewards]` 并添加对方约定的键值。

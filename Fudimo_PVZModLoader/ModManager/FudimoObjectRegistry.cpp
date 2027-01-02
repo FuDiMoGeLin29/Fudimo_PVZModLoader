@@ -1,3 +1,4 @@
+#include "ModResourcePacks.h"
 #include "ExtendedState.h"
 #include "FudimoObjectRegistry.h"
 #include "ModManager.h"
@@ -473,7 +474,8 @@ void FudimoObjectRegistry::RegisterGridItem(INewGridItem* theNewGridItem)
 
 int FudimoObjectRegistry::RegisterNewMiniGame(INewMiniGame* theMiniGame)
 {
-	return ModResourceManager::RegisterNewMiniGame(theMiniGame, gModManager->getCurrentMod(_ReturnAddress()));
+	auto mod = gModManager->getCurrentMod(nullptr);
+	return mod ? ModResourceManager::RegisterNewMiniGame(theMiniGame, mod) : -1;
 }
 
 int FudimoObjectRegistry::GetCurrentMiniGame(Board* theBoard)
@@ -869,4 +871,64 @@ bool FudimoObjectRegistry::RegisterExtendedState(const ExtraClassKey& key, size_
 {
 	if (!gModManager->IsMainThread() || !gModManager->IsInitializing()) return false;
 	return ExtendedState::Register(gModManager->getCurrentMod(nullptr), key, size, handler, version, saveName);
+}
+bool FudimoObjectRegistry::RegisterDeferred(IDeferredRegistration* theObjects)
+{
+	return ModEventManager::Defer(gModManager->getCurrentMod(nullptr), theObjects);
+}
+
+bool FudimoObjectRegistry::BindType(ModType theKind, const char* theName, ModTypeReference& theReference, bool theRequired)
+{
+	ModTypeManager::ScopedName name(theName, nullptr);
+	return ModTypeManager::Bind(gModManager->getCurrentMod(nullptr), theKind, name.Get(), theReference, theRequired);
+}
+
+bool FudimoObjectRegistry::RegisterMissingMappingEvent(IMissingMappingEvent* theEvent)
+{
+	return ModTypeManager::OnMissing(gModManager->getCurrentMod(nullptr), theEvent);
+}
+
+bool FudimoObjectRegistry::CreateRegistry(const char* theTable, const char* theContract, int theMinVersion)
+{
+	ModTypeManager::ScopedName name(theTable, nullptr);
+	return ModEventManager::CreateRegistry(gModManager->getCurrentMod(nullptr), name.Get(), theContract, theMinVersion);
+}
+
+bool FudimoObjectRegistry::AddRegistryEntry(const char* theTable, const char* theContract, const char* theId, ModInterface* theEntry)
+{
+	ModTypeManager::ScopedName name(theTable, nullptr);
+	return ModEventManager::RegisterEntry(gModManager->getCurrentMod(nullptr), name.Get(), theId, theEntry, theContract);
+}
+ModEventToken FudimoObjectRegistry::SubscribeEvent(const ModEventSubscription& theSettings, IModEventListener* theEvent)
+{
+	auto mod = gModManager->getCurrentMod(_ReturnAddress());
+	ModTypeManager::ScopedName name(theSettings.mName, _ReturnAddress());
+	auto settings = theSettings;
+	settings.mName = name.Get();
+	return ModEventManager::Subscribe(mod, settings, theEvent);
+}
+
+bool FudimoObjectRegistry::UnsubscribeEvent(ModEventToken theToken)
+{
+	return ModEventManager::Unsubscribe(gModManager->getCurrentMod(_ReturnAddress()), theToken);
+}
+
+ModEventResult FudimoObjectRegistry::PostCustomEventEx(const char* theName, ModInterface* theData, ModEventDecision& theDecision)
+{
+	ModTypeManager::ScopedName name(theName, _ReturnAddress());
+	return ModEventManager::Post(name.Get(), theData, &theDecision);
+}
+bool FudimoObjectRegistry::RegisterReloadableDataSection(const char* theName, IReloadableDataReader* theReader,
+	const ModDataField* theFields, int theCount)
+{
+	return ModDataManager::RegisterReloadable(gModManager->getCurrentMod(nullptr), theName, theReader, theFields, theCount);
+}
+bool FudimoObjectRegistry::RegisterResourceReloadListener(IResourceReloadListener* theListener)
+{
+	return ModResourcePacks::Register(gModManager->getCurrentMod(nullptr), theListener);
+}
+
+bool FudimoObjectRegistry::ReloadResourcePacks()
+{
+	return ModResourcePacks::Reload();
 }

@@ -279,11 +279,12 @@ namespace ModDataManager
 	Objects ReadObjects(ModInformation& theMod)
 	{
 		Objects aResult;
+		if (!theMod.mUseData) return aResult;
 		auto aPath = theMod.mDllDirectory + "\\data\\Fudimo.ini";
 		std::vector<Entry> aLines;
 		auto aStatus = ModIni::Read(aPath, aLines, 1024 * 1024);
 		if (aStatus == ModIni::Result::Missing) return aResult;
-		if (aStatus == ModIni::Result::Invalid)
+		if (aStatus == ModIni::Result::Invalid || !FilterConditions(theMod, aLines, aPath.c_str()))
 		{
 			ModLoaderLogger::GetInstance().Log(LogLevel::WARNING, "Cannot read %s", aPath.c_str());
 			return aResult;

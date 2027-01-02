@@ -1,5 +1,7 @@
 ﻿#pragma once
 #include "../ModInterface/IModEvent.h"
+#include "../ModInterface/IRegistryEvent.h"
+#include "../ModInterface/IModEventListener.h"
 #include "../ModInterface/ICustomEvent.h"
 #include "../ModInterface/IBoardEvent.h"
 #include "../ModInterface/ISeedPacketEvent.h"
@@ -76,9 +78,11 @@ namespace ModEventManager
 		ForEach(gModEvents, [=](IModEvent* e) { e->LoadingCompleted(theApp); });
 	}
 
+	void CloseSubscriptions();
 	inline void Shutdown(LawnApp* theApp)
 	{
 		gGameThread.store(0);
+		CloseSubscriptions();
 		for (auto it = gModEvents.rbegin(); it != gModEvents.rend(); ++it)
 		{
 			ModResourceFiles::Scope aScope(*it->mMod);
@@ -88,12 +92,48 @@ namespace ModEventManager
 
 	void Track(ModInformation* theMod, ModInterface* theEvent);
 	bool SetPriority(ModInformation* theMod, ModInterface* theEvent, EventPriority thePriority);
-	bool RegisterEntry(ModInformation* theMod, const char* theGroup, const char* theName, ModInterface* theEntry);
+	bool Defer(ModInformation* theMod, IDeferredRegistration* theObjects);
+	bool RegisterDeferred(ModInformation* theMod, IObjectRegistry* theRegistry);
+	bool CreateRegistry(ModInformation* theMod, const char* theGroup, const char* theContract, int theMinVersion);
+	bool FreezeRegistry();
+	bool RegistryFrozen();
+	bool RegisterEntry(ModInformation* theMod, const char* theGroup, const char* theName, ModInterface* theEntry, const char* theContract = nullptr);
 	int EntryCount(const char* theGroup);
 	const char* EntryName(const char* theGroup, int theIndex);
-	ModInterface* FindEntry(const char* theGroup, const char* theName, int theMinVersion);
+	ModInterface* FindEntry(const char* theGroup, const char* theName, int theMinVersion, const char* theContract = nullptr);
 	bool RegisterCustom(ModInformation* theMod, const char* theName, ICustomEvent* theEvent, int theMinVersion, EventPriority thePriority);
-	ModEventResult Post(const char* theName, ModInterface* theData);
+	ModEventResult Post(const char* theName, ModInterface* theData, ModEventDecision* theDecision = nullptr);
+	ModEventToken Subscribe(ModInformation* theMod, const ModEventSubscription& theSettings, IModEventListener* theListener);
+	bool Unsubscribe(ModInformation* theMod, ModEventToken theToken);
+	bool Statistics(ModInformation* theMod, ModEventToken theToken, ModEventStatistics& theStats, bool theReset);
+	const ModEventContext* CurrentEvent();
+	EventPriority Priority(ModInterface* theEvent);
+	bool Listening(ModEventKind theKind);
+	bool MaySubscribe(ModEventKind theKind);
+
+	// 每个阶段拥有独立的取消状态。停止分发时仍允许选择接收已取消事件的监听器执行。
+	class Dispatch
+	{
+		ModEventContext mContext;
+		Sexy::Graphics* mGraphics;
+		Dispatch* mPrevious;
+		ModEventToken mLastToken;
+		int mNextPriority = 0;
+		int mVersion;
+		bool mActive;
+		bool Valid() const;
+		void Invoke(int thePriority, bool theResult);
+		friend const ModEventContext* CurrentEvent();
+	public:
+		Dispatch(const ModEventContext& theContext, Sexy::Graphics* theGraphics = nullptr, int theVersion = 0);
+		~Dispatch();
+		Dispatch(const Dispatch&) = delete;
+		Dispatch& operator=(const Dispatch&) = delete;
+		bool Before(EventPriority thePriority);
+		bool BeforeListener(ModInterface* theListener) { return mActive ? Before(Priority(theListener)) : !mContext.IsCancelled(); }
+		void Cancel() { mContext.mDecision = ModEventDecision::Deny; }
+		bool Finish(ModEventDecision* theDecision = nullptr);
+	};
 	bool RegisterInterface(ModInformation* theMod, const char* theName, ModInterface* theInterface);
 	bool RegisterCapability(ModInformation* theMod, CapabilityTarget theTarget, const char* theName, ICapabilityProvider* theProvider);
 	ModInterface* FindInterface(const char* theName, int theMinVersion);

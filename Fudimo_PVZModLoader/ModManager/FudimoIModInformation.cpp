@@ -1,3 +1,5 @@
+#include "ModResourcePacks.h"
+#include "ModDataManager.h"
 #include "FudimoIModInformation.h"
 #include "ModManager.h"
 #include "FudimoIExtraClass.h"
@@ -429,4 +431,43 @@ SeedPacket* FudimoIModInformation::QuerySeedPacket(SeedBank* theBank, int theInd
 	if (!theBank || !SeedBankPages::Valid(theBank) || theIndex < 0 || theIndex >= theBank->mNumPackets)
 		return nullptr;
 	return SeedBankPages::Packet(theBank, theIndex);
+}
+bool FudimoIModInformation::IsRegistryFrozen()
+{
+	return ModEventManager::RegistryFrozen();
+}
+
+ModInterface* FudimoIModInformation::QueryRegistryEntry(const char* theTable, const char* theContract, const char* theName, int theMinVersion)
+{
+	ModTypeManager::ScopedName table(theTable, _ReturnAddress());
+	ModTypeManager::ScopedName name(theName, _ReturnAddress());
+	if (!theContract) return nullptr;
+	return ModEventManager::FindEntry(table.Get(), name.Get(), theMinVersion, theContract);
+}
+const ModEventContext* FudimoIModInformation::getCurrentEvent()
+{
+	return ModEventManager::CurrentEvent();
+}
+
+bool FudimoIModInformation::getEventStatistics(ModEventToken theToken, ModEventStatistics& theStats, bool theReset)
+{
+	return ModEventManager::Statistics(gModManager->getCurrentMod(_ReturnAddress()), theToken, theStats, theReset);
+}
+bool FudimoIModInformation::DecodeDataValue(const ModDataField& field, const char* text, ModDecodedValue& result)
+{
+	return ModDataManager::Decode(field, text, result);
+}
+
+bool FudimoIModInformation::EncodeDataValue(const ModDataField& field, const ModDecodedValue& value, char* buffer, int capacity)
+{
+	return ModDataManager::Encode(field, value, buffer, capacity);
+}
+const char* FudimoIModInformation::getResourceProvider(const char* theName)
+{
+	return ModResourcePacks::Provider(ModTypeManager::Caller(_ReturnAddress()), theName);
+}
+
+unsigned int FudimoIModInformation::getResourceRevision()
+{
+	return ModResourcePacks::Revision();
 }

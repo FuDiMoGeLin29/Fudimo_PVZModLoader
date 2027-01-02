@@ -109,6 +109,8 @@ public partial class MainWindow : Window
         DirectoryBox.TextChanged += (_, _) => UpdateButtons();
         ModsNav.Click += (_, _) => ShowLog(false);
         LogNav.Click += (_, _) => ShowLog(true);
+        ImportPack.Click += async (_, _) => await ImportSelection();
+        ExportPack.Click += async (_, _) => await ExportSelection();
         Refresh.Click += async (_, _) => await RefreshPage();
         AddHandler(KeyDownEvent, Shortcuts, RoutingStrategies.Tunnel);
         Search.TextChanged += (_, _) => Rebuild();
@@ -169,6 +171,7 @@ public partial class MainWindow : Window
         }
         var toggle = Add("启用 / 禁用", ToggleSelected);
         var settings = Add("模组配置", async () => await ConfigureSelected());
+        var update = Add("检查模组更新", async () => await CheckSelectedUpdate());
         var folder = Add("打开文件夹", OpenSelectedFolder);
         var id = Add("复制 ID", () => Copy(Selected?.ModId));
         var path = Add("复制路径", () => Copy(Selected?.DllPath));
@@ -181,6 +184,8 @@ public partial class MainWindow : Window
             settings.IsEnabled = Configure.IsVisible && Configure.IsEnabled;
             folder.IsEnabled = path.IsEnabled = Selected != null;
             id.IsEnabled = CopyId.IsEnabled;
+            update.IsVisible = Selected?.UpdateUrl.Length > 0;
+            update.IsEnabled = !Busy && !checkingUpdate && !PendingPath;
             reload.IsEnabled = !Busy;
         };
         Mods.ContextMenu = menu;
@@ -256,6 +261,7 @@ public partial class MainWindow : Window
         LargeAddress.IsEnabled = Memory64.IsEnabled = !Busy;
         GroupMemory64.IsEnabled = !Busy && Memory64.IsChecked == true;
         Refresh.IsEnabled = !Busy || LogView.IsVisible;
+        PackMenu.IsEnabled = !Busy && !PendingPath && catalog.GameDirectory.Length > 0;
         DisableFile.IsEnabled = !Busy && catalog.GameDirectory.Length > 0;
         GameFolder.IsEnabled = catalog.GameDirectory.Length > 0;
         ModFolder.IsEnabled = Directory.Exists(catalog.ModsDirectoryPath);
@@ -336,6 +342,11 @@ public partial class MainWindow : Window
         }
         catch (Exception e) { Alert(e.Message); return; }
 
+        RefreshSelection(mod);
+    }
+
+    private void RefreshSelection(ModInfo? mod)
+    {
         // 通常只需属性通知。按启用/状态排序，或仅看异常时，才可能需要移动和增删行。
         var target = mod ?? Selected;
         int previous = Mods.SelectedIndex;

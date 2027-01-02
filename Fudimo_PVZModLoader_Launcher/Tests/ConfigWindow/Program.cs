@@ -108,6 +108,9 @@ internal static class Program
         }
 
         Check(list.ItemCount == 5 && model.ProblemCount == 1 && Get<Button>("Launch").IsEnabled, "launcher catalog");
+        var packMenu = Get<Button>("PackMenu");
+        Check(packMenu.IsEnabled && packMenu.Flyout is MenuFlyout { Items.Count: 2 } && packMenu.Bounds.Width > 0,
+            "mod pack import and export commands");
         Check(Math.Abs(columns[0].ActualWidth - 604) < 1 && Get<Button>("Configure").IsVisible, "restored columns and configuration");
         Check(Get<ScrollViewer>("Inspector").Extent.Height <= Get<ScrollViewer>("Inspector").Viewport.Height, "ordinary detail fits without scrolling");
         var portrait = Get<ModPicture>("Portrait");

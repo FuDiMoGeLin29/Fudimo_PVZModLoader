@@ -2,6 +2,9 @@
 #include "SeedBankPages.h"
 #include "../PVZ/SexyAppFramework/SexyCommon.h"
 #include "ModDataManager.h"
+#include "ModDependencies.h"
+#include <charconv>
+#include <cmath>
 #include "ModEventManager.h"
 #include "ModManager.h"
 #include "ModLoaderLogger.h"
@@ -21,6 +24,8 @@
 #include <type_traits>
 #include <deque>
 #include <set>
+
+#include "ModConditions.inl"
 
 namespace ModDataManager
 {
@@ -45,6 +50,23 @@ namespace ModDataManager
 			else if (k == "modversion") theMod.mModVersion = e.mValue;
 			else if (k == "modicon") theMod.mModIcon = e.mValue;
 			else if (k == "modcover") theMod.mModCover = e.mValue;
+			else if (k == "packtype")
+			{
+				if (!_stricmp(e.mValue.c_str(), "Resources")) theMod.mUseData = false;
+				else if (!_stricmp(e.mValue.c_str(), "Data")) theMod.mUseResources = false;
+				else if (_stricmp(e.mValue.c_str(), "Both")) return ModIni::Result::Invalid;
+			}
+			else if (k == "datapriority" || k == "resourcepriority")
+			{
+				auto& priority = k == "datapriority" ? theMod.mDataPriority : theMod.mResourcePriority;
+				if (!ModIni::ParseInt(e.mValue, priority)) return ModIni::Result::Invalid;
+			}
+			else if (k == "updateurl")
+			{
+				// Only the launcher reads update information, after explicit confirmation.
+				if (e.mValue.size() > 2048 || e.mValue.find_first_of("\r\n") != std::string::npos)
+					return ModIni::Result::Invalid;
+			}
 			else if (k == "dependmodcount")
 			{
 				if (!ModIni::ParseInt(e.mValue, aCount) || aCount < 0 || aCount > 4096) return ModIni::Result::Invalid;
@@ -88,7 +110,8 @@ namespace ModDataManager
 		{ "GameObject", ModType::GameObject },
 		{ "StorePage", ModType::StorePage }, { "StoreItem", ModType::StoreItem },
 		{ "GridSquare", ModType::GridSquare }, { "PlantRow", ModType::PlantRow },
-		{ "Particle", ModType::Particle }, { "Trail", ModType::Trail }
+		{ "Particle", ModType::Particle }, { "Trail", ModType::Trail },
+		{ "Music", ModType::Music }, { "Foley", ModType::Foley }, { "Sound", ModType::Sound }
 	};
 
 	static void Invalid(const ModInformation& theMod, const Entry& e)
@@ -189,7 +212,16 @@ namespace ModDataManager
 				if (e.mSection == "Plant.LaunchRate" && aValue < 600 &&
 					(i == SEED_SUNFLOWER || i == SEED_TWINSUNFLOWER || i == SEED_SUNSHROOM)) return false;
 			}
-		for (int i : aTypes) theChanges[{ &aField, i }] = aValue;
+		for (int i : aTypes)
+		{
+			auto [it, added] = theChanges.emplace(std::make_pair(&aField, i), aValue);
+			if (!added && it->second != aValue)
+			{
+				ModLoaderLogger::GetInstance().Log(LogLevel::INFO, "Data override [%s] %s (%d), line %d: %d -> %d",
+					e.mSection.c_str(), e.mKey.c_str(), i, e.mLine, it->second, aValue);
+				it->second = aValue;
+			}
+		}
 		return true;
 	}
 
@@ -259,11 +291,26 @@ namespace ModDataManager
 
 	// 重载仅更新会在运行中重新读取的定义表字段和掉落规则。
 	// 类型、关卡、标签和其他 Mod 注册的段仍按启动时的顺序和内容保留。
+	struct Reader
+	{
+		ModInformation* mMod;
+		IModDataReader* mReader;
+	};
+	static std::map<std::string, Reader> gReaders;
+
+#include "ModDataCodec.inl"
+
+	struct LiveRules
+	{
+		bool mPresent = false;
+		DataLoot mLoot;
+	};
+
 	struct RuleFile
 	{
 		ModInformation* mMod;
 		std::vector<Entry> mFixed;
-		DataLoot mLoot;
+		LiveRules mLive;
 		BoardRules mBoard;
 	};
 	static std::deque<RuleFile> gRules;
@@ -271,26 +318,31 @@ namespace ModDataManager
 
 	static bool CanReload(const Entry& e)
 	{
-		return e.mSection == "Loot" || gFields.count(e.mSection);
+		return e.mSection == "Loot" || gFields.count(e.mSection) || gLiveReaders.count(e.mSection);
 	}
 
-	static bool ReadChanges(const RuleFile& theFile, Overrides& theChanges, DataLoot& theLoot)
+	static bool ReadChanges(const RuleFile& theFile, Overrides& theChanges, LiveRules& theLive, DataReload& readers)
 	{
 		auto& aMod = *theFile.mMod;
 		auto aPath = aMod.mDllDirectory + "\\data\\Fudimo.ini";
 		std::vector<Entry> aLines;
-		if (ModIni::Read(aPath, aLines, 1024 * 1024) != ModIni::Result::Ok)
+		auto status = ModIni::Read(aPath, aLines, 1024 * 1024);
+		// 允许首次创建规则文件。已经成功读取过的文件消失时保留上一次结果，避免编辑器保存期间丢失覆盖。
+		if (status == ModIni::Result::Missing && !theFile.mLive.mPresent) return true;
+		if (status != ModIni::Result::Ok || !FilterConditions(aMod, aLines, aPath.c_str()))
 		{
 			ModLoaderLogger::GetInstance().Log(LogLevel::WARNING, "Cannot reload %s", aPath.c_str());
 			return false;
 		}
 
+		theLive.mPresent = true;
 		auto it = theFile.mFixed.begin();
 		for (const auto& e : aLines)
 		{
+			if (gLiveReaders.count(e.mSection)) continue;
 			if (CanReload(e))
 			{
-				if (e.mSection == "Loot" ? theLoot.Add(e) : AddRule(e, theChanges)) continue;
+				if (e.mSection == "Loot" ? theLive.mLoot.Add(e) : AddRule(e, theChanges)) continue;
 				Invalid(aMod, e);
 				return false;
 			}
@@ -303,7 +355,7 @@ namespace ModDataManager
 			}
 			++it;
 		}
-		if (it == theFile.mFixed.end()) return true;
+		if (it == theFile.mFixed.end()) return readers.Read(aMod, aLines);
 		ModLoaderLogger::GetInstance().Log(LogLevel::WARNING, "%s: removal of [%s] requires restart",
 			aPath.c_str(), it->mSection.c_str());
 		return false;
@@ -312,10 +364,20 @@ namespace ModDataManager
 	bool Reload()
 	{
 		if (GetCurrentThreadId() != ModEventManager::gGameThread.load() || gReloading) return false;
+		struct Finish { ~Finish() { gReloading = false; } } finish;
+		gReloading = true;
+		DataReload readers;
+		if (!readers.Begin()) return false;
 		Overrides aChanges;
-		std::vector<DataLoot> aLoot(gRules.size());
-		for (size_t i = 0; i < gRules.size(); ++i)
-			if (!ReadChanges(gRules[i], aChanges, aLoot[i])) return false;
+		std::vector<LiveRules> live(gRules.size());
+		std::vector<size_t> order;
+		for (size_t i = 0; i < gRules.size(); ++i) order.push_back(i);
+		std::stable_sort(order.begin(), order.end(), [](size_t a, size_t b) {
+			return gRules[a].mMod->mDataPriority < gRules[b].mMod->mDataPriority;
+		});
+		for (auto i : order)
+			if (!ReadChanges(gRules[i], aChanges, live[i], readers)) return false;
+		if (!readers.Validate()) return false;
 
 		// 一次校验所有文件和受影响的字段。DLL 在 AfterDefinitions 或游戏中改写的值不能被悄悄还原。
 		Overrides aRestore;
@@ -348,11 +410,10 @@ namespace ModDataManager
 		}
 		gOverrides.swap(aChanges);
 		for (size_t i = 0; i < gRules.size(); ++i)
-			gRules[i].mLoot = std::move(aLoot[i]);
+			gRules[i].mLive = std::move(live[i]);
 
-		gReloading = true;
+		readers.Commit();
 		ModEventManager::ForEach(ModEventManager::gModEvents, [](IModEvent* e) { e->OnDataReloaded(); });
-		gReloading = false;
 		return true;
 	}
 
@@ -550,18 +611,12 @@ namespace ModDataManager
 	};
 	static std::deque<DataMiniGame> gGames;
 
-	struct Reader
-	{
-		ModInformation* mMod;
-		IModDataReader* mReader;
-	};
-	static std::map<std::string, Reader> gReaders;
-
 	bool RegisterReader(ModInformation* theMod, const char* theName, IModDataReader* theReader)
 	{
 		if (!theMod || !ModIni::ValidKey(theName) || !ModTypeManager::LocalName(theMod->mModId.c_str()) ||
 			theMod->mModId == "pvz" || !theReader || theReader->GetVTableVersion() < 1) return false;
-		return gReaders.emplace(theMod->mModId + ":" + theName, Reader{ theMod, theReader }).second;
+		auto key = theMod->mModId + ":" + theName;
+		return !gLiveReaders.count(key) && gReaders.emplace(key, Reader{ theMod, theReader }).second;
 	}
 
 	static void ReadSections(ModInformation* theMod, const std::vector<Entry>& theLines)
@@ -570,7 +625,7 @@ namespace ModDataManager
 		std::map<std::string, std::vector<ModDataValue>> aSections;
 		for (const auto& e : theLines)
 		{
-			if (e.mSection.find(':') == std::string::npos) continue;
+			if (e.mSection.find(':') == std::string::npos || gLiveReaders.count(e.mSection)) continue;
 			auto& aValues = aSections[e.mSection];
 			if (aValues.empty()) anOrder.push_back(&e);
 			aValues.push_back({ e.mKey.c_str(), e.mValue.c_str(), e.mLine });
@@ -590,14 +645,13 @@ namespace ModDataManager
 		}
 	}
 
-	static void LoadRules(ModInformation* theMod, const std::vector<Entry>& theLines)
+	static void LoadRules(RuleFile& aFile, const std::vector<Entry>& theLines)
 	{
 		std::vector<std::string> anOrder;
 		std::map<std::string, std::vector<const Entry*>> aGames;
 		// 预留稳定的监听对象，重载时可以从零添加掉落，且不改变事件优先级。
-		auto& aFile = gRules.emplace_back();
-		aFile.mMod = theMod;
-		ModEventManager::Register<ILootModifier>(ModEventManager::gLootModifiers, theMod, &aFile.mLoot);
+		auto theMod = aFile.mMod;
+		aFile.mLive.mPresent = true;
 		for (const auto& e : theLines)
 		{
 			if (!CanReload(e)) aFile.mFixed.push_back(e);
@@ -608,7 +662,7 @@ namespace ModDataManager
 				if (!aGames.count(anId)) anOrder.push_back(anId);
 				aGames[anId].push_back(&e);
 			}
-			else if (!(e.mSection == "Loot" ? aFile.mLoot.Add(e) : AddRule(e, gOverrides))) Invalid(*theMod, e);
+			else if (e.mSection == "Loot" ? !aFile.mLive.mLoot.Add(e) : !gFields.count(e.mSection)) Invalid(*theMod, e);
 		}
 		for (const auto& anId : anOrder)
 		{
@@ -647,18 +701,38 @@ namespace ModDataManager
 		}
 		// 先解析选卡和出怪使用的标签。GameMode 需要等文件内的关卡也已注册后才能解析。
 		ModTypeManager::FinishTags(false);
+		std::vector<RuleFile*> order;
 		for (auto aMod : theOrder)
 		{
+			if (!aMod->mUseData) continue;
+			auto& file = gRules.emplace_back();
+			file.mMod = aMod;
+			order.push_back(&file);
 			auto it = gFiles.find(aMod);
-			if (it != gFiles.end()) LoadRules(aMod, it->second);
+			if (it != gFiles.end()) LoadRules(file, it->second);
 		}
 		ModTypeManager::FinishTags(true);
-		for (auto aMod : theOrder)
+
+		// 类型和关卡按依赖顺序注册。数值覆盖和自定义数据按单独的优先级合并，数值大者最后应用。
+		std::stable_sort(order.begin(), order.end(), [](auto a, auto b) {
+			return a->mMod->mDataPriority < b->mMod->mDataPriority;
+		});
+		DataReload readers;
+		bool valid = readers.Begin();
+		for (auto file : order)
 		{
-			auto it = gFiles.find(aMod);
-			if (it != gFiles.end()) ReadSections(aMod, it->second);
+			auto mod = file->mMod;
+			ModEventManager::Register<ILootModifier>(ModEventManager::gLootModifiers, mod, &file->mLive.mLoot);
+			auto it = gFiles.find(mod);
+			if (it == gFiles.end()) continue;
+			for (const auto& e : it->second)
+				if (gFields.count(e.mSection) && !AddRule(e, gOverrides)) Invalid(*mod, e);
+			ReadSections(mod, it->second);
+			if (valid) valid = readers.Read(*mod, it->second);
 		}
+		if (valid && readers.Validate()) readers.Commit();
 		gFiles.clear();
 		gBlockers.clear();
 	}
 }
+#include "ResourcePackIndex.inl"

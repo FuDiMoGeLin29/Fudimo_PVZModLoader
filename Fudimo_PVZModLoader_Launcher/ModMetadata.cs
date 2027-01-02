@@ -17,6 +17,9 @@ namespace Fudimo_PVZModLoader_Launcher
         internal string Version = string.Empty;
         internal string Description = string.Empty;
         // null 表示清单未提供该字段，空字符串表示显式清除 DLL 的图片。
+        internal string UpdateUrl = "";
+        internal string PackType = "Both";
+        internal int DataPriority, ResourcePriority;
         internal string Icon;
         internal string Cover;
         internal readonly List<string> Dependencies = new List<string>();
@@ -118,17 +121,40 @@ namespace Fudimo_PVZModLoader_Launcher
                         case "modid": info.Id = value; break;
                         case "modname": info.Name = value; break;
                         case "modversion": info.Version = value; break;
+                        case "updateurl":
+                        if (value.Length > 2048 || value.Contains('\n') || value.Contains('\r'))
+                            throw new InvalidDataException("UpdateUrl 无效。");
+                        info.UpdateUrl = value;
+                        break;
+                    case "datapriority":
+                    case "resourcepriority":
+                        if (value.StartsWith('+') || !int.TryParse(value, System.Globalization.NumberStyles.AllowLeadingSign,
+                            System.Globalization.CultureInfo.InvariantCulture, out int priority))
+                            throw new InvalidDataException("优先级必须是 32 位整数。");
+                        if (key == "datapriority") info.DataPriority = priority;
+                        else info.ResourcePriority = priority;
+                        break;
+                    case "packtype" when dll == null:
+                        info.PackType = value.ToLowerInvariant() switch
+                        {
+                            "resources" => "Resources",
+                            "data" => "Data",
+                            "both" => "Both",
+                            _ => throw new InvalidDataException("PackType 应为 Data、Resources 或 Both。")
+                        };
+                        break;
                         case "modauthor": info.Author = value; break;
                         case "moddescription": info.Description = value; break;
                         case "modicon": info.Icon = value; break;
                         case "modcover": info.Cover = value; break;
                         case "dependmodcount":
-                            if (!int.TryParse(value, out expected) || expected < 0 || expected > 4096)
+                            if (value.StartsWith('+') || !int.TryParse(value, System.Globalization.NumberStyles.None,
+                            System.Globalization.CultureInfo.InvariantCulture, out expected) || expected < 0 || expected > 4096)
                                 throw new InvalidDataException("DependModCount 无效。");
                             break;
                         case "dependmodid":
-                            if (info.Dependencies.Count >= 4096 || value.Length == 0)
-                                throw new InvalidDataException("依赖项为空或数量过多。");
+                            if (info.Dependencies.Count >= 4096 || value.Length == 0 || value.Contains('\n') || value.Contains('\r'))
+                                throw new InvalidDataException("依赖项为空、包含换行或数量过多。");
                             info.Dependencies.Add(value);
                             break;
                         default: throw new InvalidDataException(fileName + " 中存在未知字段。");
@@ -138,14 +164,40 @@ namespace Fudimo_PVZModLoader_Launcher
             if (expected >= 0 && expected != info.Dependencies.Count)
                 throw new InvalidDataException("声明的依赖数量与清单不符。");
             // 老 DLL 可单独补一份只指定图片的清单。含其他字段时仍严格校验原有信息。
-            if (dll != null && seen.Count > 0 && info.Dependencies.Count == 0 && seen.All(k => k is "modicon" or "modcover"))
+            if (dll != null)
             {
-                var original = dll.ReadConstants();
-                original.Icon = info.Icon;
-                original.Cover = info.Cover;
-                return original;
+                // A sidecar may supplement dependencies without rebuilding the DLL.
+                // Static constants are the only fallback. Never load executable code here.
+                if (!seen.Contains("modid"))
+                {
+                    var original = dll.ReadConstants();
+                    if (seen.Contains("modname")) original.Name = info.Name;
+                    if (seen.Contains("modauthor")) original.Author = info.Author;
+                    if (seen.Contains("moddescription")) original.Description = info.Description;
+                    if (seen.Contains("modversion")) original.Version = info.Version;
+                    original.UpdateUrl = info.UpdateUrl;
+                    original.DataPriority = info.DataPriority;
+                    original.ResourcePriority = info.ResourcePriority;
+                    original.Icon = info.Icon;
+                    original.Cover = info.Cover;
+                    MergeDependencies(original, info);
+                    return original;
+                }
+                var constants = dll.TryReadDependencies();
+                if (constants != null) MergeDependencies(info, constants);
             }
             return info;
+        }
+
+        private static void MergeDependencies(ModMetadata output, ModMetadata extra)
+        {
+            var known = new HashSet<string>(output.Dependencies, StringComparer.Ordinal);
+            foreach (var dependency in extra.Dependencies)
+            {
+                if (!known.Add(dependency)) continue;
+                if (output.Dependencies.Count >= 4096) throw new InvalidDataException("合并 DLL 和清单后依赖项过多。");
+                output.Dependencies.Add(dependency);
+            }
         }
 
         // 兼容未附清单的 1051 版 Win32 Mod。所有地址均换算为文件偏移，绝不作为进程指针。
@@ -421,6 +473,17 @@ namespace Fudimo_PVZModLoader_Launcher
                     if (total > 65536)
                         throw NeedsManifest(field);
                     result.Dependencies.Add(id);
+                }
+            }
+
+            internal ModMetadata TryReadDependencies()
+            {
+                var info = new ModMetadata();
+                try { ReadDependencies(info); return info; }
+                catch (Exception e) when (e is InvalidDataException or IOException or ArgumentException or OverflowException)
+                {
+                    // The author may compute dependencies dynamically. Use their explicit manifest.
+                    return null;
                 }
             }
 

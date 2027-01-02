@@ -189,6 +189,17 @@ static void TestSoundPages(Sexy::DSoundManager* manager, int& missing, int& a, i
 	}
 	CHECK(manager->GetFreeSoundId() == 1280 && QuerySound(manager, 0x5C6C90) == 1280);
 	CHECK(FindPage(manager, 256) == firstPage && gPages.at(manager).size() == 4);
+	auto loaded = Sources(manager);
+	CHECK(!loaded.empty() && loaded.back().mId == 1279);
+	auto old = manager->mSourceSounds[0], staged = firstPage->mSourceSounds[0];
+	auto name = std::string(firstPage->mSourceFileNames[0].c_str());
+	firstPage->mSourceDataSizes[0] = 777;
+	CHECK(!SwapBuffers(manager, 0, 1280) && !SwapBuffers(manager, 0, -1));
+	CHECK(SwapBuffers(manager, 256, 0) && firstPage->mSourceSounds[0] == old);
+	CHECK(manager->mSourceSounds[0] == staged && manager->mSourceDataSizes[0] == 777);
+	CHECK(name == firstPage->mSourceFileNames[0].c_str() && SwapBuffers(manager, 0, 256));
+	CHECK(firstPage->mSourceSounds[0] == staged && firstPage->mSourceDataSizes[0] == 777);
+	firstPage->mSourceDataSizes[0] = 640;
 	CHECK(LoadNamed(manager, "mods\\First\\sounds\\test1024") == 1024);
 	CHECK(manager->LoadSound(1000000, std_string_PVZ("sparse")) && gPages.at(manager).size() == 5);
 	CHECK(manager->GetFreeSoundId() == 1280 && QuerySound(manager, 0x5C6C90) == 1281);

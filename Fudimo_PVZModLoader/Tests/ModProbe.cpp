@@ -83,6 +83,38 @@ public:
 };
 static Item item;
 
+static ModRegistry<Item> typed{ "Customer:Typed", "Tests:IItem" };
+static ModTypeReference late;
+static ModEventToken token;
+static int typedCalls;
+
+class Deferred : public IDeferredRegistration
+{
+public:
+	bool RegisterObjects(IObjectRegistry* r) override
+	{
+		// Provider runs before Customer declares the registry and its data pack creates Nut.
+		PROBE(!r->getIModInformation()->IsRegistryFrozen() && !late.IsAvailable());
+		return r->RegisterRegistryEntry(typed, "Deferred", &item);
+	}
+};
+
+class Listener : public IModEventListener
+{
+public:
+	ModEventDecision OnEvent(const ModEventContext& e) override
+	{
+		auto info = registry->getIModInformation();
+		PROBE(info->getCurrentEvent() == &e && !strcmp(info->getModId(), ModId()));
+		PROBE(e.mName && !strcmp(e.mName, "Provider:New") && e.mKind == ModEventKind::Custom);
+		PROBE(e.mData && static_cast<Item*>(e.mData)->IsProvider());
+		PROBE(e.IsCancelled() == !provider);
+		++typedCalls;
+		return provider ? ModEventDecision::Deny : ModEventDecision::Allow;
+	}
+};
+
+
 class Capability : public ICapabilityProvider
 {
 public:
@@ -218,6 +250,10 @@ public:
 	void AfterRegistration(IModInformation* info) override
 	{
 		PROBE(++stage == 1 && provider == readData);
+		PROBE(info->IsRegistryFrozen() && late.IsAvailable() && late.Get() == info->getNewPlantType("Customer:Nut"));
+		auto entry = info->getRegistryEntry(typed, provider ? "Customer:Deferred" : "Provider:Deferred");
+		PROBE(entry && entry->IsProvider() != provider);
+		PROBE(!registry->RegisterRegistryEntry(typed, "Late", &item));
 		CheckCaller(info);
 		CheckShortNames(info);
 		// Calls originate in two separately compiled Mod DLLs with identical local IDs.
@@ -268,7 +304,16 @@ public:
 	{
 		PROBE(++stage == 3);
 		if (provider)
+		{
 			PROBE(registry->PostCustomEvent("Hit", &item) == ModEventResult::Continue && item.value == 521);
+			ModEventDecision decision{};
+			PROBE(registry->PostCustomEventEx("New", &item, decision) == ModEventResult::Continue);
+			PROBE(decision == ModEventDecision::Allow && !registry->getIModInformation()->getCurrentEvent());
+		}
+		ModEventStatistics stats;
+		PROBE(registry->getIModInformation()->getEventStatistics(token, stats, true) && stats.mCalls == 1);
+		PROBE(stats.mCancelled == (provider ? 1u : 0u));
+		PROBE(registry->UnsubscribeEvent(token) && !registry->UnsubscribeEvent(token));
 	}
 	void Shutdown(LawnApp*) override { PROBE(++stage == 4); }
 };
@@ -280,6 +325,22 @@ API bool ModInit(IObjectRegistry* r)
 	static Reader reader;
 	static Handler handler;
 	static First plant;
+	static Deferred objects;
+	static Listener listener;
+	if (!provider) PROBE(r->RegisterModRegistry(typed));
+	ModRegistry<Item> invalid{ "Invalid", nullptr };
+	PROBE(!r->RegisterRegistryEntry(invalid, "NoContract", &item));
+	invalid = { "Customer:Typed", "Tests:IItem", 0 };
+	PROBE(!r->RegisterRegistryEntry(invalid, "NoVersion", &item));
+	PROBE(r->BindType(ModType::Plant, "Customer:Nut", late));
+	PROBE(r->RegisterDeferred(&objects));
+	ModEventSubscription settings;
+	settings.mName = provider ? "New" : "Provider:New";
+	settings.mReceiveCancelled = !provider;
+	settings.mPriority = provider ? EventPriority::High : EventPriority::Normal;
+	settings.mProfile = true;
+	token = r->SubscribeEvent(settings, &listener);
+	PROBE(token != 0);
 	auto info = r->getIModInformation();
 	memoryApi = info->getIMemory64Api();
 	memory = ProbeMemory();
@@ -287,7 +348,7 @@ API bool ModInit(IObjectRegistry* r)
 	CheckCaller(info);
 	int payload = provider ? 63 : 57;
 	PROBE(r->SendModMessage("Self", &payload, sizeof(payload)));
-	PROBE(r->GetVTableVersion() >= 9 && info->GetVTableVersion() >= 7 &&
+	PROBE(r->GetVTableVersion() >= 11 && info->GetVTableVersion() >= 8 &&
 		info->hasModExtensions() && info->hasStateExtensions());
 	PROBE(info->getNewPlantType("pvz:SEED_PEASHOOTER") == SEED_PEASHOOTER);
 	PROBE(info->getNewCursorType("pvz", "CURSOR_TYPE_NORMAL") == CURSOR_TYPE_NORMAL);
@@ -353,6 +414,6 @@ API bool ProbeOk()
 {
 	CheckCaller(registry->getIModInformation());
 	CheckShortNames(registry->getIModInformation());
-	return ok && stage == 4 && events == 1 && messages == 1 && selfMessages == 2;
+	return ok && stage == 4 && typedCalls == 1 && events == 1 && messages == 1 && selfMessages == 2;
 }
 #endif

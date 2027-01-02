@@ -17,7 +17,7 @@
       <Using Namespace="System.Xml.Linq" />
       <Code Type="Fragment" Language="cs"><![CDATA[
         var root = XDocument.Load(Source).Root;
-        string[] fields = { "ModId", "ModName", "ModDescription", "ModAuthor", "ModVersion", "ModIcon", "ModCover" };
+        string[] fields = { "ModId", "ModName", "ModDescription", "ModAuthor", "ModVersion", "ModIcon", "ModCover", "UpdateUrl", "DataPriority", "ResourcePriority" };
         if (root.Name != "Mod" || root.Elements().Any(e => e.HasElements ||
             (e.Name != "DependModId" && !fields.Any(f => e.Name == f))))
             throw new InvalidDataException("Invalid ModMetadata.xml field.");
@@ -30,7 +30,7 @@
 
         foreach (string field in fields)
         {
-            if ((field == "ModIcon" || field == "ModCover") && root.Element(field) == null)
+            if ((field == "ModIcon" || field == "ModCover" || field == "UpdateUrl" || field == "DataPriority" || field == "ResourcePriority") && root.Element(field) == null)
             {
                 cpp.AppendLine("    constexpr char " + field + "[] = \"\";");
                 continue;
@@ -41,6 +41,14 @@
             if ((field == "ModId" && value.Length == 0) ||
                 (field != "ModDescription" && value.Contains("\n")))
                 throw new InvalidDataException("Invalid " + field);
+            int priority;
+            if ((field == "DataPriority" || field == "ResourcePriority") &&
+                (value.StartsWith("+", StringComparison.Ordinal) || !int.TryParse(value,
+                    System.Globalization.NumberStyles.AllowLeadingSign,
+                    System.Globalization.CultureInfo.InvariantCulture, out priority)))
+                throw new InvalidDataException(field + " must be a signed 32-bit integer.");
+            if (field == "UpdateUrl" && value.Length > 2048)
+                throw new InvalidDataException("UpdateUrl exceeds 2048 characters.");
             cpp.AppendLine("    constexpr char " + field + "[] = " + literal(value) + ";");
             ini.AppendLine(field + "=" + value.Replace("\\", "\\\\").Replace("\n", "\\n"));
         }

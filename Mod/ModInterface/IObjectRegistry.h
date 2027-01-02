@@ -13,6 +13,10 @@
 #include "IZombieSave.h"
 #include "IExtendedSave.h"
 #include "IModInformation.h"
+#include "IRegistryEvent.h"
+#include "IModEventListener.h"
+#include "IReloadableDataReader.h"
+#include "IResourceReloadListener.h"
 #include <Windows.h>
 
 class IModEvent;
@@ -135,7 +139,7 @@ class IObjectRegistry : public ModInterface
 {
 private:
 	//请不要随便修改此值！！！
-	constexpr static int VTableVersion = 10;
+	constexpr static int VTableVersion = 11;
 public:
 	virtual int GetVTableVersion() override { return VTableVersion; }
 public:
@@ -562,4 +566,42 @@ public:
 public:
 	// v10。在 ModInit 注册，通过 Board::StartCrazyDaveDialog 触发。失败返回 -1。
 	virtual CrazyDaveDialogType RegisterCrazyDaveDialog(INewCrazyDaveDialog* theDialog) = 0;
+
+	// v11 / pvz:ModAPI >= 9。登记只在本 Mod 的注册阶段开放。
+	virtual bool RegisterDeferred(IDeferredRegistration* theObjects) { return false; }
+	virtual bool BindType(ModType theKind, const char* theName, ModTypeReference& theReference, bool theRequired = true) { return false; }
+	virtual bool RegisterMissingMappingEvent(IMissingMappingEvent* theEvent) { return false; }
+
+	template<class T>
+	bool RegisterModRegistry(const ModRegistry<T>& theTable)
+	{
+		return GetVTableVersion() >= 11 && CreateRegistry(theTable.mName, theTable.mContract, theTable.mMinVersion);
+	}
+
+	template<class T>
+	bool RegisterRegistryEntry(const ModRegistry<T>& theTable, const char* theId, typename ModRegistry<T>::EntryType* theEntry)
+	{
+		ModInterface* entry = theEntry;
+		return GetVTableVersion() >= 11 && theTable.mContract && theTable.mMinVersion > 0 &&
+			entry && entry->GetVTableVersion() >= theTable.mMinVersion &&
+			AddRegistryEntry(theTable.mName, theTable.mContract, theId, entry);
+	}
+
+private:
+	virtual bool CreateRegistry(const char*, const char*, int) { return false; }
+	virtual bool AddRegistryEntry(const char*, const char*, const char*, ModInterface*) { return false; }
+
+public:
+	// 函数地址保留在 Mod，监听对象须存活到退订或 Shutdown。返回 0 表示订阅失败。
+	virtual ModEventToken SubscribeEvent(const ModEventSubscription& theSettings, IModEventListener* theEvent) { return 0; }
+	virtual bool UnsubscribeEvent(ModEventToken theToken) { return false; }
+	virtual ModEventResult PostCustomEventEx(const char* theName, ModInterface* theData, ModEventDecision& theDecision)
+	{ theDecision = ModEventDecision::Default; return ModEventResult::Invalid; }
+
+	// 框架复制字段定义。未声明字段、重名字段、缺少必填项或超出值域会使本轮重载失败。
+	virtual bool RegisterReloadableDataSection(const char* theName, IReloadableDataReader* theReader,
+		const ModDataField* theFields, int theCount) { return false; }
+
+	virtual bool RegisterResourceReloadListener(IResourceReloadListener* theListener) { return false; }
+	virtual bool ReloadResourcePacks() { return false; }
 };

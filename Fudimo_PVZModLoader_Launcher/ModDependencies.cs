@@ -11,32 +11,48 @@ internal sealed partial class ModCatalog
 {
     private static DependencyRef ParseDependency(string raw)
     {
-        DependencyRef result = new DependencyRef();
-        result.Raw = (raw ?? string.Empty).Trim();
-        result.Optional = result.Raw.StartsWith('?') && result.Raw.Length > 1;
-        string text = result.Optional ? result.Raw[1..].Trim() : result.Raw;
-        result.ModId = text;
-
-        string[] operators = { ">=", "<=", "==", ">", "<", "=", "@" };
-        foreach (string candidate in operators)
+        var result = new DependencyRef { Raw = raw.Trim() };
+        string text = result.Raw;
+        if (text.StartsWith('?')) result.Kind = Relation.Optional;
+        else if (text.StartsWith('!')) result.Kind = Relation.Conflict;
+        else if (text.StartsWith("BEFORE:", StringComparison.Ordinal)) result.Kind = Relation.Before;
+        else if (text.StartsWith("AFTER:", StringComparison.Ordinal)) result.Kind = Relation.After;
+        int skip = result.Kind switch { Relation.Before => 7, Relation.After => 6, Relation.Required => 0, _ => 1 };
+        result.Expression = text = text[skip..].Trim();
+        int pos = text.IndexOfAny(['[', '(', '>', '<', '=', '@']);
+        result.ModId = (pos < 0 ? text : text[..pos]).Trim();
+        result.Valid = result.ModId.Length > 0 && result.ModId[0] is not ('?' or '!') &&
+                       result.ModId.IndexOfAny([']', ',', ')', '\r', '\n']) < 0;
+        if (pos < 0 || !result.Valid) return result;
+        string spec = text[pos..];
+        if (spec[0] is '[' or '(')
         {
-            int index = text.IndexOf(candidate, StringComparison.Ordinal);
-            if (index <= 0)
-                continue;
-
-            string idPart = text.Substring(0, index).Trim();
-            string versionPart = text.Substring(index + candidate.Length).Trim();
-            if (idPart.Length == 0 || versionPart.Length == 0)
-                continue;
-            if (!LooksLikeVersion(versionPart))
-                continue;
-
-            result.ModId = idPart;
-            result.Operator = candidate == "==" ? "=" : candidate;
-            result.Version = versionPart;
-            break;
+            int split = spec.IndexOf(',');
+            if (spec.Length < 4 || split < 0 || spec[^1] is not (']' or ')'))
+            {
+                result.Valid = false;
+                return result;
+            }
+            result.Operator = $"{spec[0]}{spec[^1]}";
+            result.Version = spec[1..split].Trim();
+            result.Upper = spec[(split + 1)..^1].Trim();
+            result.Valid = (result.Version.Length > 0 || result.Upper.Length > 0) &&
+                           (result.Version.Length == 0 || LooksLikeVersion(result.Version)) &&
+                           (result.Upper.Length == 0 || LooksLikeVersion(result.Upper));
+            if (result.Valid && result.Version.Length > 0 && result.Upper.Length > 0)
+            {
+                int c = CompareVersions(result.Version, result.Upper);
+                result.Valid = c < 0 || (c == 0 && result.Operator == "[]");
+            }
         }
-
+        else
+        {
+            int count = spec.Length > 1 && spec[1] == '=' && spec[0] != '@' ? 2 : 1;
+            result.Operator = spec[..count];
+            if (result.Operator == "==") result.Operator = "=";
+            result.Version = spec[count..].Trim();
+            result.Valid = LooksLikeVersion(result.Version);
+        }
         return result;
     }
 
@@ -54,8 +70,22 @@ internal sealed partial class ModCatalog
         return true;
     }
 
-    private static bool IsConstraintSatisfied(string op, string required, string actual)
+    private static bool IsConstraintSatisfied(DependencyRef dependency, string actual)
     {
+        string op = dependency.Operator, required = dependency.Version;
+        if (!dependency.Valid) return false;
+        if (op.StartsWith('[') || op.StartsWith('('))
+        {
+            if (string.IsNullOrEmpty(actual)) return false;
+            if (required.Length > 0)
+            {
+                int low = CompareVersions(actual, required);
+                if (low < 0 || (low == 0 && op[0] == '(')) return false;
+            }
+            if (dependency.Upper.Length == 0) return true;
+            int high = CompareVersions(actual, dependency.Upper);
+            return high < 0 || (high == 0 && op[1] == ']');
+        }
         if (op.Length == 0)
             return true;
 
@@ -123,7 +153,7 @@ internal sealed partial class ModCatalog
         StringBuilder builder = new StringBuilder();
         foreach (char c in version)
         {
-            if (char.IsLetterOrDigit(c))
+            if (char.IsAsciiLetterOrDigit(c))
             {
                 builder.Append(c);
             }
@@ -217,123 +247,116 @@ internal sealed partial class ModCatalog
             }
         }
 
-        foreach (ModInfo info in mMods)
+        // Both diagnostics and cycle checking use the same resolved edges.
+        var edges = new List<(ModInfo User, ModInfo Dependency)>();
+        foreach (var info in mMods)
         {
-            if (info.LoadFailed)
-                continue;
-
-            foreach (DependencyRef dependency in info.Dependencies)
+            if (info.LoadFailed) continue;
+            foreach (var dependency in info.Dependencies)
             {
                 string line = "• " + dependency.Raw;
-                // 加载器的精确 ID 表只包含已启用的模组。禁用的同名条目不能遮住版本表达式。
                 bool exact = modsById.TryGetValue(dependency.Raw, out var candidates) && candidates.Any(m => m.Enabled);
-                bool optional = dependency.Optional && !exact;
-                if (optional && modsById.TryGetValue(dependency.Raw[1..].Trim(), out var direct) && direct.Any(m => m.Enabled))
+                var kind = exact ? Relation.Required : dependency.Kind;
+                if (!exact && kind != Relation.Required &&
+                    modsById.TryGetValue(dependency.Expression, out var direct) && direct.Any(m => m.Enabled))
                 {
-                    exact = true;
                     candidates = direct;
+                    exact = true;
                 }
-                if (optional) line += "（可选）";
-                if (!exact && dependency.ModId == ApiId)
+                if (!exact && !dependency.Valid)
                 {
-                    apiLevel ??= ReadApiLevel();
-                    bool found = apiLevel.Length > 0;
-                    bool ok = found && IsConstraintSatisfied(dependency.Operator, dependency.Version, apiLevel);
-                    line += found ? "  →  加载器 API " + apiLevel : "  →  加载器未提供扩展 API";
-                    if (found && !ok) line += "，版本不符";
-                    if (!optional && !ok)
-                        info.Issues.Add(new ModIssue(IssueKind.VersionMismatch,
-                            "需要支持 " + dependency.Raw + " 的加载器，请检查游戏目录和 Fudimo_PVZModLoader.dll 版本。", true));
-                    info.DependencyLines.Add(line);
+                    info.Issues.Add(new ModIssue(IssueKind.InvalidConstraint, "依赖表达式无效 " + dependency.Raw, true));
+                    info.DependencyLines.Add(line + "（格式无效）");
                     continue;
                 }
-                if (!exact && !modsById.TryGetValue(dependency.ModId, out candidates))
+                line += kind switch
                 {
-                    line += "  →  未安装";
-                    if (!optional)
+                    Relation.Optional => "（可选）",
+                    Relation.Before => "（在它之前加载）",
+                    Relation.After => "（在它之后加载）",
+                    Relation.Conflict => "（互斥）",
+                    _ => ""
+                };
+                bool api = !exact && dependency.ModId == ApiId;
+                if (!exact && !api && !modsById.TryGetValue(dependency.ModId, out candidates))
+                {
+                    if (kind == Relation.Required)
                         info.Issues.Add(new ModIssue(IssueKind.MissingDependency,
                             "缺少依赖 Mod「" + dependency.ModId + "」" + DescribeConstraint(dependency) + "。", true));
-                    info.DependencyLines.Add(line);
+                    info.DependencyLines.Add(line + "  →  未安装");
                     continue;
                 }
 
-                List<ModInfo> enabledCandidates = new List<ModInfo>();
-                foreach (ModInfo candidate in candidates)
+                ModInfo target = null;
+                bool enabled, matches;
+                string versions;
+                if (api)
                 {
-                    if (candidate.Enabled)
-                        enabledCandidates.Add(candidate);
+                    apiLevel ??= ReadApiLevel();
+                    versions = apiLevel;
+                    enabled = apiLevel.Length > 0;
+                    matches = enabled && IsConstraintSatisfied(dependency, apiLevel);
+                    line += enabled ? "  →  加载器 API " + apiLevel : "  →  加载器未提供扩展 API";
+                }
+                else
+                {
+                    var active = candidates.Where(m => m.Enabled).ToList();
+                    enabled = active.Count > 0;
+                    var pool = enabled ? active : candidates;
+                    target = pool.FirstOrDefault(m => exact || IsConstraintSatisfied(dependency, m.ModVersion));
+                    matches = target != null;
+                    versions = DescribeVersions(pool);
+                    line += enabled ? "  →  已启用" : "  →  已禁用";
+                    if (candidates.Count > 1) line += "，" + candidates.Count + " 个文件夹";
+                    line += "（" + versions + "）";
                 }
 
-                List<ModInfo> pool = enabledCandidates.Count > 0 ? enabledCandidates : candidates;
-                string versionText = DescribeVersions(candidates);
-
-                string resolution = enabledCandidates.Count > 0 ? "已启用" : "已禁用";
-                if (candidates.Count > 1)
-                    resolution += "，" + candidates.Count + " 个文件夹";
-                line += "  →  " + resolution + "（" + versionText + "）";
-
-                if (!exact && dependency.Operator.Length > 0)
+                if (!matches)
                 {
-                    bool satisfied = false;
-                    foreach (ModInfo candidate in pool)
-                    {
-                        if (IsConstraintSatisfied(dependency.Operator, dependency.Version, candidate.ModVersion))
-                        {
-                            satisfied = true;
-                            break;
-                        }
-                    }
-
-                    if (!satisfied)
-                    {
-                        line += "，要求 " + dependency.Operator + dependency.Version + " → 版本不符";
-                        if (!optional)
-                            info.Issues.Add(new ModIssue(IssueKind.VersionMismatch,
-                                "依赖 Mod「" + dependency.ModId + "」需要 " +
-                                dependency.Operator + " " + dependency.Version + "，已安装 " + versionText + "。", true));
-                    }
+                    line += "，版本不符";
+                    if (kind == Relation.Required)
+                        info.Issues.Add(new ModIssue(IssueKind.VersionMismatch, api ?
+                            "需要支持 " + dependency.Raw + " 的加载器，请检查游戏目录和 Fudimo_PVZModLoader.dll 版本。" :
+                            "依赖 Mod「" + dependency.ModId + "」需要 " + DescribeConstraint(dependency) +
+                            "，已安装 " + versions + "。", true));
                 }
-
-                if (!optional && enabledCandidates.Count == 0)
+                if (kind == Relation.Required && !enabled && !api)
                 {
                     line += "，需要启用";
-                    info.Issues.Add(new ModIssue(IssueKind.DependencyDisabled,
-                        "依赖 Mod「" + dependency.ModId + "」当前被禁用（文件夹：" +
-                        DescribeFolders(candidates) + "）。", false));
+                    info.Issues.Add(new ModIssue(IssueKind.DependencyDisabled, "依赖 Mod「" + dependency.ModId +
+                        "」当前被禁用（文件夹：" + DescribeFolders(candidates) + "）。", false));
                 }
-
+                if (matches && enabled)
+                {
+                    if (kind == Relation.Conflict)
+                    {
+                        line += "，存在冲突";
+                        info.Issues.Add(new ModIssue(IssueKind.Conflict, info.DisplayName + " 与 " +
+                            (api ? ApiId : target.ModId) + " " + versions + " 互斥，请只启用其中一个。", true));
+                    }
+                    else if (!api && info.Enabled && kind != Relation.Optional)
+                        edges.Add(kind == Relation.Before ? (target, info) : (info, target));
+                }
                 info.DependencyLines.Add(line);
             }
         }
 
-        CheckCycles(modsById);
+        CheckCycles(edges);
         foreach (ModInfo info in mMods)
             ComputeModStatus(info);
     }
 
-    // 加载器遇到循环依赖会终止初始化。按真实 ID 排除可初始化的节点，
-    // 剩余模组自身处于环中，或依赖了环中的模组。
-    private static void CheckCycles(Dictionary<string, List<ModInfo>> byId)
+    private void CheckCycles(List<(ModInfo User, ModInfo Dependency)> edges)
     {
-        var active = byId.Values.Select(group => group.FirstOrDefault(m => m.Enabled))
-            .OfType<ModInfo>().ToDictionary(m => m.ModId, StringComparer.Ordinal);
-        var waiting = new Dictionary<ModInfo, int>();
+        var waiting = mMods.Where(m => m.Enabled && !m.LoadFailed).ToDictionary(m => m, _ => 0);
         var users = new Dictionary<ModInfo, List<ModInfo>>();
-        var ready = new Queue<ModInfo>();
-        foreach (var mod in active.Values)
+        foreach (var (user, target) in edges)
         {
-            int count = 0;
-            foreach (var dep in mod.Dependencies)
-            {
-                if (!active.TryGetValue(dep.Raw, out var target) &&
-                    (dep.Optional || !active.TryGetValue(dep.ModId, out target))) continue;
-                if (!users.TryGetValue(target, out var list)) users[target] = list = [];
-                list.Add(mod);
-                count++;
-            }
-            if (count == 0) ready.Enqueue(mod);
-            waiting[mod] = count;
+            if (!users.TryGetValue(target, out var list)) users[target] = list = [];
+            list.Add(user);
+            waiting[user]++;
         }
+        var ready = new Queue<ModInfo>(waiting.Where(pair => pair.Value == 0).Select(pair => pair.Key));
         while (ready.TryDequeue(out var mod))
         {
             if (!users.TryGetValue(mod, out var list)) continue;
@@ -369,6 +392,12 @@ internal sealed partial class ModCatalog
         {
             switch (issue.Kind)
             {
+                case IssueKind.Conflict:
+                    info.StatusText = "模组互斥";
+                    return;
+                case IssueKind.InvalidConstraint:
+                    info.StatusText = "依赖无效";
+                    return;
                 case IssueKind.DependencyCycle:
                     info.StatusText = "循环依赖";
                     return;
@@ -492,7 +521,7 @@ internal sealed partial class ModCatalog
         if (dependency.Operator.Length == 0)
             return string.Empty;
 
-        return "（要求 " + dependency.Operator + " " + dependency.Version + "）";
+        return "（要求 " + dependency.Expression[dependency.ModId.Length..].Trim() + "）";
     }
 
     internal List<string> CollectLaunchProblems()

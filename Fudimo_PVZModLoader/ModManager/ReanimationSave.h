@@ -117,8 +117,8 @@ namespace ReanimationSave
 				!SyncName(theSave, aKey.first) || !SyncName(theSave, aKey.second)) return false;
 			if (theSave->mReading && aKey.second.compare(0, 3, "id:") == 0)
 			{
-				auto anId = ModTypeManager::GetAlias(ModType::Reanimation, aKey.first, aKey.second.substr(3));
-				if (anId) aKey.second = "id:" + *anId;
+				auto anId = ModTypeManager::ResolveSaveId(ModType::Reanimation, aKey.first, aKey.second.substr(3));
+				aKey.second = "id:" + anId;
 			}
 			auto aFound = aCurrent.find(aKey);
 			// 重复标识无法确定归属。缺少定义或轨道布局变化时，可以按存档中的旧轨道数跳过。

@@ -20,6 +20,7 @@
 #include <algorithm>
 #include "CursorExample.inl"
 #include "ExampleEvents.inl"
+#include "ShotRules.inl"
 #include "PeashooterExample.inl"
 #include "ObjectExamples.inl"
 #include <cmath>
@@ -1026,7 +1027,7 @@ namespace ExampleHooks
 MOD_API bool ModInit(IObjectRegistry* registry)
 {
 	//MessageBoxA(nullptr, "ModInit", "ModInit", MB_OK);
-	if (!registry || registry->GetVTableVersion() < 9) return false;
+	if (!registry || registry->GetVTableVersion() < 11) return false;
 	auto aModInfo = registry->getIModInformation();
 	if (!aModInfo || !aModInfo->hasStateExtensions() || !aModInfo->hasAlmanacDemos())
 	{
@@ -1035,6 +1036,7 @@ MOD_API bool ModInit(IObjectRegistry* registry)
 	if (!UIAudio::Register(registry) || !CursorExample::Register(registry)) return false;
 	gObjectRegistry = registry;
 	gIModInformation = aModInfo;
+	if (!ShotRules::Register(registry)) return false;
 	// 每次加载都重新获取本 Mod 的起始类型。只注册一种时，起始类型就是该对象的类型。
 	gNewReaimationStartType = gIModInformation->getNewReanimationStartType();
 	gNewPlantStartType = gIModInformation->getNewPlantStartType();

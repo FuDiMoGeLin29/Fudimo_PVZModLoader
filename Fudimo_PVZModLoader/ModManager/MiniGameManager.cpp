@@ -8,6 +8,8 @@
 #include "ModLoaderLogger.h"
 #include "BoardEvents.h"
 #include "TypeSave.h"
+#include "../PVZ/SexyAppFramework/Common.h"
+#include "../PVZ/std_string_PVZ.h"
 #include "NewZombieManager.h"
 #include "NewRenderManager.h"
 #include "GameCalls.h"
@@ -113,11 +115,44 @@ namespace
 	//原版 mChallengeRecords 只有 100 项。单独按玩家、Mod 和关卡标识保存。
 	std::map<std::string, int> gRecords;
 
-	std::string GetRecordKey(PlayerInfo* thePlayer, const ModMiniGameInfo& theInfo)
+	// 旧文件名是散列值，无法从文件名还原原关卡名。只有明确登记的旧名可以定位文件。
+	std::vector<std::string> OldLevelIds(const ModMiniGameInfo& game)
+	{
+		std::vector<std::string> ids;
+		auto prefix = game.mModId + ":";
+		for (const auto& [key, target] : ModTypeManager::gAliases)
+			if (key.first == ModType::GameMode && target == game.mLevelId && key.second.starts_with(prefix))
+				ids.push_back(key.second.substr(prefix.size()));
+		return ids;
+	}
+
+	std::string SelectLevelSaveId(const ModMiniGameInfo& game, int player, const std::string& folder)
+	{
+		auto exists = [&](const std::string& id) {
+			std::string path = folder;
+			if (!path.empty() && path.back() != '\\' && path.back() != '/') path += '\\';
+			path += "userdata\\fudimo_" + std::to_string(player) + "_" + id + ".dat";
+			DWORD flags = GetFileAttributesA(path.c_str());
+			return flags != INVALID_FILE_ATTRIBUTES && !(flags & FILE_ATTRIBUTE_DIRECTORY);
+		};
+		if (exists(game.mSaveId)) return game.mSaveId;
+		std::string found;
+		for (const auto& old : OldLevelIds(game))
+		{
+			auto id = ModResourceManager::GameSaveId(game.mModId, old);
+			if (!exists(id)) continue;
+			// 多份旧存档不能随意覆盖其中一份。
+			if (!found.empty()) return game.mSaveId;
+			found = id;
+		}
+		return found.empty() ? game.mSaveId : found;
+	}
+
+	std::string GetRecordKey(PlayerInfo* thePlayer, const ModMiniGameInfo& theInfo, const std::string* theLevel = nullptr)
 	{
 		std::string aKey = std::to_string(thePlayer->mId);
 		const char* aDigits = "0123456789ABCDEF";
-		for (const auto* aText : { &theInfo.mModId, &theInfo.mLevelId })
+		for (const auto* aText : { &theInfo.mModId, theLevel ? theLevel : &theInfo.mLevelId })
 		{
 			aKey += '_';
 			for (unsigned char c : *aText)
@@ -159,7 +194,18 @@ namespace
 				OutputDebugStringA("Fudimo: could not save MiniGames.ini\n");
 		}
 		else if (inserted && !GetRecordFile().empty())
-			aRecord = (int)GetPrivateProfileIntA("Won", aKey.c_str(), 0, GetRecordFile().c_str());
+		{
+			aRecord = (int)GetPrivateProfileIntA("Won", aKey.c_str(), -1, GetRecordFile().c_str());
+			if (aRecord < 0)
+			{
+				aRecord = 0;
+				for (const auto& old : OldLevelIds(theInfo))
+				{
+					int value = (int)GetPrivateProfileIntA("Won", GetRecordKey(thePlayer, theInfo, &old).c_str(), 0, GetRecordFile().c_str());
+					aRecord = (std::max)(aRecord, value);
+				}
+			}
+		}
 		return &aRecord;
 	}
 
@@ -244,7 +290,7 @@ namespace
 
 	void FinishWaves(Board* theBoard, const ModMiniGameInfo* theInfo)
 	{
-		if (!theInfo && (theBoard != BoardEvents::gBoard || ModEventManager::gBoardEvents.empty())) return;
+		if (!theInfo && (theBoard != BoardEvents::gBoard || (ModEventManager::gBoardEvents.empty() && !ModEventManager::Listening(ModEventKind::Board)))) return;
 		if (theBoard->mNumWaves < 0 || theBoard->mNumWaves > MAX_ZOMBIE_WAVES) return;
 		static const std::vector<int> anEmptyPool;
 		const auto& aPool = theInfo ? theInfo->mZombieTypes : anEmptyPool;
@@ -413,15 +459,20 @@ namespace
 		}
 	}
 
-	bool SyncLevelId(SaveGameContext* theSave, const std::string& theId)
+	bool SyncLevelId(SaveGameContext* theSave, const std::string& theId, const std::string* theModId = nullptr)
 	{
 		int aLength = (int)theId.size();
 		theSave->SyncInt(aLength);
-		if (theSave->mFailed || aLength != (int)theId.size()) return false;
-		if (!aLength) return true;
+		if (theSave->mFailed || aLength < 0 ||
+			(aLength != (int)theId.size() && (!theModId || aLength > MAX_SYNCED_MOD_ID_SIZE))) return false;
+		if (!aLength) return theId.empty();
 		std::string aText = theId;
+		aText.resize(aLength);
 		theSave->SyncBytes(aText.data(), aLength);
-		return !theSave->mFailed && aText == theId;
+		if (theSave->mFailed || aText.find('\0') != std::string::npos) return false;
+		if (aText == theId) return true;
+		return theModId && theSave->mReading &&
+			ModTypeManager::ResolveSaveId(ModType::GameMode, *theModId, aText) == theId;
 	}
 
 	//卡槽、鼠标拿起的卡和传送带记录中也含有本次启动分配的类型编号。
@@ -696,7 +747,7 @@ void MiniGameManager::SyncGame(SaveGameContext* theSave, Board* theBoard)
 		aHasSave != (aInfo->mSave != nullptr) || aSeedIndex < 0 ||
 		aBackground < BACKGROUND_1_DAY || aBackground > BACKGROUND_TREEOFWISDOM ||
 		(aSeedIndex && (size_t)aSeedIndex >= aInfo->mSeedTypes.size()) ||
-		!SyncLevelId(theSave, aInfo->mModId) || !SyncLevelId(theSave, aInfo->mLevelId))
+		!SyncLevelId(theSave, aInfo->mModId) || !SyncLevelId(theSave, aInfo->mLevelId, &aInfo->mModId))
 	{
 		theSave->mFailed = true;
 		return;
@@ -942,7 +993,7 @@ INewMiniGame* MiniGameManager::GetStageListener(Board* theBoard)
 
 bool MiniGameManager::NeedsBoardHooks()
 {
-	return AlmanacDemo::HasProviders() || !ModEventManager::gBoardEvents.empty() || !ModConfigManager::gBindings.empty() || BoardSave::HasSaves() ||
+	return ModEventManager::MaySubscribe(ModEventKind::Board) || AlmanacDemo::HasProviders() || !ModEventManager::gBoardEvents.empty() || !ModConfigManager::gBindings.empty() || BoardSave::HasSaves() ||
 		NewTerrainManager::Enabled() || !NewTerrainManager::gReasons.Empty() ||
 		NewGameObjectManager::Enabled() || NewTypingCheckManager::Enabled() ||
 		NewCrazyDaveManager::Enabled() || NewSceneManager::Enabled() || !gModManager->getINewBackgrounds().empty() ||
@@ -972,7 +1023,7 @@ bool MiniGameManager::InitHooks()
 	bool hasMap = AlmanacDemo::HasProviders();
 	for (const auto& game : ModResourceManager::GetMiniGames())
 		if (game.mMap.Enabled()) hasMap = true;
-	if (hasMap || !ModEventManager::gBoardEvents.empty() || !ModResourceManager::GetMiniGames().empty()) InstallBoardWheel(Install);
+	if (hasMap || ModEventManager::MaySubscribe(ModEventKind::Board) || !ModEventManager::gBoardEvents.empty() || !ModResourceManager::GetMiniGames().empty()) InstallBoardWheel(Install);
 	if (hasMap || hasPagedBank) Install((LPVOID)0x4871FC, SeedPacketParticleCreated, OriginalCodeLocation_Front);
 	if (hasMap) InstallMapHooks(Install);
 	if (!hasMap && NewTerrainManager::Enabled())
@@ -1443,6 +1494,12 @@ bool MiniGameManager::InitHooks()
 		{
 			aArgs[0] = (int)"userdata\\fudimo_%d_%s.dat";
 			aArgs[2] = (int)aInfo->mSaveId.c_str();
+			if (!ModTypeManager::gAliases.empty() && !OldLevelIds(*aInfo).empty())
+			{
+				static thread_local std::string saveId;
+				saveId = SelectLevelSaveId(*aInfo, aArgs[1], Sexy::GetAppDataFolder().c_str());
+				aArgs[2] = (int)saveId.c_str();
+			}
 		}
 		});
 	// 失败、已结算和初始化中的场地不写入半局。

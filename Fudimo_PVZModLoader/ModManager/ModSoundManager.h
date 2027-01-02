@@ -1,4 +1,6 @@
 ﻿#pragma once
+#include <string>
+#include <vector>
 
 namespace Sexy { class SoundManager; class DSoundManager; }
 
@@ -11,4 +13,9 @@ namespace ModSoundManager
 	bool Init(OnReleased theCallback);
 	void* GetSourcePage(Sexy::DSoundManager* theManager, int theId);
 	bool IsValid(Sexy::SoundManager* theManager, int theId);
+
+	// Reload keeps the original slot, filename, volume, pan and Foley references.
+	struct SoundSource { int mId; std::string mFile; };
+	std::vector<SoundSource> Sources(Sexy::SoundManager* theManager);
+	bool SwapBuffers(Sexy::SoundManager* theManager, int theId, int theStagedId);
 }

@@ -6,6 +6,7 @@ namespace
 {
 	using PixelImage = Sexy::MemoryImage;
 	using ImageRegister = HookAsm::Register;
+	thread_local bool gDecodingReplacement = false;
 	auto& gPixels = LoadImageHook::mPixels;
 	constexpr uintptr_t MemoryImageTable = 0x6724A4, DDImageTable = 0x67238C;
 	static_assert(sizeof(PixelImage) == 0x6C && offsetof(PixelImage, mBits) == 0x38);
@@ -20,7 +21,7 @@ namespace
 	void TrackImage(Sexy::Image* image, const ModInformation* owner = ModResourceFiles::gOwner)
 	{
 		// 打图集后，轨道的 mImage 可能只是从 1 开始的图集编号。
-		if (!LoadImageHook::mShareImages || reinterpret_cast<uintptr_t>(image) < 0x10000) return;
+		if (gDecodingReplacement || !LoadImageHook::mShareImages || reinterpret_cast<uintptr_t>(image) < 0x10000) return;
 		auto table = ImageTable(image);
 		if (table == MemoryImageTable || table == DDImageTable)
 			gPixels.Track(static_cast<PixelImage*>(image), owner);
@@ -108,30 +109,62 @@ namespace
 		gPixels.Touch(reinterpret_cast<PixelImage*>(r.edi));
 	}
 
+	// The same GetImage path is used by ResourceManager, GetSharedImage and Mods.
+	// Only retain the logical name, never a reference to a temporary std_string_PVZ.
+	struct ImageOrigin
+	{
+		const ModInformation* mOwner;
+		std::string mName;
+		bool mAlpha;
+	};
+	std::mutex gOriginLock;
+	std::map<PixelImage*, ImageOrigin> gOrigins;
+	std::atomic<bool> gTrackOrigins = false;
+
+	void __stdcall RememberImage(ImageRegister& r)
+	{
+		if (!r.eax || gDecodingReplacement || gModManager->getMods().empty()) return;
+		auto path = *reinterpret_cast<const std_string_PVZ**>(r.esp + 0x9C);
+		if (!path) return;
+		try
+		{
+			auto image = reinterpret_cast<PixelImage*>(r.eax);
+			auto name = ModResourceFiles::Normalize(path->c_str());
+			auto owner = ModResourceFiles::SplitOwner(name, gModManager->getMods());
+			if (!owner) owner = ModResourceFiles::gOwner;
+			if (owner) TrackImage(image, owner);
+			if (!ModResourceFiles::IsRelative(name.c_str())) return;
+			ModResourcePacks::FoldPath(name);
+			bool alpha = *reinterpret_cast<const BYTE*>(r.esp + 0xA0) != 0;
+			std::lock_guard lock(gOriginLock);
+			gOrigins.insert_or_assign(image, ImageOrigin{ owner, std::move(name), alpha });
+		}
+		catch (const std::bad_alloc&) { gTrackOrigins = false; }
+	}
+
 	void InstallSharedImages()
 	{
+		DataArrayHooks::Installer origins;
+		origins.Add(0x554AEE, RememberImage);
+		// DDImage also invokes MemoryImage's destructor. Create replaces its contents.
+		auto remove = [](ImageRegister& r) {
+			auto image = reinterpret_cast<PixelImage*>(r.ecx);
+			if (LoadImageHook::mShareImages) gPixels.Remove(image);
+			std::lock_guard lock(gOriginLock);
+			gOrigins.erase(image);
+		};
+		origins.Add(0x590430, remove);
+		origins.Add(0x592EE0, remove);
+		origins.Add(0x571240, remove);
+		gTrackOrigins = origins.Finish();
+		if (!gTrackOrigins)
+		{
+			ModLoaderLogger::GetInstance().Log(LogLevel::WARNING, "Image tracking unavailable. Restart to change loaded images.");
+			return;
+		}
 		if (!Memory64::gHost.load()) return;
 		gPixels.SetStoreCheck(CanStore);
 		DataArrayHooks::Installer hooks;
-		// GetImage 的普通解码和缓存命中共用出口，覆盖 Mod 直接加载和 XML 的延迟加载。
-		hooks.Add(0x554AEE, [](ImageRegister& r) {
-			if (!r.eax) return;
-			auto owner = ModResourceFiles::gOwner;
-			if (!owner)
-			{
-				auto path = *reinterpret_cast<const std_string_PVZ**>(r.esp + 0x9C);
-				if (!path) return;
-				try
-				{
-					auto name = ModResourceFiles::Normalize(path->c_str());
-					owner = ModResourceFiles::SplitOwner(name, gModManager->getMods());
-					if (!owner) return;
-				}
-				catch (const std::bad_alloc&) { return; }
-			}
-			TrackImage(reinterpret_cast<Sexy::Image*>(r.eax), owner);
-		});
-
 		// ReanimationLoadDefinition 返回时轨道仍持有原始图片，之后图集会替换其中一部分。
 		hooks.Add(0x4736CF, [](ImageRegister& r) {
 			if ((r.eax & 0xFF) && reinterpret_cast<ReanimationParams*>(r.edi)->mReanimationType >= NUM_REANIMS)
@@ -144,11 +177,6 @@ namespace
 			if (auto atlas = def->mReanimAtlas) TrackImage(atlas->mMemoryImage);
 		});
 
-		// DDImage 也会经过 MemoryImage 的析构。Create 和清除表面外数据会替换原像素。
-		auto remove = [](ImageRegister& r) { gPixels.Remove(reinterpret_cast<PixelImage*>(r.ecx)); };
-		hooks.Add(0x590430, remove);
-		hooks.Add(0x592EE0, remove);
-		hooks.Add(0x571240, remove);
 		hooks.Add(0x56C560, [](ImageRegister& r) { gPixels.Remove(reinterpret_cast<PixelImage*>(r.esi)); });
 
 		hooks.Add(0x592F20, ReadPixels<0>); // MemoryImage::GetBits

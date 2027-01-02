@@ -1,6 +1,9 @@
 ﻿#include <thread>
 // 与 MiniGameTests 共用 1051 的寄存器、场地和存档替身。以下管理器均为实际实现。
 #include "ModManager/ModIni.cpp"
+#include "ModManager/ResourceUpdate.h"
+
+ReanimAtlas::ReanimAtlas() : mImageArray{}, mImageCount(0), mMemoryImage(nullptr) {}
 #include "ModManager/ModDependencies.cpp"
 #include "ModManager/ModEventManager.cpp"
 #include "ModManager/ModConfigManager.cpp"
@@ -99,14 +102,14 @@ namespace ExtensionTest
 		mods[2].mModId = "C";
 		mods[3].mModId = "D";
 		mods[2].mModVersion = "1.10";
-		mods[0].mDependModIds = { "C>=1.2", "?Missing", "B", "pvz:ModAPI>=1", "?pvz:ModAPI>=9" };
+		mods[0].mDependModIds = { "C>=1.2", "?Missing", "B", "pvz:ModAPI>=1", "?pvz:ModAPI>=10" };
 		std::vector<ModInformation*> order;
 		std::string error;
 		CHECK(ModDependencies::Resolve(mods, order, error));
 		CHECK((order == std::vector<ModInformation*>{ &mods[2], &mods[1], &mods[0], &mods[3] }));
 		CHECK(ModDependencies::Find(mods, "C@1.10.0") == &mods[2]);
-		CHECK(ModDependencies::Find(mods, "pvz:ModAPI=8") && !ModDependencies::Find(mods, "pvz:ModAPI>=9"));
-		mods[0].mDependModIds.push_back("pvz:ModAPI>=9");
+		CHECK(ModDependencies::Find(mods, "pvz:ModAPI=9") && !ModDependencies::Find(mods, "pvz:ModAPI>=10"));
+		mods[0].mDependModIds.push_back("pvz:ModAPI>=10");
 		CHECK(!ModDependencies::Resolve(mods, order, error) && order.empty());
 		mods[0].mDependModIds.pop_back();
 		CHECK(!ModDependencies::Find(mods, "c") && !ModDependencies::Find(mods, "C>1.10"));
@@ -122,7 +125,20 @@ namespace ExtensionTest
 		CHECK(ModDependencies::Resolve(mods, order, error));
 		mods[3].mModId = "C";
 		CHECK(!ModDependencies::Resolve(mods, order, error));
-		std::vector<ModInformation> chain(4096);
+		mods[3].mModId = "D";
+	mods[0].mDependModIds = { "C[1.2,2)", "BEFORE:B", "AFTER:D", "!C[2,)", "!Missing" };
+	mods[1].mDependModIds = { "AFTER:Missing", "BEFORE:C[2,3)" };
+	CHECK(ModDependencies::Resolve(mods, order, error));
+	CHECK(order[2] == &mods[0] && order[3] == &mods[1]);
+	CHECK(ModDependencies::Find(mods, "C[1.10,1.10.0]") && ModDependencies::Find(mods, "C(,1.10]"));
+	CHECK(!ModDependencies::Find(mods, "C(1.10,)") && !ModDependencies::Find(mods, "C[1,1.10)"));
+	CHECK(!ModDependencies::Find(mods, "C[1,1.10") && !ModDependencies::Find(mods, "C(,)"));
+	for (auto rule : { "BEFORE:A", "!C[1,2)", "?D[2,1)", "C[1,1.10)", "BEFORE:Missing[1,2,3)" })
+	{
+		mods[1].mDependModIds = { rule };
+		CHECK(!ModDependencies::Resolve(mods, order, error) && order.empty() && !error.empty());
+	}
+	std::vector<ModInformation> chain(4096);
 		for (int i = 0; i < (int)chain.size(); ++i)
 		{
 			chain[i].mModId = std::to_string(i);
@@ -494,6 +510,253 @@ namespace ExtensionTest
 		}
 	};
 
+	static void ReloadGraphics()
+	{
+		const ResourceChange list[]{
+			{ ResourceChangeKind::File, "pvz", "images\\_leaf.png", nullptr },
+			{ ResourceChangeKind::File, "A", "compiled\\reanim\\cherry.reanim.compiled", "B" },
+			{ ResourceChangeKind::File, "A", "sounds\\ding.ogg", "C" },
+			{ ResourceChangeKind::Text, "A", "fake.jpg", "C" }
+		};
+		ResourceUpdate::Changes files({ 2, list, (int)std::size(list) });
+		CHECK(files.Image("pvz", "images\\leaf") && files.Image("pvz", "images\\leaf.jpg"));
+		CHECK(!files.Image("A", "images\\leaf") && !files.Image("A", "fake"));
+		CHECK(files.Animation("A", "reanim\\cherry.reanim") && !files.Animation("pvz", "reanim\\cherry.reanim"));
+		CHECK(files.Sound("A", "sounds\\ding") && !files.Sound("C", "sounds\\ding"));
+
+		ReanimatorTransform before{}, after{};
+		char existing[] = "name", temporary[] = "name";
+		before.mText = existing;
+		after.mText = temporary;
+		after.mScaleX = 2.5f;
+		after.mImage = reinterpret_cast<Sexy::Image*>(0x10004);
+		ReanimatorTrack track{ "head", &before, 1 }, other{ "head", &after, 1 };
+		ReanimAtlas atlas;
+		atlas.mImageCount = 1;
+		auto& rect = atlas.mImageArray[0];
+		rect = { 1, 2, 2, 2, after.mImage };
+		ReanimatorDefinition old{ &track, 1, 12.0f, &atlas }, next{ &other, 1, 24.0f, nullptr };
+		CHECK(ResourceUpdate::Compatible(old, next));
+		other.mTransformCount = 2;
+		CHECK(!ResourceUpdate::Compatible(old, next));
+		other.mTransformCount = 1;
+		other.mName = "body";
+		CHECK(!ResourceUpdate::Compatible(old, next));
+		other.mName = "head";
+		after.mText = "new";
+		CHECK(!ResourceUpdate::Compatible(old, next) && old.mFPS == 12.0f);
+		after.mText = temporary;
+		ResourceUpdate::Apply(old, next);
+		CHECK(old.mFPS == 24.0f && old.mTracks == &track && track.mTransforms == &before &&
+			before.mScaleX == 2.5f && before.mImage == (Sexy::Image*)1 && before.mText == existing);
+		unsigned long sheet[16]{};
+		std::fill_n(sheet, 16, 8);
+		CHECK(ResourceUpdate::Fits(rect, 4, 4) && !ResourceUpdate::Fits(rect, 4, 3));
+		ResourceUpdate::Clear(sheet, 4, rect);
+		CHECK(sheet[8] == 8 && sheet[9] == 0 && sheet[10] == 0 && sheet[11] == 8 &&
+			sheet[12] == 8 && sheet[13] == 0 && sheet[14] == 0 && sheet[15] == 8);
+		puts("PASS: image masks, compiled animations, sound names, stable frame pointers, atlas patch and incompatible layout rollback");
+	}
+
+	static void ResourcePacks(ModInformation& a, ModInformation& b, FudimoIModInformation& info)
+	{
+		using namespace ModResourcePacks;
+		ReloadGraphics();
+		auto dirA = a.mDllDirectory + "\\resources", dirB = b.mDllDirectory + "\\resources";
+		auto mapA = dirA + "\\Fudimo.ini", mapB = dirB + "\\Fudimo.ini";
+		auto imgA = dirA + "\\apple.png", imgB = dirB + "\\other.png";
+		CHECK(CreateDirectoryA(dirA.c_str(), nullptr) && CreateDirectoryA(dirB.c_str(), nullptr));
+		SaveFile(imgA, "index only"); SaveFile(imgB, "index only");
+		SaveFile(mapA, "[pvz]\nimages/apple.png=apple.png\n[A]\nimages/foo.png=apple.png\n[Strings.pvz]\nHELP=First\n");
+		SaveFile(mapB, "[pvz ? mod(A>=2)]\nimages/apple.png=other.png\n[Strings.pvz]\nHELP=Second\n");
+		a.mResourcePriority = 10;
+		Mount({ &a, &b });
+		CHECK(info.getResourceRevision() == 1);
+		CHECK(!strcmp(info.getResourceProvider("pvz:IMAGES/apple.png"), "A"));
+		CHECK(!strcmp(ModResourcePacks::Provider(&a, "images/foo.png"), "A") && !ModResourcePacks::Provider(&b, "images/foo.png"));
+		CHECK(Snapshot()->mText.at({ "pvz", "HELP" }).mValue == "First");
+		std::shared_ptr<const Index> snapshot;
+		std_string_PVZ key("Help"), bracketed("[HELP]");
+		auto text = NewStringManager::PackText(&key, false, snapshot);
+		CHECK(text && *text == "First" && NewStringManager::PackText(&bracketed, true, snapshot) == text);
+		CHECK(!NewStringManager::PackText(&key, true, snapshot));
+		auto& mods = gModManager->getMods();
+		CHECK(!strcmp(ModResourceFiles::PakName("images/apple.png", mods), "__FUDIMO_PACK_FILE__"));
+		CHECK(!strcmp(ModResourceFiles::PakName("images/apple.png", mods, &b), "images/apple.png"));
+		CHECK(!strcmp(ModResourceFiles::PakName("mods\\A\\images\\foo.png", mods), "__FUDIMO_PACK_FILE__"));
+		CHECK(!strcmp(ModResourceFiles::PakName("mods\\A\\images\\other.png", mods), "images\\other.png"));
+		CHECK(ModResourceFiles::Resolve("images/apple.png", mods) == imgA);
+		CHECK(ModResourceFiles::Resolve("mods/A/images/foo.png", mods, &b) == imgA);
+
+		struct Watch : IResourceReloadListener
+		{
+			bool fail = true;
+			int changes = 0, commits = 0, rollbacks = 0;
+			bool Prepare(const ResourceReload& request) override
+			{
+				CHECK(!Reload() && !ModDataManager::Reload() && Revision() == request.mRevision);
+				CHECK(ModResourceFiles::gOwner && ModResourceFiles::gOwner->mModId == "B");
+				changes = request.mCount;
+				return !fail;
+			}
+			void Commit() override { ++commits; }
+			void Rollback() override { CHECK(Revision() == 1); ++rollbacks; }
+		} watch;
+		CHECK(ModResourcePacks::Register(&b, &watch) && !ModResourcePacks::Register(&b, &watch));
+		for (auto bad : { "[pvz]\nimages/a.png=absent.png", "[pvz]\nimages/a.png=..\\apple.png",
+			"[pvz]\n..\\a.png=apple.png", "[pvz]\nimages/a.png=C:\\a.png", "[Missing]\na.png=apple.png",
+			"[pvz]\na.png=apple.png\nA.PNG=apple.png", "[pvz]\na.dll=apple.png", "[pvz]\na.ogg=apple.png" })
+		{
+			SaveFile(mapA, bad);
+			CHECK(!Reload() && Revision() == 1 && !watch.rollbacks);
+		}
+		SaveFile(mapA, "");
+		CHECK(!Reload() && watch.rollbacks == 1 && Revision() == 1 && !strcmp(ModResourcePacks::Provider(nullptr, "pvz:images/apple.png"), "A"));
+		watch.fail = false;
+		struct Runtime : IResourceReloadListener
+		{
+			int commits = 0, rollbacks = 0;
+			bool Prepare(const ResourceReload&) override
+			{
+				if (rollbacks == 1) throw std::bad_alloc();
+				return rollbacks >= 2;
+			}
+			void Commit() override { ++commits; }
+			void Rollback() override { CHECK(Revision() == 1); ++rollbacks; }
+		} runtime;
+		gRuntime = &runtime;
+		CHECK(!Reload() && !Reload() && runtime.rollbacks == 2 && watch.rollbacks == 3 && Revision() == 1);
+		CHECK(Reload() && runtime.commits == 1 && watch.commits == 1 && watch.changes == 3 && Revision() == 2);
+		CHECK(!strcmp(ModResourcePacks::Provider(nullptr, "pvz:images/apple.png"), "B") && !ModResourcePacks::Provider(&a, "images/foo.png"));
+		CHECK(ModResourceFiles::Resolve("images/apple.png", mods) == imgB);
+		CHECK(Snapshot()->mText.at({ "pvz", "HELP" }).mValue == "Second");
+		SaveFile(mapB, "");
+		CHECK(Reload() && watch.changes == 2 && !Active() && !ModResourcePacks::Provider(nullptr, "pvz:images/apple.png"));
+		CHECK(!strcmp(ModResourceFiles::PakName("images/apple.png", mods), "images/apple.png"));
+		gListeners.clear();
+		gOrder.clear();
+		gRuntime = nullptr;
+		gPublished.store(nullptr);
+		a.mResourcePriority = 0;
+		for (auto& path : { mapA, mapB, imgA, imgB }) CHECK(RemoveTestPath(DeleteFileA, path.c_str()));
+		for (auto& path : { dirA, dirB }) CHECK(RemoveTestPath(RemoveDirectoryA, path.c_str()));
+		puts("PASS: explicit-only pack overrides, isolation, priorities, invalid paths, removal and transactional resource listeners");
+	}
+
+	static void EventSubscriptions(ModInformation& a, ModInformation& b, FudimoIModInformation& info)
+	{
+		using namespace ModEventManager;
+		struct TestListener : IModEventListener
+		{
+			int calls = 0, results = 0;
+			ModEventDecision received = ModEventDecision::Default;
+			ModEventDecision response = ModEventDecision::Default;
+			ModInformation* owner = nullptr;
+			ModEventToken token = 0, remove = 0, added = 0;
+			TestListener* next = nullptr;
+			ModEventDecision OnEvent(const ModEventContext& e) override
+			{
+				++calls;
+				received = e.mDecision;
+				CHECK(&e == CurrentEvent() && ModResourceFiles::gOwner);
+				if (e.mKind == ModEventKind::Custom)
+				{
+					CHECK(!e.GetPlantContext() && e.mData && Post(e.mName, e.mData) == ModEventResult::Invalid);
+					if (next)
+					{
+						CHECK(Unsubscribe(owner, token) && Unsubscribe(owner, remove));
+						ModEventSubscription sub;
+						sub.mName = e.mName;
+						added = Subscribe(owner, sub, next);
+						CHECK(added);
+					}
+				}
+				else if (e.mKind == ModEventKind::Plant)
+				{
+					CHECK(e.GetPlantContext() && e.GetPlantContext()->mStage == PlantEventStage::FireBeforeProjectile);
+					CHECK(e.mType == SEED_PEASHOOTER && e.mObject && !e.GetBoardContext());
+				}
+				else if (e.mKind == ModEventKind::SeedPacket)
+				{
+					CHECK(!e.mObject && e.GetSeedPacketContext()->mValue);
+					*e.GetSeedPacketContext()->mValue = 125;
+				}
+				return response;
+			}
+			void OnResult(const ModEventContext& e) override
+			{
+				++results;
+				CHECK(&e == CurrentEvent());
+				received = e.mDecision;
+			}
+		} allow, observer, ordinary, deny, mutation, added;
+		Damage data;
+		ModEventDecision result;
+		ModEventSubscription sub;
+		sub.mName = "A:Hit";
+		sub.mPriority = EventPriority::Low;
+		sub.mProfile = true;
+		auto skipped = Subscribe(&b, sub, &ordinary);
+		sub.mObserveResult = true;
+		auto observing = Subscribe(&b, sub, &observer);
+		CHECK(skipped && observing && !Unsubscribe(&a, observing));
+		CHECK(Post("A:Hit", &data, &result) == ModEventResult::Cancelled && result == ModEventDecision::Deny);
+		CHECK(data.value == 1234 && !ordinary.calls && !observer.calls && observer.results == 1 && observer.received == result);
+		sub.mObserveResult = false;
+		sub.mReceiveCancelled = true;
+		allow.response = ModEventDecision::Allow;
+		auto resume = Subscribe(&a, sub, &allow);
+		data.value = 0;
+		CHECK(Post("A:Hit", &data, &result) == ModEventResult::Continue && result == ModEventDecision::Allow);
+		CHECK(data.value == 12345 && allow.received == ModEventDecision::Deny && !ordinary.calls);
+		CHECK(observer.results == 2 && observer.received == result && !info.getCurrentEvent());
+		ModEventStatistics stats;
+		CHECK(!Statistics(&a, observing, stats, false) && Statistics(&b, observing, stats, true));
+		CHECK(stats.mCalls == 2 && stats.mCancelled == 1 && stats.mMaxMicroseconds <= stats.mTotalMicroseconds);
+		CHECK(Statistics(&b, observing, stats, false) && !stats.mCalls);
+		CHECK(Unsubscribe(&a, resume) && Unsubscribe(&b, observing) && Unsubscribe(&b, skipped));
+		CHECK(!Unsubscribe(&a, resume) && !Listening(ModEventKind::Custom));
+
+		sub = {};
+		sub.mName = "B:Change";
+		mutation.owner = &b;
+		mutation.next = &added;
+		mutation.token = Subscribe(&b, sub, &mutation);
+		mutation.remove = Subscribe(&b, sub, &ordinary);
+		CHECK(Post("B:Change", &data, &result) == ModEventResult::Continue && result == ModEventDecision::Default);
+		CHECK(mutation.calls == 1 && !added.calls && !ordinary.calls);
+		CHECK(Post("B:Change", &data) == ModEventResult::Continue && added.calls == 1 && mutation.calls == 1);
+		CHECK(Unsubscribe(&b, mutation.added) && !Listening(ModEventKind::Custom));
+
+		sub = {};
+		sub.mKind = ModEventKind::Plant;
+		sub.mStage = (int)PlantEventStage::FireBeforeProjectile;
+		sub.mType = SEED_PEASHOOTER;
+		deny.response = ModEventDecision::Deny;
+		auto firing = Subscribe(&a, sub, &deny);
+		auto plant = (Plant*)calloc(1, sizeof(Plant));
+		plant->mSeedType = SEED_SUNFLOWER;
+		CHECK(!EventStages::Dispatch(plant, { PlantEventStage::FireBeforeProjectile }));
+		plant->mSeedType = SEED_PEASHOOTER;
+		CHECK(!EventStages::Dispatch(plant, { PlantEventStage::FireBegin }));
+		CHECK(EventStages::Dispatch(plant, { PlantEventStage::FireBeforeProjectile }) && deny.calls == 1);
+		sub.mPriority = EventPriority::Lowest;
+		sub.mReceiveCancelled = true;
+		auto restore = Subscribe(&b, sub, &allow);
+		CHECK(!EventStages::Dispatch(plant, { PlantEventStage::FireBeforeProjectile }) && allow.calls == 2);
+		CHECK(Unsubscribe(&a, firing) && Unsubscribe(&b, restore));
+		free(plant);
+		sub = {};
+		sub.mKind = ModEventKind::SeedPacket;
+		sub.mType = SEED_PEASHOOTER;
+		auto cost = Subscribe(&b, sub, &deny);
+		int value = 100;
+		CHECK(EventStages::Dispatch((SeedPacket*)nullptr, { .mStage = SeedPacketEventStage::CostAfterBase,
+			.mSeedType = SEED_PEASHOOTER, .mValue = &value }) && value == 125);
+		CHECK(Unsubscribe(&b, cost) && !CurrentEvent() && !ModResourceFiles::gOwner);
+		puts("PASS: receive-cancelled, allow/deny/default, observers, nested events, profile, safe mutation and staged plant / seed events");
+	}
+
 	static void PackMaps(ModManager& mgr, const std::string& file)
 	{
 		auto& pack = mgr.getMods()[1];
@@ -844,7 +1107,7 @@ namespace ExtensionTest
 		FudimoIModInformation info;
 		CHECK(info.isDataPack("B") && !info.isDataPack("A") && info.isModLoaded("A>=2"));
 		CHECK(!info.isModLoaded("A>=3") && !info.getModName(2) && !info.getModId(-1));
-		CHECK(info.hasModExtensions() && info.isModLoaded("pvz:ModAPI>=1") && info.hasObjectExtensions() && info.hasStateExtensions() && info.hasShadowExtensions() && info.hasAlmanacDemos() && !info.isAlmanacDemo() && info.hasBoardExtensions() && !info.isModLoaded("pvz:ModAPI>8"));
+		CHECK(info.hasModExtensions() && info.isModLoaded("pvz:ModAPI>=1") && info.hasObjectExtensions() && info.hasStateExtensions() && info.hasShadowExtensions() && info.hasAlmanacDemos() && !info.isAlmanacDemo() && info.hasBoardExtensions() && !info.isModLoaded("pvz:ModAPI>9"));
 		CHECK(info.getModCount() == 2 && !info.isDataPack("pvz:ModAPI"));
 		struct V6Information final : FudimoIModInformation
 		{
@@ -901,7 +1164,17 @@ namespace ExtensionTest
 		mgr.getINewPlants()[0] = &current;
 		CHECK(ModTypeManager::RegisterAlias(&a, ModType::Plant, "Old", "Rose"));
 		CHECK(!ModTypeManager::RegisterAlias(&a, ModType::Plant, "Other:Old", "Rose"));
-		CHECK(!ModTypeManager::RegisterAlias(&a, ModType::GameMode, "Old", "Sun"));
+		CHECK(ModTypeManager::RegisterAlias(&b, ModType::GameMode, "PreviousLevel", "Sun"));
+		int liveSound = -1;
+		ModTypeManager::AddSound("A:Chime", &liveSound);
+		CHECK(ModTypeManager::RegisterAlias(&a, ModType::Sound, "Bell", "Chime"));
+		ModTypeReference byName, bySound, byGame, optional;
+		CHECK(ModTypeManager::Bind(&b, ModType::Plant, "A:Rose", byName, true));
+		CHECK(ModTypeManager::Bind(&a, ModType::Sound, "A:Bell", bySound, true));
+		CHECK(ModTypeManager::Bind(&a, ModType::GameMode, "B:PreviousLevel", byGame, true));
+		CHECK(ModTypeManager::Bind(&b, ModType::Plant, "A:Absent", optional, false));
+		CHECK(!ModTypeManager::Bind(&a, ModType::Plant, "A:Rose", bySound, true));
+		CHECK(!ModTypeManager::Bind(&a, ModType::Plant, "MissingColon", bySound, true));
 		CHECK(ModTypeManager::RegisterAlias(&a, ModType::Plant, "Gone", "Old"));
 		ModTypeManager::Init();
 		BoardTypeSave::RestorePottedPlant(&stored);
@@ -919,12 +1192,51 @@ namespace ExtensionTest
 
 		Reader reader;
 		CHECK(ModDataManager::RegisterReader(&a, "Rewards", &reader));
+		struct CostReader : IReloadableDataReader
+		{
+			int value = -1, pending = -1, undo = 0;
+			bool Begin() override { pending = 0; return true; }
+			bool ReadData(const ModDataRecord& record) override
+			{
+				CHECK(!strcmp(record.mName, "A:Live") && ModResourceFiles::gOwner->mModId == "A");
+				CHECK(record.Get("Power")->mLine > 0 && !record.Get("Missing"));
+				pending = record.Get("Power")->mInt;
+				if (auto plant = record.Get("Seed")) CHECK(plant->mInt == SEED_PEASHOOTER);
+				if (pending == 17) throw std::bad_alloc();
+				return pending != 13;
+			}
+			bool Validate() override { return pending != 12; }
+			void Commit() override { value = pending; }
+			void Rollback() override { ++undo; pending = value; }
+		} live;
+		ModDataField schema[] = {
+			{ "Power", ModDataType::Integer, true, 1, 100 },
+			{ "Seed", ModDataType::Type, false, 0, 0, ModType::Plant }
+		};
+		CHECK(!ModDataManager::RegisterReloadable(&a, "Rewards", &live, schema, 2));
+		CHECK(ModDataManager::RegisterReloadable(&a, "Live", &live, schema, 2));
+		CHECK(!ModDataManager::RegisterReader(&a, "Live", &reader));
+		ModDecodedValue decoded;
+		char encoded[64] = "unchanged";
+		CHECK(info.DecodeDataValue(schema[1], "pvz:SEED_PEASHOOTER", decoded));
+		CHECK(!info.EncodeDataValue(schema[1], decoded, encoded, 1) && !strcmp(encoded, "unchanged"));
+		CHECK(info.EncodeDataValue(schema[1], decoded, encoded, sizeof(encoded)) && !strcmp(encoded, "pvz:SEED_PEASHOOTER"));
+		CHECK(!info.DecodeDataValue(schema[0], "9999999999999", decoded));
+		for (auto kind : { ModDataType::Real, ModDataType::Boolean, ModDataType::Text })
+		{
+			ModDataField field{ "Test", kind };
+			auto input = kind == ModDataType::Real ? "2.5" : kind == ModDataType::Boolean ? "true" : "test";
+			CHECK(info.DecodeDataValue(field, input, decoded));
+			CHECK(info.EncodeDataValue(field, decoded, encoded, sizeof(encoded)) && !strcmp(input, encoded));
+		}
+		CHECK(!info.DecodeDataValue({ "Test", ModDataType::Real }, "nan", decoded));
 		CHECK(!ModDataManager::RegisterReader(&a, "Rewards", &reader));
 		CHECK(!ModDataManager::RegisterReader(&b, "A:Rewards", &reader));
 		auto file = data + "\\Fudimo.ini";
 		auto dataA = a.mDllDirectory + "\\data", fileA = dataA + "\\Fudimo.ini";
 		CHECK(CreateDirectoryA(dataA.c_str(), nullptr));
-		SaveFile(fileA, "[Plant.Cost]\npvz:SEED_PEASHOOTER=25\n");
+		SaveFile(fileA, "[Plant.Cost]\npvz:SEED_PEASHOOTER=25\n[A:Live ? mod(\"A[2,3)\") && !mod(Missing)]\nPower=9\n"
+			"[NewPlant.Unused ? false || !pack(B)]\nBad=123\n");
 		ModDataManager::ReadObjects(a);
 		const std::string rules = "[A:Rewards]\nPrize=First\n[Tag.Plant]\nshared:peas=pvz:SEED_PEASHOOTER,A:Rose,pvz:SEED_PEASHOOTER\n"
 			"[Tag.Zombie]\nshared:walkers=pvz:ZOMBIE_NORMAL,pvz:ZOMBIE_FLAG\n"
@@ -939,8 +1251,13 @@ namespace ExtensionTest
 			"[A:Rewards]\nPrize=B:Sun\n[MiniGame.Invalid2]\nName=Invalid2\nSeeds=Unknown:Rose\n";
 		SaveFile(file, rules);
 		ModDataManager::ReadObjects(b);
-		ModDataManager::Load({ &a, &b });
-		CHECK(reader.calls == 1);
+		ModInformation latePack;
+		latePack.mModId = "Late";
+		latePack.mDllDirectory = root;
+		latePack.mDataPriority = 100;
+		ModDataManager::ReadObjects(latePack);
+		ModDataManager::Load({ &a, &b, &latePack });
+		CHECK(reader.calls == 1 && live.value == 9);
 		CHECK(info.getTagCount(ModType::Plant, "shared:loop") == 0);
 		CHECK(info.getTagCount(ModType::Plant, "shared:all") == 2 && info.isInTag(ModType::Plant, "shared:all", first));
 		CHECK(info.getTagType(ModType::Plant, "shared:all", 0) == SEED_PEASHOOTER && info.getTagType(ModType::Plant, "shared:all", -1) == -1);
@@ -958,6 +1275,47 @@ namespace ExtensionTest
 		}
 		CHECK(gMiniGames.size() == 1 && info.getType(ModType::GameMode, "B:Sun") == NUM_GAME_MODES);
 		CHECK(info.isInTag(ModType::GameMode, "shared:games", NUM_GAME_MODES));
+		CHECK(ModTypeManager::ResolveBindings());
+		CHECK(byName.Get() == first && byGame.Get() == NUM_GAME_MODES && !bySound.IsAvailable() && !optional.IsAvailable());
+		CHECK(ModTypeManager::FindSoundKey("A:Bell") == ModTypeManager::FindSoundKey("A:Chime"));
+		liveSound = 180;
+		CHECK(bySound.Get() == 180 && info.getType(ModType::Sound, "A:Bell") == 180);
+		CHECK(!strcmp(info.getTypeName(ModType::Sound, 180), "A:Chime"));
+		CHECK(ModTypeManager::Bind(&a, ModType::Plant, "A:Missing", optional, true));
+		CHECK(!ModTypeManager::ResolveBindings() && !optional.IsAvailable());
+		struct Migration : IMissingMappingEvent
+		{
+			int calls = 0;
+			const char* Remap(const MissingMapping& m) override
+			{
+				++calls;
+				CHECK(ModResourceFiles::gOwner && ModResourceFiles::gOwner->mModId == "A");
+				if (!strcmp(m.mOldName, "A:Flower")) return "A:Rose";
+				if (!strcmp(m.mOldName, "A:Jump")) return "B:Sun";
+				return nullptr;
+			}
+		} migration;
+		CHECK(ModTypeManager::OnMissing(&a, &migration) && !ModTypeManager::OnMissing(&a, &migration));
+		CHECK(ModTypeManager::FindSaved(ModType::Plant, "A:Old") == first);
+		CHECK(ModTypeManager::FindSaved(ModType::Plant, "A:Rose") == first && !migration.calls);
+		CHECK(ModTypeManager::FindSaved(ModType::Plant, "A:Flower") == first && migration.calls == 1);
+		CHECK(ModTypeManager::FindSaved(ModType::GameMode, "A:Jump") < 0 && migration.calls == 2);
+		CHECK(ModTypeManager::Find(ModType::Plant, "A:Flower") < 0 && !ModResourceFiles::gOwner);
+		ModTypeManager::gMissingEvents.clear();
+
+		auto dir = data + "\\userdata";
+		CHECK(CreateDirectoryA(dir.c_str(), nullptr));
+		auto& level = gMiniGames.front();
+		auto previous = ModResourceManager::GameSaveId("B", "PreviousLevel");
+		auto currentFile = dir + "\\fudimo_4_" + level.mSaveId + ".dat";
+		auto previousFile = dir + "\\fudimo_4_" + previous + ".dat";
+		SaveFile(previousFile, "keep");
+		CHECK(SelectLevelSaveId(level, 4, data) == previous && SelectLevelSaveId(level, 5, data) == level.mSaveId);
+		SaveFile(currentFile, "new");
+		CHECK(SelectLevelSaveId(level, 4, data) == level.mSaveId);
+		CHECK(RemoveTestPath(DeleteFileA, currentFile.c_str()) && RemoveTestPath(DeleteFileA, previousFile.c_str()));
+		CHECK(RemoveTestPath(RemoveDirectoryA, dir.c_str()));
+		puts("PASS: forward references, sound remap before device init, missing mapping fallback and renamed level save path");
 		auto& game = gMiniGames.front();
 		CHECK(game.mStartingSun == 425 && game.mSettings.mWavesPerFlag == 2 && game.mSettings.mShowShovel == 1);
 		CHECK(game.mSeedTypes.size() == 2 && game.mSeedTypes[1] == first && game.mZombieTypes.size() == 2);
@@ -1038,6 +1396,7 @@ namespace ExtensionTest
 		CHECK(ModEventManager::Post("A:Hit", &damage) == ModEventResult::Cancelled && damage.value == 1234);
 		CHECK(ModEventManager::Post("A:Unused", &damage) == ModEventResult::Continue);
 		CHECK(ModEventManager::Post("A:Hit", nullptr) == ModEventResult::Invalid && !ModResourceFiles::gOwner);
+		EventSubscriptions(a, b, info);
 		puts("PASS: per-owner custom entries, data sections, nested events, cancellation and minimum versions");
 		CHECK(log == "ARBRRequestReplyADBDALBL");
 		CHECK(ModConfigManager::Reload() && feature && rate == 5 && factor == 1.125f);
@@ -1100,9 +1459,41 @@ namespace ExtensionTest
 		SaveFile(fileA, "");
 		CHECK(ModDataManager::Reload() && info.getZombieDefinition(ZOMBIE_FLAG)->mZombieValue == before);
 		CHECK(modA.reloaded == 4 && modB.reloaded == 4 && reader.calls == 1 && gMiniGames.size() == 1);
+		CHECK(live.value == 0);
+		a.mDataPriority = 25;
+		SaveFile(fileA, "[Plant.Cost]\npvz:SEED_PEASHOOTER=85\n[A:Live]\nPower=5\nSeed=pvz:SEED_PEASHOOTER\n");
+		SaveFile(file, fixed + "[A:Live]\nPower=8\n" + changes);
+		CHECK(ModDataManager::Reload() && live.value == 5 && cost() == 85);
+		a.mDataPriority = 0;
+		CHECK(ModDataManager::Reload() && live.value == 8 && cost() == 110);
+		for (auto bad : { "Power=101", "Power=7x", "Power=0", "Power=12", "Power=13", "Power=17", "Power=4\nPower=2",
+			"Power=6\nSeed=A:Absent", "Unknown=2", "Seed=pvz:SEED_PEASHOOTER", "Power=3\n[Zombie.Value ? x(]\nFoo=0",
+			"Power=4\n[Zombie.Value ? false && mod(\"A[9,1)\")]\nFoo=2" })
+		{
+			auto undo = live.undo;
+			SaveFile(file, fixed + "[A:Live]\n" + bad + "\n");
+			CHECK(!ModDataManager::Reload() && live.value == 8 && cost() == 110 && live.undo == undo + 1);
+		}
+		SaveFile(file, fixed);
+		SaveFile(fileA, "");
+		CHECK(ModDataManager::Reload() && !live.value && cost() == origCost);
+		auto lateData = root + "\\data", lateFile = lateData + "\\Fudimo.ini";
+		CHECK(CreateDirectoryA(lateData.c_str(), nullptr));
+		SaveFile(lateFile, "[NewPlant.Late]\nBase=pvz:SEED_PEASHOOTER\n");
+		CHECK(!ModDataManager::Reload() && !live.value && cost() == origCost);
+		CHECK(RemoveTestPath(DeleteFileA, lateFile.c_str()) && ModDataManager::Reload());
+		SaveFile(lateFile, "[Plant.Cost]\npvz:SEED_PEASHOOTER=58\n[A:Live]\nPower=14\n");
+		CHECK(ModDataManager::Reload() && live.value == 14 && cost() == 58);
+		CHECK(RemoveTestPath(DeleteFileA, lateFile.c_str()) && !ModDataManager::Reload() && live.value == 14 && cost() == 58);
+		SaveFile(lateFile, "");
+		CHECK(ModDataManager::Reload() && !live.value && cost() == origCost);
+		CHECK(RemoveTestPath(DeleteFileA, lateFile.c_str()) && RemoveTestPath(RemoveDirectoryA, lateData.c_str()));
+		ModDataManager::gLiveReaders.clear();
+		puts("PASS: typed data codecs, nested conditions, priorities, custom validation, reload rollback and removal");
 		expectDrops({ COIN_GOLD });
 		CHECK(RemoveTestPath(DeleteFileA, fileA.c_str()) && RemoveTestPath(RemoveDirectoryA, dataA.c_str()));
 		puts("PASS: transactional data reload across two packs, rollback, conflict, original fields, loot, restart and thread checks");
+		ResourcePacks(a, b, info);
 		ModEventManager::Shutdown(nullptr);
 		CHECK(!ModDataManager::Reload());
 		CHECK(ModEventManager::Post("A:Hit", &damage) == ModEventResult::Invalid);
@@ -1131,7 +1522,27 @@ namespace ExtensionTest
 		ModDataManager::gProjectiles.clear();
 		ModEventManager::gModEvents.clear();
 		ModEventManager::gLootModifiers.clear();
+		ModRegistry<Damage> typed{ "A:DamageTable", "A:Damage" };
+		CHECK(!info.IsRegistryFrozen());
+		CHECK(ModEventManager::RegisterEntry(&b, typed.mName, "Hit", &damage, typed.mContract));
+		CHECK(!info.getRegistryEntry(typed, "B:Hit"));
+		CHECK(!ModEventManager::CreateRegistry(&b, typed.mName, typed.mContract, 1));
+		CHECK(ModEventManager::CreateRegistry(&a, typed.mName, typed.mContract, 1));
+		CHECK(!ModEventManager::CreateRegistry(&a, typed.mName, typed.mContract, 1));
+		CHECK(!ModEventManager::RegisterEntry(&a, typed.mName, "Bad", &damage, "A:Wrong"));
+		CHECK(!ModEventManager::RegisterEntry(&a, typed.mName, "Raw", &damage));
+		CHECK(!ModEventManager::FindEntry(typed.mName, "B:Hit", 1, "A:Wrong"));
+		CHECK(!ModEventManager::FindEntry(typed.mName, "B:Hit", 2, typed.mContract));
+		CHECK(ModEventManager::FreezeRegistry() && info.IsRegistryFrozen());
+		CHECK(info.getRegistryEntry(typed, "B:Hit") == &damage);
+		CHECK(!ModEventManager::RegisterEntry(&b, typed.mName, "Late", &damage, typed.mContract));
+		ModEventManager::gFrozen = false;
+		ModEventManager::gShuttingDown = false;
+		ModEventManager::gObjectEvents.clear();
 		ModEventManager::gGroups.clear();
+		ModTypeManager::gSoundKeys.clear();
+		ModTypeManager::gSoundIds.clear();
+		ModTypeManager::gSoundIndex.clear();
 		ModEventManager::gCustom.clear();
 		ModDataManager::gReaders.clear();
 		ModEventManager::gProviders.clear();

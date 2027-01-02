@@ -11,6 +11,8 @@ internal sealed partial class ModCatalog
 {
     internal enum IssueKind
     {
+        Conflict,
+        InvalidConstraint,
         DependencyCycle,
         MissingDependency,
         VersionMismatch,
@@ -34,12 +36,17 @@ internal sealed partial class ModCatalog
     }
 
     // 先按完整 ID 查找，随后解析可选标记和版本约束。
+    internal enum Relation { Required, Optional, Before, After, Conflict }
+
     internal sealed class DependencyRef
     {
         public string Raw;
         public string ModId;
         public string Operator;
-        public bool Optional;
+        public Relation Kind;
+        public bool Valid = true;
+        public string Expression = "";
+        public string Upper = "";
         public string Version;
 
         public DependencyRef()
@@ -56,13 +63,16 @@ internal sealed partial class ModCatalog
         public string FolderName;
         public string DllPath;
         public bool IsPack;
-        public string Kind => IsPack ? "数据包" : "DLL 模组";
-        public string DisplayId => IsPack ? "数据包 · " + Id : Id;
+        public string PackType = "Both";
+            public int DataPriority, ResourcePriority;
+            public string Kind => IsPack ? (PackType == "Resources" ? "资源包" : "数据包") : "DLL 模组";
+        public string DisplayId => IsPack ? Kind + " · " + Id : Id;
         public string ModId;
         public string ModName;
         public string ModVersion;
         public string ModAuthor;
         public string ModDescription;
+        public string UpdateUrl = "";
         public string ModIcon = string.Empty;
         public string ModCover = string.Empty;
         public List<DependencyRef> Dependencies;
@@ -170,12 +180,16 @@ internal sealed partial class ModCatalog
             info.ModCover = metadata.Cover ?? string.Empty;
             info.ModAuthor = metadata.Author;
             info.ModVersion = metadata.Version;
+            info.UpdateUrl = metadata.UpdateUrl;
+                info.PackType = metadata.PackType;
+                info.DataPriority = metadata.DataPriority;
+                info.ResourcePriority = metadata.ResourcePriority;
 
             var seen = new HashSet<string>(StringComparer.Ordinal);
             foreach (string raw in metadata.Dependencies)
             {
                 DependencyRef dependency = ParseDependency(raw);
-                if (dependency.ModId.Length > 0 && seen.Add(dependency.Raw))
+                if (seen.Add(dependency.Raw))
                     info.Dependencies.Add(dependency);
             }
         }

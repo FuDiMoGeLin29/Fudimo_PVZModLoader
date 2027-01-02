@@ -85,7 +85,7 @@ namespace SeedCards
 			theTime = aCard->Definition().mRefreshTime;
 		else if (aType < 0 || aType >= gFirstCard)
 			theTime = 0;
-		else if (gSeedPacketEvents.empty())
+		else if (gSeedPacketEvents.empty() && !ModEventManager::Listening(ModEventKind::SeedPacket))
 			return false;
 		else
 			theTime = gPlantDefs[aType].mRefreshTime;
@@ -175,7 +175,8 @@ bool SeedCardHook::InitHooks()
 		if (HookBegin(theAddress, theCallback) != ErrorOk) aSuccess = false;
 		};
 
-	if (!gCards.empty() || !gSeedPacketEvents.empty())
+	const bool hasEvents = !gSeedPacketEvents.empty() || ModEventManager::MaySubscribe(ModEventKind::SeedPacket);
+	if (!gCards.empty() || hasEvents)
 	{
 		Install((LPVOID)0x467E30, [](Register& reg) {
 			int aTime;
@@ -244,7 +245,7 @@ bool SeedCardHook::InitHooks()
 			});
 	}
 
-	if (gSeedPacketEvents.empty()) return aSuccess;
+	if (!hasEvents) return aSuccess;
 	Install((LPVOID)0x487280, [](Register& reg) {
 		if (EventStages::Dispatch((SeedPacket*)reg.edi, { SeedPacketEventStage::UpdateBeforeCooldown }))
 			reg.eip = 0x487375;

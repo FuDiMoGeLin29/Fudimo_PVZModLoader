@@ -81,7 +81,16 @@ static int ImageTests(IMemory64* storage)
 	idle();
 	CHECK(!image.mBits && !native.mNativeAlphaData && palette.mColorTable && hot.mBits == pinned);
 	cache.Remove(&native); // destruction while cold
-	CHECK(cache.Touch(&image, true) && image.mBits[0] == 42);
+	// An atomic reload must retain its working pixels and return them to the cache on completion.
+	CHECK(cache.HoldForReload(&image, true) && image.mBits && image.mBits[0] == 42);
+	auto reloading = image.mBits;
+	image.mBits[0] = 57;
+	idle();
+	CHECK(image.mBits == reloading && storage->GetStats(stats) && !stats.mFrameBytes);
+	CHECK(cache.HoldForReload(&image, false));
+	idle();
+	CHECK(!image.mBits && storage->GetStats(stats) && stats.mBlockCount == 1);
+	CHECK(cache.Touch(&image, true) && image.mBits[0] == 57);
 	auto pixels = image.mBits;
 	cache.Track(&image);
 	idle();
@@ -96,7 +105,7 @@ static int ImageTests(IMemory64* storage)
 	cache.Remove(&hot);
 	cache.Remove(&palette);
 	CHECK(storage->GetStats(stats) && !stats.mFrameBytes && !stats.mBlockCount);
-	std::puts("PASS image pixels: idle, hot, pinned, ARGB, palette, native, replacement, destruction");
+	std::puts("PASS image pixels: idle, hot, reload, pinned, ARGB, palette, native, replacement, destruction");
 	return 0;
 }
 

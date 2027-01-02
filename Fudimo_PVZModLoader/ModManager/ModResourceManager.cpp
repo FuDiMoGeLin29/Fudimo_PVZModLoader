@@ -216,6 +216,11 @@ Sexy::Image* ModMiniGameInfo::GetCoverImage() const
 	return aLevelId && mLevelId == aLevelId ? aDefinition.mCoverImage : nullptr;
 }
 
+std::string ModResourceManager::GameSaveId(const std::string& theModId, const std::string& theLevelId)
+{
+	return MakeSaveId(theModId, theLevelId);
+}
+
 const std::vector<ModMiniGameInfo>& ModResourceManager::GetMiniGames()
 {
 	return gMiniGames;

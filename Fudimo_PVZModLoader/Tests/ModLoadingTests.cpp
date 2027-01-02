@@ -11,6 +11,7 @@
 #include "ModManager/ModResourceManager.h"
 #include "ModManager/ModResourceFiles.h"
 #include "ModManager/ModConfigManager.h"
+#include "ModManager/ModTypeManager.h"
 #include "ModManager/ModLoaderLogger.h"
 #include "ModManager/BoardEvents.h"
 #include "ModManager/AlmanacDemoPlan.h"
@@ -183,16 +184,25 @@ static void Template(const fs::path& here, const fs::path& examples, bool expect
 	fs::copy_file(here / "music/fudimo_marimba.ogg", "mods/ModTemplete/music/fudimo_marimba.ogg");
 	fs::create_directories("mods/ModTemplete/sounds");
 	fs::copy_file(here / "sounds/fudimo_zap.wav", "mods/ModTemplete/sounds/fudimo_zap.wav");
+	fs::copy_file(here / "FudimoMod.ini", "mods/ModTemplete/FudimoMod.ini");
 	fs::copy_file(here / "TestTemplate.dll", "mods/ModTemplete/ModTemplete.dll");
 	for (auto name : { "LawnPatrol", "PeaWorkshop", "SeedBankPages" })
 		CopyPack(examples / name, fs::path("mods") / name);
+	fs::copy(examples / "ShotPractice", "mods/ShotPractice", fs::copy_options::recursive);
 	Text("Fudimo_PVZModLoader_DisableMods.txt", "");
 	ModManager manager;
 	gModManager = &manager;
 	manager.LoadMods();
 	IModInformation* info = manager.getIModInformation();
 	auto mod = manager.getModInformation("ExampleMod");
-	CHECK(mod && mod->mModuleHandle && info->getModCount() == 4 && info->hasModExtensions());
+	CHECK(mod && mod->mModuleHandle && info->getModCount() == 5 && info->hasModExtensions());
+	CHECK(info->IsRegistryFrozen());
+	ModRegistry<ModInterface> rules{ "ExampleMod:ShotRules", "Fudimo:IShotRule" };
+	CHECK(info->getRegistryEntry(rules, "ExampleMod:Practice"));
+	rules.mContract = "Fudimo:Wrong";
+	CHECK(!info->getRegistryEntry(rules, "ExampleMod:Practice"));
+	CHECK(ModTypeManager::ResolveSaveId(ModType::Plant, "ExampleMod", "OldTestPlant") == "TestPlant");
+	CHECK(ModTypeManager::ResolveSaveId(ModType::Plant, "ExampleMod", "Unknown") == "Unknown");
 	CHECK(mod->mModIcon == "images/fudimo_mod_icon.png" && mod->mModCover == "images/fudimo_mod_cover.png");
 	CheckTypeQueries(info);
 	CHECK(info->getType(ModType::Plant, "ExampleMod:TestPlant") == mod->mNewPlantStartType);
@@ -215,8 +225,8 @@ static void Template(const fs::path& here, const fs::path& examples, bool expect
 	};
 	CHECK(info->hasObjectExtensions() && info->isModLoaded("pvz:ModAPI>=2"));
 	CHECK(info->hasBoardExtensions() && info->isModLoaded("pvz:ModAPI>=6"));
-	CHECK(info->isModLoaded("pvz:ModAPI>=8") && !info->isModLoaded("pvz:ModAPI>=9"));
-	CHECK(info->GetVTableVersion() == 7 && info->getIMemory64Api() && !info->getIMemory64Api()->GetMemory64());
+	CHECK(info->isModLoaded("pvz:ModAPI>=9") && !info->isModLoaded("pvz:ModAPI>=10"));
+	CHECK(info->GetVTableVersion() == 8 && info->getIMemory64Api() && !info->getIMemory64Api()->GetMemory64());
 	CHECK(info->getIModResource() && info->getIModResource()->GetVTableVersion() == 4);
 	SeedBankPage page;
 	CHECK(!info->getBoardMap(nullptr) && !info->getSeedBankPage(nullptr, page) && page.mPage == -1);
@@ -303,9 +313,10 @@ static void Template(const fs::path& here, const fs::path& examples, bool expect
 	CHECK(info->getKeyBinding("ExampleMod:ToggleStats") == VK_F7);
 	CHECK(info->getKeyBinding("ExampleMod:ReloadConfig") == VK_F8);
 	CHECK(info->getKeyBinding("ExampleMod:ReloadData") == VK_F9);
+	CHECK(info->getKeyBinding("ExampleMod:ReloadResources") == VK_F11);
 	std::vector<ModIni::Entry> entries;
 	const char* config = "mods\\ModTemplete\\FudimoConfig.ini";
-	CHECK(ModIni::Read(config, entries) == ModIni::Result::Ok && entries.size() == 10);
+	CHECK(ModIni::Read(config, entries) == ModIni::Result::Ok && entries.size() == 11);
 	ModEventManager::AfterDefinitions(info);
 	ModEventManager::LoadingCompleted(nullptr);
 	TestMowerDemo(info);
@@ -334,13 +345,29 @@ static void Template(const fs::path& here, const fs::path& examples, bool expect
 	if (expectPea) values((SeedType)boundPea, SEED_NONE, 75, 375);
 	CHECK(!ModConfigManager::KeyDown(board, VK_F7) && ModConfigManager::KeyDown(board, VK_F10));
 	CHECK(ModConfigManager::KeyDown(board, VK_F9));
+	auto blocked = [](SeedType plant) {
+		PlantEventContext frame{ PlantEventStage::FireBeforeProjectile };
+		ModEventManager::Dispatch event({ ModEventKind::Plant, (int)frame.mStage, plant, nullptr, &frame });
+		return event.Finish();
+	};
+	CHECK(blocked(SEED_PEASHOOTER) && !blocked(SEED_SNOWPEA));
+	const char* practice = "mods/ShotPractice/data/Fudimo.ini";
+	Text(practice, "[ExampleMod:ShotPractice]\nPlant=bad\nBlockFire=false\n");
+	CHECK(ModConfigManager::KeyDown(board, VK_F9) && blocked(SEED_PEASHOOTER));
+	Text(practice, "[ExampleMod:ShotPractice]\nPlant=pvz:SEED_PEASHOOTER\nBlockFire=false\n");
+	CHECK(ModConfigManager::KeyDown(board, VK_F9) && !blocked(SEED_PEASHOOTER));
+	CHECK(info->getResourceRevision() == 1 && ModResourcePacks::Snapshot()->mText.count({ "EXAMPLEMOD", "PACKSRELOADED" }));
+	Text("mods/ShotPractice/resources/Fudimo.ini", "[Strings.ExampleMod]\nPacksReloaded=Refreshed\n");
+	CHECK(ModConfigManager::KeyDown(board, VK_F11) && info->getResourceRevision() == 2);
+	CHECK(ModResourcePacks::Snapshot()->mText.at({ "EXAMPLEMOD", "PACKSRELOADED" }).mValue == "Refreshed");
+	puts("PASS: ShotPractice typed registry, missing IDs, staged fire, F9 rollback and F11 resource refresh");
 	BoardEvents::End(board);
 	CHECK(!info->getCapability(CapabilityTarget::Board, board, "ExampleMod:Stats"));
 	std::free(board);
 	ModEventManager::Shutdown(nullptr);
 	gModManager = nullptr;
 	CHECK(FreeLibrary(mod->mModuleHandle));
-	printf("PASS: ModTemplete registration, three data packs, %zu levels including LightningRelay, DaveLesson, FireflyLawn and BoardApiTest, "
+	printf("PASS: ModTemplete registration, four packs, %zu levels including LightningRelay, DaveLesson, FireflyLawn and BoardApiTest, "
 		"named mower demo and timing, shared music registration and packaged Ogg, paged decks, named card, "
 		"tag, card costs, cooldown, capabilities and real F7/F8/F9 bindings\n", levelCount);
 }
@@ -381,7 +408,9 @@ int main(int argc, char** argv)
 	const wchar_t disabled[] = L"\xFEFFunused\rdisabled\ra\u4E57b\r\" Padded\"\r LegacyName\r";
 	std::ofstream("Fudimo_PVZModLoader_DisableMods.txt", std::ios::binary)
 		.write((const char*)disabled, sizeof(disabled) - sizeof(wchar_t));
-	Text("mods/ZProvider/FudimoMod.ini", "ModIcon=images\\new.png\n");
+	Text("mods/ZProvider/FudimoMod.ini", "ModIcon=images\\new.png\nDataPriority=-3\nResourcePriority=8\n"
+		"DependModCount=1\nDependModId=BEFORE:Customer[1,2)\n");
+	Text("mods/ACustomer/FudimoMod.ini", "DependModCount=2\nDependModId=Provider>=1.1\nDependModId=AFTER:Provider\n");
 	Text("mods/Invalid/FudimoPack.ini", "ModId=bad:id\n");
 	fs::create_directory("mods/BadFolder/FudimoPack.ini");
 	CopyPack(examples / "LawnPatrol", "mods/LawnPatrol");
@@ -422,6 +451,8 @@ int main(int argc, char** argv)
 		CHECK(a->mNewPlantStartType < b->mNewPlantStartType);
 		CHECK(a->mModIcon == "images\\new.png" && a->mModCover == "@101");
 		CHECK(b->mModIcon.empty() && b->mModCover.empty());
+	CHECK(a->mDataPriority == -3 && a->mResourcePriority == 8 && a->mDependModIds.size() == 1);
+	CHECK(b->mDependModIds.size() == 4 && b->mDependModIds.back() == "AFTER:Provider");
 		ModArtwork::Picture icon, picture;
 		CHECK(ModArtwork::LoadDefaultIcon(icon) && icon.mWidth == 40 && icon.mHeight == 40);
 		CHECK(icon.mPixels.front() == 0 && std::any_of(icon.mPixels.begin(), icon.mPixels.end(), [](auto pixel) { return pixel >> 24; }));

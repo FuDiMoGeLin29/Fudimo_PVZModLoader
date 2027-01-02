@@ -20,6 +20,7 @@ namespace Memory64
 			Format mFormat = Format::ARGB;
 			int mWidth = 0, mHeight = 0;
 			unsigned mLastUse = 0;
+			bool mReloading = false;
 			Queue::iterator mPosition;
 			Queue::iterator mOrder;
 			Queue* mList = nullptr; // 固定地址的图片不参与调度
@@ -150,7 +151,7 @@ namespace Memory64
 
 		bool Store(Image* image, Entry& entry)
 		{
-			if (entry.mThread != GetCurrentThreadId() || (mCanStore && !mCanStore(image))) return false;
+			if (entry.mReloading || entry.mThread != GetCurrentThreadId() || (mCanStore && !mCanStore(image))) return false;
 			entry.Store(*image);
 			if (!entry.mData) return false;
 			Account(entry, 0);
@@ -276,6 +277,18 @@ namespace Memory64
 		}
 
 		// 暴露给 Mod 的像素地址可能被长期保存，直至该图片析构都不再自动换出。
+		// Do not evict a prepared destination while the next changed frame is decoded.
+		bool HoldForReload(Image* image, bool hold)
+		{
+			std::lock_guard lock(mMutex);
+			auto it = mImages.find(image);
+			if (it == mImages.end() || !it->second.mList) return true;
+			auto& entry = it->second;
+			if (hold && !Restore(image, entry, false)) return false;
+			entry.mReloading = hold;
+			return true;
+		}
+
 		bool Touch(Image* image, bool expose = false) { return Use(image, expose, false); }
 		bool Draw(Image* image) { return Use(image, false, true); }
 

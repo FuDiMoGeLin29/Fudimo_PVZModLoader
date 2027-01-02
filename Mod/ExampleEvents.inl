@@ -33,7 +33,8 @@ namespace ExampleEvents
 		int mSun = 0;
 		int mDrops = 0;
 		int mNotice = 0;
-		bool mDataNotice = false;
+		enum class Notice { Config, Data, Resources };
+		Notice mNoticeKind = Notice::Config;
 		int GetShots() override { return mShots; }
 		int GetSun() override { return mSun; }
 
@@ -45,6 +46,7 @@ namespace ExampleEvents
 		}
 	};
 	Stats gStats;
+	const char* gReloadedText = nullptr;
 	bool gTrackPlayerShots = false;
 
 	// 演示跨关卡保存。玩家改名不会改变 mId，切换玩家也不会把统计混在一起。
@@ -94,8 +96,8 @@ namespace ExampleEvents
 			if (!strcmp(theMessage.mKey, "ShowStats") && theMessage.mSize == 1)
 				gShowAtStart = *(const unsigned char*)theMessage.mData != 0;
 		}
-		void OnConfigReloaded() override { gStats.mDataNotice = false; gStats.mNotice = 150; }
-		void OnDataReloaded() override { gStats.mDataNotice = true; gStats.mNotice = 150; }
+		void OnConfigReloaded() override { gStats.mNoticeKind = Stats::Notice::Config; gStats.mNotice = 150; }
+		void OnDataReloaded() override { gStats.mNoticeKind = Stats::Notice::Data; gStats.mNotice = 150; }
 	};
 
 	class StatsProvider : public ICapabilityProvider
@@ -183,14 +185,16 @@ namespace ExampleEvents
 			char aText[112];
 			if (gStats.mNotice)
 			{
-				if (gStats.mDataNotice) strcpy_s(aText, gStats.mNotice > 0 ? "Data reloaded" : "Reload failed - see log");
+				if (gStats.mNoticeKind == Stats::Notice::Resources) strcpy_s(aText, "Resource reload failed - see log");
+				else if (gStats.mNoticeKind == Stats::Notice::Data) strcpy_s(aText, gStats.mNotice > 0 ? "Data reloaded" : "Reload failed - see log");
 				else strcpy_s(aText, gStats.mNotice > 0 ? "Config reloaded" : "Invalid config - see log");
 			}
 			else if (gTrackPlayerShots)
 				sprintf_s(aText, "%s  %d     Sun  %d     Total  %d", gTitle, gStats.mShots, gStats.mSun, gPlayerShots.Get(b->mApp->mPlayerInfo));
 			else
 				sprintf_s(aText, "%s  %d     Sun  %d", gTitle, gStats.mShots, gStats.mSun);
-			std_string_PVZ label(aText);
+			auto label = gStats.mNoticeKind == Stats::Notice::Resources && gStats.mNotice > 0 && gReloadedText ?
+				TodStringTranslateFix(gReloadedText) : std_string_PVZ(aText);
 			int w = font->StringWidthFix(label) + 18;
 			g->SetColor(Sexy::Color(30, 46, 23, (int)(255 * gOpacity)));
 			g->FillRect(400 - w / 2, 93, w, font->GetHeight() + 10);
@@ -221,7 +225,7 @@ namespace ExampleEvents
 			bool aSuccess = mData ? gRegistry->ReloadModData() : gRegistry->ReloadModConfig();
 			if (!aSuccess)
 			{
-				gStats.mDataNotice = mData;
+				gStats.mNoticeKind = mData ? Stats::Notice::Data : Stats::Notice::Config;
 				gStats.mNotice = -150;
 			}
 			return true;

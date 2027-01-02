@@ -260,4 +260,20 @@ private:
 	bool RegisterExtendedState(const ExtraClassKey& key, size_t size, ModInterface* handler,
 		int version, const char* saveName) override;
 	CrazyDaveDialogType RegisterCrazyDaveDialog(INewCrazyDaveDialog* theDialog) override;
+
+	bool RegisterDeferred(IDeferredRegistration* theObjects) override;
+	bool BindType(ModType theKind, const char* theName, ModTypeReference& theReference, bool theRequired) override;
+	bool RegisterMissingMappingEvent(IMissingMappingEvent* theEvent) override;
+	bool CreateRegistry(const char* theTable, const char* theContract, int theMinVersion) override;
+	bool AddRegistryEntry(const char* theTable, const char* theContract, const char* theId, ModInterface* theEntry) override;
+
+	ModEventToken SubscribeEvent(const ModEventSubscription& theSettings, IModEventListener* theEvent) override;
+	bool UnsubscribeEvent(ModEventToken theToken) override;
+	ModEventResult PostCustomEventEx(const char* theName, ModInterface* theData, ModEventDecision& theDecision) override;
+
+	bool RegisterReloadableDataSection(const char* theName, IReloadableDataReader* theReader,
+		const ModDataField* theFields, int theCount) override;
+
+	bool RegisterResourceReloadListener(IResourceReloadListener* theListener) override;
+	bool ReloadResourcePacks() override;
 };
