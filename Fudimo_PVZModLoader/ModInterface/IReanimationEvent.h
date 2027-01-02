@@ -5,27 +5,62 @@
 #include "IExtraClass.h"
 #include "Internal/ColorOverrider.h"
 
+/// <summary>
+/// 监听原版和新增动画的事件。
+/// </summary>
+/// <remarks>通过 IObjectRegistry::RegisterReanimationEvent 登记。按类型筛选需要处理的实例。</remarks>
 class IReanimationEvent : public ModInterface {
 private:
-	//请不要随便修改此值！！！
+	/// <summary>当前接口的虚表版本号，由框架和 SDK 共同维护。</summary>
 	constexpr static int VTableVersion = 2;
 public:
+	/// <summary>
+	/// 查询此接口的虚表版本，供调用方判断支持的成员。
+	/// </summary>
+	/// <returns>当前头文件定义的版本号 2。</returns>
 	virtual int GetVTableVersion() override { return VTableVersion; }
 public:
-	//返回需要指定事件的动画类型
+	/// <summary>
+	/// 指定此监听器关注的动画类型。
+	/// </summary>
+	/// <returns>要监听的运行时类型编号。普通回调按类型精确匹配，分阶段回调还可用 -1 匹配所有类型。</returns>
 	virtual int getReanimationType() = 0;
+	/// <summary>
+	/// 在动画初始化时设置实例状态。
+	/// </summary>
+	/// <param name="theReanim">当前动画实例。</param>
+	/// <param name="theIExtraClass">访问各 Mod 为对象预留的附加数据的接口。</param>
 	virtual void Initialize(Reanimation* theReanim, IExtraClass* theIExtraClass) {}
+	/// <summary>
+	/// 在动画更新时处理本帧逻辑。
+	/// </summary>
+	/// <param name="theReanim">当前动画实例。</param>
+	/// <param name="theIExtraClass">访问各 Mod 为对象预留的附加数据的接口。</param>
 	virtual void Update(Reanimation* theReanim, IExtraClass* theIExtraClass) {}
 	/// <summary>
-	/// 绘制前修改动画颜色
+	/// 绘制前调整动画的颜色、叠加效果和滤镜。
 	/// </summary>
+	/// <param name="theReanim">当前动画实例。</param>
+	/// <param name="theIExtraClass">访问各 Mod 为对象预留的附加数据的接口。</param>
+	/// <param name="theColorOverride">用于设置颜色、叠加色等绘制选项的对象。</param>
 	virtual void OverrideColor(Reanimation* theReanim, IExtraClass* theIExtraClass, ColorOverrider& theColorOverride) {}
 	/// <summary>
-	/// 绘制前修改动画变换矩阵
+	/// 绘制前调整动画的变换矩阵。
 	/// </summary>
+	/// <param name="theReanim">当前动画实例。</param>
+	/// <param name="theIExtraClass">访问各 Mod 为对象预留的附加数据的接口。</param>
+	/// <param name="theMatrix">供本次绘制读写的变换矩阵。</param>
 	virtual void OverrideMatrix(Reanimation* theReanim, IExtraClass* theIExtraClass, Sexy::SexyTransform2D& theMatrix) {}
 
-	// v2。返回 true 接管当前阶段及其后续处理，详见 Internal/EventStages.h。
+	/// <summary>开始支持分阶段回调的最低虚表版本。</summary>
 	static constexpr int StageVersion = 2;
+	/// <summary>
+	/// 在动画操作的指定阶段决定是否继续原版处理。
+	/// </summary>
+	/// <param name="theReanimation">触发回调的动画实例。</param>
+	/// <param name="theIExtraClass">访问各 Mod 为对象预留的附加数据的接口。</param>
+	/// <param name="theEvent">当前阶段及其上下文，所含指针仅在回调期间有效。</param>
+	/// <returns>返回 true 请求跳过当前阶段及本次操作的后续原版处理，返回 false 保留原有决定。</returns>
+	/// <remarks>已完成的阶段不会回滚。各阶段的可用字段见 Internal/EventStages.h。</remarks>
 	virtual bool OnReanimationStage(Reanimation* theReanimation, IExtraClass* theIExtraClass, const ReanimationEventContext& theEvent) { return false; }
 };

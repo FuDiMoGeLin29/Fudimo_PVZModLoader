@@ -3,18 +3,35 @@
 #include "../../PVZ/Lawn/Coin.h"
 #include "../../PVZ/TodLib/Reanimator.h"
 
+/// <summary>
+/// 定义一种掉落物的尺寸、显示和消失规则。
+/// </summary>
 struct CoinDefinition
 {
-	CoinType mCoinType = (CoinType)-1; // 建表时由加载器填写
+	/// <summary>加载器建立掉落物定义表时写入的实际类型编号。</summary>
+	CoinType mCoinType = (CoinType)-1;
+	/// <summary>掉落物宽度，单位为像素。</summary>
 	int mWidth = 60;
+	/// <summary>掉落物高度，单位为像素。</summary>
 	int mHeight = 60;
-	int mRenderOrder = -1;       // -1 保留原版绘制顺序
-	int mDisappearTime = -1;     // 落地后的帧数，-1 沿用原版，0 永不超时
+	/// <summary>绘制顺序，-1 保留原版顺序。</summary>
+	int mRenderOrder = -1;
+	/// <summary>落地到消失的帧数，-1 沿用原版，0 表示不会超时。</summary>
+	int mDisappearTime = -1;
+	/// <summary>掉落物的初始缩放倍数。</summary>
 	float mScale = 1.0f;
-	ReanimationType mReanimationType = REANIM_NONE; // 可选，作为附件随物品移动
+	/// <summary>随掉落物移动的可选附件动画，REANIM_NONE 表示不添加。</summary>
+	ReanimationType mReanimationType = REANIM_NONE;
+	/// <summary>附件动画播放的轨道名称。</summary>
 	const char* mAnimTrack = nullptr;
+	/// <summary>附件动画的播放速率。</summary>
 	float mAnimRate = 12.0f;
 };
 
-// 按实际类型号查询。原版条目用于复制基础参数，未注册的编号返回类型为 -1 的空定义。
+/// <summary>
+/// 按实际类型编号查询掉落物定义。
+/// </summary>
+/// <param name="theType">原版或已注册的掉落物类型。</param>
+/// <returns>定义表中的只读条目。未注册的编号返回 mCoinType 为 -1 的空定义。</returns>
+/// <remarks>可复制原版条目作为新增类型的基础参数。</remarks>
 MODLOADOR_API const CoinDefinition& GetCoinDefinition(CoinType theType);

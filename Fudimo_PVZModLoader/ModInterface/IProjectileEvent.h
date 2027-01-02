@@ -12,40 +12,134 @@ namespace Sexy {
 	class Image;
 }
 
+/// <summary>
+/// 监听原版和新增子弹的事件。
+/// </summary>
+/// <remarks>通过 IObjectRegistry::RegisterProjectileEvent 登记。按类型筛选需要处理的实例。</remarks>
 class IProjectileEvent : public ModInterface {
 private:
-	//请不要随便修改此值！！！
+	/// <summary>当前接口的虚表版本号，由框架和 SDK 共同维护。</summary>
 	constexpr static int VTableVersion = 3;
 public:
+	/// <summary>
+	/// 查询此接口的虚表版本，供调用方判断支持的成员。
+	/// </summary>
+	/// <returns>当前头文件定义的版本号 3。</returns>
 	virtual int GetVTableVersion() override { return VTableVersion; }
 public:
-	//返回需要指定事件的子弹类型
-	virtual int getProjectileType() { return -1; } //-1 监听全部类型
+	/// <summary>
+	/// 指定此监听器关注的子弹类型。
+	/// </summary>
+	/// <returns>要监听的运行时类型编号，返回 -1 监听所有类型。</returns>
+	virtual int getProjectileType() { return -1; }
+	/// <summary>
+	/// 在子弹初始化时设置实例状态。
+	/// </summary>
+	/// <param name="theProjectile">触发回调的子弹。</param>
+	/// <param name="theIExtraClass">访问各 Mod 为对象预留的附加数据的接口。</param>
 	virtual void Initialize(Projectile* theProjectile, IExtraClass* theIExtraClass) {}
+	/// <summary>
+	/// 绘制前调整子弹的颜色、叠加效果和滤镜。
+	/// </summary>
+	/// <param name="theProjectile">触发回调的子弹。</param>
+	/// <param name="theIExtraClass">访问各 Mod 为对象预留的附加数据的接口。</param>
+	/// <param name="theColorOverride">用于设置颜色、叠加色等绘制选项的对象。</param>
 	virtual void OverrideColor(Projectile* theProjectile, IExtraClass* theIExtraClass, ColorOverrider& theColorOverride) {}
+	/// <summary>
+	/// 在子弹更新时处理本帧逻辑。
+	/// </summary>
+	/// <param name="theProjectile">触发回调的子弹。</param>
+	/// <param name="theIExtraClass">访问各 Mod 为对象预留的附加数据的接口。</param>
 	virtual void Update(Projectile* theProjectile, IExtraClass* theIExtraClass) {}
+	/// <summary>
+	/// 在子弹更新弹道时处理运动逻辑。
+	/// </summary>
+	/// <param name="theProjectile">触发回调的子弹。</param>
+	/// <param name="theIExtraClass">访问各 Mod 为对象预留的附加数据的接口。</param>
 	virtual void UpdateMotion(Projectile* theProjectile, IExtraClass* theIExtraClass) {}
-	//此函数在子弹绘制完自己的贴图后调用
+	/// <summary>
+	/// 在子弹自身贴图绘制完成后追加绘制。
+	/// </summary>
+	/// <param name="theProjectile">触发回调的子弹。</param>
+	/// <param name="theIExtraClass">访问各 Mod 为对象预留的附加数据的接口。</param>
+	/// <param name="g">本次绘制使用的图形上下文。</param>
 	virtual void Draw(Projectile* theProjectile, IExtraClass* theIExtraClass, Sexy::Graphics* g) {}
+	/// <summary>
+	/// 调整当前子弹贴图的缩放和水平翻转。
+	/// </summary>
+	/// <param name="theProjectile">触发回调的子弹。</param>
+	/// <param name="theIExtraClass">访问各 Mod 为对象预留的附加数据的接口。</param>
+	/// <param name="theScale">可读写的缩放倍数。</param>
+	/// <param name="theMirror">可读写的水平翻转标志。</param>
 	virtual void OverrideScaleAndMirror(Projectile* theProjectile, IExtraClass* theIExtraClass, float& theScale, bool& theMirror) {}
 	/// <summary>
-	/// 子弹命中事件，僵尸指针为nullptr时则命中地面
+	/// 处理子弹命中僵尸或地面的事件。
 	/// </summary>
-	/// <param name="theProjectile">子弹指针</param>
-	/// <param name="theIExtraClass">额外类</param>
-	/// <param name="theZombie">僵尸指针</param>
-	/// <returns>子弹是否破碎</returns>
+	/// <param name="theProjectile">触发回调的子弹。</param>
+	/// <param name="theIExtraClass">访问各 Mod 为对象预留的附加数据的接口。</param>
+	/// <param name="theZombie">被击中的僵尸，命中地面时为 nullptr。</param>
+	/// <returns>返回 true 允许命中后销毁子弹，返回 false 保留子弹。</returns>
+	/// <remarks>任一回调返回 false 都会保留子弹。要阻止命中伤害，请在对应的 OnProjectileStage 阶段处理。</remarks>
 	virtual bool OnImpact(Projectile* theProjectile, IExtraClass* theIExtraClass, Zombie* theZombie) { return true; }
+	/// <summary>
+	/// 调整子弹阴影的位置、大小和宽高比。
+	/// </summary>
+	/// <param name="theProjectile">触发回调的子弹。</param>
+	/// <param name="theIExtraClass">访问各 Mod 为对象预留的附加数据的接口。</param>
+	/// <param name="theOffsetX">可改写的水平偏移，单位为像素。</param>
+	/// <param name="theOffsetY">可改写的垂直偏移，单位为像素。</param>
+	/// <param name="theScale">同时作用于宽度和高度的缩放倍数。</param>
+	/// <param name="theStretch">仅作用于宽度的附加拉伸倍数。</param>
+	/// <remarks>偏移相对于子弹阴影的绘制起点。阴影宽度乘以 theScale × theStretch，高度乘以 theScale。</remarks>
 	virtual void OverrideShadowOffsetAndScaleAndStretch(Projectile* theProjectile, IExtraClass* theIExtraClass, float& theOffsetX, float& theOffsetY, float& theScale, float& theStretch) {}
 
-	//版本 2。以下返回 bool 的事件返回 true 时跳过该次原版操作。
+	/// <summary>
+	/// 在子弹被移除时处理实例清理。
+	/// </summary>
+	/// <param name="theProjectile">触发回调的子弹。</param>
+	/// <param name="theIExtraClass">访问各 Mod 为对象预留的附加数据的接口。</param>
 	virtual void Die(Projectile* theProjectile, IExtraClass* theIExtraClass) {}
+	/// <summary>
+	/// 检查本次子弹碰撞。
+	/// </summary>
+	/// <param name="theProjectile">触发回调的子弹。</param>
+	/// <param name="theIExtraClass">访问各 Mod 为对象预留的附加数据的接口。</param>
+	/// <returns>返回 true 跳过本次原版碰撞检查，返回 false 继续检查。</returns>
 	virtual bool CheckForCollision(Projectile* theProjectile, IExtraClass* theIExtraClass) { return false; }
+	/// <summary>
+	/// 处理子弹的范围伤害。
+	/// </summary>
+	/// <param name="theProjectile">触发回调的子弹。</param>
+	/// <param name="theIExtraClass">访问各 Mod 为对象预留的附加数据的接口。</param>
+	/// <param name="theZombie">直接命中的僵尸，没有直接命中目标时可为 nullptr。</param>
+	/// <returns>返回 true 跳过原版范围伤害，返回 false 继续处理。</returns>
 	virtual bool DoSplashDamage(Projectile* theProjectile, IExtraClass* theIExtraClass, Zombie* theZombie) { return false; }
+	/// <summary>
+	/// 处理子弹转化为火球的操作。
+	/// </summary>
+	/// <param name="theProjectile">触发回调的子弹。</param>
+	/// <param name="theIExtraClass">访问各 Mod 为对象预留的附加数据的接口。</param>
+	/// <param name="theGridX">发生转化的格子列号，从 0 开始。</param>
+	/// <returns>返回 true 阻止本次原版转化，返回 false 继续转化。</returns>
 	virtual bool ConvertToFireball(Projectile* theProjectile, IExtraClass* theIExtraClass, int theGridX) { return false; }
+	/// <summary>
+	/// 处理子弹转化为普通豌豆的操作。
+	/// </summary>
+	/// <param name="theProjectile">触发回调的子弹。</param>
+	/// <param name="theIExtraClass">访问各 Mod 为对象预留的附加数据的接口。</param>
+	/// <param name="theGridX">发生转化的格子列号，从 0 开始。</param>
+	/// <returns>返回 true 阻止本次原版转化，返回 false 继续转化。</returns>
 	virtual bool ConvertToPea(Projectile* theProjectile, IExtraClass* theIExtraClass, int theGridX) { return false; }
 
-	// v3。返回 true 接管当前阶段及其后续处理，详见 Internal/EventStages.h。
+	/// <summary>开始支持分阶段回调的最低虚表版本。</summary>
 	static constexpr int StageVersion = 3;
+	/// <summary>
+	/// 在子弹操作的指定阶段决定是否继续原版处理。
+	/// </summary>
+	/// <param name="theProjectile">触发回调的子弹。</param>
+	/// <param name="theIExtraClass">访问各 Mod 为对象预留的附加数据的接口。</param>
+	/// <param name="theEvent">当前阶段及其上下文，所含指针仅在回调期间有效。</param>
+	/// <returns>返回 true 请求跳过当前阶段及本次操作的后续原版处理，返回 false 保留原有决定。</returns>
+	/// <remarks>已完成的阶段不会回滚。各阶段的可用字段见 Internal/EventStages.h。</remarks>
 	virtual bool OnProjectileStage(Projectile* theProjectile, IExtraClass* theIExtraClass, const ProjectileEventContext& theEvent) { return false; }
 };
