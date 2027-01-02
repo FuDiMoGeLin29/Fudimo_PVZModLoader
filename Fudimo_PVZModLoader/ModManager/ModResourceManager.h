@@ -52,7 +52,7 @@ public:
 	static bool IsValidMiniGameSeed(int theType);
 	static const std::vector<ModMiniGameInfo>& GetMiniGames();
 	static std::string GameSaveId(const std::string& theModId, const std::string& theLevelId);
-	static int RegisterBackground(INewBackground* theBackground, ModInformation* theMod);
+	static int RegisterNewBackground(INewBackground* theBackground, ModInformation* theMod);
 	static int RegisterNewBackground(Sexy::Image* theImage, int theOffsetX, ModInformation* theMod);
 	static INewBackground* GetBackground(int theType);
 	static const BackgroundSettings& GetBackgroundSettings(int theType);

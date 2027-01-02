@@ -361,6 +361,9 @@ API bool ModInit(IObjectRegistry* r)
 	PROBE(r->RegisterTrailExtraClass(provider ? 3 : 7) && r->RegisterTrailExtraClass(1));
 	PROBE(!r->RegisterTrailExtraClass(0) && !r->RegisterTrailExtraClass(SIZE_MAX));
 	PROBE(r->RegisterTrailSave(&trailSave, 1, "TrailState"));
+	// Both overloads must dispatch across the DLL boundary without allocating a type on failure.
+	PROBE(r->RegisterNewBackground(nullptr) == -1);
+	PROBE(r->RegisterNewBackground(nullptr, -220) == -1);
 	PROBE(r->RegisterBackgroundExtraClass(12) && r->RegisterTypeSave(ModType::Background, &typeSave));
 	PROBE(r->RegisterImageExtraClass("Small", 16));
 	RegisterStates(r);
@@ -379,7 +382,7 @@ API bool ModInit(IObjectRegistry* r)
 	PROBE(info->getNewSpecialSeedCardStartType() == -1);
 	if (provider)
 	{
-		r->RegisterPlant(&plant);
+		r->RegisterNewPlant(&plant);
 		PROBE(info->getNewPlantType("First") == info->getNewPlantStartType());
 		PROBE(r->RegisterDataSection("Rewards", &reader));
 		PROBE(r->RegisterConfigInt("Count", configs, 1, 4));

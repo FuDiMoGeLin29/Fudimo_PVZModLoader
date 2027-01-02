@@ -101,7 +101,7 @@ IModInformation* FudimoObjectRegistry::getIModInformation()
 	return gModManager->getIModInformation();
 }
 
-void FudimoObjectRegistry::RegisterProjectile(INewProjectile* theNewProjectile)
+void FudimoObjectRegistry::RegisterNewProjectile(INewProjectile* theNewProjectile)
 {
 	if (theNewProjectile != nullptr && gModManager->IsMainThread() && gModManager->IsInitializing())
 	{
@@ -168,7 +168,7 @@ void FudimoObjectRegistry::RegisterProjectileSave(IProjectileSave* theProjectile
 	}
 }
 
-void FudimoObjectRegistry::RegisterReanimation(INewReanimation* theNewReanimation)
+void FudimoObjectRegistry::RegisterNewReanimation(INewReanimation* theNewReanimation)
 {
 	if (theNewReanimation != nullptr && gModManager->IsMainThread() && gModManager->IsInitializing())
 	{
@@ -217,7 +217,7 @@ void FudimoObjectRegistry::RegisterReanimationSave(IReanimationSave* theReanimat
 	}
 }
 
-void FudimoObjectRegistry::RegisterPlant(INewPlant* theNewPlant)
+void FudimoObjectRegistry::RegisterNewPlant(INewPlant* theNewPlant)
 {
 	if (theNewPlant != nullptr && gModManager->IsMainThread() && gModManager->IsInitializing())
 	{
@@ -266,7 +266,7 @@ void FudimoObjectRegistry::RegisterPlantSave(IPlantSave* thePlantSave)
 	}
 }
 
-void FudimoObjectRegistry::RegisterSpecialSeedCard(INewSpecialSeedCard* theNewSpecialSeedCard)
+void FudimoObjectRegistry::RegisterNewSpecialSeedCard(INewSpecialSeedCard* theNewSpecialSeedCard)
 {
 	if (theNewSpecialSeedCard != nullptr && gModManager->IsMainThread() && gModManager->IsInitializing())
 	{
@@ -376,16 +376,16 @@ void FudimoObjectRegistry::RegisterCoinSave(ICoinSave* theCoinSave)
 	}
 }
 
-int FudimoObjectRegistry::RegisterNewBackground(Sexy::Image* theImage, int theOffsetX)
+int FudimoObjectRegistry::RegisterNewBackgroundFromImage(Sexy::Image* theImage, int theOffsetX)
 {
 	if (!gModManager->IsMainThread()) return -1;
 	return ModResourceManager::RegisterNewBackground(theImage, theOffsetX, gModManager->getCurrentMod(_ReturnAddress()));
 }
 
-int FudimoObjectRegistry::RegisterBackground(INewBackground* theNewBackground)
+int FudimoObjectRegistry::RegisterNewBackground(INewBackground* theNewBackground)
 {
 	if (!gModManager->IsMainThread() || !gModManager->IsInitializing()) return -1;
-	return ModResourceManager::RegisterBackground(theNewBackground, gModManager->getCurrentMod(_ReturnAddress()));
+	return ModResourceManager::RegisterNewBackground(theNewBackground, gModManager->getCurrentMod(_ReturnAddress()));
 }
 
 void FudimoObjectRegistry::RegisterZombieEvent(IZombieEvent* theZombieEvent)
@@ -420,7 +420,7 @@ void FudimoObjectRegistry::RegisterZombieSave(IZombieSave* theZombieSave)
 }
 
 
-void FudimoObjectRegistry::RegisterZombie(INewZombie* theNewZombie)
+void FudimoObjectRegistry::RegisterNewZombie(INewZombie* theNewZombie)
 {
 	if (theNewZombie != nullptr && gModManager->IsMainThread() && gModManager->IsInitializing())
 	{
@@ -433,7 +433,7 @@ void FudimoObjectRegistry::RegisterZombie(INewZombie* theNewZombie)
 	}
 }
 
-void FudimoObjectRegistry::RegisterLawnMower(INewLawnMower* theNewLawnMower)
+void FudimoObjectRegistry::RegisterNewLawnMower(INewLawnMower* theNewLawnMower)
 {
 	if (theNewLawnMower != nullptr && gModManager->IsMainThread() && gModManager->IsInitializing())
 	{
@@ -446,7 +446,7 @@ void FudimoObjectRegistry::RegisterLawnMower(INewLawnMower* theNewLawnMower)
 	}
 }
 
-void FudimoObjectRegistry::RegisterCoin(INewCoin* theNewCoin)
+void FudimoObjectRegistry::RegisterNewCoin(INewCoin* theNewCoin)
 {
 	if (theNewCoin != nullptr && gModManager->IsMainThread() && gModManager->IsInitializing())
 	{
@@ -459,7 +459,7 @@ void FudimoObjectRegistry::RegisterCoin(INewCoin* theNewCoin)
 	}
 }
 
-void FudimoObjectRegistry::RegisterGridItem(INewGridItem* theNewGridItem)
+void FudimoObjectRegistry::RegisterNewGridItem(INewGridItem* theNewGridItem)
 {
 	if (theNewGridItem != nullptr && gModManager->IsMainThread() && gModManager->IsInitializing())
 	{
@@ -483,12 +483,12 @@ int FudimoObjectRegistry::GetCurrentMiniGame(Board* theBoard)
 	return MiniGameManager::GetCurrentMiniGame(theBoard);
 }
 
-bool FudimoObjectRegistry::RegisterUI(UIScreen theScreen, IUIExtension* theExtension)
+bool FudimoObjectRegistry::RegisterNewUI(UIScreen theScreen, IUIExtension* theExtension)
 {
 	return ModUIManager::Register(theScreen, theExtension, gModManager->getCurrentMod(nullptr));
 }
 
-MusicTune FudimoObjectRegistry::RegisterMusicType(const char* typeId, const char* filename, bool loop, int offset)
+MusicTune FudimoObjectRegistry::RegisterNewMusicType(const char* typeId, const char* filename, bool loop, int offset)
 {
 	auto mod = gModManager->getCurrentMod(nullptr);
 	auto name = ModTypeManager::AudioName(ModType::Music, mod, typeId);
@@ -502,7 +502,7 @@ MusicTune FudimoObjectRegistry::RegisterMusicType(const char* typeId, const char
 	return song->mTune;
 }
 
-bool FudimoObjectRegistry::RegisterSoundType(const char* typeId, const char* filename, int& soundId)
+bool FudimoObjectRegistry::RegisterNewSoundType(const char* typeId, const char* filename, int& soundId)
 {
 	auto mod = gModManager->getCurrentMod(nullptr);
 	auto name = ModTypeManager::AudioName(ModType::Sound, mod, typeId);
@@ -515,7 +515,7 @@ bool FudimoObjectRegistry::RegisterSoundType(const char* typeId, const char* fil
 	return true;
 }
 
-FoleyType FudimoObjectRegistry::RegisterFoleyType(const char* typeId, const FoleyParams& params)
+FoleyType FudimoObjectRegistry::RegisterNewFoleyType(const char* typeId, const FoleyParams& params)
 {
 	auto mod = gModManager->getCurrentMod(nullptr);
 	auto name = ModTypeManager::AudioName(ModType::Foley, mod, typeId);
@@ -554,7 +554,7 @@ bool FudimoObjectRegistry::RegisterNewSysFont(const char* theFace, Sexy::Font*& 
 		ModFont::Source::System, theFace, theFont, theSettings);
 }
 
-bool FudimoObjectRegistry::RegisterCustomFont(INewFont* theFactory, Sexy::Font*& theFont)
+bool FudimoObjectRegistry::RegisterNewCustomFont(INewFont* theFactory, Sexy::Font*& theFont)
 {
 	return gModManager->getIModResource()->GetFonts().Add(gModManager->getCurrentMod(nullptr),
 		ModFont::Source::Custom, nullptr, theFont, {}, theFactory);
@@ -681,187 +681,187 @@ bool FudimoObjectRegistry::RegisterSeedPacketEvent(ISeedPacketEvent* theEvent, E
 	return ModEventManager::Register(ModEventManager::gSeedPacketEvents, gModManager->getCurrentMod(nullptr), theEvent, thePriority);
 }
 
-ParticleEffect FudimoObjectRegistry::RegisterParticle(INewParticle* theParticle)
+ParticleEffect FudimoObjectRegistry::RegisterNewParticle(INewParticle* theParticle)
 {
 	return NewEffectManager::Register(theParticle, gModManager->getCurrentMod(nullptr));
 }
 
-TrailType FudimoObjectRegistry::RegisterTrail(INewTrail* theTrail)
+TrailType FudimoObjectRegistry::RegisterNewTrail(INewTrail* theTrail)
 {
 	return NewEffectManager::Register(theTrail, gModManager->getCurrentMod(nullptr));
 }
 
-GridSquareType FudimoObjectRegistry::RegisterGridSquare(INewGridSquare* theSquare)
+GridSquareType FudimoObjectRegistry::RegisterNewGridSquare(INewGridSquare* theSquare)
 {
 	return NewTerrainManager::Register(theSquare, gModManager->getCurrentMod(nullptr));
 }
 
-PlantRowType FudimoObjectRegistry::RegisterPlantRow(INewPlantRow* theRow)
+PlantRowType FudimoObjectRegistry::RegisterNewPlantRow(INewPlantRow* theRow)
 {
 	return NewTerrainManager::Register(theRow, gModManager->getCurrentMod(nullptr));
 }
 
-StorePages FudimoObjectRegistry::RegisterStorePage(INewStorePage* thePage)
+StorePages FudimoObjectRegistry::RegisterNewStorePage(INewStorePage* thePage)
 {
 	return NewStoreManager::Register(thePage, gModManager->getCurrentMod(nullptr));
 }
 
-StoreItem FudimoObjectRegistry::RegisterStoreItem(INewStoreItem* theItem, StorePages thePage, int theSpot)
+StoreItem FudimoObjectRegistry::RegisterNewStoreItem(INewStoreItem* theItem, StorePages thePage, int theSpot)
 {
 	return NewStoreManager::Register(theItem, gModManager->getCurrentMod(nullptr), thePage, theSpot);
 }
 
-GameObjectType FudimoObjectRegistry::RegisterGameObject(INewGameObject* theObject, IObjectSave<ModGameObject>* theSave, int theSaveVersion)
+GameObjectType FudimoObjectRegistry::RegisterNewGameObject(INewGameObject* theObject, IObjectSave<ModGameObject>* theSave, int theSaveVersion)
 {
 	return NewGameObjectManager::Register(theObject, gModManager->getCurrentMod(nullptr), theSave, theSaveVersion);
 }
 
-GardenType FudimoObjectRegistry::RegisterZenGarden(INewZenGarden* theGarden)
+GardenType FudimoObjectRegistry::RegisterNewZenGarden(INewZenGarden* theGarden)
 {
 	return NewGardenManager::Register(theGarden, gModManager->getCurrentMod(nullptr));
 }
 
-MessageStyle FudimoObjectRegistry::RegisterMessageStyle(INewMessageStyle* theStyle)
+MessageStyle FudimoObjectRegistry::RegisterNewMessageStyle(INewMessageStyle* theStyle)
 {
 	return NewMessageManager::Register(theStyle, gModManager->getCurrentMod(nullptr));
 }
 
-AdviceType FudimoObjectRegistry::RegisterAdvice(INewAdvice* theAdvice)
+AdviceType FudimoObjectRegistry::RegisterNewAdvice(INewAdvice* theAdvice)
 {
 	return NewMessageManager::Register(theAdvice, gModManager->getCurrentMod(nullptr));
 }
 
-HelmType FudimoObjectRegistry::RegisterHelm(INewHelm* theHelm)
+HelmType FudimoObjectRegistry::RegisterNewHelm(INewHelm* theHelm)
 {
 	return NewEquipmentManager::Register(theHelm, gModManager->getCurrentMod(nullptr));
 }
 
-ShieldType FudimoObjectRegistry::RegisterShield(INewShield* theShield)
+ShieldType FudimoObjectRegistry::RegisterNewShield(INewShield* theShield)
 {
 	return NewEquipmentManager::Register(theShield, gModManager->getCurrentMod(nullptr));
 }
 
-MagnetItemType FudimoObjectRegistry::RegisterMagnetItem(INewMagnetItem* theItem)
+MagnetItemType FudimoObjectRegistry::RegisterNewMagnetItem(INewMagnetItem* theItem)
 {
 	return NewEquipmentManager::Register(theItem, gModManager->getCurrentMod(nullptr));
 }
 
-ProjectileMotion FudimoObjectRegistry::RegisterProjectileMotion(INewProjectileMotion* theMotion)
+ProjectileMotion FudimoObjectRegistry::RegisterNewProjectileMotion(INewProjectileMotion* theMotion)
 {
 	return NewMotionManager::Register(theMotion, gModManager->getCurrentMod(nullptr));
 }
 
-CoinMotion FudimoObjectRegistry::RegisterCoinMotion(INewCoinMotion* theMotion)
+CoinMotion FudimoObjectRegistry::RegisterNewCoinMotion(INewCoinMotion* theMotion)
 {
 	return NewMotionManager::Register(theMotion, gModManager->getCurrentMod(nullptr));
 }
 
-EffectType FudimoObjectRegistry::RegisterAttachEffect(INewAttachEffect* theEffect)
+EffectType FudimoObjectRegistry::RegisterNewAttachEffect(INewAttachEffect* theEffect)
 {
 	return NewAttachmentManager::Register(theEffect, gModManager->getCurrentMod(nullptr));
 }
 
-FilterEffect FudimoObjectRegistry::RegisterFilterEffect(INewFilterEffect* theFilter)
+FilterEffect FudimoObjectRegistry::RegisterNewFilterEffect(INewFilterEffect* theFilter)
 {
 	return NewVariationManager::Register(theFilter, gModManager->getCurrentMod(nullptr));
 }
 
-DrawVariation FudimoObjectRegistry::RegisterDrawVariation(INewDrawVariation* theVariation)
+DrawVariation FudimoObjectRegistry::RegisterNewDrawVariation(INewDrawVariation* theVariation)
 {
 	return NewVariationManager::Register(theVariation, gModManager->getCurrentMod(nullptr));
 }
 
-ScaryPotType FudimoObjectRegistry::RegisterScaryPot(INewScaryPot* thePot)
+ScaryPotType FudimoObjectRegistry::RegisterNewScaryPot(INewScaryPot* thePot)
 {
 	return NewPotManager::Register(thePot, gModManager->getCurrentMod(nullptr));
 }
 
-PottedPlantNeed FudimoObjectRegistry::RegisterPottedPlantNeed(INewPottedPlantNeed* theNeed)
+PottedPlantNeed FudimoObjectRegistry::RegisterNewPottedPlantNeed(INewPottedPlantNeed* theNeed)
 {
 	return NewPlantNeedManager::Register(theNeed, gModManager->getCurrentMod(nullptr));
 }
 
-AlmanacPage FudimoObjectRegistry::RegisterAlmanacPage(INewAlmanacPage* thePage)
+AlmanacPage FudimoObjectRegistry::RegisterNewAlmanacPage(INewAlmanacPage* thePage)
 {
 	return NewScreenManager::Register(thePage, gModManager->getCurrentMod(nullptr));
 }
 
-AwardType FudimoObjectRegistry::RegisterAwardScreen(INewAwardScreen* theScreen)
+AwardType FudimoObjectRegistry::RegisterNewAwardScreen(INewAwardScreen* theScreen)
 {
 	return NewScreenManager::Register(theScreen, gModManager->getCurrentMod(nullptr));
 }
 
-Dialogs FudimoObjectRegistry::RegisterDialog(INewDialog* theDialog)
+Dialogs FudimoObjectRegistry::RegisterNewDialog(INewDialog* theDialog)
 {
 	return NewScreenManager::Register(theDialog, gModManager->getCurrentMod(nullptr));
 }
 
-ChallengePage FudimoObjectRegistry::RegisterChallengePage(INewChallengePage* thePage)
+ChallengePage FudimoObjectRegistry::RegisterNewChallengePage(INewChallengePage* thePage)
 {
 	return NewChallengePageManager::Register(thePage, gModManager->getCurrentMod(nullptr));
 }
 
-EmitterType FudimoObjectRegistry::RegisterEmitter(INewEmitter* theEmitter)
+EmitterType FudimoObjectRegistry::RegisterNewEmitter(INewEmitter* theEmitter)
 {
 	return NewEmitterManager::Register(theEmitter, gModManager->getCurrentMod(nullptr));
 }
 
-ParticleFieldType FudimoObjectRegistry::RegisterParticleField(INewParticleField* theField)
+ParticleFieldType FudimoObjectRegistry::RegisterNewParticleField(INewParticleField* theField)
 {
 	return NewEmitterManager::Register(theField, gModManager->getCurrentMod(nullptr));
 }
 
-TodCurves FudimoObjectRegistry::RegisterCurve(INewCurve* theCurve)
+TodCurves FudimoObjectRegistry::RegisterNewCurve(INewCurve* theCurve)
 {
 	return NewEmitterManager::Register(theCurve, gModManager->getCurrentMod(nullptr));
 }
 
-const char* FudimoObjectRegistry::RegisterLawnString(const char* theName, const char* theText)
+const char* FudimoObjectRegistry::RegisterNewLawnString(const char* theName, const char* theText)
 {
 	return NewStringManager::Register(theName, theText, gModManager->getCurrentMod(nullptr));
 }
 
-const char* FudimoObjectRegistry::RegisterStringFormat(const TodStringListFormat& theFormat)
+const char* FudimoObjectRegistry::RegisterNewStringFormat(const TodStringListFormat& theFormat)
 {
 	return NewStringManager::Register(theFormat, gModManager->getCurrentMod(nullptr));
 }
 
-GridItemState FudimoObjectRegistry::RegisterZenTool(INewZenTool* theTool)
+GridItemState FudimoObjectRegistry::RegisterNewZenTool(INewZenTool* theTool)
 {
 	return NewPlantNeedManager::Register(theTool, gModManager->getCurrentMod(nullptr));
 }
 
-bool FudimoObjectRegistry::RegisterTypingCheck(INewTypingCheck* theCheck)
+bool FudimoObjectRegistry::RegisterNewTypingCheck(INewTypingCheck* theCheck)
 {
 	return NewTypingCheckManager::Register(theCheck, gModManager->getCurrentMod(nullptr));
 }
 
-PlantingReason FudimoObjectRegistry::RegisterPlantingReason(INewPlantingReason* theReason)
+PlantingReason FudimoObjectRegistry::RegisterNewPlantingReason(INewPlantingReason* theReason)
 {
 	return NewTerrainManager::Register(theReason, gModManager->getCurrentMod(nullptr));
 }
 
-PoolEffectType FudimoObjectRegistry::RegisterPoolEffect(INewPoolEffect* thePool)
+PoolEffectType FudimoObjectRegistry::RegisterNewPoolEffect(INewPoolEffect* thePool)
 {
 	return NewSceneManager::Register(thePool, gModManager->getCurrentMod(nullptr));
 }
 
-CutSceneType FudimoObjectRegistry::RegisterCutScene(INewCutScene* theScene)
+CutSceneType FudimoObjectRegistry::RegisterNewCutScene(INewCutScene* theScene)
 {
 	return NewSceneManager::Register(theScene, gModManager->getCurrentMod(nullptr));
 }
 
-CrazyDaveDialogType FudimoObjectRegistry::RegisterCrazyDaveDialog(INewCrazyDaveDialog* theDialog)
+CrazyDaveDialogType FudimoObjectRegistry::RegisterNewCrazyDaveDialog(INewCrazyDaveDialog* theDialog)
 {
 	return NewCrazyDaveManager::Register(theDialog, gModManager->getCurrentMod(nullptr));
 }
 
-GameScenes FudimoObjectRegistry::RegisterGameScene(INewGameScene* theScene)
+GameScenes FudimoObjectRegistry::RegisterNewGameScene(INewGameScene* theScene)
 {
 	return NewScreenManager::Register(theScene, gModManager->getCurrentMod(nullptr));
 }
 
-RenderObjectType FudimoObjectRegistry::RegisterRenderItem(INewRenderItem* theItem)
+RenderObjectType FudimoObjectRegistry::RegisterNewRenderItem(INewRenderItem* theItem)
 {
 	return NewRenderManager::Register(theItem, gModManager->getCurrentMod(nullptr));
 }

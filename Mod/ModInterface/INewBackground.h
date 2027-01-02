@@ -24,7 +24,7 @@ public:
 	// 注册时调用一次。自定义地图未指定的行类型、行高和坡度也由 mTerrain 决定。
 	virtual void GetBackgroundSettings(BackgroundSettings& theSettings) {}
 
-	// 使用和 INewMiniGame 相同的地图定义。数组保持有效至 RegisterBackground 返回。
+	// 使用和 INewMiniGame 相同的地图定义。数组保持有效至 RegisterNewBackground 返回。
 	// 关卡 GetMapDefinition 返回 true 时采用完整的关卡地图，不再使用背景地图。
 	virtual bool GetMapDefinition(LawnMapDefinition& theMap) { return false; }
 	// 仅在沿用背景地图时调用。g 已按镜头平移，使用世界坐标。

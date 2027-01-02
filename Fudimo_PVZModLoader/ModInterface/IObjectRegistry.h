@@ -177,7 +177,7 @@ public:
 	/// 注册新子弹
 	/// </summary>
 	/// <param name="theNewProjectile">新子弹的接口类</param>
-	virtual void RegisterProjectile(INewProjectile* theNewProjectile) = 0;
+	virtual void RegisterNewProjectile(INewProjectile* theNewProjectile) = 0;
 	/// <summary>
 	/// 注册子弹事件
 	/// </summary>
@@ -209,7 +209,7 @@ public:
 	/// 注册新动画
 	/// </summary>
 	/// <param name="theNewReanimation">新动画虚函数表</param>
-	virtual void RegisterReanimation(INewReanimation* theNewReanimation) = 0;
+	virtual void RegisterNewReanimation(INewReanimation* theNewReanimation) = 0;
 	/// <summary>
 	/// 注册动画事件
 	/// </summary>
@@ -229,7 +229,7 @@ public:
 	/// 注册新植物
 	/// </summary>
 	/// <param name="theNewPlant">新植物虚函数表</param>
-	virtual void RegisterPlant(INewPlant* theNewPlant) = 0;
+	virtual void RegisterNewPlant(INewPlant* theNewPlant) = 0;
 	/// <summary>
 	/// 注册植物事件
 	/// </summary>
@@ -249,12 +249,12 @@ public:
 	/// 注册新特殊卡牌
 	/// </summary>
 	/// <param name="theNewSpecialSeedCard">新特殊卡牌虚函数表</param>
-	virtual void RegisterSpecialSeedCard(INewSpecialSeedCard* theNewSpecialSeedCard) = 0;
+	virtual void RegisterNewSpecialSeedCard(INewSpecialSeedCard* theNewSpecialSeedCard) = 0;
 	/// <summary>
 	/// 注册新僵尸，起始类型通过 IModInformation::getNewZombieStartType 获取
 	/// </summary>
 	/// <remarks>调用 Board::AddZombieInRow 时可直接传入新增的 ZombieType。</remarks>
-	virtual void RegisterZombie(INewZombie* theNewZombie) = 0;
+	virtual void RegisterNewZombie(INewZombie* theNewZombie) = 0;
 
 	/// <summary>
 	/// 注册场地物品事件
@@ -295,10 +295,11 @@ public:
 	/// </summary>
 	virtual void RegisterCoinSave(ICoinSave* theCoinSave) = 0;
 
-	/// <summary>
-	/// 注册已有图片，返回类型或 -1。ModInit 之后仅作临时背景。延迟加载请使用 RegisterBackground。
-	/// </summary>
-	virtual int RegisterNewBackground(Sexy::Image* theImage, int theOffsetX) = 0;
+private:
+	// MSVC 会把同名虚函数排在一起。图片入口保留原槽位，公开重载转发到这里。
+	virtual int RegisterNewBackgroundFromImage(Sexy::Image* theImage, int theOffsetX) = 0;
+
+public:
 	/// <summary>
 	/// 注册僵尸事件
 	/// </summary>
@@ -314,15 +315,15 @@ public:
 	//注册新小推车
 	// 用 IModInformation::getNewLawnMowerStartType 获取起始类型。
 	// 创建时从 Board::mLawnMowers 分配对象，再调用带类型参数的 LawnMowerInitialize。
-	virtual void RegisterLawnMower(INewLawnMower* theNewLawnMower) = 0;
+	virtual void RegisterNewLawnMower(INewLawnMower* theNewLawnMower) = 0;
 	//注册新掉落物
 	// 用 IModInformation::getNewCoinStartType 获取起始类型。
 	// 创建时将新增的 CoinType 直接传给 Board::AddCoin。
-	virtual void RegisterCoin(INewCoin* theNewCoin) = 0;
+	virtual void RegisterNewCoin(INewCoin* theNewCoin) = 0;
 	//注册新场地物品
 	// 用 IModInformation::getNewGridItemStartType 获取起始类型。
 	// 创建时从 Board::mGridItems 分配对象，再调用 GridItemInitialize。
-	virtual void RegisterGridItem(INewGridItem* theNewGridItem) = 0;
+	virtual void RegisterNewGridItem(INewGridItem* theNewGridItem) = 0;
 
 	// 在 ModInit 中注册小游戏，返回独立的 GameMode，失败返回 -1。
 	// 仅配置关卡时只需实现 GetMiniGameDefinition。对象须在游戏运行期间有效。
@@ -332,43 +333,49 @@ public:
 
 	// 在 ModInit 中先注册背景再注册关卡。返回本次加载分配的 BackgroundType，失败返回 -1。
 	// 对象须在游戏运行期间有效。可用 getNewBackgroundStartType 查询本 Mod 的起始类型。
-	virtual int RegisterBackground(INewBackground* theNewBackground) = 0;
+	virtual int RegisterNewBackground(INewBackground* theNewBackground) = 0;
+
+	// 已有图片可直接传入。ModInit 之后只创建临时背景，失败返回 -1。
+	int RegisterNewBackground(Sexy::Image* theImage, int theOffsetX)
+	{
+		return RegisterNewBackgroundFromImage(theImage, theOffsetX);
+	}
 
 	// 以下接口在 ModInit 中使用，保留原有虚表槽位。
 	// 可对同一界面注册多个工厂。工厂由 Mod 保管，生命周期覆盖整个游戏。
-	virtual bool RegisterUI(UIScreen theScreen, IUIExtension* theExtension) = 0;
+	virtual bool RegisterNewUI(UIScreen theScreen, IUIExtension* theExtension) = 0;
 
 private:
 	// 保持旧 DLL 的三个注册槽位。新代码统一走 v9 带可选标识的实现。
-	virtual MusicTune RegisterMusicFile(const char* filename, bool loop, int offset)
-	{ return RegisterMusicType(nullptr, filename, loop, offset); }
-	virtual bool RegisterSoundFile(const char* filename, int& soundId)
-	{ return RegisterSoundType(nullptr, filename, soundId); }
-	virtual FoleyType RegisterFoleyParams(const FoleyParams& params)
-	{ return RegisterFoleyType(nullptr, params); }
+	virtual MusicTune RegisterNewMusicFile(const char* filename, bool loop, int offset)
+	{ return RegisterNewMusicType(nullptr, filename, loop, offset); }
+	virtual bool RegisterNewSoundFile(const char* filename, int& soundId)
+	{ return RegisterNewSoundType(nullptr, filename, soundId); }
+	virtual FoleyType RegisterNewFoleyParams(const FoleyParams& params)
+	{ return RegisterNewFoleyType(nullptr, params); }
 
 public:
 	// 音频统一在 ModInit 注册。最后一个参数可选，传入本 Mod 的稳定标识后可按名查询。
 	// 原版 Music 直接使用返回的 MusicTune。偏移 0 表示从头播放，注册失败返回 MUSIC_TUNE_NONE。
 	MusicTune RegisterNewMusic(const char* theFilename, bool theLoop = true, int theOffset = 0, const char* theTypeId = nullptr)
 	{
-		if (GetVTableVersion() >= 9) return RegisterMusicType(theTypeId, theFilename, theLoop, theOffset);
-		return theTypeId ? (MusicTune)-1 : RegisterMusicFile(theFilename, theLoop, theOffset);
+		if (GetVTableVersion() >= 9) return RegisterNewMusicType(theTypeId, theFilename, theLoop, theOffset);
+		return theTypeId ? (MusicTune)-1 : RegisterNewMusicFile(theFilename, theLoop, theOffset);
 	}
 
 	// 音效源按需扩容。编号变量必须一直有效，加载完成后回填 PlaySample 编号，失败或释放后为 -1。
 	bool RegisterNewSound(const char* theFilename, int& theSoundId, const char* theTypeId = nullptr)
 	{
-		if (GetVTableVersion() >= 9) return RegisterSoundType(theTypeId, theFilename, theSoundId);
-		return !theTypeId && RegisterSoundFile(theFilename, theSoundId);
+		if (GetVTableVersion() >= 9) return RegisterNewSoundType(theTypeId, theFilename, theSoundId);
+		return !theTypeId && RegisterNewSoundFile(theFilename, theSoundId);
 	}
 
 	// 复制原版 FoleyParams，自动分配 mFoleyType。mSfxID 使用长期有效的音效编号地址。
 	// 失败返回 FOLEY_NONE。播放、变调、停止和查询直接使用 LawnApp 和 TodFoley 的成员函数。
 	FoleyType RegisterNewFoley(const FoleyParams& theParams, const char* theTypeId = nullptr)
 	{
-		if (GetVTableVersion() >= 9) return RegisterFoleyType(theTypeId, theParams);
-		return theTypeId ? (FoleyType)-1 : RegisterFoleyParams(theParams);
+		if (GetVTableVersion() >= 9) return RegisterNewFoleyType(theTypeId, theParams);
+		return theTypeId ? (FoleyType)-1 : RegisterNewFoleyParams(theParams);
 	}
 
 	// 战场光标从 NUM_CURSOR_TYPES 起分配。仅限 ModInit 注册，失败返回 CURSOR_TYPE_INVALID。
@@ -382,7 +389,7 @@ public:
 	// theFilename 为 1051 ImageFont 的描述文件，所引用的图片按描述文件的相对目录加载。
 	virtual bool RegisterNewFontFromFilename(const char* theFilename, Sexy::Font*& theFont) = 0;
 	virtual bool RegisterNewSysFont(const char* theFace, Sexy::Font*& theFont, const SysFontSettings& theSettings = {}) = 0;
-	virtual bool RegisterCustomFont(INewFont* theFactory, Sexy::Font*& theFont) = 0;
+	virtual bool RegisterNewCustomFont(INewFont* theFactory, Sexy::Font*& theFont) = 0;
 
 	// ModInit 中登记。全局关卡事件同样适用于冒险、生存、解谜和原版小游戏。
 	virtual bool RegisterModEvent(IModEvent* theEvent) = 0;
@@ -433,91 +440,91 @@ public:
 	virtual bool RegisterSeedPacketEvent(ISeedPacketEvent* theEvent, EventPriority thePriority = EventPriority::Normal) = 0;
 
 	// pvz:ModAPI >= 2。在 ModInit 注册，失败返回对应的 NONE。
-	virtual ParticleEffect RegisterParticle(INewParticle* theParticle) = 0;
-	virtual TrailType RegisterTrail(INewTrail* theTrail) = 0;
+	virtual ParticleEffect RegisterNewParticle(INewParticle* theParticle) = 0;
+	virtual TrailType RegisterNewTrail(INewTrail* theTrail) = 0;
 
 	// 返回实际编号，可直接写入 MiniGameTile::mGround、mPlantRows 或 Board 对应的 [] 成员，失败返回 -1。
-	virtual GridSquareType RegisterGridSquare(INewGridSquare* theSquare) = 0;
-	virtual PlantRowType RegisterPlantRow(INewPlantRow* theRow) = 0;
+	virtual GridSquareType RegisterNewGridSquare(INewGridSquare* theSquare) = 0;
+	virtual PlantRowType RegisterNewPlantRow(INewPlantRow* theRow) = 0;
 
 	// 商店页和商品。可传新增页编号及 0~7 的位置。默认自动分页，注册失败返回 -1。
-	virtual StorePages RegisterStorePage(INewStorePage* thePage) = 0;
-	virtual StoreItem RegisterStoreItem(INewStoreItem* theItem, StorePages thePage = (StorePages)-1, int theSpot = -1) = 0;
+	virtual StorePages RegisterNewStorePage(INewStorePage* thePage) = 0;
+	virtual StoreItem RegisterNewStoreItem(INewStoreItem* theItem, StorePages thePage = (StorePages)-1, int theSpot = -1) = 0;
 
 	// 独立的场上对象。框架保存基本字段，附加数据使用 IObjectSave。失败返回 OBJECT_TYPE_NONE。
-	virtual GameObjectType RegisterGameObject(INewGameObject* theObject, IObjectSave<ModGameObject>* theSave = nullptr, int theSaveVersion = 1) = 0;
+	virtual GameObjectType RegisterNewGameObject(INewGameObject* theObject, IObjectSave<ModGameObject>* theSave = nullptr, int theSaveVersion = 1) = 0;
 
 	// 新增禅境花园。使用原版切换按钮。盆栽的 mWhichZenGarden 可直接使用注册编号。
-	virtual GardenType RegisterZenGarden(INewZenGarden* theGarden) = 0;
+	virtual GardenType RegisterNewZenGarden(INewZenGarden* theGarden) = 0;
 
 	// 消息样式与关卡提示。失败分别返回 MESSAGE_STYLE_OFF、ADVICE_NONE。
-	virtual MessageStyle RegisterMessageStyle(INewMessageStyle* theStyle) = 0;
-	virtual AdviceType RegisterAdvice(INewAdvice* theAdvice) = 0;
+	virtual MessageStyle RegisterNewMessageStyle(INewMessageStyle* theStyle) = 0;
+	virtual AdviceType RegisterNewAdvice(INewAdvice* theAdvice) = 0;
 
 	// 头盔、护盾与磁力菇吸附物。注册失败返回对应的 NONE。
-	virtual HelmType RegisterHelm(INewHelm* theHelm) = 0;
-	virtual ShieldType RegisterShield(INewShield* theShield) = 0;
-	virtual MagnetItemType RegisterMagnetItem(INewMagnetItem* theItem) = 0;
+	virtual HelmType RegisterNewHelm(INewHelm* theHelm) = 0;
+	virtual ShieldType RegisterNewShield(INewShield* theShield) = 0;
+	virtual MagnetItemType RegisterNewMagnetItem(INewMagnetItem* theItem) = 0;
 
 	// 子弹弹道和掉落物运动。注册失败返回 -1。
-	virtual ProjectileMotion RegisterProjectileMotion(INewProjectileMotion* theMotion) = 0;
-	virtual CoinMotion RegisterCoinMotion(INewCoinMotion* theMotion) = 0;
+	virtual ProjectileMotion RegisterNewProjectileMotion(INewProjectileMotion* theMotion) = 0;
+	virtual CoinMotion RegisterNewCoinMotion(INewCoinMotion* theMotion) = 0;
 
 	// 注册可放入原版附件槽的效果。失败返回 -1。
-	virtual EffectType RegisterAttachEffect(INewAttachEffect* theEffect) = 0;
+	virtual EffectType RegisterNewAttachEffect(INewAttachEffect* theEffect) = 0;
 
 	// 图像滤镜和植物外观。失败分别返回 FILTER_EFFECT_NONE、-1。
-	virtual FilterEffect RegisterFilterEffect(INewFilterEffect* theFilter) = 0;
-	virtual DrawVariation RegisterDrawVariation(INewDrawVariation* theVariation) = 0;
+	virtual FilterEffect RegisterNewFilterEffect(INewFilterEffect* theFilter) = 0;
+	virtual DrawVariation RegisterNewDrawVariation(INewDrawVariation* theVariation) = 0;
 
 	// 砸罐子的内容。注册失败返回 SCARYPOT_NONE。
-	virtual ScaryPotType RegisterScaryPot(INewScaryPot* thePot) = 0;
+	virtual ScaryPotType RegisterNewScaryPot(INewScaryPot* thePot) = 0;
 
 	// 禅境花园的盆栽需求。注册失败返回 PLANTNEED_NONE。
-	virtual PottedPlantNeed RegisterPottedPlantNeed(INewPottedPlantNeed* theNeed) = 0;
+	virtual PottedPlantNeed RegisterNewPottedPlantNeed(INewPottedPlantNeed* theNeed) = 0;
 
 	// 图鉴页、奖励界面和对话框，均通过原版界面函数打开。失败返回 -1。
-	virtual AlmanacPage RegisterAlmanacPage(INewAlmanacPage* thePage) = 0;
-	virtual AwardType RegisterAwardScreen(INewAwardScreen* theScreen) = 0;
-	virtual Dialogs RegisterDialog(INewDialog* theDialog) = 0;
+	virtual AlmanacPage RegisterNewAlmanacPage(INewAlmanacPage* thePage) = 0;
+	virtual AwardType RegisterNewAwardScreen(INewAwardScreen* theScreen) = 0;
+	virtual Dialogs RegisterNewDialog(INewDialog* theDialog) = 0;
 
 	// 独立选关页。失败返回 -1。
-	virtual ChallengePage RegisterChallengePage(INewChallengePage* thePage) = 0;
+	virtual ChallengePage RegisterNewChallengePage(INewChallengePage* thePage) = 0;
 
 	// 粒子发射器、粒子场和插值曲线。注册失败返回对应枚举的 -1。
-	virtual EmitterType RegisterEmitter(INewEmitter* theEmitter) = 0;
-	virtual ParticleFieldType RegisterParticleField(INewParticleField* theField) = 0;
-	virtual TodCurves RegisterCurve(INewCurve* theCurve) = 0;
+	virtual EmitterType RegisterNewEmitter(INewEmitter* theEmitter) = 0;
+	virtual ParticleFieldType RegisterNewParticleField(INewParticleField* theField) = 0;
+	virtual TodCurves RegisterNewCurve(INewCurve* theCurve) = 0;
 
 	// 注册原版文本和富文本格式。返回可直接拼接的 [MODID:NAME] 或 {MODID:NAME}，注册失败返回 nullptr。
 	// 名称只传本地部分，文本和格式名均复制。mNewFont 如非空，应指向长期有效的字体指针变量。
 	// 同名 LawnStrings.txt 译文优先，格式只在支持原版格式标记的绘制函数中生效。
-	virtual const char* RegisterLawnString(const char* theName, const char* theText) = 0;
-	virtual const char* RegisterStringFormat(const TodStringListFormat& theFormat) = 0;
+	virtual const char* RegisterNewLawnString(const char* theName, const char* theText) = 0;
+	virtual const char* RegisterNewStringFormat(const TodStringListFormat& theFormat) = 0;
 
 	// 新增花园工具。注册失败返回 -1，成功后可用 ZenGarden::UseZenTool 创建。
-	virtual GridItemState RegisterZenTool(INewZenTool* theTool) = 0;
+	virtual GridItemState RegisterNewZenTool(INewZenTool* theTool) = 0;
 
 	// 在主菜单和关卡中检查连续按键。重复的口令会注册失败。
-	virtual bool RegisterTypingCheck(INewTypingCheck* theCheck) = 0;
+	virtual bool RegisterNewTypingCheck(INewTypingCheck* theCheck) = 0;
 
 	// 自定义种植限制及拒绝时的提示。注册失败返回 -1。
-	virtual PlantingReason RegisterPlantingReason(INewPlantingReason* theReason) = 0;
+	virtual PlantingReason RegisterNewPlantingReason(INewPlantingReason* theReason) = 0;
 
 	// 水面效果和过场。注册失败返回 -1，调用 Board 的 SetPoolEffectType 或 SetCutSceneType 启用。
-	virtual PoolEffectType RegisterPoolEffect(INewPoolEffect* thePool) = 0;
-	virtual CutSceneType RegisterCutScene(INewCutScene* theScene) = 0;
+	virtual PoolEffectType RegisterNewPoolEffect(INewPoolEffect* thePool) = 0;
+	virtual CutSceneType RegisterNewCutScene(INewCutScene* theScene) = 0;
 
 	// 注册独立全屏界面，失败返回 -1。调用 LawnApp::ShowGameScene 打开。
-	virtual GameScenes RegisterGameScene(INewGameScene* theScene) = 0;
+	virtual GameScenes RegisterNewGameScene(INewGameScene* theScene) = 0;
 
 	// 绘制队列中的额外图层。注册失败返回 -1。
-	virtual RenderObjectType RegisterRenderItem(INewRenderItem* theItem) = 0;
+	virtual RenderObjectType RegisterNewRenderItem(INewRenderItem* theItem) = 0;
 
 private:
-	virtual MusicTune RegisterMusicType(const char* typeId, const char* filename, bool loop, int offset) = 0;
-	virtual FoleyType RegisterFoleyType(const char* typeId, const FoleyParams& params) = 0;
-	virtual bool RegisterSoundType(const char* typeId, const char* filename, int& soundId) = 0;
+	virtual MusicTune RegisterNewMusicType(const char* typeId, const char* filename, bool loop, int offset) = 0;
+	virtual FoleyType RegisterNewFoleyType(const char* typeId, const FoleyParams& params) = 0;
+	virtual bool RegisterNewSoundType(const char* typeId, const char* filename, int& soundId) = 0;
 
 	// v9. Keep the existing virtual slots, pass only checked, typed handlers below.
 	virtual bool RegisterExtendedState(const ExtraClassKey& key, size_t size, ModInterface* handler,
@@ -565,7 +572,7 @@ public:
 
 public:
 	// v10。在 ModInit 注册，通过 Board::StartCrazyDaveDialog 触发。失败返回 -1。
-	virtual CrazyDaveDialogType RegisterCrazyDaveDialog(INewCrazyDaveDialog* theDialog) = 0;
+	virtual CrazyDaveDialogType RegisterNewCrazyDaveDialog(INewCrazyDaveDialog* theDialog) = 0;
 
 	// v11 / pvz:ModAPI >= 9。登记只在本 Mod 的注册阶段开放。
 	virtual bool RegisterDeferred(IDeferredRegistration* theObjects) { return false; }

@@ -2,7 +2,7 @@
 #include "Internal/ModInterface.h"
 #include "../PVZ/Lawn/AlmanacDialog.h"
 
-// 通过 AlmanacDialog::SetPage 进入。入口可用 RegisterUI 在图鉴首页添加。
+// 通过 AlmanacDialog::SetPage 进入。入口可用 RegisterNewUI 在图鉴首页添加。
 class INewAlmanacPage : public ModInterface
 {
 public:

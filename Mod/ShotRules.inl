@@ -143,7 +143,7 @@ namespace ShotRules
 		settings.mKind = ModEventKind::Plant;
 		settings.mStage = (int)PlantEventStage::FireBeforeProjectile;
 		gSubscription = registry->SubscribeEvent(settings, &aFire);
-		ExampleEvents::gReloadedText = registry->RegisterLawnString("PacksReloaded", "Resources reloaded");
+		ExampleEvents::gReloadedText = registry->RegisterNewLawnString("PacksReloaded", "Resources reloaded");
 		return gSubscription && ExampleEvents::gReloadedText && registry->RegisterResourceReloadListener(&aPack) &&
 			registry->RegisterKeyBinding("ReloadResources", Sexy::KEYCODE_F11, &aReload, EventPriority::Normal, "重载资源包");
 	}

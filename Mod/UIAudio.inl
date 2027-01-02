@@ -65,6 +65,6 @@ namespace UIAudio
 
 		static AudioButton aButton;
 		return gTapFoley != FOLEY_NONE && gTune != MUSIC_TUNE_NONE && gOnceTune != MUSIC_TUNE_NONE &&
-			registry->RegisterUI(UIScreen::GameSelectorOverlay, &aButton);
+			registry->RegisterNewUI(UIScreen::GameSelectorOverlay, &aButton);
 	}
 }

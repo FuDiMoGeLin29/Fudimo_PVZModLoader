@@ -184,13 +184,13 @@ namespace ModDataManager
 	{
 		for (auto image : mImages)
 			theRegistry->RegisterNewImageFromFilename(image->mPath.c_str(), image->mImage);
-		for (auto p : mCards) theRegistry->RegisterSpecialSeedCard(p);
-		for (auto p : mProjectiles) theRegistry->RegisterProjectile(p);
-		for (auto p : mPlants) theRegistry->RegisterPlant(p);
-		for (auto p : mZombies) theRegistry->RegisterZombie(p);
-		for (auto p : mCoins) theRegistry->RegisterCoin(p);
-		for (auto p : mLawnMowers) theRegistry->RegisterLawnMower(p);
-		for (auto p : mGridItems) theRegistry->RegisterGridItem(p);
+		for (auto p : mCards) theRegistry->RegisterNewSpecialSeedCard(p);
+		for (auto p : mProjectiles) theRegistry->RegisterNewProjectile(p);
+		for (auto p : mPlants) theRegistry->RegisterNewPlant(p);
+		for (auto p : mZombies) theRegistry->RegisterNewZombie(p);
+		for (auto p : mCoins) theRegistry->RegisterNewCoin(p);
+		for (auto p : mLawnMowers) theRegistry->RegisterNewLawnMower(p);
+		for (auto p : mGridItems) theRegistry->RegisterNewGridItem(p);
 		for (auto p : mBackgrounds)
 		{
 			size_t bytes = p->Storage();
@@ -199,7 +199,7 @@ namespace ModDataManager
 				ModLoaderLogger::GetInstance().Log(LogLevel::WARNING, "Map storage limit reached for background %s", p->GetTypeId());
 				continue;
 			}
-			int type = theRegistry->RegisterBackground(p);
+			int type = theRegistry->RegisterNewBackground(p);
 			p->ReleaseTiles();
 			if (type < 0)
 			{

@@ -106,7 +106,7 @@ namespace
 	}
 }
 
-int ModResourceManager::RegisterBackground(INewBackground* theBackground, ModInformation* theMod)
+int ModResourceManager::RegisterNewBackground(INewBackground* theBackground, ModInformation* theMod)
 {
 	if (gRegistrationClosed || !theMod || !theBackground) return -1;
 	int aVersion = theBackground->GetVTableVersion();
@@ -155,7 +155,7 @@ int ModResourceManager::RegisterNewBackground(Sexy::Image* theImage, int theOffs
 		return aType;
 	}
 	gImageBackgrounds.emplace_back(theImage, theOffsetX);
-	int aType = RegisterBackground(&gImageBackgrounds.back(), theMod);
+	int aType = RegisterNewBackground(&gImageBackgrounds.back(), theMod);
 	if (aType < 0) gImageBackgrounds.pop_back();
 	return aType;
 }

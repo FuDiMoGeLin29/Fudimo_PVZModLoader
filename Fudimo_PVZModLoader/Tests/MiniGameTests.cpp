@@ -1258,9 +1258,9 @@ static void TestMapPriority(ModManager& mgr)
 	stream.id = "stream";
 	stream.settings.mTerrain = BACKGROUND_CUSTOM;
 	stream.settings.mIsNight = true;
-	CHECK(ModResourceManager::RegisterBackground(&stream, &mod) == -1);
+	CHECK(ModResourceManager::RegisterNewBackground(&stream, &mod) == -1);
 	stream.cols = 10;
-	int type = ModResourceManager::RegisterBackground(&stream, &mod);
+	int type = ModResourceManager::RegisterNewBackground(&stream, &mod);
 	CHECK(type == NUM_BACKGROUND_TYPES && ModResourceManager::GetTerrain(type) == BACKGROUND_2_NIGHT);
 	stream.rows[1] = PLANTROW_NORMAL; // The background already owns a copy.
 	DefinitionGame plain;
@@ -1475,15 +1475,15 @@ static void TestBackgroundRules(ModManager& mgr)
 	mod.mNewBackgroundStartType = NUM_BACKGROUND_TYPES;
 	TestBackground invalid("invalid");
 	invalid.settings.mTerrain = BACKGROUND_GREENHOUSE;
-	CHECK(ModResourceManager::RegisterBackground(&invalid, &mod) == -1);
+	CHECK(ModResourceManager::RegisterNewBackground(&invalid, &mod) == -1);
 	invalid.settings = {};
 	invalid.settings.mFlags = MINIGAME_MANUAL_SPAWN;
-	CHECK(ModResourceManager::RegisterBackground(&invalid, &mod) == -1);
+	CHECK(ModResourceManager::RegisterNewBackground(&invalid, &mod) == -1);
 	invalid.settings = {};
 	invalid.settings.mMusicTune = 0;
-	CHECK(ModResourceManager::RegisterBackground(&invalid, &mod) == -1);
+	CHECK(ModResourceManager::RegisterNewBackground(&invalid, &mod) == -1);
 	invalid.settings.mMusicTune = NUM_MUSIC_TUNES;
-	CHECK(ModResourceManager::RegisterBackground(&invalid, &mod) == -1);
+	CHECK(ModResourceManager::RegisterNewBackground(&invalid, &mod) == -1);
 	auto song = testAudio.AddMusic(&mod, "music/run.ogg", true, 0);
 	CHECK(song && song->mTune == NUM_MUSIC_TUNES);
 	TestBackground types[6];
@@ -1505,7 +1505,7 @@ static void TestBackgroundRules(ModManager& mgr)
 			type.settings.mFogBlownCountDown = 250;
 			type.settings.mFlags = MINIGAME_NO_SUN;
 		}
-		int number = ModResourceManager::RegisterBackground(&type, &mod);
+		int number = ModResourceManager::RegisterNewBackground(&type, &mod);
 		CHECK(number == NUM_BACKGROUND_TYPES + i);
 		type.settings = {}; // registration takes a snapshot
 		auto& d = game.definition;
@@ -1527,7 +1527,7 @@ static void TestBackgroundRules(ModManager& mgr)
 	}
 	struct Legacy : TestBackground { int GetVTableVersion() override { return 1; } } legacy;
 	legacy.settings.mTerrain = BACKGROUND_5_ROOF;
-	int old = ModResourceManager::RegisterBackground(&legacy, &mod);
+	int old = ModResourceManager::RegisterNewBackground(&legacy, &mod);
 	CHECK(old == NUM_BACKGROUND_TYPES + 6 && ModResourceManager::GetTerrain(old) == BACKGROUND_1_DAY);
 	DefinitionGame plain;
 	auto& d = plain.definition;
@@ -1639,12 +1639,12 @@ static void TestBackgroundTypes(ModManager& mgr)
 	dusk.settings.mTerrain = BACKGROUND_2_NIGHT;
 	TestBackground tooLong;
 	tooLong.id.assign(MAX_SYNCED_MOD_ID_SIZE, 'a');
-	CHECK(ModResourceManager::RegisterBackground(&tooLong, &mods[0]) == -1);
-	CHECK(ModResourceManager::RegisterBackground(nullptr, &mods[0]) == -1);
-	CHECK(ModResourceManager::RegisterBackground(&meadow, &mods[0]) == first);
-	CHECK(ModResourceManager::RegisterBackground(&other, &mods[0]) == -1);
-	CHECK(ModResourceManager::RegisterBackground(&dusk, &mods[0]) == first + 1);
-	CHECK(ModResourceManager::RegisterBackground(&other, &mods[1]) == first + 2);
+	CHECK(ModResourceManager::RegisterNewBackground(&tooLong, &mods[0]) == -1);
+	CHECK(ModResourceManager::RegisterNewBackground(nullptr, &mods[0]) == -1);
+	CHECK(ModResourceManager::RegisterNewBackground(&meadow, &mods[0]) == first);
+	CHECK(ModResourceManager::RegisterNewBackground(&other, &mods[0]) == -1);
+	CHECK(ModResourceManager::RegisterNewBackground(&dusk, &mods[0]) == first + 1);
+	CHECK(ModResourceManager::RegisterNewBackground(&other, &mods[1]) == first + 2);
 	mods[0].mNewBackgroundCount = 2;
 	mods[1].mNewBackgroundCount = 1;
 	DefinitionGame plain;
@@ -1656,7 +1656,7 @@ static void TestBackgroundTypes(ModManager& mgr)
 	CHECK(ModResourceManager::RegisterNewMiniGame(&plain, &mods[0]) == NUM_GAME_MODES);
 	registered.clear();
 	ModResourceManager::Init();
-	CHECK(ModResourceManager::RegisterBackground(&other, &mods[1]) == -1);
+	CHECK(ModResourceManager::RegisterNewBackground(&other, &mods[1]) == -1);
 	CHECK(MiniGameManager::InitHooks());
 	auto b = (Board*)calloc(1, sizeof(Board));
 	auto app = (LawnApp*)calloc(1, sizeof(LawnApp));
@@ -1737,10 +1737,10 @@ static void TestBackgroundTypes(ModManager& mgr)
 	mods[1].mNewBackgroundStartType = first;
 	mods[1].mNewBackgroundCount = 2;
 	mods[0].mNewBackgroundStartType = first + 2;
-	CHECK(ModResourceManager::RegisterBackground(&other, &mods[1]) == first);
-	CHECK(ModResourceManager::RegisterBackground(&extra, &mods[1]) == first + 1);
-	CHECK(ModResourceManager::RegisterBackground(&dusk, &mods[0]) == first + 2);
-	CHECK(ModResourceManager::RegisterBackground(&meadow, &mods[0]) == first + 3);
+	CHECK(ModResourceManager::RegisterNewBackground(&other, &mods[1]) == first);
+	CHECK(ModResourceManager::RegisterNewBackground(&extra, &mods[1]) == first + 1);
+	CHECK(ModResourceManager::RegisterNewBackground(&dusk, &mods[0]) == first + 2);
+	CHECK(ModResourceManager::RegisterNewBackground(&meadow, &mods[0]) == first + 3);
 	gRegistrationClosed = true;
 	gMiniGames.front().mBackground = first + 3;
 	reg.ebp = (int)app;

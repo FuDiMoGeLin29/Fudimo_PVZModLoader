@@ -782,7 +782,7 @@ namespace ExtensionTest
 		CHECK(data.mBackgrounds.size() == 1);
 		auto bg = data.mBackgrounds[0];
 		CHECK(bg->GetOffsetX() == -100 && bg->GetOffsetY() == 3 && !bg->GetImage());
-		CHECK(ModResourceManager::RegisterBackground(bg, &pack) == NUM_BACKGROUND_TYPES);
+		CHECK(ModResourceManager::RegisterNewBackground(bg, &pack) == NUM_BACKGROUND_TYPES);
 		pack.mNewBackgroundCount = 1;
 		ModTypeManager::Init();
 		ModDataManager::Load({ &pack });
@@ -1026,7 +1026,7 @@ namespace ExtensionTest
 		auto data = ModDataManager::ReadObjects(factory);
 		CHECK(data.mPlants.size() == 2 && data.mProjectiles.size() == 1 && data.mZombies.size() == 1);
 		CHECK(data.mBackgrounds.size() == 1);
-		CHECK(ModResourceManager::RegisterBackground(data.mBackgrounds.front(), &factory) == NUM_BACKGROUND_TYPES);
+		CHECK(ModResourceManager::RegisterNewBackground(data.mBackgrounds.front(), &factory) == NUM_BACKGROUND_TYPES);
 		factory.mNewBackgroundCount = 1;
 		CHECK(data.mGridItems.size() == 1 && data.mLawnMowers.size() == 1 && data.mCoins.size() == 1);
 		mgr.getINewGridItems() = data.mGridItems;

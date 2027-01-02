@@ -2,6 +2,8 @@
 
 本文件记录新增接口及对应的模板示例。示例代码里的 `registry` 是 `ModInit(IObjectRegistry* registry)` 传入的注册器。
 
+新增对象统一使用 `RegisterNew` 前缀。更新旧源码时，把新增植物、子弹和界面的调用分别改成 `RegisterNewPlant`、`RegisterNewProjectile` 和 `RegisterNewUI`，其他对象见 [IObjectRegistry.h](ModInterface/IObjectRegistry.h)。事件、存档和附加数据仍用 `RegisterPlantEvent`、`RegisterPlantSave`、`RegisterPlantExtraClass` 等原名。此次改名保留了虚表顺序，已编译的 Mod DLL 无需为此重新编译。
+
 跨 Mod 注册表、事件优先级、按键、玩家存档及升级方式见 [扩展接口](Extensions.md)。不需要 C++ 的对象、关卡、布阵和数值示例见 [数据包](../Examples/README.md)。
 
 模组列表的图标和封面通过 [ModMetadata.xml](ModMetadata.xml) 的 `ModIcon`、`ModCover` 设置。两个可选导出函数与 INI 由同一份配置生成。详见[清单覆盖与 DLL 内嵌图片](../Fudimo_PVZModLoader_Launcher/ModMetadata.md#artwork)。小游戏选择界面的封面仍由关卡的 `mCoverImage` 设置。
@@ -26,7 +28,7 @@
 
 [用法和可编译示例](EventStages.md) · [完整关卡](DaveLesson.inl) · [各阶段参数](ModInterface/Internal/EventStages.h)
 
-- 在 `ModInit` 中用第 10 版 `IObjectRegistry::RegisterCrazyDaveDialog` 注册脚本。在关卡内用 `Board::StartCrazyDaveDialog` 启动，步骤进度随关卡保存。
+- 在 `ModInit` 中用第 10 版 `IObjectRegistry::RegisterNewCrazyDaveDialog` 注册脚本。在关卡内用 `Board::StartCrazyDaveDialog` 启动，步骤进度随关卡保存。
 - 要让豌豆射手完全使用自定义发射流程，在 `OnPlantStage` 的 `FireBegin` 返回 `true`。要保留原版音效和坐标，在 `FireBeforeProjectile` 自己生成子弹，再返回 `true`。返回 `false` 则继续后面的监听和原版处理。
 - 新回调追加在对应接口末尾。使用它们时请声明 `pvz:ModAPI>=8`，并同步 SDK、导入库和加载器。原有事件的返回值含义不变。
 
@@ -81,7 +83,7 @@ public:
 };
 ```
 
-> 新增背景需要 IObjectRegistry 第 6 版和 IModInformation 第 2 版。更新加载器后，请使用同一版头文件重新编译 Mod。旧版资源和额外类的独立导出已移除，原 RegisterNewZombie 改为 RegisterZombie。
+> 新增背景需要 IObjectRegistry 第 6 版和 IModInformation 第 2 版。更新加载器后，请使用同一版头文件重新编译 Mod。旧版资源和额外类的独立导出已移除。
 
 ## 2. 界面、音效、音乐和关卡资源
 
@@ -114,14 +116,14 @@ bool RegisterMenu(IObjectRegistry* registry)
 {
     static MenuButton factory;
     return registry->GetVTableVersion() >= 7 &&
-        registry->RegisterUI(UIScreen::GameSelector, &factory) &&
-        registry->RegisterUI(UIScreen::GameSelectorOverlay, &factory);
+        registry->RegisterNewUI(UIScreen::GameSelector, &factory) &&
+        registry->RegisterNewUI(UIScreen::GameSelectorOverlay, &factory);
 }
 ```
 
 原版石头按钮的宽度按左右两端和完整的中段贴图拼接。1051 默认贴图宽度为 `36 + 46 × n + 35`，高度为 46。例如一块中段使用 117 × 46，两块中段使用 163 × 46。上面的前景坐标和模板「试听」共用位置，一起使用时请错开。
 
-`RegisterUI` 可为同一界面注册多个工厂。工厂由 Mod 持有，到游戏退出前一直有效。每个工厂每次收到 `CreateWidget` 时都应新建一个未挂接的控件，也可以返回 `nullptr` 跳过。可返回原版按钮或派生自 `Sexy::Widget` 的自定义面板，面板内部控件由面板管理。建议给每个按钮实现独立的监听器，或用不同的 ID 分发事件。
+`RegisterNewUI` 可为同一界面注册多个工厂。工厂由 Mod 持有，到游戏退出前一直有效。每个工厂每次收到 `CreateWidget` 时都应新建一个未挂接的控件，也可以返回 `nullptr` 跳过。可返回原版按钮或派生自 `Sexy::Widget` 的自定义面板，面板内部控件由面板管理。建议给每个按钮实现独立的监听器，或用不同的 ID 分发事件。
 
 框架把返回的控件加入当前界面，使用原版的更新、绘制和鼠标处理。坐标相对 `screen.mHost`，单位是游戏逻辑像素。控件离开界面时会收到一次 `OnRemoved`，可在此清除保存的指针。框架通过 `SafeDeleteWidget` 延迟释放控件，Mod 不要再次添加、移除或释放。回调参数本身只在回调内有效，多个对话框可同时存在，需要按 `mHost` 区分。
 
@@ -260,7 +262,7 @@ bool RegisterMeadow(IObjectRegistry* registry)
 
     static MeadowBackground meadow;
     registry->RegisterNewImageFromFilename("images\\meadow.jpg", meadow.mImage);
-    int type = registry->RegisterBackground(&meadow);
+    int type = registry->RegisterNewBackground(&meadow);
     if (type < 0) return false;
 
     static MeadowGame game;
@@ -529,15 +531,15 @@ public:
     }
 };
 
-// 在 ModInit 里通过 IObjectRegistry 注册（与 RegisterPlant 完全相同的方式）
-registry->RegisterZombie(new MyZombie());
+// 在 ModInit 里通过 IObjectRegistry 注册（与 RegisterNewPlant 完全相同的方式）
+registry->RegisterNewZombie(new MyZombie());
 
 // 需要知道自己这段连续类型从几开始时（和 getNewPlantStartType 一样）：
 int firstType = registry->getIModInformation()->getNewZombieStartType(); // 当前 Mod
 int otherType = registry->getIModInformation()->getNewZombieStartType("OtherMod");
 ```
 
-- **注册方式**：必须走 `IObjectRegistry::RegisterZombie`（和 `RegisterPlant` 相同的路径），**不要**再新开 `INewZombieManager`/`FudimoGetNewZombie` 之类的独立类或导出。类型号通过 `IModInformation::getNewZombieStartType()` 查询（当前 Mod / 指定 ModId 两个重载），与 `getNewPlantStartType()` 一致。
+- **注册方式**：必须走 `IObjectRegistry::RegisterNewZombie`（和 `RegisterNewPlant` 相同的路径），**不要**再新开 `INewZombieManager`/`FudimoGetNewZombie` 之类的独立类或导出。类型号通过 `IModInformation::getNewZombieStartType()` 查询（当前 Mod / 指定 ModId 两个重载），与 `getNewPlantStartType()` 一致。
 - 新僵尸类型从 33 开始。所有启用的 Mod 完成 ModInit 后，加载器用原版 33 种加上各 Mod 的注册数量，统一分配定义表、击败表、关卡表和出怪数组。图鉴隐藏的类型也计入总数。
 - 新增僵尸的冒险关卡许可默认开启。原版按 mStartingLevel、mFirstAllowedWave、mZombieValue 和 mPickWeight 选取。原版首次介绍、旗帜波补齐等特殊规则仍生效。选怪、波次计数和街道预览按实际类型总数分配栈空间，每波最多 50 只。小游戏和生存模式各自决定允许哪些类型。
 - Board::mZombieAllowed 仍只有 100 项，Mod 请勿用 100 及以上的类型号直接访问。加载器按场地管理超出部分，随僵尸类型区间存读档。类型总数超过 100 的存档需要支持动态扩容的加载器。极大数量仍受游戏线程可用栈空间限制。
@@ -651,9 +653,9 @@ LawnMowerDefinition GetLawnMowerDefinition() override
 static MyMower aMower;
 static MyCoin aCoin;
 static MyGridItem aGridItem;
-registry->RegisterLawnMower(&aMower);
-registry->RegisterCoin(&aCoin);
-registry->RegisterGridItem(&aGridItem);
+registry->RegisterNewLawnMower(&aMower);
+registry->RegisterNewCoin(&aCoin);
+registry->RegisterNewGridItem(&aGridItem);
 auto info = registry->getIModInformation();
 auto mowerType = (LawnMowerType)info->getNewLawnMowerStartType();
 auto coinType = (CoinType)info->getNewCoinStartType();
@@ -771,7 +773,7 @@ bool RegisterFonts(IObjectRegistry* registry)
 | `RegisterNewFont` | 在 `properties/resources.xml` 声明的字体 ID，模板示例为 `FONT_FUDIMO_RULER`。原版 `ResourceManager` 持有该字体。 |
 | `RegisterNewFontFromFilename` | 1051 的 `ImageFont` 描述文件，例如 `fonts\\labels.txt`。描述文件引用的贴图也要随 Mod 发布。 |
 | `RegisterNewSysFont` | 已安装的系统字体，支持字号、粗体、斜体、下划线和阴影。 |
-| `RegisterCustomFont` | 实现 `INewFont::CreateFont(LawnApp*)`，返回交给框架管理的新对象。可以继承 `Sexy::Font`，重写 `StringWidth`、`DrawString` 和 `Duplicate` 等虚函数。 |
+| `RegisterNewCustomFont` | 实现 `INewFont::CreateFont(LawnApp*)`，返回交给框架管理的新对象。可以继承 `Sexy::Font`，重写 `StringWidth`、`DrawString` 和 `Duplicate` 等虚函数。 |
 
 绘制时先检查指针，再调用 `g->SetFont(label)` 和 `g->DrawStringFix(...)`。退出时框架清空接收指针并释放它拥有的字体。请勿手动释放登记的字体，也不要把资源管理器持有的字体直接作为工厂返回值。
 
@@ -952,7 +954,7 @@ static GameObjectType gMarkerType = OBJECT_TYPE_NONE;
 // 在 ModInit 中调用一次。
 bool RegisterMarker(IObjectRegistry* registry)
 {
-    gMarkerType = registry->RegisterGameObject(&gMarker);
+    gMarkerType = registry->RegisterNewGameObject(&gMarker);
     return gMarkerType != OBJECT_TYPE_NONE;
 }
 
@@ -964,7 +966,7 @@ void PlaceMarker(Board* b)
 ```
 
 - `Board::IterateGameObjects` 的指针初值为 `nullptr`。需跨帧引用对象时，记录 `GameObjectGetID` 的返回值，用 `GameObjectTryToGet` 检查是否仍然存活。`Die()` 立即停止绘制和交互，`Dispose` 负责释放实例资源。
-- 框架保存 ID、类型、位置、大小、可见性、行、绘制顺序、`mState` 和 `mCounter`。`mUserData` 指针不写入存档。附加数据使用 `RegisterGameObject(&gMarker, &save, 1)` 和 `IObjectSave<ModGameObject>`。单个实例最多 4 MiB，一局独立对象的附加数据合计最多 16 MiB。先恢复全部实例，再调用 `ReadingData` 和 `OnLoaded`。
+- 框架保存 ID、类型、位置、大小、可见性、行、绘制顺序、`mState` 和 `mCounter`。`mUserData` 指针不写入存档。附加数据使用 `RegisterNewGameObject(&gMarker, &save, 1)` 和 `IObjectSave<ModGameObject>`。单个实例最多 4 MiB，一局独立对象的附加数据合计最多 16 MiB。先恢复全部实例，再调用 `ReadingData` 和 `OnLoaded`。
 - 使用 `ModId:TypeId` 查询运行时编号。例如 `info->getType(ModType::GameObject, "ExampleMod:Firefly")`。不要把本次分配的类型编号直接放进自己的存档。框架管理的对象类型随存档重映射，Mod 自己保存在整数或字节数组里的编号仍需自行处理。
 
 #### 接入原版流程
@@ -977,7 +979,7 @@ void PlaceMarker(Board* b)
 | 粒子、拖尾、附件 | 可指定文件或复制原版模板，使用 `LawnApp::AddTodParticle`、`AddTrail`、`CreateEffectAttachment`。发射器、粒子场和曲线写入独立定义。原版每条拖尾最多 20 个点，每个附件最多 16 个效果，每组粒子场不超过 `MAX_PARTICLE_FIELDS`。 |
 | 商店、花园 | 每个商店页 8 格。`PlayerInfo::mPurchases[type]` 按玩家保存，价格 1 对应界面上的 $10。将花园编号填入 `PottedPlant::mWhichZenGarden`，交给 `ZenGarden::AddPottedPlant`。坐标均为 -1 时自动找空位。每个自定义花园使用 9×6 以内的布局，玩家仍共用原版 200 盆上限。工具使用 `ZenGarden::UseZenTool`。 |
 | 选关页、全屏界面 | `MiniGameDefinition::SetChallengePage(page, row, col)` 指定原版 5 列 4 行页面的位置，省略行列时自动排列。`LawnApp::ShowGameScene` 从主菜单或另一个独立界面进入，返回一个新的根控件交给游戏管理。`KillGameScene()` 默认返回主菜单。 |
-| 提示、文字和输入 | `Board::DisplayAdvice` 可传注册的提示编号。`RegisterLawnString` 和 `RegisterStringFormat` 返回带括号的标记。连续口令支持英文字母、数字、空格，字母不分大小写。`OnMatch` 在主菜单收到空的 Board 指针。 |
+| 提示、文字和输入 | `Board::DisplayAdvice` 可传注册的提示编号。`RegisterNewLawnString` 和 `RegisterNewStringFormat` 返回带括号的标记。连续口令支持英文字母、数字、空格，字母不分大小写。`OnMatch` 在主菜单收到空的 Board 指针。 |
 
 新增图片、字体和音效可用 `Sexy::GetIdByImage`、`GetIdByFont`、`GetIdBySound` 取得本次运行的资源编号。请按资源种类使用对应的读取函数。`mPlantImages`、`mZombieImages`、`mLawnMowers` 使用当前 `ReanimatorCache` 实例的缓存，继续按原成员下标访问。
 

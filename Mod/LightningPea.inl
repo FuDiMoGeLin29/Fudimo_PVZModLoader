@@ -190,7 +190,7 @@ namespace LightningPea
 		static Chain chain;
 		gBolt = (ProjectileType)registry->getIModInformation()->getNewProjectileStartType();
 		registry->RegisterNewSound("sounds\\fudimo_zap.wav", gZap, "RelayZap");
-		registry->RegisterProjectile(&bolt);
+		registry->RegisterNewProjectile(&bolt);
 		registry->RegisterProjectileExtraClass(sizeof(ShotData));
 		gMode = registry->RegisterNewMiniGame(&gGame);
 		if (gMode < 0) return false;

@@ -4,7 +4,7 @@
 
 ## 定义地图
 
-`INewBackground` 与 `INewMiniGame` 从各自的第 3 版起共用 `bool GetMapDefinition(LawnMapDefinition& d)`。背景在 `RegisterBackground` 时复制数组，关卡在 `RegisterNewMiniGame` 时复制数组。
+`INewBackground` 与 `INewMiniGame` 从各自的第 3 版起共用 `bool GetMapDefinition(LawnMapDefinition& d)`。背景在 `RegisterNewBackground` 时复制数组，关卡在 `RegisterNewMiniGame` 时复制数组。
 
 1. 小游戏返回 true 时，使用它提供的完整地图。关卡内没有填写的字段使用地图默认值，不会从背景逐项补齐。地图无效时注册失败。
 2. 小游戏没有重写该方法或返回 false 时，使用背景提供的地图。背景的 `DrawMap` 先画地表，关卡仍可在自己的 `DrawMap` 里绘制附加内容。
@@ -96,7 +96,7 @@ bool GetObjectPosition(IModInformation* info, Board* board, int x, int y, int& b
 
 ## 新增关卡背景
 
-在 `ModInit` 中先用 `RegisterBackground` 注册 `INewBackground` 对象，再把返回的类型填入 `MiniGameDefinition::mBackground`。失败返回 -1。原版背景编号保持不变，新增类型从 `NUM_BACKGROUND_TYPES` 起按 Mod 加载顺序连续分配。`getNewBackgroundStartType()` 返回本 Mod 的起始类型，传入 Mod ID 可以查询其他 Mod 的起始类型。
+在 `ModInit` 中先用 `RegisterNewBackground` 注册 `INewBackground` 对象，再把返回的类型填入 `MiniGameDefinition::mBackground`。失败返回 -1。原版背景编号保持不变，新增类型从 `NUM_BACKGROUND_TYPES` 起按 Mod 加载顺序连续分配。`getNewBackgroundStartType()` 返回本 Mod 的起始类型，传入 Mod ID 可以查询其他 Mod 的起始类型。
 
 有自定义地图时，框架先调用关卡的 `DrawMapBackdrop`（`INewMiniGame` 第 6 版）。若它返回 false 且关卡沿用背景地图，再调用背景的同名方法（`INewBackground` 第 5 版）。两者均使用世界坐标，框架会应用相机平移与缩放。画完整张底图后返回 true 即可跳过静态和原版底图。缺图时应在绘制前返回 false，继续正常选图。仅绘制水面或装饰时保留 `DrawMap`，它在底图和原版场景效果之后执行。
 

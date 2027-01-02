@@ -171,7 +171,7 @@ dotnet publish .\Fudimo_PVZModLoader_Launcher\Fudimo_PVZModLoader_Launcher.cspro
 ## 开发自己的 Mod
 
 1. 复制 `ModTemplete` 工程，编辑 [ModMetadata.xml](Mod/ModMetadata.xml) 中的名称、作者、版本和唯一的 `ModId`。每个依赖写一条 `DependModId`，填写区分大小写的完整 ID。可附加版本要求，如 `Core>=1.2`，用 `?Core>=1.2` 表示可选联动。编译时会自动生成导出数据和 `FudimoMod.ini`。
-2. 在 [Mod.cpp](Mod/Mod.cpp) 的 `ModInit(IObjectRegistry* registry)` 中注册对象和事件。例如，用 `RegisterPlant` 注册植物，用 `RegisterNewMiniGame` 注册关卡。可用接口见 [IObjectRegistry.h](Mod/ModInterface/IObjectRegistry.h)。
+2. 在 [Mod.cpp](Mod/Mod.cpp) 的 `ModInit(IObjectRegistry* registry)` 中注册对象和事件。例如，用 `RegisterNewPlant` 注册植物，用 `RegisterNewMiniGame` 注册关卡。可用接口见 [IObjectRegistry.h](Mod/ModInterface/IObjectRegistry.h)。
 3. 为需要存档的对象、动画和关卡分别提供稳定的 `GetTypeId()`、`GetReanimationId()` 和 `GetLevelId()`。Mod 加载顺序变化时，运行时分配的类型编号也可能变化，请勿将这些编号写死在存档中。
 4. 使用框架的资源接口时保留相对路径。未命中[资源包](Mod/Api9.md#定向替换资源)显式覆盖时，读取 `images\example.png` 会先查已挂载的 PAK，再依次查当前 Mod 目录和游戏根目录。建议为资源的文件名和 ID 加上模组专属前缀，避免重名。
 
@@ -213,23 +213,29 @@ auto memory = api ? api->GetMemory64() : nullptr;
 
 完整示例见 [ObjectExamples.inl](Mod/ObjectExamples.inl)。在「萤火草坪」点掉一只萤火后退出并续关，另外两只和它们所在的格子会一起恢复。主菜单输入 `FUDIMO` 可以打开说明页，按 Enter 选关，Esc 返回。也可以直接进入「扩展示例」页。
 
-在 `ModInit` 中用 [IObjectRegistry](Mod/ModInterface/IObjectRegistry.h) 注册。下面列出常用入口。带 `GetTypeId()` 的对象按 `ModId:TypeId` 查找，同一名称可在不同类别分别使用。文本和格式返回标记，口令按输入字符匹配。
+在 `ModInit` 中用 [IObjectRegistry](Mod/ModInterface/IObjectRegistry.h) 注册。新增游戏对象统一使用 `RegisterNew…`。升级旧源码时只需修改这类调用的函数名，参数和返回值保持不变。事件、存档和附加数据沿用 `RegisterPlantEvent`、`RegisterPlantSave`、`RegisterPlantExtraClass` 等名称。带 `GetTypeId()` 的对象按 `ModId:TypeId` 查找，同一名称可在不同类别分别使用。文本和格式返回标记，口令按输入字符匹配。
 
 | 用途 | 注册函数 |
 | --- | --- |
-| 场上交互对象、额外绘制层 | `RegisterGameObject`、`RegisterRenderItem` |
-| 格子、行、禁止种植的原因 | `RegisterGridSquare`、`RegisterPlantRow`、`RegisterPlantingReason` |
-| 水面、开场和僵尸进家过场 | `RegisterPoolEffect`、`RegisterCutScene` |
-| [戴夫对话和关卡教程](Mod/EventStages.md) | `RegisterCrazyDaveDialog` |
-| 子弹弹道、掉落物运动 | `RegisterProjectileMotion`、`RegisterCoinMotion` |
-| 头盔、护盾、磁力菇吸附物、罐子内容 | `RegisterHelm`、`RegisterShield`、`RegisterMagnetItem`、`RegisterScaryPot` |
-| 粒子、发射器、粒子场、插值曲线 | `RegisterParticle`、`RegisterEmitter`、`RegisterParticleField`、`RegisterCurve` |
-| 拖尾、附件效果、滤镜、植物外观 | `RegisterTrail`、`RegisterAttachEffect`、`RegisterFilterEffect`、`RegisterDrawVariation` |
-| 花园、盆栽需求、工具 | `RegisterZenGarden`、`RegisterPottedPlantNeed`、`RegisterZenTool` |
-| 商店页、商品 | `RegisterStorePage`、`RegisterStoreItem` |
+| 植物、子弹、僵尸、动画 | `RegisterNewPlant`、`RegisterNewProjectile`、`RegisterNewZombie`、`RegisterNewReanimation` |
+| 特殊卡牌、小推车、掉落物、场地物品 | `RegisterNewSpecialSeedCard`、`RegisterNewLawnMower`、`RegisterNewCoin`、`RegisterNewGridItem` |
+| 关卡、背景、界面扩展 | `RegisterNewMiniGame`、`RegisterNewBackground`、`RegisterNewUI` |
+| 光标、贴图 | `RegisterNewCursor`、`RegisterNewImage`、`RegisterNewImageFromFilename` |
+| 字体 | `RegisterNewFont`、`RegisterNewFontFromFilename`、`RegisterNewSysFont`、`RegisterNewCustomFont` |
+| 音乐、普通音效、组合音效 | `RegisterNewMusic`、`RegisterNewSound`、`RegisterNewFoley` |
+| 场上交互对象、额外绘制层 | `RegisterNewGameObject`、`RegisterNewRenderItem` |
+| 格子、行、禁止种植的原因 | `RegisterNewGridSquare`、`RegisterNewPlantRow`、`RegisterNewPlantingReason` |
+| 水面、开场和僵尸进家过场 | `RegisterNewPoolEffect`、`RegisterNewCutScene` |
+| [戴夫对话和关卡教程](Mod/EventStages.md) | `RegisterNewCrazyDaveDialog` |
+| 子弹弹道、掉落物运动 | `RegisterNewProjectileMotion`、`RegisterNewCoinMotion` |
+| 头盔、护盾、磁力菇吸附物、罐子内容 | `RegisterNewHelm`、`RegisterNewShield`、`RegisterNewMagnetItem`、`RegisterNewScaryPot` |
+| 粒子、发射器、粒子场、插值曲线 | `RegisterNewParticle`、`RegisterNewEmitter`、`RegisterNewParticleField`、`RegisterNewCurve` |
+| 拖尾、附件效果、滤镜、植物外观 | `RegisterNewTrail`、`RegisterNewAttachEffect`、`RegisterNewFilterEffect`、`RegisterNewDrawVariation` |
+| 花园、盆栽需求、工具 | `RegisterNewZenGarden`、`RegisterNewPottedPlantNeed`、`RegisterNewZenTool` |
+| 商店页、商品 | `RegisterNewStorePage`、`RegisterNewStoreItem` |
 | [植物和僵尸特性演示](Mod/AlmanacDemo.md) | `ConfigureAlmanacDemo`、`IAlmanacDemo`、`IAlmanacDemoFrame` |
-| 选关页、图鉴页、奖励界面、对话框、独立全屏界面 | `RegisterChallengePage`、`RegisterAlmanacPage`、`RegisterAwardScreen`、`RegisterDialog`、`RegisterGameScene` |
-| 消息样式、关卡提示、文本、富文本、口令 | `RegisterMessageStyle`、`RegisterAdvice`、`RegisterLawnString`、`RegisterStringFormat`、`RegisterTypingCheck` |
+| 选关页、图鉴页、奖励界面、对话框、独立全屏界面 | `RegisterNewChallengePage`、`RegisterNewAlmanacPage`、`RegisterNewAwardScreen`、`RegisterNewDialog`、`RegisterNewGameScene` |
+| 消息样式、关卡提示、文本、富文本、口令 | `RegisterNewMessageStyle`、`RegisterNewAdvice`、`RegisterNewLawnString`、`RegisterNewStringFormat`、`RegisterNewTypingCheck` |
 
 更新自己的 Mod 时，同步 `ModInterface`、`PVZ` 和导入库后重新编译。在 [ModMetadata.xml](Mod/ModMetadata.xml) 中按所需功能声明最低版本。使用第 5 版的[图鉴特性演示](Mod/AlmanacDemo.md)时写 `<DependModId>pvz:ModAPI&gt;=5</DependModId>`。使用[对象影子回调](Mod/API_NOTES.md#shadows)时写 `<DependModId>pvz:ModAPI&gt;=4</DependModId>`。类型查询、缓存图和扩展存档需要第 3 版。[类型查询与扩展存档](Mod/TypeAndState.md) 给出 `getNewCursorStartType()`、`getNewPlantType(typeId)` 等用法。[自定义缓存图](Mod/API_NOTES.md#自定义缓存图) 说明图鉴、选卡和种植预览如何共用 `GetCachedImage`。接口调用、存档规则、原版容量和函数改名见 [对象扩展与迁移](Mod/API_NOTES.md#object-types)。
 

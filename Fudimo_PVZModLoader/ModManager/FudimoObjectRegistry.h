@@ -38,7 +38,7 @@ public:
 	/// 注册新子弹
 	/// </summary>
 	/// <param name="theNewProjectile">新子弹的接口类</param>
-	virtual void RegisterProjectile(INewProjectile* theNewProjectile) override;
+	virtual void RegisterNewProjectile(INewProjectile* theNewProjectile) override;
 	/// <summary>
 	/// 注册子弹事件
 	/// </summary>
@@ -70,7 +70,7 @@ public:
 	/// 注册新动画
 	/// </summary>
 	/// <param name="theNewReanimation">新动画虚函数表</param>
-	virtual void RegisterReanimation(INewReanimation* theNewReanimation) override;
+	virtual void RegisterNewReanimation(INewReanimation* theNewReanimation) override;
 	/// <summary>
 	/// 注册动画事件
 	/// </summary>
@@ -90,7 +90,7 @@ public:
 	/// 注册新植物
 	/// </summary>
 	/// <param name="theNewPlant">新植物虚函数表</param>
-	virtual void RegisterPlant(INewPlant* theNewPlant) override;
+	virtual void RegisterNewPlant(INewPlant* theNewPlant) override;
 	/// <summary>
 	/// 注册植物事件
 	/// </summary>
@@ -110,11 +110,11 @@ public:
 	/// 注册新特殊卡牌
 	/// </summary>
 	/// <param name="theNewSpecialSeedCard">新特殊卡牌虚函数表</param>
-	virtual void RegisterSpecialSeedCard(INewSpecialSeedCard* theNewSpecialSeedCard) override;
+	virtual void RegisterNewSpecialSeedCard(INewSpecialSeedCard* theNewSpecialSeedCard) override;
 	/// <summary>
 	/// 注册新僵尸，起始类型通过 IModInformation::getNewZombieStartType 获取
 	/// </summary>
-	virtual void RegisterZombie(INewZombie* theNewZombie) override;
+	virtual void RegisterNewZombie(INewZombie* theNewZombie) override;
 
 	/// <summary>
 	/// 注册场地物品事件
@@ -155,27 +155,28 @@ public:
 	/// </summary>
 	virtual void RegisterCoinSave(ICoinSave* theCoinSave) override;
 
-	/// <summary>
-	/// 注册已有图片，返回类型或 -1。ModInit 之后仅作临时背景。延迟加载请使用 RegisterBackground。
-	/// </summary>
-	virtual int RegisterNewBackground(Sexy::Image* theImage, int theOffsetX) override;
+private:
+	int RegisterNewBackgroundFromImage(Sexy::Image* theImage, int theOffsetX) override;
+
+public:
 	virtual void RegisterZombieEvent(IZombieEvent* theZombieEvent) override;
 	virtual void RegisterZombieExtraClass(size_t theExtraClassSize) override;
 	virtual void RegisterZombieSave(IZombieSave* theZombieSave) override;
-	virtual void RegisterLawnMower(INewLawnMower* theNewLawnMower) override;
-	virtual void RegisterCoin(INewCoin* theNewCoin) override;
-	virtual void RegisterGridItem(INewGridItem* theNewGridItem) override;
+	virtual void RegisterNewLawnMower(INewLawnMower* theNewLawnMower) override;
+	virtual void RegisterNewCoin(INewCoin* theNewCoin) override;
+	virtual void RegisterNewGridItem(INewGridItem* theNewGridItem) override;
 	int RegisterNewMiniGame(INewMiniGame* theMiniGame) override;
 	int GetCurrentMiniGame(Board* theBoard) override;
-	int RegisterBackground(INewBackground* theNewBackground) override;
+	using IObjectRegistry::RegisterNewBackground;
+	int RegisterNewBackground(INewBackground* theNewBackground) override;
 
-	bool RegisterUI(UIScreen theScreen, IUIExtension* theExtension) override;
+	bool RegisterNewUI(UIScreen theScreen, IUIExtension* theExtension) override;
 	CursorType RegisterNewCursor(INewCursor* theCursor) override;
 	bool SetCursorType(Board* theBoard, CursorType theType) override;
 	bool RegisterNewFont(const char* theFontId, Sexy::Font*& theFont) override;
 	bool RegisterNewFontFromFilename(const char* theFilename, Sexy::Font*& theFont) override;
 	bool RegisterNewSysFont(const char* theFace, Sexy::Font*& theFont, const SysFontSettings& theSettings) override;
-	bool RegisterCustomFont(INewFont* theFactory, Sexy::Font*& theFont) override;
+	bool RegisterNewCustomFont(INewFont* theFactory, Sexy::Font*& theFont) override;
 
 	// ModInit 中登记。全局关卡事件同样适用于冒险、生存、解谜和原版小游戏。
 	virtual bool RegisterModEvent(IModEvent* theEvent) override;
@@ -216,50 +217,50 @@ public:
 	// 主线程重读已加载的 data\Fudimo.ini。仅定义表数值和掉落支持重载，任一文件出错时全部保留原值。
 	virtual bool ReloadModData() override;
 	virtual bool RegisterSeedPacketEvent(ISeedPacketEvent* theEvent, EventPriority thePriority) override;
-	virtual ParticleEffect RegisterParticle(INewParticle* theParticle) override;
-	virtual TrailType RegisterTrail(INewTrail* theTrail) override;
-	virtual GridSquareType RegisterGridSquare(INewGridSquare* theSquare) override;
-	virtual PlantRowType RegisterPlantRow(INewPlantRow* theRow) override;
-	virtual StorePages RegisterStorePage(INewStorePage* thePage) override;
-	virtual StoreItem RegisterStoreItem(INewStoreItem* theItem, StorePages thePage, int theSpot) override;
-	virtual GameObjectType RegisterGameObject(INewGameObject* theObject, IObjectSave<ModGameObject>* theSave, int theSaveVersion) override;
-	virtual GardenType RegisterZenGarden(INewZenGarden* theGarden) override;
-	virtual MessageStyle RegisterMessageStyle(INewMessageStyle* theStyle) override;
-	virtual AdviceType RegisterAdvice(INewAdvice* theAdvice) override;
-	virtual HelmType RegisterHelm(INewHelm* theHelm) override;
-	virtual ShieldType RegisterShield(INewShield* theShield) override;
-	virtual MagnetItemType RegisterMagnetItem(INewMagnetItem* theItem) override;
-	virtual ProjectileMotion RegisterProjectileMotion(INewProjectileMotion* theMotion) override;
-	virtual CoinMotion RegisterCoinMotion(INewCoinMotion* theMotion) override;
-	virtual EffectType RegisterAttachEffect(INewAttachEffect* theEffect) override;
-	virtual FilterEffect RegisterFilterEffect(INewFilterEffect* theFilter) override;
-	virtual DrawVariation RegisterDrawVariation(INewDrawVariation* theVariation) override;
-	virtual ScaryPotType RegisterScaryPot(INewScaryPot* thePot) override;
-	virtual PottedPlantNeed RegisterPottedPlantNeed(INewPottedPlantNeed* theNeed) override;
-	virtual AlmanacPage RegisterAlmanacPage(INewAlmanacPage* thePage) override;
-	virtual AwardType RegisterAwardScreen(INewAwardScreen* theScreen) override;
-	virtual Dialogs RegisterDialog(INewDialog* theDialog) override;
-	virtual ChallengePage RegisterChallengePage(INewChallengePage* thePage) override;
-	virtual EmitterType RegisterEmitter(INewEmitter* theEmitter) override;
-	virtual ParticleFieldType RegisterParticleField(INewParticleField* theField) override;
-	virtual TodCurves RegisterCurve(INewCurve* theCurve) override;
-	virtual const char* RegisterLawnString(const char* theName, const char* theText) override;
-	virtual const char* RegisterStringFormat(const TodStringListFormat& theFormat) override;
-	virtual GridItemState RegisterZenTool(INewZenTool* theTool) override;
-	virtual bool RegisterTypingCheck(INewTypingCheck* theCheck) override;
-	virtual PlantingReason RegisterPlantingReason(INewPlantingReason* theReason) override;
-	virtual PoolEffectType RegisterPoolEffect(INewPoolEffect* thePool) override;
-	virtual CutSceneType RegisterCutScene(INewCutScene* theScene) override;
-	virtual GameScenes RegisterGameScene(INewGameScene* theScene) override;
-	virtual RenderObjectType RegisterRenderItem(INewRenderItem* theItem) override;
+	virtual ParticleEffect RegisterNewParticle(INewParticle* theParticle) override;
+	virtual TrailType RegisterNewTrail(INewTrail* theTrail) override;
+	virtual GridSquareType RegisterNewGridSquare(INewGridSquare* theSquare) override;
+	virtual PlantRowType RegisterNewPlantRow(INewPlantRow* theRow) override;
+	virtual StorePages RegisterNewStorePage(INewStorePage* thePage) override;
+	virtual StoreItem RegisterNewStoreItem(INewStoreItem* theItem, StorePages thePage, int theSpot) override;
+	virtual GameObjectType RegisterNewGameObject(INewGameObject* theObject, IObjectSave<ModGameObject>* theSave, int theSaveVersion) override;
+	virtual GardenType RegisterNewZenGarden(INewZenGarden* theGarden) override;
+	virtual MessageStyle RegisterNewMessageStyle(INewMessageStyle* theStyle) override;
+	virtual AdviceType RegisterNewAdvice(INewAdvice* theAdvice) override;
+	virtual HelmType RegisterNewHelm(INewHelm* theHelm) override;
+	virtual ShieldType RegisterNewShield(INewShield* theShield) override;
+	virtual MagnetItemType RegisterNewMagnetItem(INewMagnetItem* theItem) override;
+	virtual ProjectileMotion RegisterNewProjectileMotion(INewProjectileMotion* theMotion) override;
+	virtual CoinMotion RegisterNewCoinMotion(INewCoinMotion* theMotion) override;
+	virtual EffectType RegisterNewAttachEffect(INewAttachEffect* theEffect) override;
+	virtual FilterEffect RegisterNewFilterEffect(INewFilterEffect* theFilter) override;
+	virtual DrawVariation RegisterNewDrawVariation(INewDrawVariation* theVariation) override;
+	virtual ScaryPotType RegisterNewScaryPot(INewScaryPot* thePot) override;
+	virtual PottedPlantNeed RegisterNewPottedPlantNeed(INewPottedPlantNeed* theNeed) override;
+	virtual AlmanacPage RegisterNewAlmanacPage(INewAlmanacPage* thePage) override;
+	virtual AwardType RegisterNewAwardScreen(INewAwardScreen* theScreen) override;
+	virtual Dialogs RegisterNewDialog(INewDialog* theDialog) override;
+	virtual ChallengePage RegisterNewChallengePage(INewChallengePage* thePage) override;
+	virtual EmitterType RegisterNewEmitter(INewEmitter* theEmitter) override;
+	virtual ParticleFieldType RegisterNewParticleField(INewParticleField* theField) override;
+	virtual TodCurves RegisterNewCurve(INewCurve* theCurve) override;
+	virtual const char* RegisterNewLawnString(const char* theName, const char* theText) override;
+	virtual const char* RegisterNewStringFormat(const TodStringListFormat& theFormat) override;
+	virtual GridItemState RegisterNewZenTool(INewZenTool* theTool) override;
+	virtual bool RegisterNewTypingCheck(INewTypingCheck* theCheck) override;
+	virtual PlantingReason RegisterNewPlantingReason(INewPlantingReason* theReason) override;
+	virtual PoolEffectType RegisterNewPoolEffect(INewPoolEffect* thePool) override;
+	virtual CutSceneType RegisterNewCutScene(INewCutScene* theScene) override;
+	virtual GameScenes RegisterNewGameScene(INewGameScene* theScene) override;
+	virtual RenderObjectType RegisterNewRenderItem(INewRenderItem* theItem) override;
 
 private:
-	MusicTune RegisterMusicType(const char* typeId, const char* filename, bool loop, int offset) override;
-	FoleyType RegisterFoleyType(const char* typeId, const FoleyParams& params) override;
-	bool RegisterSoundType(const char* typeId, const char* filename, int& soundId) override;
+	MusicTune RegisterNewMusicType(const char* typeId, const char* filename, bool loop, int offset) override;
+	FoleyType RegisterNewFoleyType(const char* typeId, const FoleyParams& params) override;
+	bool RegisterNewSoundType(const char* typeId, const char* filename, int& soundId) override;
 	bool RegisterExtendedState(const ExtraClassKey& key, size_t size, ModInterface* handler,
 		int version, const char* saveName) override;
-	CrazyDaveDialogType RegisterCrazyDaveDialog(INewCrazyDaveDialog* theDialog) override;
+	CrazyDaveDialogType RegisterNewCrazyDaveDialog(INewCrazyDaveDialog* theDialog) override;
 
 	bool RegisterDeferred(IDeferredRegistration* theObjects) override;
 	bool BindType(ModType theKind, const char* theName, ModTypeReference& theReference, bool theRequired) override;

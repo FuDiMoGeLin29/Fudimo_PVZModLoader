@@ -76,7 +76,7 @@ void RegisterIceShot(IObjectRegistry* registry)
 
 ## 自己写一个戴夫教程
 
-`RegisterCrazyDaveDialog` 在 `ModInit` 中注册一个长期有效的 [INewCrazyDaveDialog](ModInterface/INewCrazyDaveDialog.h)。`GetTypeId` 提供稳定的本地名，步数和存档版本都要大于零。注册成功得到正数 `CrazyDaveDialogType`，失败为 `-1`。`CRAZY_DAVE_DIALOG_NONE` 为 `0`，表示空闲。原版的单句文本编号仍然独立使用。
+`RegisterNewCrazyDaveDialog` 在 `ModInit` 中注册一个长期有效的 [INewCrazyDaveDialog](ModInterface/INewCrazyDaveDialog.h)。`GetTypeId` 提供稳定的本地名，步数和存档版本都要大于零。注册成功得到正数 `CrazyDaveDialogType`，失败为 `-1`。`CRAZY_DAVE_DIALOG_NONE` 为 `0`，表示空闲。原版的单句文本编号仍然独立使用。
 
 ~~~cpp
 class FirstPlant : public INewCrazyDaveDialog
@@ -98,7 +98,7 @@ static CrazyDaveDialogType firstPlant = CRAZY_DAVE_DIALOG_NONE;
 bool RegisterGuide(IObjectRegistry* registry)
 {
     static FirstPlant guide;
-    firstPlant = registry->RegisterCrazyDaveDialog(&guide);
+    firstPlant = registry->RegisterNewCrazyDaveDialog(&guide);
     return firstPlant > CRAZY_DAVE_DIALOG_NONE;
 }
 ~~~

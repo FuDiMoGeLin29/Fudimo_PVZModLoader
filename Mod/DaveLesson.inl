@@ -145,7 +145,7 @@ namespace DaveLesson
 		static Guide guide;
 		static Game game;
 		static IcePea pea;
-		gDialog = registry->RegisterCrazyDaveDialog(&guide);
+		gDialog = registry->RegisterNewCrazyDaveDialog(&guide);
 		if (gDialog <= CRAZY_DAVE_DIALOG_NONE) return false;
 		gMode = registry->RegisterNewMiniGame(&game);
 		if (gMode < 0) return false;

@@ -10,7 +10,7 @@ struct MiniGameTile
 	int mSlopeHeight = 0;	//右端相对左端再抬高的像素数，负数为下坡。与相邻格高度不连续时形成台阶
 };
 
-// 数组至少保持到对应的 RegisterNewMiniGame 或 RegisterBackground 返回。加载器会复制内容，空指针使用默认值。
+// 数组至少保持到对应的 RegisterNewMiniGame 或 RegisterNewBackground 返回。加载器会复制内容，空指针使用默认值。
 struct LawnMapDefinition
 {
 	int mColumns = 9;

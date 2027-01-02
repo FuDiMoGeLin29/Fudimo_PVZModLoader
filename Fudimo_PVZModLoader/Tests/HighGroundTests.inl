@@ -98,7 +98,7 @@ static void TestHighGround(ModManager& mgr)
 	ModInformation mod;
 	mod.mModId = "ExampleMod";
 	mod.mNewBackgroundStartType = NUM_BACKGROUND_TYPES;
-	int type = ModResourceManager::RegisterBackground(&terrain, &mod);
+	int type = ModResourceManager::RegisterNewBackground(&terrain, &mod);
 	CHECK(type == NUM_BACKGROUND_TYPES);
 	ExampleHooks::HighGroundGame game(type);
 	int mode = ModResourceManager::RegisterNewMiniGame(&game, &mod);

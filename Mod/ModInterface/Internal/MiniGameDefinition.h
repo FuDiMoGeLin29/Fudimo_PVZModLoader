@@ -24,7 +24,7 @@ struct MiniGameDefinition
 	// 注册时为空会在进入该页时再次调用 GetMiniGameDefinition，只取同一关的封面。
 	// 使用 RegisterNewImage 系列接口时，在该函数内把已登记的图片变量赋给 mCoverImage。
 	Sexy::Image* mCoverImage = nullptr;
-	int mBackground = -1;	//填写原版 BackgroundType 或 RegisterBackground 的返回值，-1 使用默认背景
+	int mBackground = -1;	//填写原版 BackgroundType 或 RegisterNewBackground 的返回值，-1 使用默认背景
 	int mStartingSun = -1;	//-1 使用原版初始阳光
 	int mConveyorBelt = -1; //-1 沿用标准小游戏规则，0 普通卡槽，1 传送带
 	const int* mSeedTypes = nullptr; //普通卡组按数量分页。传送带按此列表循环发卡，容量由 mSeedSlots 决定
@@ -40,7 +40,7 @@ struct MiniGameDefinition
 	int mCol = -1;	//0 到 4
 	int mReserved[3] = {};
 
-	// 只接受 RegisterChallengePage 的返回值。不指定行列时取该页第一个空位。
+	// 只接受 RegisterNewChallengePage 的返回值。不指定行列时取该页第一个空位。
 	void SetChallengePage(ChallengePage thePage, int theRow = -1, int theCol = -1)
 	{
 		mUseCustomPlacement = 2;

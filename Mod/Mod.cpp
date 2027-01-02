@@ -996,13 +996,13 @@ namespace ExampleHooks
 		if (gNewBackgroundStartType < NUM_BACKGROUND_TYPES) return false;
 		for (int i = 0; i < _countof(aBackgrounds); ++i)
 		{
-			if (registry->RegisterBackground(&aBackgrounds[i]) != gNewBackgroundStartType + i) return false;
+			if (registry->RegisterNewBackground(&aBackgrounds[i]) != gNewBackgroundStartType + i) return false;
 		}
 		registry->RegisterReanimationEvent(new ExampleReanimationEvent());
 		registry->RegisterPlantEvent(new ExamplePlantEvent());
 
 		static MoonStreamBackground aStream;
-		int aStreamType = registry->RegisterBackground(&aStream);
+		int aStreamType = registry->RegisterNewBackground(&aStream);
 		if (aStreamType < 0) return false;
 		if (registry->RegisterNewMiniGame(new MoonStreamGame(aStreamType)) < 0 ||
 			registry->RegisterNewMiniGame(new MoonHillsGame(aStreamType)) < 0) return false;
@@ -1010,7 +1010,7 @@ namespace ExampleHooks
 		// 预制图不可用时，沿用白天背景的草坪资源。
 		static HighGroundBackground aHighGround(aBackgrounds[0]);
 		registry->RegisterNewImage("IMAGE_FUDIMO_HIGH_GROUND", aHighGround.mImage);
-		int aHighGroundType = registry->RegisterBackground(&aHighGround);
+		int aHighGroundType = registry->RegisterNewBackground(&aHighGround);
 		if (aHighGroundType < 0 || registry->RegisterNewMiniGame(new HighGroundGame(aHighGroundType)) < 0) return false;
 		registry->RegisterLawnMowerEvent(new HighGroundMowerEvent(aHighGroundType));
 
@@ -1041,21 +1041,21 @@ MOD_API bool ModInit(IObjectRegistry* registry)
 	gNewReaimationStartType = gIModInformation->getNewReanimationStartType();
 	gNewPlantStartType = gIModInformation->getNewPlantStartType();
 	registry->RegisterNewImage("IMAGE_XIAOHUI", IMAGE_XIAOHUI);
-	registry->RegisterReanimation(new MyReanimation());
-	registry->RegisterPlant(new MyPlant());
+	registry->RegisterNewReanimation(new MyReanimation());
+	registry->RegisterNewPlant(new MyPlant());
 	if (PeashooterExample::Enable && !PeashooterExample::Register(registry)) return false;
 	//static_assert(TEST_ZOMBIE_COUNT > 0);
 	for (int i = 1; i <= TEST_ZOMBIE_COUNT; i++)
 	{
-		registry->RegisterZombie(new MyNewZombie(i));
+		registry->RegisterNewZombie(new MyNewZombie(i));
 	}
 	gNewLawnMowerStartType = gIModInformation->getNewLawnMowerStartType();
 	gNewCoinStartType = gIModInformation->getNewCoinStartType();
 	gNewGridItemStartType = gIModInformation->getNewGridItemStartType();
-	registry->RegisterLawnMower(new MyNewLawnMower());
-	registry->RegisterCoin(new MyNewCoin());
-	registry->RegisterGridItem(new MyNewGridItem());
-	registry->RegisterSpecialSeedCard(new MySpecialSeedCard());
+	registry->RegisterNewLawnMower(new MyNewLawnMower());
+	registry->RegisterNewCoin(new MyNewCoin());
+	registry->RegisterNewGridItem(new MyNewGridItem());
+	registry->RegisterNewSpecialSeedCard(new MySpecialSeedCard());
 
 	// 按稳定标识查找本次运行的实际编号，调整注册顺序也能找到出怪用的僵尸。
 	int aZombieType = gIModInformation->getNewZombieType("WaveZombie");

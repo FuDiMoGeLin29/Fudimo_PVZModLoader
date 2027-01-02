@@ -297,18 +297,18 @@ namespace ObjectExamples
 		static Counter counter;
 		static Level level;
 
-		gPage = registry->RegisterChallengePage(&page);
-		gGuide = registry->RegisterGameScene(&guide);
-		gMeadow = registry->RegisterGridSquare(&meadow);
-		gFirefly = registry->RegisterGameObject(&firefly);
-		gWater = registry->RegisterPoolEffect(&pool);
-		gSpark = registry->RegisterParticle(&spark);
-		gHintText = registry->RegisterLawnString("FireflyHelp", "点击萤火获得 50 阳光，再在那格种植。");
-		gHint = registry->RegisterAdvice(&hint);
+		gPage = registry->RegisterNewChallengePage(&page);
+		gGuide = registry->RegisterNewGameScene(&guide);
+		gMeadow = registry->RegisterNewGridSquare(&meadow);
+		gFirefly = registry->RegisterNewGameObject(&firefly);
+		gWater = registry->RegisterNewPoolEffect(&pool);
+		gSpark = registry->RegisterNewParticle(&spark);
+		gHintText = registry->RegisterNewLawnString("FireflyHelp", "点击萤火获得 50 阳光，再在那格种植。");
+		gHint = registry->RegisterNewAdvice(&hint);
 		if (gPage < MAX_CHALLANGE_PAGES || gGuide <= SCENE_CHALLENGE || gMeadow <= GRIDSQUARE_HIGH_GROUND ||
 			gFirefly <= OBJECT_TYPE_TREE_OF_WISDOM || gWater <= POOL_EFFECT_NONE || gSpark < NUM_PARTICLES ||
-			!gHintText || gHint < NUM_ADVICE_TYPES || registry->RegisterPlantingReason(&block) <= PLANTING_NEEDS_SLEEPING ||
-			registry->RegisterRenderItem(&counter) <= RENDER_ITEM_MOD_OBJECT || !registry->RegisterTypingCheck(&open))
+			!gHintText || gHint < NUM_ADVICE_TYPES || registry->RegisterNewPlantingReason(&block) <= PLANTING_NEEDS_SLEEPING ||
+			registry->RegisterNewRenderItem(&counter) <= RENDER_ITEM_MOD_OBJECT || !registry->RegisterNewTypingCheck(&open))
 			return false;
 
 		gLevel = registry->RegisterNewMiniGame(&level);

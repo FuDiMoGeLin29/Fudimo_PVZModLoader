@@ -62,7 +62,7 @@ namespace PeashooterExample
 	{
 		static Shooter aShooter;
 		static Card aCard;
-		theRegistry->RegisterPlant(&aShooter);
+		theRegistry->RegisterNewPlant(&aShooter);
 		return theRegistry->RegisterModEvent(&aCard) &&
 			theRegistry->RegisterTag(ModType::Plant, "shared:peas", "BoundPea");
 	}
